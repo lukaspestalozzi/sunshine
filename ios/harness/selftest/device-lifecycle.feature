@@ -152,10 +152,10 @@ Scenario: Step 48 switches the dark mode and reduce motion of the device itself
 Given the device's dark mode is on
 And the device's reduce-motion setting is on
 And the app is launched
-Then UIKit gives the app `dark mode`
+Then the device's appearance is `dark`
 And UIKit gives the app `reduced motion`
 When the device's dark mode is off
-Then UIKit gives the app `light mode`
+Then the device's appearance is `light`
 
 @ios
 Scenario: Step 48 switches the 12-hour clock

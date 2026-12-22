@@ -46,6 +46,7 @@ extension ModelSystem {
     }
   }
 
+  func isDark() async throws -> Bool { throw ModelDevice.cannot("the device's appearance") }
   func setLanguage(_ name: String) async throws { throw ModelDevice.cannot("the device's language") }
   func displayScale() async throws -> Double { throw ModelDevice.cannot("the display's scale") }
   func installUpdate() async throws { throw ModelDevice.cannot("an update of the app") }

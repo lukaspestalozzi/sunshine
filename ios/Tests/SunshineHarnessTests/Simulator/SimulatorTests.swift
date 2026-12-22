@@ -110,7 +110,6 @@ private final class FakePhone: Sendable {
       if let size = SimulatorSystem.textSizes.first(where: { call == "ui U1 content_size \($0.name)" }) {
         reading.textSize = size.category
       }
-      if call.hasPrefix("ui U1 appearance ") { reading.isDark = call.hasSuffix("dark") }
       if call.contains("ReduceMotionEnabled") { reading.reduceMotion = call.hasSuffix("true") }
     }
     return reading

@@ -107,8 +107,8 @@ struct DeviceLifecycleStepsTests {
       }
     // The language and the form of the clock are the system's: no double has them.
     let scenarios = try ours.filter {
-      let numbers = try $0.steps.map { try book.call($0).number }
-      let needs = numbers.contains(9046) || numbers.contains { modes.needsSimulator($0) }
+      let numbers = Set(try $0.steps.map { try book.call($0).number })
+      let needs = !numbers.isDisjoint(with: [9046, 9048]) || numbers.contains { modes.needsSimulator($0) }
       return needs && !numbers.contains(49)
     }
     #expect(scenarios.count == 13)

@@ -6,7 +6,6 @@
 public struct DeviceReading: Sendable, Codable, Equatable {
   /// UIKit's name of the text size without its beginning, such as `L` or `AccessibilityXXXL`.
   public var textSize = "L"
-  public var isDark = false
   public var reduceMotion = false
   /// The window on the screen, and the screen as it is turned now, in pt.
   public var window = ScreenRect(x: 0, y: 0, width: 0, height: 0)

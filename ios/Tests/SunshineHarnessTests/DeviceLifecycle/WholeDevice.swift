@@ -13,6 +13,7 @@ final class WholeDevice: Device, DeviceSystem, AppProcess, Side {
   private(set) var log: [String] = []
   /// What UIKit would say.
   private(set) var reading = DeviceReading()
+  private var dark = false
   /// Why the system would not give the app its state back.
   var lost: String?
 
@@ -46,7 +47,7 @@ final class WholeDevice: Device, DeviceSystem, AppProcess, Side {
   // MARK: What the model cannot do
 
   func prepare(window: WindowMetrics) async throws {
-    reading = DeviceReading()
+    (reading, dark) = (DeviceReading(), false)
     try await model.system.prepare(window: window)
   }
   func setTextSize(percent: Double) async throws -> Double {
@@ -56,11 +57,12 @@ final class WholeDevice: Device, DeviceSystem, AppProcess, Side {
   }
   func set(_ setting: DeviceSetting, on: Bool) async throws {
     switch setting {
-    case .darkMode: reading.isDark = on
+    case .darkMode: dark = on
     case .reduceMotion: reading.reduceMotion = on
     case .screenReader, .twelveHourClock: log.append("\(setting.rawValue) \(on)")
     }
   }
+  func isDark() async throws -> Bool { dark }
   func setLanguage(_ name: String) async throws { log.append("language \(name)") }
   func displayScale() async throws -> Double { 3 }
   func installUpdate() async throws {

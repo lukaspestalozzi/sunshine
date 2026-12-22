@@ -25,9 +25,6 @@ extension ScreenAgent {
     let traits = scene.traitCollection
     reading.textSize = traits.preferredContentSizeCategory.rawValue
       .replacingOccurrences(of: "UICTContentSizeCategory", with: "")
-    // The app declares the light appearance alone, which its scene then keeps; the screen has the device's.
-    reading.isDark =
-      traits.userInterfaceStyle == .dark || scene.screen.traitCollection.userInterfaceStyle == .dark
     reading.reduceMotion = UIAccessibility.isReduceMotionEnabled
     reading.window = ScreenRect(place)
     reading.screen = ScreenRect(scene.screen.bounds)

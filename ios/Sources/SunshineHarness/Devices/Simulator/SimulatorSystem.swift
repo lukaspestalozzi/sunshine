@@ -229,9 +229,7 @@ struct SimulatorSystem: DeviceSystem {
       let name = on ? "dark" : "light"
       try await simctl.run("ui", ["appearance", name])
       // The app declares the light appearance alone, so its own traits stay light: the device says it.
-      try await wait("the device did not take the \(name) appearance") {
-        String(decoding: try await simctl.run("ui", ["appearance"]), as: UTF8.self).contains(name)
-      }
+      try await wait("the device did not take the \(name) appearance") { try await isDark() == on }
     case .reduceMotion:
       changes.with { $0.reduceMotion = on }
       try await simctl.run(
@@ -245,6 +243,10 @@ struct SimulatorSystem: DeviceSystem {
     case .twelveHourClock:
       try await setAtStart("the form of the clock") { $0.twelveHours = on }
     }
+  }
+
+  func isDark() async throws -> Bool {
+    String(decoding: try await simctl.run("ui", ["appearance"]), as: UTF8.self).contains("dark")
   }
 
   func setLanguage(_ name: String) async throws {

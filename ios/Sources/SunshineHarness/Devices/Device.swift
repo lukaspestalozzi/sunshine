@@ -202,6 +202,8 @@ public protocol DeviceSystem: Sendable {
   func setTextSize(percent: Double) async throws -> Double
   /// Step 48. Reduce motion and the screen reader also reach the seam, through this member.
   func set(_ setting: DeviceSetting, on: Bool) async throws
+  /// What the device itself says after step 48; the app's own appearance is always light (LOOK-1).
+  func isDark() async throws -> Bool
   /// Step 49, such as `German (Switzerland)`. Read at the process's start.
   func setLanguage(_ name: String) async throws
   /// Step 210 compares it.

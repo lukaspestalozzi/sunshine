@@ -83,19 +83,23 @@ extension Registry {
     define(255) { world, _, _ in try await world.stopBackgroundDownload() }
   }
 
-  /// The self-test's own step: what UIKit says of the settings that no stub can show, such as `text
-  /// size AccessibilityL`, `dark mode` or `reduced motion`. The model has no UIKit.
+  /// The self-test's own steps: what UIKit says of the settings that no stub can show, such as `text
+  /// size AccessibilityL` or `reduced motion`, and the device of its appearance, which UIKit keeps from an
+  /// app that declares the light one alone (round 9). The model has neither.
   private mutating func selftestReadings() {
     defineOwn(9046, "UIKit gives the app {text}") { _, device, args in
       guard case .texts(let texts) = try await device.side.read(.other(name: "harness-device", values: [])),
         let json = texts.first, let reading = try? JSONDecoder().decode(DeviceReading.self, from: Data(json.utf8))
       else { throw StepError("the harness app gave no reading of the device") }
       let given = [
-        "text size \(reading.textSize)", reading.isDark ? "dark mode" : "light mode",
-        reading.reduceMotion ? "reduced motion" : "full motion",
+        "text size \(reading.textSize)", reading.reduceMotion ? "reduced motion" : "full motion",
       ]
       let expected = try args.text(0)
       guard given.contains(expected) else { throw StepError("it gives \(given.joined(separator: ", "))") }
+    }
+    defineOwn(9048, "the device's appearance is {text}") { _, device, args in
+      let found = try await device.system.isDark() ? "dark" : "light"
+      guard try found == args.text(0) else { throw StepError("it is \(found)") }
     }
   }
 }
