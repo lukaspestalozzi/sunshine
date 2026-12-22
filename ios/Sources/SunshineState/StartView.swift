@@ -28,10 +28,12 @@ import SunshinePlatform
     isWaiting = startAt == .myLocation
   }
 
-  /// A fresh position. Without a motion: the user has not asked for this move just now (LOOK-4).
+  /// A fresh position. Without a motion: the user has not asked for this move just now (LOOK-4). Another
+  /// choice of `Start at` since the launch ends the wait (CFG-1).
   func received(_ position: Position) {
     guard isWaiting else { return }
     isWaiting = false
+    guard settings.values.startAt == .myLocation else { return }
     camera.set(Camera(centre: position.place, zoom: camera.destination.zoom), animated: false)
   }
 

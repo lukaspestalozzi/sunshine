@@ -1,5 +1,6 @@
 import Foundation
 import SunshineCore
+import SunshineData
 import SunshinePlatform
 import SunshinePresentation
 import SunshineState
@@ -164,6 +165,43 @@ struct RestorationTests {
     #expect(fourth.screen.page == .map && fourth.screen.map.chrome.topCard.attribution.card.isShown)
     shutDown(fourth)
     fake.cleanUp()
+  }
+
+  /// The user leaves the app while the map still moves to a tapped point: the map returns where it was
+  /// going, as the last view has it (VIEW-9).
+  @Test func aMotionThatTheUserLeftEndsAtItsPlace() throws {
+    defer { fake.cleanUp() }
+    let first = start(.launch)
+    first.camera.set(Self.interlaken, animated: false)
+    fake.settle()
+    let tapped = Camera(centre: LatLon(lat: 46.7, lon: 7.9), zoom: 10.5)
+    first.camera.set(tapped, animated: true)
+    fake.advance(100)
+    #expect(first.camera.isInMotion && first.camera.camera != tapped)
+    let (second, saved) = try returned(from: first)
+    defer { shutDown(second) }
+    #expect(saved.camera == tapped && second.camera.camera == tapped)
+    #expect(second.settings.values.lastView == StoredView(centre: tapped.centre, zoom: tapped.zoom))
+  }
+
+  /// The list says that there is no region only when it knows (STATE-1, PRIN-2).
+  @Test func theOfflineMapsPageDoesNotDenyARegionThatIsNotReadYet() throws {
+    defer { fake.cleanUp() }
+    let first = start(.launch)
+    first.camera.set(Camera(centre: Self.interlaken.centre, zoom: 13), animated: false)
+    first.screen.map.scene.viewChanged(widthPt: Self.phone.width, heightPt: Self.phone.height)
+    fake.settle()
+    first.router.open(.settings)
+    first.router.open(.offlineMaps)
+    fake.settle()
+    #expect(first.screen.offlineMaps.noRegions.isShown)
+    first.regions.addArea()
+    fake.settle()
+    let (second, _) = try returned(from: first)
+    defer { shutDown(second) }
+    #expect(second.regions.regions.isEmpty && !second.screen.offlineMaps.noRegions.isShown)
+    show(second)
+    #expect(second.regions.regions.count == 1 && !second.screen.offlineMaps.noRegions.isShown)
   }
 
   /// A rotation, and an iPad window of another size: only the layout and the visible area change.

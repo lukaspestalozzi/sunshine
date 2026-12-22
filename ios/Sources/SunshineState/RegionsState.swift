@@ -16,6 +16,8 @@ public enum DownloadOffer: Sendable, Hashable {
 @MainActor @Observable public final class RegionsState: Service {
   /// Every region, the last added first.
   public private(set) var regions: [RegionProgress] = []
+  /// Whether the regions have been read: only then an empty list says that there is none.
+  public private(set) var areRead = false
   public private(set) var isDownloading = false
   /// nil until the page has been opened.
   public private(set) var offer: DownloadOffer?
@@ -115,6 +117,7 @@ public enum DownloadOffer: Sendable, Hashable {
 
   private func downloaderChanged() {
     if regions != downloader.regions { regions = downloader.regions }
+    if areRead != downloader.areRead { areRead = downloader.areRead }
     if isDownloading != downloader.isDownloading { isDownloading = downloader.isDownloading }
     countSizes()
   }

@@ -74,7 +74,7 @@ import SunshineState
       row.status.text = region.status.line
       row.delete.onActivate = { [app] in app.router.present(.deleteRegion(region.id)) }
     }
-    noRegions.isShown = shown.isEmpty
+    noRegions.isShown = app.regions.areRead && shown.isEmpty
   }
 
   /// What stands in place of a value that is not known yet (STATE-1).

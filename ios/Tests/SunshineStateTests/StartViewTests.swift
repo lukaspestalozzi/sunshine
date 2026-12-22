@@ -60,6 +60,17 @@ struct StartViewTests {
     #expect(other.camera.centre == interlaken.centre)
   }
 
+  /// CFG-1: a change takes effect at once, and the map moves to the user for `My location` alone (POS-1).
+  @Test func anotherChoiceBeforeTheFirstPositionEndsTheWaitForIt() {
+    let settings = Settings(platform: fake.platform)
+    settings.set(.lastView, interlaken)
+    settings.set(.startAt, .myLocation)
+    let (view, camera, now) = start()
+    now.set(.startAt, .alpsOverview)
+    view.received(Position(place: LatLon(lat: 46.5935, lon: 7.9091), accuracy: 10, takenAt: fake.clock.now))
+    #expect(camera.camera.centre == interlaken.centre)
+  }
+
   /// EARTH-2.
   @Test(arguments: [89.0, -89.0])
   func aStoredViewBeyondTheLimitOpensAtTheNearestLatitude(_ stored: Double) {

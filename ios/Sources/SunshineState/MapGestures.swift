@@ -128,6 +128,12 @@ public struct TouchSample: Sendable, Hashable, Codable {
   /// Calls `f` at the start of every gesture and at every tap on the map (VIEW-13, VIEW-9).
   public func onGesture(_ f: @escaping @MainActor () -> Void) { gestures.add { f() } }
 
+  /// The map's actions for assistive technology (LOOK-5), which stand for the gesture of two fingers.
+  public func zoom(in isIn: Bool) {
+    gestures.tell()
+    if isIn { camera.zoomIn() } else { camera.zoomOut() }
+  }
+
   public func enteredBackground() { forget() }
 
   public func shutDown() {

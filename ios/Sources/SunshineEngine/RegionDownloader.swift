@@ -31,6 +31,8 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
 @MainActor public final class RegionDownloader: Service {
   /// Every region, the last added first.
   public private(set) var regions: [RegionProgress] = []
+  /// Whether the stored regions have been read: before, nobody knows whether there are any.
+  public private(set) var areRead = false
   /// Whether a region downloads now: `Clear browsed tiles` is then disabled (REG-7).
   public private(set) var isDownloading = false
 
@@ -181,6 +183,9 @@ public struct RegionProgress: Sendable, Hashable, Identifiable {
       stored = all
       then()
       update()
+      guard !areRead else { return }
+      areRead = true
+      changes.tell()
     }
   }
 

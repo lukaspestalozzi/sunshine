@@ -90,7 +90,7 @@ extension PositionDotModel: MapLayerModel {}
     sunLine = SunLineModel(app)
     position = PositionDotModel(app)
     map.actions = ["Zoom in", "Zoom out"]
-    map.onAction = { [app] in $0 == "Zoom in" ? app.camera.zoomIn() : app.camera.zoomOut() }
+    map.onAction = { [app] in app.gestures.zoom(in: $0 == "Zoom in") }
     app.camera.onMove { [weak self] _ in self?.redraw() }
     app.camera.onRest { [weak self] _ in
       // Also a tile that is asked for already may have to be asked for again.
