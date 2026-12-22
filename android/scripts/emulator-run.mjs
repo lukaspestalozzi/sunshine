@@ -1211,19 +1211,26 @@ export function rebootCommands(api, powerLost = false) {
 async function restartDevice(adb, profile, powerLost) {
   const started = Date.now();
   const [airplane, restart] = rebootCommands(profile.api, powerLost);
+  // Where a restart that does not come back stopped: each stage's end, in s after the start.
+  const stages = [];
+  const at = (stage) => { stages.push(`${stage} ${seconds(Date.now() - started)}`); console.log(`SPIKE ${stages.at(-1)}`); };
   await adb.shell(airplane);
+  at('airplane');
   if (powerLost) {
     await adb.run([restart], { timeoutMs: 60_000 });
   } else {
     // The shutdown returns once the device goes; the wait for the device below must not find the old boot.
     await adb.shell(restart, { timeoutMs: 60_000 });
+    at('shell returned');
     while ((await adb.run(['get-state'], { timeoutMs: 10_000 })).out.trim() === 'device') {
       if (Date.now() - started > 60_000) throw new DeviceError('the device did not go down within 60 s of svc power reboot');
       await new Promise((res) => setTimeout(res, 500));
     }
   }
+  at('gone');
   await adb.run(['wait-for-device'], { timeoutMs: BOOT_S * 1000 });
-  while ((await adb.shell('getprop sys.boot_completed')).out.trim() !== '1') {
+  at('back');
+  while ((await adb.shell('getprop sys.boot_completed', { timeoutMs: 10_000 })).out.trim() !== '1') {
     if (Date.now() - started > BOOT_S * 1000) throw new DeviceError(`the device did not complete its boot within ${BOOT_S} s of ${powerLost ? 'adb reboot' : 'svc power reboot'}`);
     await new Promise((res) => setTimeout(res, 500));
   }
