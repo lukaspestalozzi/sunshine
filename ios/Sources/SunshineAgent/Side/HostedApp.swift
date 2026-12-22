@@ -65,8 +65,9 @@ extension HostedElement {
   /// Where the app's own layout puts an element; nil when only the screen knows (D6.4).
   func hostedFrame(of element: any HostedElement) -> ScreenRect?
   /// Fingers on the element with that test id, `map` or `time-tape`: the door of D5.5. Two paths are
-  /// two fingers (steps 66 and 69).
-  func hostedTouch(_ id: String, _ fingers: [[TimedPoint]])
+  /// two fingers (steps 66 and 69). The points are in pt of the window; `view`: where the element's own
+  /// view stands in it, nil when it fills the window.
+  func hostedTouch(_ id: String, _ fingers: [[TimedPoint]], in view: ScreenRect?)
   /// The platform's back: iOS's swipe from the left edge (step 81).
   func hostedBack()
   /// A tap beside the open dialog (step 82).
@@ -84,7 +85,7 @@ extension HostedElement {
 extension HostedApp {
   public func hostedResize(_ window: WindowMetrics) {}
   public func hostedFrame(of element: any HostedElement) -> ScreenRect? { nil }
-  public func hostedTouch(_ id: String, _ fingers: [[TimedPoint]]) {}
+  public func hostedTouch(_ id: String, _ fingers: [[TimedPoint]], in view: ScreenRect?) {}
   public func hostedBack() {}
   public func hostedTapOutsideDialog() {}
   public func hostedDismiss(_ element: any HostedElement) {}

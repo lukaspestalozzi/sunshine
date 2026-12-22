@@ -65,6 +65,7 @@ struct AgentStart: Codable {
       guard let screen else { throw SideError(.broken, "the window has gone") }
       return try screen.pixels(area)
     }
+    agent.viewFrame = { [weak screen] id in screen?.frame(of: id) }
     self.agent = agent
     self.screen = screen
     connect(to: start.port)

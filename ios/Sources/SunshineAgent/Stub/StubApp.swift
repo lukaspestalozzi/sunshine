@@ -183,7 +183,7 @@ public final class StubApp: HostedApp {
     return element.frame
   }
 
-  public func hostedTouch(_ id: String, _ fingers: [[TimedPoint]]) { find(id).onTouch(fingers) }
+  public func hostedTouch(_ id: String, _ fingers: [[TimedPoint]], in view: ScreenRect?) { find(id).onTouch(fingers) }
   public func hostedBack() { wentBack() }
   public func hostedDismiss(_ element: any HostedElement) { dismissed(element) }
   public func hostedTapOutsideDialog() { dialog = nil }

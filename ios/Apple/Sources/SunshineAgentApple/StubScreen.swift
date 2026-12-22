@@ -270,6 +270,6 @@ private final class StubTouchView: UIView {
     let paths = paths
     self.paths = []
     order = []
-    app?.hostedTouch(id, paths)
+    app?.hostedTouch(id, paths, in: ScreenRect(convert(bounds, to: nil)))
   }
 }

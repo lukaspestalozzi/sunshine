@@ -68,8 +68,6 @@ extension ModelTouch: DoorTouch {
       case .backspace: return element.hostedChangeText(String(text.dropLast()))
       case .space: return element.hostedChangeText(text + " ")
       case .plus, .equals, .minus: return element.hostedChangeText(text + k.rawValue)
-      case .enter:
-        if let field = element as? FieldElement, let submit = field.onSubmit { return submit() }
       default: break
       }
     }
@@ -117,10 +115,9 @@ final class ModelDoor: Touch {
 
   func path(_ fingers: [[TimedPoint]]) async throws {
     let app = try touch.process.app()
-    guard id == "time-tape", let graph = (app as? GraphApp)?.graph else { return app.hostedTouch(id, fingers) }
-    // What the tape's view would do: it tells its width, and its touches are in its own pt.
-    graph.tape.viewChanged(widthPt: frame.width)
-    app.hostedTouch(id, fingers.map { $0.map { TimedPoint(x: $0.x - frame.x, y: $0.y - frame.y, ms: $0.ms) } })
+    // What the tape's view would do: it tells its width.
+    if id == "time-tape", let graph = (app as? GraphApp)?.graph { graph.tape.viewChanged(widthPt: frame.width) }
+    app.hostedTouch(id, fingers, in: frame)
   }
 
   func tap(_ p: ScreenPoint, count: Int, fingers: Int) async throws {

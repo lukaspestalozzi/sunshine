@@ -69,6 +69,13 @@ extension ScreenAgent {
     return node.value(forKey: name) as? String ?? ""
   }
 
+  /// Where the element with a test id stands in the window; nil: it is not on the screen.
+  func frame(of id: String) -> ScreenRect? {
+    let origin = place.origin
+    return nodes().first { identifier(of: $0) == id }
+      .map { ScreenRect($0.accessibilityFrame.offsetBy(dx: -origin.x, dy: -origin.y)) }
+  }
+
   /// `app`: whose elements say what they are declared as.
   func reading(of app: (any HostedApp)?) -> ScreenReading {
     var reading = ScreenReading()
