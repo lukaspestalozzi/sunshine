@@ -55,6 +55,21 @@ struct LinkTests {
     #expect("\(read)" == "\(Self.requests[i])")
   }
 
+  @Test("every message goes through a socket pair as it was sent", .timeLimit(.minutes(1)))
+  func everyMessage() async throws {
+    let (driver, app) = try StreamSocket.pair()
+    let side = LinkSide(driver)
+    LinkServer(app).serve { .answer(.texts(["\($0)"])) }
+    for request in Self.requests {
+      guard case .answer(.texts(let heard)) = try await side.send(request) else {
+        Issue.record("no answer to \(request)")
+        continue
+      }
+      #expect(heard == ["\(request)"])
+    }
+    side.close()
+  }
+
   @Test("a blob travels as bytes, not as text")
   func blobs() throws {
     let body = Blob(Data(repeating: 0xff, count: 100_000))
