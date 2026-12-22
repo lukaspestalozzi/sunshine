@@ -2098,6 +2098,22 @@ d638fd3) found no false green. What it found and what became of it:
 | Code and comments left from the deleted runner | Removed (`SpikeTest`, its seam methods, the harness's own position listener, comments) |
 | Suspected: a report of an ended process, read after the next process arrived, counts for the new one | Left. The next process arrives after a cold start of over a second, and the reports of the ended one would have to wait that long in the driver's queue; no log shows it |
 
+### 5o.11 Android 10's `OutOfMemoryError` at step 1: the cause and the fix
+
+The failure noted in 5d and 5k came back in the run of `main` after the merge (51009559873): all
+three scenarios of the profile `android-10` failed at step 1 with a 7.3 MB allocation against a
+growth limit of 16 MB. The same job passed in the pull request's runs.
+
+- **Read in AOSP (`android10-release`).** `init.rc` triggers `zygote-start`, which starts the
+  zygote, before `boot`. The goldfish image sets `dalvik.vm.heapsize` in `on boot`
+  (`init.ranchu.rc`). `AndroidRuntime.cpp` reads the property when the zygote starts and takes
+  `-Xmx16m` where it is absent.
+- **Inferred.** A boot in which the zygote reads the property before init has set it gives every app
+  a heap of 16 MB until the next start of the zygote. The order in the failing boot was not logged.
+  This also explains 5d's failure, which was laid to the screen's wake.
+- **Fix.** On API 29 `emulator.sh` restarts the platform's runtime once after the boot, when the
+  property stands, and waits for the boot again. It prints the zygote's heap before and after.
+
 ## 6. The order of the build
 
 Each step is green on CI (API 37 and 31) before the next; the JVM suite stays green throughout.

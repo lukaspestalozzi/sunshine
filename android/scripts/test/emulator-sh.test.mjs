@@ -139,6 +139,28 @@ describe('emulator.sh', { concurrency: true }, () => {
     assert.ok(!existsSync(f.avd));
   });
 
+  it('restarts the platform\'s runtime on Android 10, after the boot and before the setup', async () => {
+    const f = fakeSdk({ installed: true });
+    const dry = await sh(f, ['--dry-run', 'android-10'], []);
+    assert.match(dry.out, /shell "stop && setprop sys\.boot_completed 0 && start"/);
+    const image = path.join(f.sdk, 'system-images/android-29/google_apis/x86_64');
+    mkdirSync(image, { recursive: true });
+    writeFileSync(path.join(image, 'source.properties'), 'Pkg.Revision=13\n');
+    const create = { match: '^avdmanager create avd', writeFiles: { [path.join(f.avd, 'sunshine-android-10.avd/config.ini')]: 'hw.ramSize=2048\n' } };
+    const heap = { match: 'dalvik-main space', stdout: '12c00000-14c00000 rw-p 00000000 00:00 0 [anon:dalvik-main space (region space)]\n' };
+    const rules = [create, heap, ...bootRules(f), { match: '^emulator ', stdout: 'INFO: booting\n', sleepMs: 60_000 }];
+    const r = await sh(f, ['android-10'], rules);
+    await sh(f, ['stop'], rules);
+    assert.equal(r.code, 0, r.err);
+    const calls = r.calls.map((c) => c.join(' '));
+    const at = (text) => calls.findIndex((c) => c.includes(text));
+    const restart = at('shell stop && setprop sys.boot_completed 0 && start');
+    assert.ok(at('getprop sys.boot_completed') < at('emulator-5554 root') && at('emulator-5554 root') < restart, calls.join('\n'));
+    assert.ok(calls.slice(restart).some((c) => c.endsWith('getprop sys.boot_completed')), 'waits for the boot again');
+    assert.ok(restart < at('device_provisioned'), 'the setup comes after the restart');
+    assert.match(r.out, /the runtime restarted in \d+ s, the zygote's heap: 12c00000-14c00000 /);
+  });
+
   it('prints the cache of the images for $GITHUB_OUTPUT, and refuses a profile that does not exist', async () => {
     const f = fakeSdk();
     const r = await sh(f, ['cache', 'android-10', 'no-play'], []);
@@ -213,6 +235,7 @@ describe('emulator.sh', { concurrency: true }, () => {
     assert.deepEqual(stop.calls[0], ['-s', 'emulator-5554', 'emu', 'kill']);
     assert.match(stop.out, /stopped/);
     assert.ok(!existsSync(path.join(f.logs, 'emulator.pid')));
+    assert.ok(!r.calls.some((c) => c.join(' ').includes('shell stop')), 'the runtime restarts on Android 10 only');
     assert.throws(() => process.kill(pid, 0), 'the emulator has ended');
   });
 
