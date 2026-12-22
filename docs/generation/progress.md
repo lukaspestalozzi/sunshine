@@ -1,5 +1,19 @@
 # Progress record of the generation from spec 0.12
 
+The section "iOS" is the running generation; the sections after it are the record of the website's
+and Android's.
+
+## iOS (spec 0.14)
+
+- Base: `main` at `f90e60e`. Branch: `claude/project-thread-c05k33`. The product owner gave the go
+  on 2026-12-22 at 10:45 UTC; phase 1, its answers and the plan: `docs/generation/ios-preparation.md`.
+- Change: `openspec/changes/ios-app/`. Helpers work in worktrees `/home/user/wt/i<nn>` on local
+  branches `helper/i<nn>`, by `docs/generation/helper-rules.md`; the orchestrator merges, pushes
+  and reads macOS CI for them.
+- Done: phase 1.
+- In progress: wave 0, the architect's design (i00).
+- Next: wave 1 (project, Swift package, seam, CI jobs, spikes).
+
 A new context resumes from this file (GEN-13). The orchestrator updates it with every merge.
 
 - Base: `main` at `39c980c`. Generation branch: `claude/project-thread-peazud`.
