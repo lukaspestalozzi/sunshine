@@ -99,8 +99,14 @@ struct DeviceLifecycleStepsTests {
     let modes = try StepModes(folder: "\(Repository.root)/ios/harness/steps")
     let runner = Runner(device: device, book: book, modes: modes)
     let features = try Gherkin.readAll(in: "\(Repository.root)/ios/harness/selftest")
+    // Those of the text size stand with the other pairs of D6.5 point 3.
+    let ours =
+      features.filter { $0.capability == "device-lifecycle" }.flatMap(\.scenarios)
+      + features.filter { $0.capability == "isolation" }.flatMap(\.scenarios).filter {
+        $0.name.contains("the text size")
+      }
     // The language and the form of the clock are the system's: no double has them.
-    let scenarios = try features.filter { $0.capability == "device-lifecycle" }.flatMap(\.scenarios).filter {
+    let scenarios = try ours.filter {
       let numbers = try $0.steps.map { try book.call($0).number }
       let needs = numbers.contains(9046) || numbers.contains { modes.needsSimulator($0) }
       return needs && !numbers.contains(49)
