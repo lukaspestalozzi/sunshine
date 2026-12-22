@@ -196,6 +196,23 @@ struct SchedulerTests {
     #expect(failures(log) == [.timeout])
   }
 
+  /// On a connection that the engine kept open for longer than it can vouch for: a slow answer is no missing
+  /// connection, and silence to the end says that the server is away, as without one.
+  @Test func aTileOnAKeptConnectionHasItsWholeTime() {
+    let log = Log()
+    var signs: [NetworkSign] = []
+    scheduler.onSign = { sign, _ in signs.append(sign) }
+    for x in 1...2 { ask(Self.elevation(x), .elevationTile, log) }
+    for call in fake.http.open { call.send(.mayBeConnected) }
+    fake.advance(19_000)
+    #expect(log.results.isEmpty)
+    fake.http.open[0].answer(body: Data("tile".utf8))
+    fake.advance(999)
+    #expect(log.results.count == 1 && failures(log).isEmpty && signs == [.answer])
+    fake.advance(1)
+    #expect(failures(log) == [.timeout] && signs == [.answer, .silence])
+  }
+
   @Test func dataStartsTheWaitForATileAgainButNotForASearch() {
     let (tile, search) = (Log(), Log())
     ask(Self.map(1), .mapTile, tile)

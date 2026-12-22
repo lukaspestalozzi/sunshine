@@ -345,7 +345,7 @@ public final class StubApp: HostedApp {
       switch event {
       case .connected: self?.find("stub-answer").text = "connected"
       case .headers(let status, _): self?.find("stub-answer").text = "\(status)"
-      case .progress: break
+      case .mayBeConnected, .progress: break
       case .done(let body): self?.find("stub-answer").text += ", \(body.count) bytes"
       case .failed(let failure): self?.find("stub-answer").text = "failed: \(failure.rawValue)"
       }

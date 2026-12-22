@@ -333,6 +333,8 @@ public enum RequestFailure: Error, Sendable, Hashable {
     case .connected:
       request.isConnected = true
       if request.c != .search { request.timers[1].cancel() }
+    case .mayBeConnected:
+      if request.c != .search { request.timers[1].cancel() }
     case .headers(let status, let headers):
       request.status = status
       request.answerHeaders = headers

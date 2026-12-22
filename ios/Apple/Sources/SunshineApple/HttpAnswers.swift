@@ -6,21 +6,21 @@ import SunshinePlatform
 /// The session does not say that a request got a connection. What it says of one is the server's
 /// certificate, once per new connection. So a request counts as connected (NETW-6) as soon as the app
 /// has a connection to its server: at the certificate or the answer of any request to it, and at once
-/// while the server was heard of in the last 30 s and no request to it has failed since, because the
-/// session keeps its connections open.
+/// while the session still has one from before (`KeptConnections`).
 final class HttpAnswers: NSObject, URLSessionDataDelegate, Sendable {
   private struct Request: Sendable {
     var server: String
     var tell: @Sendable (HttpEvent) -> Void
+    /// By `elapsed`.
+    var start: Double
     var isConnected = false
+    var isAnswered = false
     var body = Data()
   }
   private struct State: Sendable {
     var requests: [Int: Request] = [:]
-    /// When each server was heard of last, in milliseconds of `uptime`.
-    var heard: [String: Double] = [:]
+    var connections = KeptConnections()
   }
-  private static let keptOpenMs = 30_000.0
 
   /// The server that an address names, with its scheme and port; nil when it names none.
   static func server(of url: URL?) -> String? {
@@ -29,24 +29,24 @@ final class HttpAnswers: NSObject, URLSessionDataDelegate, Sendable {
   }
 
   private let state = Guarded(State())
-  private let uptime = monotonicStopwatch()
+  private let elapsed = continuousStopwatch()
 
   func expect(_ task: Int, from server: String, _ tell: @escaping @Sendable (HttpEvent) -> Void) {
-    let now = uptime()
-    let isConnected = state.with { state -> Bool in
-      let isConnected = state.heard[server].map { now - $0 < Self.keptOpenMs } ?? false
-      state.requests[task] = Request(server: server, tell: tell, isConnected: isConnected)
-      return isConnected
+    let now = elapsed()
+    let event = state.with { state -> HttpEvent? in
+      let event = state.connections.event(for: server, at: now)
+      state.requests[task] = Request(server: server, tell: tell, start: now, isConnected: event == .connected)
+      return event
     }
-    if isConnected { tell(.connected) }
+    if let event { tell(event) }
   }
 
   /// The server of a request has been heard of: tells every request to it that is not connected yet.
   private func heard(_ task: Int) {
-    let now = uptime()
+    let now = elapsed()
     let tells = state.with { state -> [@Sendable (HttpEvent) -> Void] in
       guard let server = state.requests[task]?.server else { return [] }
-      state.heard[server] = now
+      state.connections.heard(server, at: now)
       var tells: [@Sendable (HttpEvent) -> Void] = []
       for (id, request) in state.requests where request.server == server && !request.isConnected {
         state.requests[id]?.isConnected = true
@@ -83,6 +83,7 @@ final class HttpAnswers: NSObject, URLSessionDataDelegate, Sendable {
   ) {
     let id = dataTask.taskIdentifier
     heard(id)
+    state.with { $0.requests[id]?.isAnswered = true }
     if let response = response as? HTTPURLResponse, let tell = state.with({ $0.requests[id]?.tell }) {
       var headers: [String: String] = [:]
       for (name, value) in response.allHeaderFields { headers["\(name)"] = "\(value)" }
@@ -93,10 +94,10 @@ final class HttpAnswers: NSObject, URLSessionDataDelegate, Sendable {
 
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
     let id = dataTask.taskIdentifier
-    let now = uptime()
+    let now = elapsed()
     let answer = state.with { state -> (tell: @Sendable (HttpEvent) -> Void, bytes: Int)? in
       guard let server = state.requests[id]?.server, let tell = state.requests[id]?.tell else { return nil }
-      state.heard[server] = now
+      state.connections.heard(server, at: now)
       state.requests[id]?.body.append(data)
       return (tell, state.requests[id]?.body.count ?? 0)
     }
@@ -105,10 +106,17 @@ final class HttpAnswers: NSObject, URLSessionDataDelegate, Sendable {
 
   func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
     let id = task.taskIdentifier
-    let isLost = error != nil && (error as? URLError)?.code != .cancelled
+    let isGivenUp = (error as? URLError)?.code == .cancelled
+    let now = elapsed()
     let request = state.with { state -> Request? in
       guard let request = state.requests.removeValue(forKey: id) else { return nil }
-      if isLost { state.heard[request.server] = nil }
+      if error != nil {
+        if !request.isAnswered {
+          state.connections.endedInSilence(request.server, isGivenUp: isGivenUp, after: now - request.start)
+        } else if !isGivenUp {
+          state.connections.broke(request.server)
+        }
+      }
       return request
     }
     guard let request else { return }
