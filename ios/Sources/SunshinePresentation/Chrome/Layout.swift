@@ -56,6 +56,8 @@ public struct ChromeLayout: Sendable, Hashable {
   public var debugLines: Int?
   /// The elements whose content is higher than their place.
   public var scrolling: Set<FloatingElement> = []
+  /// The most height that the panel may take; it scrolls inside by itself (INFO-3).
+  public var panelRoom = 0.0
 
   public init(
     kind: Kind, frames: [FloatingElement: LayoutRect], hidden: Set<FloatingElement> = [], debugLines: Int? = nil
@@ -169,13 +171,13 @@ public func chromeLayout(_ input: ChromeInput) -> ChromeLayout {
 
   // The panel. Without one its place is the safe area's edge.
   let noticeRoom = sizes[.locationNotice].map { $0.height + Metrics.gap } ?? 0
+  // On a narrow window the row may stand beside the crosshair, at the window's sides.
+  layout.panelRoom = areas.panelRoom(
+    above: noticeRoom + (areas.kind == .compact || rowIsInColumn ? 0 : rowRoom),
+    fixedEnd: areas.kind == .compact ? fixedEnd + Metrics.gap + rowRoom : 0)
   var panelTop = areas.bottom + Metrics.gap
   if let panel = sizes[.panel] {
-    // On a narrow window the row may stand beside the crosshair, at the window's sides.
-    let above = noticeRoom + (areas.kind == .compact || rowIsInColumn ? 0 : rowRoom)
-    let height = min(
-      panel.height,
-      areas.panelRoom(above: above, fixedEnd: areas.kind == .compact ? fixedEnd + Metrics.gap + rowRoom : 0))
+    let height = min(panel.height, layout.panelRoom)
     panelTop = areas.panelBottom - height
     layout.frames[.panel] = LayoutRect(x: areas.panelLeft, y: panelTop, width: areas.panelWidth, height: height)
     if height < panel.height - ChromeMetrics.tolerance { layout.scrolling.insert(.panel) }
