@@ -11,4 +11,4 @@
 ## 3. Verification
 
 - [x] 3.1 Temporary CI job: location self-test and my-location as expected (try 3, run 50309223421); then removed.
-- [ ] 3.2 `BASE_REF=origin/main ./scripts/verify-local.sh` passes.
+- [x] 3.2 `BASE_REF=origin/main ./scripts/verify-local.sh` passes. The full local run was not made: CI on the pull request stands for it (the product owner, 2026-12-18); it passed (pull request 52).
