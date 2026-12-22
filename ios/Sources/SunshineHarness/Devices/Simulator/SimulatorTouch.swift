@@ -3,11 +3,19 @@ import SunshineAgent
 import SunshineCore
 
 /// Real events by Hands (design D6.3, spike S1's option A). XCTest has no events for more fingers
-/// than one along a path: those reach the element as touches through the agent, and a pinch or a turn
-/// goes to an anchor that the agent lays on its place.
+/// than one along a path, nor for a path with a bend: those reach the element as touch samples through
+/// the agent, as a pinch does, whose centre XCTest misses by 5 pt (spike S1). A turn goes to an anchor
+/// that the agent lays on its place.
 struct SimulatorTouch: Touch {
   let hands: HandsClient
   let side: SimulatorSide
+  let screen: SimulatorScreen
+
+  /// A command with places of the window.
+  @discardableResult
+  private func send(_ command: HandsCommand) async throws -> HandsAnswer {
+    try await hands.send(command.inWindow(at: screen.origin.with { $0 }))
+  }
 
   func tap(_ p: ScreenPoint, count: Int, fingers: Int) async throws {
     guard fingers == 1 else { return try await fingersOnMap(ModelTouch.taps(p, count: count, fingers: fingers)) }
@@ -15,17 +23,37 @@ struct SimulatorTouch: Touch {
     command.x = p.x
     command.y = p.y
     command.count = count
-    try await hands.send(command)
+    try await send(command)
   }
 
   func path(_ fingers: [[TimedPoint]]) async throws {
     guard fingers.count == 1 else { return try await fingersOnMap(fingers) }
-    try await hands.send(try Self.drag(fingers[0]))
+    if let drag = try Self.drag(fingers[0]) {
+      try await send(drag)
+    } else {
+      let start = ScreenPoint(x: fingers[0][0].x, y: fingers[0][0].y)
+      try await side.touches(fingers, on: try Self.door(at: start, in: try await screen.snapshot()))
+    }
+  }
+
+  /// The element that takes the samples of a finger that comes down at `p`: the map or the tape,
+  /// which recognise their own gestures, where nothing else that a finger operates lies over them.
+  static func door(at p: ScreenPoint, in all: [ElementSnapshot]) throws -> String {
+    let doors: Set = ["map", "time-tape"]
+    let operated: Set = ["button", "switch", "slider", "adjustable control", "link", "text field", "option"]
+    let on = all.last { e in
+      guard e.isShown, e.frame.contains(p) else { return false }
+      return doors.contains(e.id) || operated.contains(e.role) || e.scroll != nil
+    }
+    guard let on, doors.contains(on.id) else {
+      throw SideError(.refused, "a path with a bend begins on the map or the time tape, not on #\(on?.id ?? "")")
+    }
+    return on.id
   }
 
   /// One finger's path as XCTest performs it: a straight line at one speed, then a hold where the
-  /// path ends in the same place for 100 ms or more.
-  static func drag(_ path: [TimedPoint]) throws -> HandsCommand {
+  /// path ends in the same place for 100 ms or more. nil: the path has a bend.
+  static func drag(_ path: [TimedPoint]) throws -> HandsCommand? {
     guard let first = path.first, let last = path.last, path.count > 1 else {
       throw SideError(.refused, "a path has two points or more")
     }
@@ -38,7 +66,7 @@ struct SimulatorTouch: Touch {
     let length = hypot(last.x - first.x, last.y - first.y)
     for p in path {
       let aside = abs((last.x - first.x) * (p.y - first.y) - (last.y - first.y) * (p.x - first.x))
-      guard length > 0, aside / length <= 1 else { throw ConnectedSimulator.missing("a path with a bend") }
+      guard length > 0, aside / length <= 1 else { return nil }
     }
     var command = HandsCommand("drag")
     (command.x, command.y, command.toX, command.toY) = (first.x, first.y, last.x, last.y)
@@ -49,11 +77,23 @@ struct SimulatorTouch: Touch {
   }
 
   func pinch(about p: ScreenPoint, scale: Double) async throws {
-    var command = HandsCommand("pinch")
-    command.scale = scale
-    // XCTest's sign: a pinch that makes the distance smaller has a negative velocity.
-    command.speed = scale < 1 ? -1 : 1
-    try await atAnchor(p, command)
+    guard scale > 0 else { throw SideError(.refused, "a pinch has a scale over 0") }
+    try await fingersOnMap(Self.pinch(about: p, scale: scale))
+  }
+
+  /// Two fingers side by side whose middle stays at `p`. The nearer they come, the larger the share of
+  /// a rounded place: they are 20 pt apart at the least. They rest before they leave.
+  static func pinch(about p: ScreenPoint, scale: Double) -> [[TimedPoint]] {
+    let nearest = min(max(320 / max(scale, 1 / scale), 20), 80) / 2
+    let (from, to) = scale > 1 ? (nearest, nearest * scale) : (nearest / scale, nearest)
+    return [-1.0, 1.0].map { side in
+      var path = (0...20).map { i -> TimedPoint in
+        let distance = from + (to - from) * Double(i) / 20
+        return TimedPoint(x: p.x + side * distance, y: p.y, ms: Double(i) * 16)
+      }
+      for ms in [500.0, 520.0] { path.append(TimedPoint(x: p.x + side * to, y: p.y, ms: ms)) }
+      return path
+    }
   }
 
   func rotate(about p: ScreenPoint, degrees: Double) async throws {
@@ -92,18 +132,48 @@ struct SimulatorTouch: Touch {
     try await hands.send(command)
   }
 
-  func replaceText(with text: String) async throws { throw ConnectedSimulator.missing("replacing a field's text") }
+  /// In one change, as a paste over the selected text makes it: typing is a change per character.
+  func replaceText(with text: String) async throws {
+    _ = try await side.read(.other(name: "harness-replace-text", values: [text]))
+  }
 
   func key(_ k: Key) async throws {
-    // Spike S5: typeKey does not deliver these three; typed text does.
+    // Spike S5: typeKey does not deliver these three. In a text field typed text does; elsewhere the
+    // app gets them as a hardware keyboard's press.
     let typed: [Key: String] = [.enter: "\n", .escape: "\u{1b}", .backspace: "\u{8}"]
-    if let text = typed[k] { return try await type(text) }
+    if let text = typed[k] {
+      if k != .escape, try await side.harnessBool("harness-edits-text") { return try await type(text) }
+      _ = try await side.read(.other(name: "harness-key", values: [k.rawValue]))
+      return
+    }
     var command = HandsCommand("key")
     command.key = k == .shiftTab ? Key.tab.rawValue : k.rawValue
     command.shift = k == .shiftTab
     try await hands.send(command)
   }
 
-  func pick(date: CivilDate) async throws { throw ConnectedSimulator.missing("picking a date") }
-  func pick(time: WallTime) async throws { throw ConnectedSimulator.missing("picking a time") }
+  /// In the picker's own value and with its own event: a day by the calendar's buttons took up to
+  /// 15 s (spike S5).
+  func pick(date: CivilDate) async throws {
+    _ = try await side.harness("harness-pick-date", [Double(date.year), Double(date.month), Double(date.day)])
+  }
+
+  /// The two wheels of the 24-hour form, by Hands.
+  func pick(time: WallTime) async throws {
+    let wanted = String(format: "%02d:%02d", time.hour, time.minute)
+    var shown = ""
+    // A wheel that still turns can lose the first try.
+    for _ in 0..<2 {
+      for (index, value) in [time.hour, time.minute].enumerated() {
+        var command = HandsCommand("wheel")
+        command.index = index
+        command.to = String(format: "%02d", value)
+        try await hands.send(command)
+      }
+      guard case .texts(let texts) = try await side.harness("harness-picked-time") else { break }
+      shown = texts.first ?? ""
+      if shown == wanted { return }
+    }
+    throw SideError(.broken, "the clock's wheels show \(shown), not \(wanted)")
+  }
 }

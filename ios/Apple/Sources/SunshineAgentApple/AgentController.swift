@@ -38,7 +38,10 @@ struct AgentStart: Codable {
   private var server: LinkServer?
   /// What the system keeps of the scene, from the moment the app leaves the front until it is back.
   private var kept: NSUserActivity?
+  /// When the system asked for it: only then it stores it.
+  private var takenAt: Double?
   private var isInBackground = false
+  private let question = LocationQuestion()
   private var backgroundTime = UIBackgroundTaskIdentifier.invalid
 
   /// `makeRoot`: the screen of Sunshine, as the delivered app shows it.
@@ -50,8 +53,11 @@ struct AgentStart: Codable {
     window.makeKeyAndVisible()
     guard let start = AgentStart.read(CommandLine.arguments) else { return }
     let screen = ScreenAgent(window: window)
+    // The harness app has the delivered app's resources.
+    let licences =
+      Bundle.main.url(forResource: "licences", withExtension: "json").flatMap { try? Data(contentsOf: $0) } ?? Data()
     let agent = Agent(
-      factory: start.isStub ? StubApp.factory : .sunshine, backing: DeviceBacking(),
+      factory: start.isStub ? StubApp.factory : .sunshine(licences: licences), backing: DeviceBacking(),
       restored: start.discardsState ? nil : SceneActivity.data(of: activity))
     agent.show = { [weak self] app in self?.show(app, in: window) }
     agent.screenIsBusy = { [weak screen] in screen?.unsettled() ?? [] }
@@ -109,21 +115,67 @@ struct AgentStart: Codable {
     })
   }
 
-  /// The messages about the scene and the window are answered here, the others by the agent.
+  /// The messages about the scene, the window and UIKit's own readings are answered here, the others by
+  /// the agent.
   private func answer(_ request: SideRequest) async -> SideResponse {
     guard let agent, let screen else { return .failed(SideError(.broken, "the agent has not begun")) }
     screen.messageCame()
-    guard case .read(.other(let name, let values)) = request else { return await agent.answer(request) }
+    let response: SideResponse
+    do {
+      if let here = try answerHere(request, agent, screen) {
+        response = here
+      } else {
+        response = await agent.answer(request)
+      }
+    } catch let error as SideError {
+      return .failed(error)
+    } catch {
+      return .failed(SideError(.broken, "\(error)"))
+    }
+    if case .answer(.location(let reading)) = await agent.answer(.read(.location)) { question.follow(reading) }
+    return response
+  }
+
+  /// nil: the message is the agent's.
+  private func answerHere(_ request: SideRequest, _ agent: Agent, _ screen: ScreenAgent) throws -> SideResponse? {
+    if case .accessibilityAction(let name, let id) = request, agent.app != nil {
+      try screen.perform(name, on: id)
+      return .done
+    }
+    guard case .read(.other(let name, let values)) = request else { return nil }
+    let numbers = values.compactMap(Double.init)
     switch name {
     case "harness-window": return .answer(.texts(screen.metrics()))
-    case "harness-background": return .answer(.bool(isInBackground && kept != nil))
+    case "harness-background": return .answer(.bool(isInBackground && kept != nil && takenAt != nil))
     case "harness-front":
-      return .answer(.bool(screen.window.windowScene?.activationState == .foregroundActive))
-    case "harness-anchor":
-      screen.placeAnchor(values.compactMap(Double.init))
-      return .answer(.none)
-    default: return await agent.answer(request)
+      let state = screen.window.windowScene?.activationState
+      // The system's question lies over the app, which stays in front.
+      return .answer(.bool(state == .foregroundActive || state == .foregroundInactive && question.isOpen))
+    case "harness-device":
+      var reading = screen.device()
+      reading.hasApp = agent.app != nil
+      reading.asksForLocation = question.isOpen
+      reading.savedForMs = isInBackground ? takenAt.map { (CACurrentMediaTime() - $0) * 1000 } : nil
+      return try json(reading)
+    case "harness-elements":
+      var reading = screen.reading(of: agent.app)
+      reading.asksForLocation = question.isOpen
+      return try json(reading)
+    case "harness-files": return try json(screen.files())
+    case "harness-anchor": screen.placeAnchor(numbers)
+    case "harness-size": screen.setSize(numbers)
+    case "harness-pick-date": try screen.pick(day: numbers.map { Int($0) })
+    case "harness-picked-time": return .answer(.texts([try screen.pickedTime()]))
+    case "harness-edits-text": return .answer(.bool(screen.editsText))
+    case "harness-replace-text": try screen.replaceText(with: values.first ?? "")
+    case "harness-key": try screen.press(values.first ?? "")
+    default: return nil
     }
+    return .answer(.none)
+  }
+
+  private func json(_ reading: some Encodable) throws -> SideResponse {
+    .answer(.texts([String(decoding: try JSONEncoder().encode(reading), as: UTF8.self)]))
   }
 
   // MARK: The scene (D5.6)
@@ -136,7 +188,7 @@ struct AgentStart: Codable {
         MainActor.assumeIsolated { self?.endBackgroundTime() }
       }
     }
-    _ = restorationActivity()
+    _ = keep()
   }
 
   public func enteredForeground() {
@@ -144,6 +196,7 @@ struct AgentStart: Codable {
     // The scene also comes to the front when it connects.
     guard isInBackground else { return }
     isInBackground = false
+    takenAt = nil
     guard kept != nil else { return }
     kept = nil
     try? agent?.returnToFront()
@@ -155,7 +208,14 @@ struct AgentStart: Codable {
     backgroundTime = .invalid
   }
 
+  /// The system asks when the scene leaves the front, before or after it says so.
   public func restorationActivity() -> NSUserActivity? {
+    let activity = keep()
+    if activity != nil { takenAt = CACurrentMediaTime() }
+    return activity
+  }
+
+  private func keep() -> NSUserActivity? {
     guard kept == nil, let agent, agent.app != nil else { return kept }
     try? agent.leaveFront()
     kept = agent.savedState.map { SceneActivity.make($0) }

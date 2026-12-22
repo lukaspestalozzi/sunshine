@@ -1,5 +1,6 @@
 import Foundation
 import SunshineAgent
+import SunshinePlatform
 
 /// The simulator (design D6.1 to D6.3): the harness app in its own process, touched and read from
 /// outside by Hands and by `simctl`. `ios/scripts/simulator.mjs` makes the simulator, starts Hands
@@ -28,6 +29,10 @@ struct SimulatorSettings: Codable, Sendable, Hashable {
   var handsPort: UInt16
   /// The stub of the self-test in place of Sunshine.
   var isStub: Bool
+  /// The folder of the harness app that `simulator.mjs` installed, for steps 42 and 209.
+  var app: String
+
+  var isPad: Bool { width >= 600 }
 }
 
 struct ConnectedSimulator: Device {
@@ -42,19 +47,33 @@ struct ConnectedSimulator: Device {
     let link = SimulatorSide()
     let hands = HandsClient(try ListeningSocket(port: settings.handsPort), bundle: settings.bundle)
     let process = SimulatorProcess(settings, simctl: simctl, hands: hands, link: link, listener: try ListeningSocket())
-    let screen = SimulatorScreen(hands: hands, side: link, simctl: simctl)
+    let origin = WindowOrigin(ScreenPoint(x: 0, y: 0))
+    let screen = SimulatorScreen(hands: hands, side: link, simctl: simctl, origin: origin)
     kind = .simulator(runtime: settings.runtime, type: settings.type)
     side = link
-    touch = SimulatorTouch(hands: hands, side: link)
+    touch = SimulatorTouch(hands: hands, side: link, screen: screen)
     self.screen = screen
     system = SimulatorSystem(
       settings: settings, simctl: simctl, hands: hands, side: link, process: process, screen: screen)
     self.process = process
   }
+}
 
-  /// What package 42 adds; until then a scenario that needs it is `not run`.
-  static func missing(_ what: String) -> SideError {
-    SideError(.notOnThisDevice, "\(what) on the simulator is not built yet")
+/// Where the window's top left corner lies on the screen: beside it only in a window of the iPad.
+/// Hands knows places of the screen, the harness those of the window.
+typealias WindowOrigin = Guarded<ScreenPoint>
+
+extension HandsCommand {
+  /// The same command for a window at `origin`, by places of the screen.
+  func inWindow(at origin: ScreenPoint) -> HandsCommand {
+    guard origin != ScreenPoint(x: 0, y: 0), place == nil else { return self }
+    var moved = self
+    moved.place = "board"
+    moved.x = x.map { $0 + origin.x }
+    moved.y = y.map { $0 + origin.y }
+    moved.toX = toX.map { $0 + origin.x }
+    moved.toY = toY.map { $0 + origin.y }
+    return moved
   }
 }
 

@@ -125,10 +125,13 @@ function call(argv, { seconds = 60, quiet = false } = {}) {
   return r.stdout;
 }
 
+/** Hands that ends so soon has not worked at all; one that ends later went with the simulator (steps 60 and 219). */
+const HANDS_FAILS_WITHIN_MS = 60_000;
+
 /** Hands: a UI test that runs until the driver goes. When it ends before, it is started again. */
 class Hands {
   constructor(tools, products, udid, log) {
-    Object.assign(this, { tools, products, udid, log, starts: 0, isOver: false });
+    Object.assign(this, { tools, products, udid, log, failures: 0, isOver: false });
     this.ended = new Promise((resolve) => {
       this.resolve = resolve;
     });
@@ -136,7 +139,7 @@ class Hands {
   }
 
   start() {
-    this.starts++;
+    const since = Date.now();
     const out = createWriteStream(this.log, { flags: 'a' });
     const argv = ['test-without-building', '-xctestrun', path.join(this.products, 'Harness.xctestrun'), '-destination', `platform=iOS Simulator,id=${this.udid}`, '-only-testing:Hands/Hands/testServe'];
     console.log(`$ xcodebuild ${argv.join(' ')}  > ${path.relative(DEFAULT_ROOT, this.log)}`);
@@ -146,11 +149,18 @@ class Hands {
     this.child.on('error', (e) => out.write(`${e.message}\n`));
     this.child.on('close', (code) => {
       out.end();
-      if (!this.isOver && this.starts < 4) {
-        console.log(`Hands ended with ${code}; it is started again (${this.starts} of 3 times)`);
-        this.start();
-      } else this.resolve();
+      this.failures = Date.now() - since < HANDS_FAILS_WITHIN_MS ? this.failures + 1 : 0;
+      if (this.isOver || this.failures > 3) return this.resolve();
+      console.log(`Hands ended with ${code}; it is started again${this.failures > 0 ? ` (failure ${this.failures} of 3)` : ''}`);
+      this.again();
     });
+  }
+
+  /** After a restart of the simulator Hands waits until it has booted; two that boot it at once disturb each other. */
+  again() {
+    this.child = spawn(this.tools.xcrun, ['simctl', 'bootstatus', this.udid, '-b'], { stdio: 'ignore', timeout: 900_000 });
+    this.child.on('error', () => {});
+    this.child.on('close', () => (this.isOver ? this.resolve() : this.start()));
   }
 
   /** Hands ends by itself when the driver has gone; it gets half a minute for it. */
@@ -212,11 +222,12 @@ async function drive({ tools, products, window, major, isStub = false, before },
   return withSimulator({ tools, window, major }, async (device) => {
     const since = Date.now();
     mkdirSync(LOGS, { recursive: true });
-    device.simctl('install', device.udid, path.join(products, 'Release-iphonesimulator', 'SunshineHarnessApp.app'));
+    const app = path.join(products, 'Release-iphonesimulator', 'SunshineHarnessApp.app');
+    device.simctl('install', device.udid, app);
     let code = (await before?.(device)) ?? EXIT.fine;
     const [width, height] = window.split('x').map(Number);
     const settings = path.join(BUILD, 'simulator.json');
-    writeFileSync(settings, JSON.stringify({ udid: device.udid, runtime: device.runtime, type: device.type, bundle: BUNDLE, width, height, handsPort: HANDS_PORT, isStub }));
+    writeFileSync(settings, JSON.stringify({ udid: device.udid, runtime: device.runtime, type: device.type, bundle: BUNDLE, width, height, handsPort: HANDS_PORT, isStub, app }));
     const log = path.join(LOGS, `hands-${window}.log`);
     rmSync(log, { force: true });
     const hands = new Hands(tools, products, device.udid, log);

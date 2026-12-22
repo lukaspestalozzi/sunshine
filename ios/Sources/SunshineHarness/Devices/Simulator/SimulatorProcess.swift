@@ -17,9 +17,16 @@ actor SimulatorProcess: AppProcess {
   private let listener: ListeningSocket
   private let limit: Double
   private var next = Next.fresh
+  /// What the system reads at the process's start: the language and the form of the clock (steps 48
+  /// and 49), as launch arguments.
+  private var deviceArguments: [String] = []
   /// How often in a row a started process did not connect: after two times no further one is started,
   /// so that an app that crashes at its start gives a report and not the job's limit.
   private var misses = 0
+
+  /// How long the system needs to store the scene's state after it has taken it (spike S4 waited so
+  /// long, and the state came back 10 of 10 times on both runtimes).
+  static let storesStateMs = 2000.0
 
   /// `limit`: the first start on a fresh simulator took up to 116 s (the spikes).
   init(
@@ -36,27 +43,42 @@ actor SimulatorProcess: AppProcess {
 
   var isRunning: Bool { link.isOpen }
 
+  /// The next start has these arguments; the process that runs has read its own and ends.
+  func setDeviceArguments(_ arguments: [String]) async throws {
+    guard arguments != deviceArguments else { return }
+    deviceArguments = arguments
+    try await end(.discarded)
+  }
+
   func start() async throws {
     guard !link.isOpen else { return }
     guard misses < 2 else { throw SideError(.broken, "the harness app does not start: see its log and crash reports") }
     // The start of Hands installs the app again, which would end a process that already runs.
     try await hands.send(HandsCommand("ping"))
+    let isConnected: Bool
     switch next {
     case .fresh:
       var arguments = ["--port", "\(listener.port)", "--discard-restoration"]
       if settings.isStub { arguments.append("--stub") }
       try await simctl.run(
-        "launch", options: ["--terminate-running-process"], [settings.bundle] + arguments, seconds: limit)
-    case .fromIcon: try await touchIcon()
+        "launch", options: ["--terminate-running-process"], [settings.bundle] + arguments + deviceArguments,
+        seconds: limit)
+      isConnected = try await connect(within: limit)
+    case .fromIcon: isConnected = try await startFromIcon()
     }
-    try await connect()
+    guard isConnected else {
+      misses += 1
+      throw SideError(.broken, "the harness app did not connect within \(Int(limit)) s")
+    }
+    misses = 0
     next = .fresh
   }
 
   func end(_ how: EndKind) async throws {
-    if how == .powerLoss { throw ConnectedSimulator.missing("a power loss") }
-    next = how == .closedByUser || how == .discarded ? .fresh : .fromIcon
     let wasOpen = link.isOpen
+    // In the middle of a write the app answers nothing.
+    if wasOpen, how == .killed || how == .endedInBackground { try await waitForStoredState() }
+    next = how == .closedByUser || how == .discarded ? .fresh : .fromIcon
     do {
       try await simctl.run("terminate", [settings.bundle])
     } catch {
@@ -64,16 +86,32 @@ actor SimulatorProcess: AppProcess {
       if wasOpen { throw error }
     }
     link.close()
+    if how == .powerLoss { try await restartDevice() }
   }
 
-  private func connect() async throws {
-    let end = Date(timeIntervalSinceNow: limit)
+  /// Where the app has left the front, until the system has stored what it took of the scene.
+  private func waitForStoredState() async throws {
+    while let ms = try await link.device().savedForMs, ms < Self.storesStateMs {
+      try await Task.sleep(for: .milliseconds(Self.storesStateMs - ms + 10))
+    }
+  }
+
+  /// Steps 60 and 219: the simulator shuts down and boots. Hands ends with it, and `simulator.mjs`
+  /// starts it again. Whether the next start restores the app is the system's decision (G5).
+  func restartDevice() async throws {
+    link.close()
+    try await simctl.run("shutdown", seconds: 180)
+    hands.forget()
+    try await simctl.run("bootstatus", ["-b"], seconds: 900)
+    next = .fromIcon
+  }
+
+  /// Whether the process that was started has connected.
+  private func connect(within seconds: Double) async throws -> Bool {
+    let end = Date(timeIntervalSinceNow: seconds)
     while true {
       let left = end.timeIntervalSinceNow
-      guard left > 0 else {
-        misses += 1
-        throw SideError(.broken, "the harness app did not connect within \(Int(limit)) s")
-      }
+      guard left > 0 else { return false }
       let socket: StreamSocket
       do {
         socket = try await blocking { [listener] in try listener.accept(timeoutMs: Int32(left * 1000)) }
@@ -82,10 +120,22 @@ actor SimulatorProcess: AppProcess {
       // The connection of a process that has ended since may still wait here.
       do {
         guard case .hello = try await link.send(.hello) else { throw SideError(.broken, "the agent does not greet") }
-        misses = 0
-        return
+        return true
       } catch is LinkError { continue }
     }
+  }
+
+  /// A tap on the Home Screen can be lost: without a process after a while there is another one.
+  private func startFromIcon() async throws -> Bool {
+    for _ in 0..<2 {
+      try await touchIcon()
+      if try await connect(within: min(limit, 20)) { return true }
+      // XCUIApplication.State: 0 unknown, 1 not running.
+      let state = try await hands.send(HandsCommand("state")).number ?? 0
+      if state > 1 { return try await connect(within: limit) }
+    }
+    try await touchIcon()
+    return try await connect(within: limit)
   }
 
   /// The user starts the app from the Home Screen, wherever the icon lies on it.
@@ -98,7 +148,7 @@ actor SimulatorProcess: AppProcess {
     icon.seconds = 3
     for _ in 0..<5 {
       let found = try await hands.send(icon)
-      if found.exists == true, found.hittable == true {
+      if found.exists == true, found.onScreen == true {
         icon.command = "touch"
         try await hands.send(icon)
         return
