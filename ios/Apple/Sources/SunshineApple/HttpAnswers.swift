@@ -106,16 +106,15 @@ final class HttpAnswers: NSObject, URLSessionDataDelegate, Sendable {
 
   func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
     let id = task.taskIdentifier
+    let hasFailed = error != nil
     let isGivenUp = (error as? URLError)?.code == .cancelled
     let now = elapsed()
     let request = state.with { state -> Request? in
       guard let request = state.requests.removeValue(forKey: id) else { return nil }
-      if error != nil {
-        if !request.isAnswered {
-          state.connections.endedInSilence(request.server, isGivenUp: isGivenUp, after: now - request.start)
-        } else if !isGivenUp {
-          state.connections.broke(request.server)
-        }
+      if hasFailed, !request.isAnswered {
+        state.connections.endedInSilence(request.server, isGivenUp: isGivenUp, after: now - request.start)
+      } else if hasFailed, !isGivenUp {
+        state.connections.broke(request.server)
       }
       return request
     }
