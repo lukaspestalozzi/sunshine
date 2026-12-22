@@ -28,7 +28,8 @@ struct AppGraphTests {
     #expect(graph.screen.roots.map(\.id) == [.mapScreen])
     #expect(graph.screen.shown(.settingsButton)?.accessibleName == "Settings")
     #expect(graph.screen.shown(.settingsPage) == nil)
-    #expect(fake.http.calls.isEmpty)
+    // Without a window there is no map to show: only the crosshair's altitude needs a tile (INFO-1).
+    #expect(fake.http.calls.map(\.request.url) == ["https://tiles.mapterhorn.com/12/2141/1443.webp"])
     #expect(fake.location.questions == 0)
   }
 
