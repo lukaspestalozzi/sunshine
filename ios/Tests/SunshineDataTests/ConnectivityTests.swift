@@ -132,17 +132,24 @@ struct WithoutInternetTests {
     fake.cleanUp()
   }
 
-  @Test func nothingIsAskedForInTheBackground() {
-    lose()
+  @Test(arguments: [true, false])
+  func nothingIsAskedForInTheBackground(_ isLostBefore: Bool) {
+    if isLostBefore { lose() }
     connectivity.enteredBackground()
     maps.enteredBackground()
+    if !isLostBefore {
+      lose()
+      _ = scheduler.request("https://photon.komoot.io/api/?q=eiger", .search) { _ in }
+      fake.settle()
+    }
+    #expect(!connectivity.isOnline)
     let before = fake.http.calls.count
     fake.advance(60_000)
     #expect(fake.http.calls.count == before)
     fake.http.answer { _ in .answer(status: 404, headers: [:], body: Data()) }
     connectivity.enteredForeground()
     maps.enteredForeground()
-    fake.settle()
+    fake.advance(4000)
     #expect(connectivity.isOnline)
     fake.cleanUp()
   }

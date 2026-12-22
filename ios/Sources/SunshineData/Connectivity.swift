@@ -26,6 +26,7 @@ enum NetworkSign {
   private var silent: Set<String> = []
   private var lacksInternet = false
   private var check: Cancel?
+  private var isInFront = true
   /// Asks a server for one thing that the app needs anyway; false: it needs nothing.
   var onCheck: (@MainActor () -> Bool)?
 
@@ -56,8 +57,16 @@ enum NetworkSign {
     }
   }
 
-  public func enteredBackground() { endCheck() }
-  public func enteredForeground() { if lacksInternet { checkNow() } }
+  /// In the background the map needs nothing.
+  public func enteredBackground() {
+    isInFront = false
+    endCheck()
+  }
+
+  public func enteredForeground() {
+    isInFront = true
+    if lacksInternet { checkNow() }
+  }
 
   public func shutDown() {
     endCheck()
@@ -89,6 +98,7 @@ enum NetworkSign {
 
   private func checkLater() {
     endCheck()
+    guard isInFront else { return }
     check = platform.clock.after(Self.checkMs, "internet check") { [weak self] in self?.checkNow() }
   }
 
