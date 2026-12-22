@@ -273,3 +273,28 @@ median. The two failures were readings (a link counted for its line and for the 
 5. Self-test 67, 115 and 140.
 6. When each part ends: five parts after about 40 min.
 7. The jobs `process`, `timing` and `devices` run for the first time; `ios26` is switched off.
+
+### Round 9: the failures of the process
+
+Read from the app's log of the parts `process` and from the self-test of round 8. The fixes have **not been
+seen on a simulator**, and their Apple files have not been compiled.
+
+| Cause (scenarios that failed) | Fix |
+|---|---|
+| **Not settled.** After step 59 and a start from the icon the app behaves as at a launch (7). At each of these starts UIKit logs the task "Persistent SceneSession Map Update"; at the starts that got their state back (round 8's self-test) it does not. We read it as: UIKit did not find the scene's record. Until 22:11:43 the record was found, and from the start after the third process that the driver had ended in front it was missing nearly always, until the device restarted. Round 8 shows the same change once. The log says nothing of what iOS had stored, so it cannot tell a lost activity from one that the app did not read: a decoding error was swallowed. | The most likely repair, a guess: the driver presses Home before its own ends, because spike S4 saw the state come back only after ends in the background. A decoding error is loud. The step that starts the app names the place of the loss (below). |
+| Settings were gone after the update (2); the last view, the places and the tiles were there. `simctl install` moves the app's data to another folder, seconds after the app had set the values, and `cfprefsd` writes them later than the app sets them. It fits; the log has no line of `cfprefsd` that proves it. | Before the install the driver waits until the preferences file holds what the app had at its end, at most 60 s, and then fails with the names of the missing settings. The app does not flush: a user's update comes long after. |
+| "Choosing a recent place centres the map on it" (1): the field shows `eiger`, and no search began. S had moved on by 1 s before the app's model heard of the text (`app nextDue` twice, in the runs that pass four times or more). | The driver waits after the typing, at most 10 s, until the app's model has the field's text. |
+
+What the message "the system did not give the app its state back: ..." means in the next run:
+
+| The message says | Then |
+|---|---|
+| "the system asked the process before for nothing", or it gave "no activity" or "no state" | The app or the harness's agent did not hand the state over. |
+| It gave N bytes, but after the end "the system had no file", or only files "without the activity" | iOS did not store it. |
+| "with the activity" after the end, but not before the start | Something removed it after the end. |
+| "with the activity" before the start, and the scene "came with no activity" | UIKit did not take it at the start. |
+| The scene came with "the activity X with no state" | The type or the key of our `SceneActivity` is wrong. |
+
+"The app cannot read its saved state of N bytes" is another message: the state came, and the decoding failed.
+If all seven pass, that speaks for the end in front as the cause; it does not prove it. If nothing of this is said and a return still looks like a
+launch, the state came and was read, and the fault is in what the app does with it.

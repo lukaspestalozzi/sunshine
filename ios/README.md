@@ -158,6 +158,7 @@ reasons, is the table of design D6.6 (`openspec/changes/ios-app/design.md`); thi
 | Network (5 to 19) | Simulated servers and connectivity. | `URLSession` and `NWPathMonitor` against real servers. |
 | Location switched off (25) | Simulated. | |
 | Access to the location (26, 29, 31) | Real: iOS's own dialog and settings. | |
+| No notification, no question for them (31, 182) | Real: the system's screen has no banner, and no question but the one for the location. | A banner: iOS shows none without a permission, and nobody gives it. The boundary check forbids the calls. |
 | Approximate access (26, 29) | Simulated. | That iOS reports it as the app expects. |
 | Positions and heading (27, 28, 203) | Simulated. | Core Location's own positions, how often they come and how old the first one is. |
 | What the app asks of Core Location (32, 205) | Simulated: the seam notes the calls. | The calls of `Apple/`. |
