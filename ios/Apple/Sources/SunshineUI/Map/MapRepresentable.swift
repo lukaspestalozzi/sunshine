@@ -6,5 +6,6 @@ struct MapRepresentable: UIViewRepresentable {
   let scene: MapSceneModel
 
   func makeUIView(context: Context) -> MapView { MapView(scene: scene) }
-  func updateUIView(_ view: MapView, context: Context) { view.redraw() }
+  /// The view follows its scene by itself.
+  func updateUIView(_ view: MapView, context: Context) {}
 }

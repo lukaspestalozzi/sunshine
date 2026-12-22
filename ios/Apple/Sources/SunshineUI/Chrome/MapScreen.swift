@@ -7,6 +7,9 @@ struct MapScreenView: View {
   let model: MapScreenModel
   @Environment(\.windowInsets) private var insets
 
+  /// The map view has these elements itself (package 22); 27 to 29 add theirs.
+  private var drawnByMap: [TestID] { [model.scene.map.id, model.scene.crosshair.element.id] }
+
   var body: some View {
     ElementPage(model.root, isEdgeToEdge: true) {
       ZStack {
@@ -14,7 +17,7 @@ struct MapScreenView: View {
         ScrollView {
           VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(model.scene.elements.enumerated()), id: \.offset) { child in
-              if child.element.id != model.scene.map.id { ElementView(child.element) }
+              if !drawnByMap.contains(child.element.id) { ElementView(child.element) }
             }
             ChromeView(model: model.chrome)
             PanelView(model: model.panel)

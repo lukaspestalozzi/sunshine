@@ -1,6 +1,8 @@
-// The map: its layers, and its touches as samples (design D4.7, D5.5, D10). Skeleton: package 22
-// writes it.
+// The map: its layers, and its touches as samples (design D4.7, D5.5, D10). The scene calculates;
+// this view moves layers to where the scene says, once per change of the scene.
 import SunshinePresentation
+// For `withObservationTracking`, which comes with it.
+import SwiftUI
 import UIKit
 
 final class MapView: UIView {
@@ -10,39 +12,71 @@ final class MapView: UIView {
   private let sunLineLayer = SunLineLayer()
   private let positionDotLayer = PositionDotLayer()
   private let crosshairLayer = CrosshairLayer()
+  private let crosshairMark: MapMark
 
   init(scene: MapSceneModel) {
     self.scene = scene
+    crosshairMark = MapMark(scene.crosshair.element)
     super.init(frame: .zero)
+    // A tile that is not there is Fog (VIEW-6).
+    backgroundColor = UIColor(Palette.fog)
     isMultipleTouchEnabled = true
     clipsToBounds = true
     for sublayer in [tileLayer, overlayLayer, sunLineLayer, positionDotLayer, crosshairLayer] as [CALayer] {
       layer.addSublayer(sublayer)
     }
+    addSubview(crosshairMark)
+    // One element with its named actions; a swipe up or down zooms as well (LOOK-5).
     isAccessibilityElement = true
     accessibilityIdentifier = scene.map.id.raw
     accessibilityLabel = scene.map.accessibleName
-    accessibilityTraits = .image
+    accessibilityTraits = [.image, .adjustable]
     accessibilityCustomActions = scene.map.actions.map { name in
       UIAccessibilityCustomAction(name: name) { [weak self] _ in
         self?.scene.map.onAction?(name)
         return true
       }
     }
-    redraw()
+    // The scene decodes off the main thread; the picture that comes back is ready for the display.
+    scene.decode { file in UIImage(data: file)?.preparingForDisplay() }
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { return nil }
 
-  /// Moves the layers to where the scene says.
-  func redraw() {
-    tileLayer.show(scene.tiles)
+  override func accessibilityIncrement() { scene.map.onAction?("Zoom in") }
+  override func accessibilityDecrement() { scene.map.onAction?("Zoom out") }
+
+  /// Draws what the scene says now, and again after its next change, in the same turn of the main
+  /// thread as that.
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    withObservationTracking {
+      redraw()
+    } onChange: { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        self.setNeedsLayout()
+      }
+    }
+  }
+
+  private func redraw() {
+    // A layer that is moved would glide there by itself.
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    tileLayer.show(scene, scale: Double(max(traitCollection.displayScale, 1)))
     overlayLayer.show(scene.overlay)
     sunLineLayer.show(scene.sunLine)
     positionDotLayer.show(scene.position)
     crosshairLayer.show(scene.crosshair)
+    CATransaction.commit()
+    let size = CrosshairModel.size
+    crosshairMark.frame = CGRect(
+      x: scene.crosshair.x - size / 2, y: scene.crosshair.y - size / 2, width: size, height: size)
   }
+
+  // MARK: Touches
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { forward(touches, .began) }
   override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { forward(touches, .moved) }
@@ -58,4 +92,18 @@ final class MapView: UIView {
           realMs: touch.timestamp * 1000)
       })
   }
+}
+
+/// Where an element lies that a layer of the map draws: a place without a picture of its own. For
+/// assistive technology the map stays one element.
+final class MapMark: UIView {
+  init(_ element: Element) {
+    super.init(frame: .zero)
+    isUserInteractionEnabled = false
+    accessibilityIdentifier = element.id.raw
+    accessibilityLabel = element.accessibleName
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { return nil }
 }
