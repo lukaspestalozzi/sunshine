@@ -55,7 +55,7 @@ struct SimulatorSystem: DeviceSystem {
       try await touchAlert(button: "Don")
     }
     if changes.with({ !$0.language.isEmpty || $0.twelveHours }) {
-      try await process.setDeviceArguments([])
+      try await process.setDeviceArguments(Self.startArguments())
       changes.with {
         $0.language = []
         $0.twelveHours = false
@@ -255,7 +255,13 @@ struct SimulatorSystem: DeviceSystem {
       change(&$0)
       return $0
     }
-    try await process.setDeviceArguments(now.language + (now.twelveHours ? ["-AppleICUForce12HourTime", "YES"] : []))
+    try await process.setDeviceArguments(Self.startArguments(language: now.language, twelveHours: now.twelveHours))
+  }
+
+  /// The clock's form is always stated: the simulator's own is that of its region, 12 hours in the
+  /// United States, and a scenario begins with 24 (STEPS 4.1).
+  static func startArguments(language: [String] = [], twelveHours: Bool = false) -> [String] {
+    language + [twelveHours ? "-AppleICUForce12HourTime" : "-AppleICUForce24HourTime", "YES"]
   }
 
   /// `German (Switzerland)` as the language `de-CH` and the region's formats `de_CH`.
