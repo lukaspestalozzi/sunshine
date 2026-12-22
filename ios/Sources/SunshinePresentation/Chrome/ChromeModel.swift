@@ -1,5 +1,5 @@
-// The floating elements of the map screen and their places (VIEW-10, VIEW-11, STATE-2). Stub:
-// package 26 writes the body.
+// The floating elements of the map screen and their places (VIEW-10, VIEW-11, STATE-2). The views
+// measure them, `chromeLayout` places them; what it hides for lack of room keeps its state.
 import Observation
 import SunshineState
 
@@ -16,9 +16,12 @@ import SunshineState
 
   public private(set) var window = LayoutSize.zero
   public private(set) var insets = LayoutInsets()
-  public private(set) var layout = ChromeLayout(kind: .compact, frames: [:])
 
-  @ObservationIgnored private var sizes: [FloatingElement: LayoutSize] = [:]
+  /// What the views have measured, also of what is not shown now.
+  private var sizes: [FloatingElement: LayoutSize] = [:]
+  /// The height of a line of the debug box, and of how many lines it was taken.
+  private var debugLine = 0.0
+  @ObservationIgnored private var debugLinesDrawn = 0
 
   public init(_ app: AppState) {
     let attribution = AttributionModel(app)
@@ -32,21 +35,44 @@ import SunshineState
     offline.isAnnounced = true
     offline.isShown = !app.connectivity.isOnline
     app.connectivity.onChange { [offline] in offline.isShown = !$0 }
+    attribution.isWithoutRoom = { [weak self] in self?.layout.hidden.contains(.topCard) ?? false }
   }
+
+  /// Where every element stands that is shown and has been measured.
+  public var layout: ChromeLayout {
+    var shown = sizes.filter { isShown($0.key) }
+    let lines = debug.box.rows.count
+    if shown[.debugBox] != nil {
+      shown[.debugBox]?.height = ChromeMetrics.debugPadding + Double(lines) * debugLine
+    }
+    return chromeLayout(
+      ChromeInput(
+        window: window, insets: insets, sizes: shown, topCardStays: topCard.attribution.isOpenedByButton,
+        debugLines: lines))
+  }
+
+  /// How wide each element may get: what the views measure at.
+  public var widths: [FloatingElement: Double] { chromeWidths(window: window, insets: insets) }
 
   /// The window has this size and these insets.
   public func windowChanged(_ window: LayoutSize, insets: LayoutInsets) {
     guard self.window != window || self.insets != insets else { return }
     self.window = window
     self.insets = insets
-    place()
   }
 
-  /// A view has measured the size that its element would take; nil: it is not shown.
-  public func measured(_ element: FloatingElement, _ size: LayoutSize?) {
+  /// A view has measured the size that its element would take; nil: it is not shown. `lines`: how many
+  /// lines of the debug box it has drawn.
+  public func measured(_ element: FloatingElement, _ size: LayoutSize?, lines: Int = 0) {
+    if element == .debugBox, let size, lines > 0 {
+      let line = max(0, size.height - ChromeMetrics.debugPadding) / Double(lines)
+      // Some lines wrap. A cut box whose lines are lower on average does not grow by that, or it would
+      // be cut and grow in turns.
+      if line > debugLine || lines == debugLinesDrawn || lines == debug.box.rows.count { debugLine = line }
+      debugLinesDrawn = lines
+    }
     guard sizes[element] != size else { return }
     sizes[element] = size
-    place()
   }
 
   /// The elements in reading order; the panel follows them.
@@ -57,9 +83,19 @@ import SunshineState
     ]
   }
 
-  private func place() {
-    layout = chromeLayout(
-      ChromeInput(
-        window: window, insets: insets, sizes: sizes, topCardStays: topCard.attribution.isOpenedByButton))
+  private func isShown(_ element: FloatingElement) -> Bool {
+    switch element {
+    case .searchPill: buttons.pill.isShown
+    case .settingsButton: buttons.settings.isShown
+    case .overlayToggle: toggle.group.isShown
+    case .statusCard: status.card.isShown
+    case .offlineNotice: offline.isShown
+    case .topCard: topCard.hint.isShown || topCard.attribution.card.isShown
+    case .debugBox: debug.box.isShown
+    case .attributionButton: buttons.attribution.isShown
+    case .locationButton: location.button.isShown
+    case .locationNotice: notice.notice.isShown
+    case .panel: true
+    }
   }
 }

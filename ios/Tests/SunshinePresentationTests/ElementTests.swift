@@ -60,9 +60,11 @@ struct ElementTests {
     let layout = chromeLayout(
       ChromeInput(
         window: LayoutSize(width: 393, height: 852), insets: LayoutInsets(top: 59, bottom: 34), sizes: sizes))
-    #expect(layout.frames[.searchPill] == LayoutRect(x: 0, y: 59, width: 300, height: 48))
-    #expect(layout.frames[.overlayToggle] == LayoutRect(x: 0, y: 107, width: 300, height: 48))
-    #expect(layout.frames[.panel] == LayoutRect(x: 0, y: 618, width: 393, height: 200))
+    // 8 pt to the safe area and between them, the pill beside the Settings button's place, and the
+    // panel at the window's edge (VIEW-11, decision 2).
+    #expect(layout.frames[.searchPill] == LayoutRect(x: 8, y: 67, width: 321, height: 48))
+    #expect(layout.frames[.overlayToggle] == LayoutRect(x: 8, y: 123, width: 300, height: 48))
+    #expect(layout.frames[.panel] == LayoutRect(x: 0, y: 652, width: 393, height: 200))
     #expect(layout.frames.count == 3)
   }
 }

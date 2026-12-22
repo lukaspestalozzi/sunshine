@@ -4,8 +4,11 @@ import SwiftUI
 
 struct StatusCardView: View {
   let model: StatusCardModel
+  let place: ChromePlace
 
   var body: some View {
-    ElementView(model.card)
+    ChromeCard(model.card, at: place) {
+      ElementText(model.notice)
+    }
   }
 }

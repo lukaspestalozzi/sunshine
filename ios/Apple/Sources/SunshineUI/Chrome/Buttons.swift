@@ -1,15 +1,21 @@
-// The search pill, the Settings button and the attribution button (VIEW-10). Skeleton: package 26 writes it.
+// The search pill (VIEW-10): the crosshair's coordinates, which are never cut off. Where the text has no
+// room beside the symbol, it takes the whole pill and wraps.
 import SunshinePresentation
 import SwiftUI
 
-struct ButtonsView: View {
+struct SearchPill: View {
   let model: ButtonsModel
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      ElementView(model.pill)
-      ElementView(model.settings)
-      ElementView(model.attribution)
+    ElementPartsButton(model.pill, .edged) {
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: CGFloat(Metrics.symbolGap)) {
+          if let symbol = model.pill.symbol { Symbol(symbol) }
+          ElementText(model.coordinates, .label)
+        }
+        ElementText(model.coordinates, .label)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
   }
 }
