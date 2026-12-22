@@ -30,9 +30,13 @@ jobs:
           cache-read-only: true
       - name: Check the toolchain and fetch the pinned dependencies
         run: node android/scripts/run.mjs setup
-      - name: The old compass on the runners 1 to 5
-        if: matrix.n <= 5
-        run: cp android/scripts/spike-EmuCompass-old.kt.txt android/driver/src/main/kotlin/sunshine/emulator/device/EmuCompass.kt
+      - name: The forced idle client on runner 1, its control on runner 2
+        if: matrix.n <= 2
+        run: |
+          f=android/driver/src/main/kotlin/sunshine/emulator/device/EmuCompass.kt
+          cp android/scripts/spike-EmuCompass-forced.kt.txt $f
+          if [ "${{ matrix.n }}" = 2 ]; then sed -i 's/CONTROL = false/CONTROL = true/' $f; fi
+          grep -n "CONTROL = " $f
       - name: Build the APKs
         run: node android/scripts/run.mjs apks
       - name: Give the runner KVM
@@ -73,8 +77,11 @@ jobs:
           $adb root || true; sleep 3; $adb wait-for-device
           $adb push /tmp/watch.sh /data/local/tmp/watch.sh
           $adb shell sh /data/local/tmp/watch.sh > android/reports/emulator/watch.txt 2>&1 &
+          $adb logcat -s DriverCompassApp:V EmuCompass:V > android/reports/emulator/compass.txt 2>&1 &
           code=0; node android/scripts/emulator-run.mjs --selftest || code=$?
           grep -E "HUNG|#####" android/reports/emulator/watch.txt || echo "no hang seen"
+          grep -c "still holds" android/reports/emulator/compass.txt || true
+          grep "PROBE" android/reports/emulator/compass.txt | head -40 || true
           exit $code
       - name: Upload the logs
         if: always()

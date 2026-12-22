@@ -41,6 +41,7 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
 
     /** The scenario begins: the hardware's sensor events stop. */
     fun start() {
+        app.awaitReleased()
         headingDeg = null
         injecting = false
         val pkg = app.modePackage
@@ -152,18 +153,45 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
         return dump.substring(from, to).trim().lineSequence().joinToString(" | ") { it.trim() }
     }
 
-    /** The scenario has ended: no more injected events, and the hardware's come back. */
+    /**
+     * The scenario has ended: no more injected events, and the hardware's come back. Before that the
+     * sensor service lets go of the ended app's listeners ([CompassApp.awaitReleased]): closing the
+     * injection sets the service back to its normal mode, which activates every client's sensors again.
+     */
     fun finish() {
+        val reported = headingDeg != null
         headingDeg = null
         injector?.let {
             it.interrupt()
             it.join(JOIN_MS)
         }
         injector = null
+        app.awaitReleased()
+        val listener = object : android.hardware.SensorEventListener {
+            override fun onSensorChanged(e: android.hardware.SensorEvent) = Unit
+            override fun onAccuracyChanged(s: Sensor, a: Int) = Unit
+        }
+        if (reported) {
+            val ok = sensors.registerListener(listener, sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), 20_000)
+            Log.i(TAG, "PROBE registered $ok; idle: ${shell.run("cmd", "sensorservice", "set-uid-state", "sunshine.driver", "idle")}")
+            Thread.sleep(300)
+            if (CONTROL) {
+                sensors.unregisterListener(listener)
+                Thread.sleep(300)
+            }
+        }
         try {
             initInjection(false)
         } catch (e: Throwable) {
             Log.w(TAG, "the injection could not be closed: $e")
+        }
+        if (reported) {
+            Thread.sleep(1_000)
+            val dump = shell.run("dumpsys", "sensorservice").out.lines()
+            dump.filter { "selected = " in it || it.startsWith("Mode :") }.forEach { Log.i(TAG, "PROBE $it") }
+            shell.run("top", "-b", "-n", "1", "-m", "4", "-o", "PID,%CPU,NAME").out.lines().takeLast(5).forEach { Log.i(TAG, "PROBE top $it") }
+            sensors.unregisterListener(listener)
+            Log.i(TAG, "PROBE reset ${shell.run("cmd", "sensorservice", "reset-uid-state", "sunshine.driver")}")
         }
         normal("finish")
         injecting = false
@@ -273,6 +301,7 @@ class EmuCompass(private val app: CompassApp, private val shell: EmuShell) {
     }
 
     companion object {
+        private const val CONTROL = false
         private const val TAG = "EmuCompass"
         private const val PERIOD_MS = 50L
 
@@ -351,4 +380,14 @@ interface CompassApp {
 
     /** The app's sensor listeners now, each by an identity that stays while it stays registered. */
     fun listeners(): Set<Any>
+
+    /**
+     * Once the app's process has ended: waits until the sensor service has let go of its listeners;
+     * while it runs, returns at once. A mode switch before that can freeze the platform: for a sensor
+     * whose only client is idle, `SensorDevice::enableAllSensors` asks the HAL for the period
+     * `INT64_MAX`; the goldfish HAL adds it to the event's time, which overflows, so its thread
+     * posts events without end and never gives its lock back (design-stages-4-5.md 5o.15 of the
+     * change emulator-driver).
+     */
+    fun awaitReleased()
 }
