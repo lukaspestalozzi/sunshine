@@ -1,0 +1,263 @@
+import SunshineAgent
+import SunshineCore
+
+// How a user operates the controls of STEPS 6.9 beyond a tap: focus, sliders, pickers and lists.
+// Package 10. Trust-critical (QA-8).
+
+extension Snapshot {
+  /// The middle of the widest strip of the window beside a dialog; nil when it fills the window.
+  static func place(outside dialog: ScreenRect, in window: WindowMetrics) -> ScreenPoint? {
+    let (top, bottom) = (window.top, window.height - window.bottom)
+    let (left, right) = (window.left, window.width - window.right)
+    let strips = [
+      ScreenRect(x: left, y: top, width: right - left, height: dialog.y - top),
+      ScreenRect(x: left, y: dialog.maxY, width: right - left, height: bottom - dialog.maxY),
+      ScreenRect(x: left, y: top, width: dialog.x - left, height: bottom - top),
+      ScreenRect(x: dialog.maxX, y: top, width: right - dialog.maxX, height: bottom - top),
+    ]
+    let widest = strips.max { min($0.width, $0.height) < min($1.width, $1.height) }
+    return widest.flatMap { min($0.width, $0.height) >= 8 ? $0.centre : nil }
+  }
+
+  /// The test id of the entry of the Settings page that begins with a label (step 97). An entry's
+  /// visible text is its label and its value (STEPS 10.1).
+  func settingsEntry(_ label: String) throws -> String {
+    let page = try element(.id("settings-page"))
+    let parts = elements.indices.filter { i in
+      let e = elements[i]
+      return i != page && isInside(i, page) && isShown(i) && !e.id.isEmpty && e.role != "heading"
+    }
+    let texts = parts.map { i in (i, visibleText(i).isEmpty ? elements[i].name : visibleText(i)) }
+    var entries = texts.filter { i, text in
+      elements[i].lines.first == label || text == label || text.hasPrefix("\(label), ")
+    }.map(\.0)
+    // One line of text does not say where the label ends.
+    if entries.isEmpty { entries = texts.filter { $0.1.hasPrefix("\(label) ") }.map(\.0) }
+    // The outer ones: a part of an entry is none.
+    let outer = entries.filter { i in !entries.contains { $0 != i && isInside(i, $0) } }
+    guard let entry = outer.first else { throw StepError("the Settings page has no entry `\(label)`") }
+    guard outer.count == 1 else {
+      throw StepError("the entries \(outer.map { "#\(elements[$0].id)" }) begin with `\(label)`")
+    }
+    return elements[entry].id
+  }
+
+  /// The part of a scrolling element that is in the window: between its bars.
+  func visibleArea(of scroller: Int) -> ScreenRect? {
+    var area: ScreenRect? = elements[scroller].frame
+    if let height = elements[scroller].scroll?.visibleHeight, let a = area, height < a.height {
+      area?.height = height
+    }
+    if let window = elements.first?.frame { area = area?.intersection(window) }
+    return area
+  }
+
+  /// The list that a step means with an element: it itself, one inside it, or the one around it.
+  func scroller(meantBy i: Int) -> Int? {
+    if elements[i].scroll != nil { return i }
+    return elements.indices.first { $0 != i && isInside($0, i) && elements[$0].scroll != nil } ?? scroller(of: i)
+  }
+
+  /// How far a list must scroll towards its end to show an element with the least movement: 0 when all
+  /// of it is in view, or as much of it as finds room.
+  func distance(toShow i: Int, in area: ScreenRect) -> Double {
+    let frame = elements[i].frame
+    let above = area.y - frame.y
+    let below = frame.maxY - area.maxY
+    if above > 0.5, below > 0.5 { return 0 }
+    if above > 0.5 { return -min(above, max(-below, 0)) }
+    if below > 0.5 { return min(below, max(-above, 0)) }
+    return 0
+  }
+
+  /// A place on a line across a list where a finger holds nothing that moves by itself.
+  func freeX(y: Double, in area: ScreenRect) -> Double {
+    let holding: Set = ["slider", "adjustable control", "text field"]
+    let isFree = { (x: Double) in
+      !elements.indices.contains { i in
+        let e = elements[i]
+        return holding.contains(e.role) && isShown(i) && (e.touchFrame ?? e.frame).contains(ScreenPoint(x: x, y: y))
+      }
+    }
+    return [0.5, 0.25, 0.75, 0.9].map { area.x + area.width * $0 }.first(where: isFree) ?? area.centre.x
+  }
+}
+
+extension World {
+  // MARK: Focus (84 to 86)
+
+  /// Gives a text field the focus, by a tap as a user does.
+  func focus(_ target: Target) async throws {
+    let snapshot = try await Snapshot(of: self)
+    guard !snapshot.elements[try snapshot.element(target)].hasFocus else { return }
+    try await tap(target)
+    try await settle()
+  }
+
+  /// Gives an element the focus for a hardware keyboard: a field by a tap; anything else, which a tap
+  /// would operate, by Tab from element to element.
+  func focusForKeys(_ target: Target) async throws {
+    var snapshot = try await Snapshot(of: self)
+    var i = try snapshot.element(target)
+    if snapshot.elements[i].role == "text field" { return try await focus(target) }
+    for _ in 0..<snapshot.elements.count where !snapshot.elements[i].hasFocus {
+      try await device.touch.key(.tab)
+      try await settle()
+      snapshot = try await Snapshot(of: self)
+      i = try snapshot.element(target)
+    }
+    guard snapshot.elements[i].hasFocus else { throw StepError("Tab does not give \(target) the focus") }
+  }
+
+  // MARK: Pickers (92, 93, 95, 96)
+
+  func pick(_ date: CivilDate) async throws {
+    try await expectOpen("date-dialog")
+    try await device.touch.pick(date: date)
+  }
+
+  func pick(_ time: WallTime) async throws {
+    try await expectOpen("time-dialog")
+    try await device.touch.pick(time: time)
+  }
+
+  private func expectOpen(_ dialog: String) async throws {
+    guard try await Snapshot(of: self).find(.id(dialog)) != nil else { throw StepError("#\(dialog) is not open") }
+  }
+
+  // MARK: Sliders (89)
+
+  /// Where the thumb of a stop stands on a slider: the track ends half a thumb before the element does.
+  static func thumb(of stop: Double, count: Int, in frame: ScreenRect) -> Double {
+    let inset = 14.0
+    return frame.x + inset + stop / Double(max(1, count - 1)) * (frame.width - 2 * inset)
+  }
+
+  /// Drags a slider's thumb until the slider stands at the stop, and lets go each time.
+  func moveSlider(_ target: Target, to text: String) async throws {
+    // How far beside the stop the finger must end, as the last rounds have shown, in stops.
+    var correction = 0.0
+    var shown = ""
+    for round in 0...Self.rounds {
+      var snapshot = try await Snapshot(of: self)
+      var i = try snapshot.element(target)
+      guard snapshot.elements[i].role == "slider" else { throw StepError("\(target) is no slider") }
+      if snapshot.tappablePoint(of: i) == nil, let scroller = snapshot.scroller(of: i) {
+        try await scroll(scroller, until: target)
+        snapshot = try await Snapshot(of: self)
+        i = try snapshot.element(target)
+      }
+      let slider = snapshot.elements[i]
+      shown = slider.value
+      if shown == text { return }
+      guard round < Self.rounds else { break }
+      guard let wanted = slider.stops.firstIndex(of: text) else {
+        throw StepError("\(target) has no stop `\(text)`, only \(slider.stops)")
+      }
+      guard let now = slider.stops.firstIndex(of: shown) else {
+        throw StepError("\(target) stands at `\(shown)`, which is none of its stops")
+      }
+      if round > 0 { correction += Double(wanted - now) }
+      let count = slider.stops.count
+      let aim = min(max(Double(wanted) + correction, 0), Double(count - 1))
+      let from = ScreenPoint(x: Self.thumb(of: Double(now), count: count, in: slider.frame), y: slider.frame.centre.y)
+      let to = ScreenPoint(x: Self.thumb(of: aim, count: count, in: slider.frame), y: from.y)
+      try await device.touch.path([Finger.drag(from: from, to: to)])
+      try await settle()
+    }
+    throw StepError("after \(Self.rounds) drags \(target) stands at `\(shown)`, not at `\(text)`")
+  }
+
+  // MARK: Lists (98, 99)
+
+  /// Scrolls a list by so many pt towards its end, or towards its beginning when negative; at most to
+  /// where it ends.
+  func scroll(_ target: Target, by distance: Double) async throws {
+    let snapshot = try await Snapshot(of: self)
+    guard let list = snapshot.scroller(meantBy: try snapshot.element(target)),
+      let scroll = snapshot.elements[list].scroll
+    else { throw StepError("\(target) does not scroll") }
+    let end = max(0, scroll.contentHeight - scroll.visibleHeight)
+    try await self.scroll(list, to: min(max(scroll.offset + distance, 0), end), snapshot)
+  }
+
+  /// Scrolls a list to an offset: drags, readings and corrections. A list may keep the first pt of a
+  /// drag to itself, before it takes the finger's movement for a scroll.
+  private func scroll(_ list: Int, to goal: Double, _ first: Snapshot) async throws {
+    var snapshot = first
+    var lost = 0.0
+    var offset = 0.0
+    var corrections = 0
+    while true {
+      guard let scroll = snapshot.elements[list].scroll, let area = snapshot.visibleArea(of: list) else {
+        throw StepError("the list is not there any more")
+      }
+      offset = scroll.offset
+      let left = goal - offset
+      if abs(left) <= 0.5 { return }
+      // The way to the goal in long drags, and then no more than the rounds of a closed loop.
+      let longest = area.height * 0.6
+      if abs(left) <= longest { corrections += 1 }
+      guard corrections <= Self.rounds else { break }
+      let part = min(abs(left) + lost, longest) * (left < 0 ? -1 : 1)
+      let y = area.centre.y + part / 2
+      let x = snapshot.freeX(y: y, in: area)
+      try await device.touch.path([Finger.drag(from: ScreenPoint(x: x, y: y), to: ScreenPoint(x: x, y: y - part))])
+      try await settle()
+      let id = snapshot.elements[list].id
+      snapshot = try await Snapshot(of: self)
+      guard list < snapshot.elements.count, snapshot.elements[list].id == id, let now = snapshot.elements[list].scroll
+      else { throw StepError("the list is not there any more") }
+      let moved = (now.offset - offset) * (left < 0 ? -1 : 1)
+      if moved <= 0 { corrections += 1 }
+      lost = min(max(abs(part) - moved, 0), 40)
+    }
+    throw StepError(
+      "after \(Self.rounds) corrections the list is scrolled by \(Self.short(offset)) pt, not \(Self.short(goal)) pt")
+  }
+
+  func scroll(_ container: Target, until target: Target) async throws {
+    let snapshot = try await Snapshot(of: self)
+    let i = try snapshot.element(container)
+    guard let list = snapshot.scroller(meantBy: i) else {
+      // Nothing scrolls because everything has room.
+      let area = snapshot.elements[i].frame.intersection(snapshot.elements[0].frame)
+      if let area, let there = try snapshot.find(target), snapshot.isInside(there, i),
+        snapshot.distance(toShow: there, in: area) == 0
+      {
+        return
+      }
+      throw StepError("\(container) does not scroll")
+    }
+    try await scroll(list, until: target)
+  }
+
+  /// Scrolls until all of an element is in view, by the least movement. Rows that the list makes only
+  /// when they come near are looked for down to its end, then up to its beginning.
+  private func scroll(_ list: Int, until target: Target) async throws {
+    var searches = [1.0, -1.0]
+    for _ in 0..<100 {
+      let snapshot = try await Snapshot(of: self)
+      guard list < snapshot.elements.count, let scroll = snapshot.elements[list].scroll,
+        let area = snapshot.visibleArea(of: list)
+      else { throw StepError("the list is not there any more") }
+      let end = max(0, scroll.contentHeight - scroll.visibleHeight)
+      if let i = try snapshot.find(target, within: list) {
+        let distance = snapshot.distance(toShow: i, in: area)
+        if distance == 0 { return }
+        let goal = min(max(scroll.offset + distance, 0), end)
+        guard abs(goal - scroll.offset) > 0.5 else { throw StepError("\(target) does not come into view") }
+        try await self.scroll(list, to: goal, snapshot)
+        continue
+      }
+      guard let direction = searches.first else { throw StepError("\(target) is not in the list") }
+      let goal = min(max(scroll.offset + direction * area.height * 0.6, 0), end)
+      if abs(goal - scroll.offset) > 0.5 {
+        try await self.scroll(list, to: goal, snapshot)
+      } else {
+        searches.removeFirst()
+      }
+    }
+    throw StepError("\(target) does not come into view")
+  }
+}

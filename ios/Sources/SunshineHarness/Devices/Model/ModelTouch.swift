@@ -72,11 +72,11 @@ final class ModelTouch: Touch {
 
   func path(_ fingers: [[TimedPoint]]) async throws {
     guard let first = fingers.first?.first, let last = fingers.first?.last else { return }
-    let (dx, dy) = (last.x - first.x, last.y - first.y)
-    for placed in try hit(ScreenPoint(x: first.x, y: first.y)) {
+    let dy = last.y - first.y
+    let hit = try hit(ScreenPoint(x: first.x, y: first.y))
+    if try swipes(fingers[0], over: hit) { return }
+    for placed in hit {
       let s = placed.snapshot
-      // The swipe from the left edge is the system's, whatever lies there (step 81).
-      if first.x < 20, dx > 50, abs(dy) < dx, !Self.doors.contains(s.id) { return try process.app().hostedBack() }
       if Self.doors.contains(s.id) { return try process.app().hostedTouch(s.id, fingers) }
       if s.role == "slider", s.stops.count > 1, let element = placed.element {
         let share = (last.x - s.frame.x) / s.frame.width
