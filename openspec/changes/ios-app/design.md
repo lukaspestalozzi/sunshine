@@ -535,6 +535,11 @@ threads under test are the delivered ones.
   8 s, the search pause, the freshness of a position, timeouts, retries, pauses, windows and
   freshness. The boundary check keeps `Timer`, `DispatchQueue.asyncAfter`, `Task.sleep`,
   `withAnimation` and UIKit's gesture recognisers out of the app (D3).
+- **Motions of the page host, the sheets and the details** (LOOK-4) run on `Clock.transition`, not
+  on S: a step without σ takes no S (STEPS 5.1), and a dialog that waits for S would lie outside
+  the window for the next step. Under test the idle wait drives a transition's frames to its end
+  without moving S, and the app is busy until then. The camera's motions stay on `animate`: the
+  steps that start them have a σ.
 - **The UI toolkit's clock (STEPS 4.6 item 15).** UIKit and SwiftUI have no clock that a test can
   advance. The app therefore gives them nothing to time: its own recognisers for the map and the
   tape, its own motions, its own notices. What is left on real time is what STEPS 5.1 allows:

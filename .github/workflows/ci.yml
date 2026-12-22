@@ -1449,7 +1449,7 @@ jobs:
   ios-build:
     name: "iOS: build and check the app"
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 40
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
@@ -1492,7 +1492,7 @@ jobs:
     name: "iOS: self-test of the harness on the simulator"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',selftest,')
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 50
     steps:
       - name: Check out
@@ -1512,7 +1512,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - name: Check out
@@ -1527,7 +1527,7 @@ jobs:
     name: "iOS: scenarios of the process"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',process,')
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - name: Check out
@@ -1542,7 +1542,7 @@ jobs:
     name: "iOS: timing scenarios (DX-4), cases on the simulator"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',timing,')
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - name: Check out
@@ -1561,7 +1561,7 @@ jobs:
     name: "iOS: other windows, restarts of the device, the gallery"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',devices,')
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - name: Check out
@@ -1661,7 +1661,7 @@ jobs:
   ios-targeted:
     name: "iOS: targeted run (DX-2)"
     if: github.event_name == 'workflow_dispatch' && inputs.platform == 'ios'
-    runs-on: ${{ (inputs.select == 'case' || inputs.select == 'failed-cases') && 'ubuntu-24.04' || 'xcode-27' }}
+    runs-on: ${{ (inputs.select == 'case' || inputs.select == 'failed-cases') && 'ubuntu-24.04' || 'macos-26' }}
     timeout-minutes: 90
     permissions:
       contents: read

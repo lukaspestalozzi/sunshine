@@ -35,10 +35,21 @@ and Android's.
 - Found beside the work: the website's property test of SKY-3 (`web/src/core/sun.test.ts:205`)
   failed once in CI (run 51074002456) with seed 417391757, latitude −79.996°: main's code, not this
   change's; for the product owner.
-- In progress: macOS round 2 (`ios-build` with 17, 18, 19, 42; `ios-selftest`); 16, 07, 08, 09.
-- Next: 10 to 13; gates 3.16 and 3.17. To fix with the first simulator log: the harness app's
-  `restorationActivity()` pauses the services when iOS asks while the app is in front (19's
-  `SceneController` does not).
+- 16 `core-search-stores`, 07 and 09, 08, 10 merged (15:25 UTC): 613 unit tests, 67 of 96 cases;
+  self-test 152 and 138 as expected, 4 with another outcome (steps 36, 179, 258: 08's readings
+  meet 16's stores; to fix).
+- macOS round 2 on `79fbd937`: `ios-build` green, `ios-selftest` dropped again. The label `xcode-27`
+  gave 5 of 12 jobs no runner today and let the others wait 5 to 46 min; `macos-26` mostly started
+  within 8 min. So the simulator's jobs run on `macos-26` with Xcode 26.6 and iOS 26.5 for now
+  (`ios/.xcode-version`, `ci.yml`); STEPS section 3 lets the definitions pin any iOS from 26 on.
+  Decide before wave 6 closes: the main runs on iOS 27 again, or a small job there.
+- Spikes: only S2 is open (no runner in four tries); its fall-back is what is built, the in-process
+  capture, and the self-test's pixel steps prove it on the simulator.
+- Decided from 10's question: transitions of pages and dialogs and the expanding details run
+  without moving S and the step waits for them (STEPS 5.1, 5.2); only the camera's motions run on S.
+- In progress: a harness round (`helper/h1`: the merge's failures, transitions, macOS round 3), 11
+  and 12, 20, 22.
+- Next: 13, 21, 23, 24; gates 3.16 and 3.17.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked

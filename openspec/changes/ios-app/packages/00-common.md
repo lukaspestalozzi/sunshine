@@ -133,6 +133,15 @@ Kept by the orchestrator, newest last. These names exist in the code; use them.
   background task that reports no steady progress is stopped by iOS (package 31).
 - **42:** device parts of every row of D6.6; `HarnessReading` holds the agent's JSON readings.
   Language and the 12-hour clock are launch arguments and are lost at a start from the icon.
+- **16:** `PlacesTables`, `RegionTables`, `RegionPlan.worldWidth`, `worldHeight`, `minimumMapZoom`,
+  `collapsedWhitespace`, `searchWords`, `UnreadableAnswer`. After `Regions.remove` call
+  `TileStore.release(region:)`. `Regions.all` counts tiles (15 ms for 31 000): count progress
+  yourself. Check the zoom before `regionPlan`: nil means the 180° meridian only. `Places.matching`
+  is merged and cut to 10; `answer` needs `mergeAndCap`.
+- **07 to 10:** step definitions of 6.3 to 6.9. Step 260 reads `offlineMaps.regions.rows`, which
+  stays filled while the page is closed (package 32). A point that something covers fails the step.
+- **Clock.transition** (harness round h1): pages, sheets and the details move on it, the camera on
+  `animate` (design D5.2).
 
 ## Files
 
