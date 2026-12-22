@@ -1,4 +1,5 @@
-// The information panel (INFO-3). Skeleton: package 24 writes it.
+// The information panel (INFO-3), the same in both layouts: the row of the chips stays in place, and
+// what is below it scrolls when the panel gets less height than it takes.
 import SunshinePresentation
 import SwiftUI
 
@@ -6,16 +7,40 @@ struct PanelView: View {
   let model: PanelModel
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: CGFloat(Metrics.gap)) {
       ChipsView(model: model.chips)
-      BadgeView(model: model.badge)
-      HeadlineView(model: model.headline)
-      ElementView(model.tape.tape)
-      TapeRepresentable(model: model.tape)
-        .frame(height: 56)
-      DetailsView(model: model.details)
-      StripFooter(model: model.strip)
+      ViewThatFits(in: .vertical) {
+        rest
+        ScrollView(.vertical) { rest }
+      }
     }
+    .padding(12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .floating()
     .described(by: model.panel)
+  }
+
+  private var rest: some View {
+    VStack(alignment: .leading, spacing: CGFloat(Metrics.gap)) {
+      // The badge stands before the headline, or above it where a line has no room for both.
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .center, spacing: CGFloat(Metrics.gap)) {
+          BadgeView(model: model.badge)
+          HeadlineView(model: model.headline)
+        }
+        VStack(alignment: .leading, spacing: CGFloat(Metrics.lineGap)) {
+          BadgeView(model: model.badge)
+          HeadlineView(model: model.headline)
+        }
+      }
+      TapeRepresentable(model: model.tape)
+      HStack(spacing: CGFloat(Metrics.gap)) {
+        DetailsToggle(model: model.details)
+        Spacer(minLength: 0)
+        StripFooter(model: model.strip)
+      }
+      DetailsView(model: model.details)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
