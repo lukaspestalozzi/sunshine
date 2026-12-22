@@ -91,7 +91,9 @@ public struct TileCounts: Sendable, Hashable {
   /// Gives what the need's reader would, all tiles together and without a thread that waits for them:
   /// before this returns when none has to be loaded. A newer call for the need, and `needChanged`, take
   /// the place of an older one, whose `then` is not called any more.
+  /// The need waits for no other tile any more: a request for one that was not sent yet is dropped (NETW-4).
   public func read(_ keys: [TileKey], for need: NeedID, then: @escaping @MainActor ([TileHeights]) -> Void) {
+    drop(shared.with { $0.leave(need, but: keys) })
     let reader = reader(for: need)
     reader.want(keys)
     reads[need] = Read(keys: keys, reader: reader, then: then)
@@ -111,7 +113,12 @@ public struct TileCounts: Sendable, Hashable {
   /// every move of the camera: it `rests` at another place.
   public func needChanged(_ need: NeedID) {
     reads[need] = nil
-    let (latches, alone) = shared.with { $0.end(need) }
+    drop(shared.with { $0.end(need) })
+  }
+
+  /// Ends the waiting of a need for tiles, and the requests of those that nobody else waits for.
+  private func drop(_ left: (latches: [Latch<TileHeights>], alone: [TileKey])) {
+    let (latches, alone) = left
     for latch in latches { latch.open(.unavailable) }
     for key in alone.sorted(by: Self.order) {
       if let load = loads[key] {
@@ -392,14 +399,20 @@ private struct Shared: Sendable {
   }
 
   /// The need changed: gives its latches, and the tiles that nobody else waits for.
-  mutating func end(_ need: NeedID) -> ([Latch<TileHeights>], alone: [TileKey]) {
+  mutating func end(_ need: NeedID) -> (latches: [Latch<TileHeights>], alone: [TileKey]) {
     generations[need, default: 0] += 1
     readAt[need] = nil
     sources[need] = nil
     failures = failures.filter { !$0.value.met.contains(need) }
+    return leave(need, but: [])
+  }
+
+  /// The need waits for these tiles only: gives the latches of the others, and those of them that nobody
+  /// else waits for.
+  mutating func leave(_ need: NeedID, but keys: [TileKey]) -> (latches: [Latch<TileHeights>], alone: [TileKey]) {
     var latches: [Latch<TileHeights>] = []
     var alone: [TileKey] = []
-    for (key, waiting) in open {
+    for (key, waiting) in open where !keys.contains(key) {
       guard let latch = waiting[need] else { continue }
       latches.append(latch)
       open[key]?[need] = nil

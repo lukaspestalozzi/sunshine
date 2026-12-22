@@ -111,6 +111,36 @@ struct PointAltitudeTests {
     #expect(rig.altitude.altitude == .known(800))
   }
 
+  /// NETW-4: a waiting request that is no longer needed is dropped unsent.
+  @Test func theTilesOfThePlacesPassedByAreNotAskedForAnyMore() async throws {
+    let rig = try EngineRig()
+    let tileWidth = 360.0 / 4096
+    for n in 0..<12 {
+      rig.altitude.moved(to: LatLon(lat: Self.interlaken.lat, lon: Self.interlaken.lon + Double(n) * tileWidth))
+      await rig.fake.settled()
+    }
+    #expect(rig.requests.count == 5)
+    await rig.answer()
+    #expect(rig.altitude.altitude == .known(500))
+    // Those that were sent on the way, and the last one.
+    #expect(rig.requests.map { $0.dropLast(10) } == (2137...2141).map { "12/\($0)" } + ["12/2148"])
+  }
+
+  @Test func backInAKnownTileTheWaitingOnesAreDropped() async throws {
+    let rig = try EngineRig()
+    rig.altitude.moved(to: Self.interlaken)
+    await rig.answer()
+    let tileWidth = 360.0 / 4096
+    for n in 1..<12 {
+      rig.altitude.moved(to: LatLon(lat: Self.interlaken.lat, lon: Self.interlaken.lon + Double(n) * tileWidth))
+      await rig.fake.settled()
+    }
+    rig.altitude.moved(to: Self.interlaken)
+    await rig.answer()
+    #expect(rig.altitude.altitude == .known(500))
+    #expect(rig.requests.count == 1 + 5)
+  }
+
   @Test func backInAKnownTileTheOtherOneIsNotAwaitedAnyMore() async throws {
     let rig = try EngineRig()
     rig.altitude.moved(to: Self.interlaken)
