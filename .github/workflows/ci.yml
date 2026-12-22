@@ -1194,11 +1194,12 @@ jobs:
   # The iPhone app (change `ios-app`, design D7.1). Its portable package builds and is tested on
   # Linux; every job runs one command of ios/scripts/run.mjs, whose `setup` installs the Swift
   # toolchain of ios/.swift-version from swift.org when the runner has another (about 1.1 GB,
-  # checked against ios/tools.json).
+  # checked against ios/tools.json). They run on Ubuntu 24.04, for which that toolchain is built: on
+  # 26.04 (ubuntu-latest) its programs miss libxml2.so.2.
   ios-checks:
     name: "iOS: boundaries, style, build on Linux"
     if: github.event_name != 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Check out
@@ -1228,7 +1229,7 @@ jobs:
   ios-unit-core:
     name: "iOS: unit tests of the core and the seam"
     if: github.event_name != 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Check out
