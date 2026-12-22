@@ -218,6 +218,19 @@ struct HorizonTests {
     #expect(Set(higher.read.map(\.z)) == [14, 12])
   }
 
+  /// The rays towards the ridge end 600 m before the next tile, while others wait for tiles.
+  @Test func aTileJustBehindTheEndOfARayIsNotAskedFor() throws {
+    let border = Self.distance(from: Self.interlaken, toColumn: 1070 * 512 - 1, zoom: 11)
+    let ridge = Self.distance(
+      from: Self.interlaken, toColumn: Self.column(at: 4000, east: Self.interlaken, zoom: 12), zoom: 12)
+    for (metres, asked) in [(border - 600, false), (border + 600, true)] {
+      let highest = 4310 / metres - Self.drop * metres
+      let terrain = Self.gap(ridge: Float(500 + ridge * (highest + Self.drop * ridge)), from: 1070)
+      _ = try #require(Self.trace(Self.interlaken, terrain, towards: 90...270))
+      #expect(terrain.read.contains(TileKey(z: 11, x: 1070, y: 722)) == asked)
+    }
+  }
+
   /// From above the height bound, a gap could hold terrain that rises towards the distance.
   @Test func fromAboveTheBoundAGapIsBoundedAtItsHighestPlace() throws {
     // A needle of one pixel over ground at −1000 m; nothing is known from 1.5 km on.

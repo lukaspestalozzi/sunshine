@@ -225,7 +225,6 @@ private struct HorizonTrace {
     var entry = (x: 0.0, y: 0.0)
     while ray.stretch < stretches.count {
       let stretch = stretches[ray.stretch]
-      if sight.possible(from: stretch.from.metres, to: end) <= ray.highest { return true }
       let pixel = { (turn: Turn) -> (x: Double, y: Double) in
         let at = point(turn, sinAzimuth: sinA, cosAzimuth: cosA)
         return (start + at.turnEast / (2 * .pi) * Double(grid.side), grid.y(atanhOfSine: atanh(at.sinLat)))
@@ -259,6 +258,8 @@ private struct HorizonTrace {
   private func cross(_ walk: inout SquareWalk, _ grid: PixelGrid, _ ray: inout Ray) -> Crossing {
     let size = grid.tileSize
     while true {
+      // Before any tile is asked for: one that nothing depends on any more is not wanted (PRIN-4).
+      if sight.possible(from: walk.distance, to: end) <= ray.highest { return .nothingHigher }
       let left = floorDivided(walk.column, by: size) * size
       let top = floorDivided(walk.row, by: size) * size
       let inTile =
@@ -280,7 +281,7 @@ private struct HorizonTrace {
           ray.possible = max(ray.possible, sight.possible(from: from, to: walk.distance))
           if atEnd { return .reachedEnd }
           continue
-        case .absent: return waits(ray, at: walk.distance)
+        case .absent: return .waits
         }
       }
       // One square whose four centres lie in several tiles.
@@ -290,16 +291,11 @@ private struct HorizonTrace {
         switch square(walk, grid) {
         case .known(let square): square.raise(&ray.highest, walk, from: a, to: b, sight)
         case .missing: ray.possible = max(ray.possible, sight.possible(from: a, to: b))
-        case .absent: return waits(ray, at: a)
+        case .absent: return .waits
         }
       }
       if walk.advance() { return .reachedEnd }
     }
-  }
-
-  /// A tile that nothing depends on any more is not asked for.
-  private func waits(_ ray: Ray, at d: Double) -> Crossing {
-    sight.possible(from: d, to: end) <= ray.highest ? .nothingHigher : .waits
   }
 
   private enum Corners {
