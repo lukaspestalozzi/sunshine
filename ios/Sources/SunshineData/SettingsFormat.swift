@@ -66,8 +66,17 @@ public enum SettingsFormat {
   /// `46.6863° N, 7.8632° E at map zoom 12`.
   private static func view(_ text: String) -> StoredView? {
     let parts = text.split(separator: " at map zoom ")
-    guard parts.count == 2, let centre = parseCoordinates(String(parts[0]))?.position, let zoom = Double(parts[1])
-    else { return nil }
+    guard parts.count == 2, let centre = position(String(parts[0])), let zoom = Double(parts[1]) else { return nil }
     return StoredView(centre: centre, zoom: zoom)
+  }
+
+  /// The search takes no latitude beyond the map's limit (FIND-6), but a stored view may have one: the
+  /// map then opens at the nearest latitude that it has (EARTH-2).
+  private static func position(_ text: String) -> LatLon? {
+    if let typed = parseCoordinates(text) { return typed.position }
+    guard let match = text.wholeMatch(of: /(\d+(?:\.\d+)?)° ([NS]), (\d+(?:\.\d+)?)° ([EW])/),
+      let lat = Double(match.1), let lon = Double(match.3)
+    else { return nil }
+    return LatLon(lat: match.2 == "N" ? lat : -lat, lon: match.4 == "E" ? lon : -lon)
   }
 }

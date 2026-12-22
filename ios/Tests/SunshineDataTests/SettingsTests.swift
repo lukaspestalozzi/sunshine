@@ -101,8 +101,9 @@ struct SettingsTests {
     ("Overlay opacity", "25 %"), ("Overlay opacity", "10 %"), ("Shade resolution", "Ultra"),
     ("Sun & shade cell", "9 pt"), ("Sun & shade cell", "0.5 pt"), ("Sun & shade step", "7 min"),
     ("Browsed tiles limit", "300 MiB"), ("Reuse searches for", "2 days"), ("Timings", "1"), ("Details", "open"),
-    ("First-run hint", "seen"), ("Last view", "Interlaken"), ("Last view", "86.0° N, 7.9° E at map zoom 12"),
-    ("Last view", "46.0° N, 7.9° E at map zoom 18"), ("Last view", "46.0° N, 7.9° E at map zoom 4"),
+    ("First-run hint", "seen"), ("Last view", "Interlaken"), ("Last view", "91.0° N, 7.9° E at map zoom 12"),
+    ("Last view", "86.0° N, 181.0° E at map zoom 12"), ("Last view", "46.0° N, 7.9° E at map zoom 18"),
+    ("Last view", "46.0° N, 7.9° E at map zoom 4"),
   ])
   func aValueThatIsNotAllowedFallsBackAlone(_ setting: String, _ value: String) {
     var expected = SettingsValues()
@@ -112,6 +113,13 @@ struct SettingsTests {
     // It is there, so that the fall-back is proved.
     #expect(fake.storage.settings.keys.count + fake.storage.local.keys.count >= 2)
     #expect(SettingsFormat.entries(for: (setting, value)).count == 1)
+  }
+
+  /// EARTH-2: a stored view beyond the map's limit is a view; the map moves it to its nearest latitude.
+  @Test(arguments: [("86.0° N, 7.9° E", 86.0, 7.9), ("89° S, 10.25° W", -89.0, -10.25), ("90° N, 0° E", 90.0, 0.0)])
+  func aLastViewBeyondTheLimitOfTheMapIsKept(_ text: String, _ lat: Double, _ lon: Double) {
+    let view = stored(("Last view", "\(text) at map zoom 12")).lastView
+    #expect(view == StoredView(centre: LatLon(lat: lat, lon: lon), zoom: 12))
   }
 
   @Test func everyUnreadableValueFallsBack() {
