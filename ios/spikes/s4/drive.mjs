@@ -61,6 +61,7 @@ await drive('S4', import.meta.url, async (rig) => {
 
     await rig.part(`${one.app}: scene destruction`, async () => {
       let gone = 0;
+      let refused = 0;
       let refusal = '';
       const series = await rig.series(`${one.app} destruction`, 10, async () => {
         if (!rig.peers.app) await rig.launchApp();
@@ -70,12 +71,43 @@ await drive('S4', import.meta.url, async (rig) => {
         await rig.must('xcrun', ['simctl', 'launch', rig.device, one.bundle]);
         await rig.sleep(1000);
         const answer = await rig.app('destroy', {}, 10).catch((error) => ({ refusal: `no answer: ${error.message}` }));
+        // An app that is gone before it answers was not refused by the system.
+        if (answer.refusal && !answer.refusal.startsWith('no answer')) refused += 1;
         refusal = answer.refusal || refusal;
         await end(one);
         const after = await fromIcon(one);
         if (after.count === 0) gone += 1;
       }, { giveUp: 4 });
-      rig.line('destruction', { app: one.app, tries: series.tries, gone, refusal: refusal.slice(0, 300) });
+      rig.line('destruction', { app: one.app, tries: series.tries, gone, refused, refusal: refusal.slice(0, 300) });
+    });
+
+    // What the counter does without the request and without the flag. Neither decides anything:
+    // they say which kills and which starts keep the state (steps 58 and 59).
+    await rig.part(`${one.app}: the same without the request`, async () => {
+      let returned = 0;
+      const series = await rig.series(`${one.app} foreground kill`, 5, async () => {
+        if (!rig.peers.app) await rig.launchApp();
+        const before = await add();
+        await leave(one);
+        await rig.must('xcrun', ['simctl', 'launch', rig.device, one.bundle]);
+        await rig.sleep(1000);
+        await end(one);
+        if ((await fromIcon(one)).count === before) returned += 1;
+      }, { giveUp: 2 });
+      rig.line('foreground-kill', { app: one.app, tries: series.tries, returned });
+    });
+    await rig.part(`${one.app}: the same without the flag`, async () => {
+      let returned = 0;
+      const series = await rig.series(`${one.app} start by simctl`, 5, async () => {
+        if (!rig.peers.app) await rig.launchApp();
+        const before = await add();
+        await leave(one);
+        await end(one);
+        await rig.launchApp();
+        await rig.sleep(500);
+        if ((await rig.app('count')).count === before) returned += 1;
+      }, { giveUp: 2 });
+      rig.line('simctl-start', { app: one.app, tries: series.tries, returned });
     });
 
     await rig.part(`${one.app}: the launch flag`, async () => {
