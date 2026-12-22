@@ -420,7 +420,9 @@ async function startDelivered({ tools, window, major, start }) {
     try {
       isFine = await starts('first-start');
       if (isFine) {
-        // Another app in front: Sunshine goes to the background and stores what it shows, as when a user leaves it.
+        // Another app in front: Sunshine goes to the background and stores what it shows. The second start then
+        // finds the settings, the last view and the databases of the first. It does not get the scene's state:
+        // iOS gives that back only to a start from the icon (spike S4), which `simctl` cannot make.
         simctl('launch', udid, 'com.apple.Preferences');
         await new Promise((resolve) => setTimeout(resolve, pause));
         simctl('terminate', udid, BUNDLE);
