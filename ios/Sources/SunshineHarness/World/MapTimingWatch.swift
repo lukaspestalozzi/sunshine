@@ -66,16 +66,14 @@ extension World {
   }
 
   /// Step 238: the frames that count, those of the last launch or since the last return from a page.
-  func framesSince(_ cause: String) async throws -> [CameraReading] {
+  func framesSince(_ cause: String) async throws -> ArraySlice<FrameReport> {
     let all = try await records().frames
     var first = earlierRecords.frames.count
     if cause == "return" {
       guard let returned = mapReturnedAtFrame else { throw StepError("the map screen has not returned from a page") }
       first = returned
     }
-    return all.dropFirst(first).map {
-      CameraReading(centre: $0.centre, zoom: $0.zoom, bearing: $0.bearing, tilt: $0.tilt)
-    }
+    return all.dropFirst(first)
   }
 
   /// Step 242: the records of each launch.

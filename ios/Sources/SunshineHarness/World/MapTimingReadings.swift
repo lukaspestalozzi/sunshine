@@ -1,6 +1,7 @@
 import Foundation
 import SunshineAgent
 import SunshineCore
+import SunshinePlatform
 
 // What the map and panel checks of STEPS 6.12 read: the camera, the states of 10.3 and the strip.
 // Package 13. Trust-critical (QA-8).
@@ -116,5 +117,30 @@ extension CameraReading {
   /// Why the map is not north-up and flat (VIEW-6); nil: it is.
   var notFlat: String? {
     bearing == 0 && tilt == 0 ? nil : "it is turned by \(Layout.short(bearing))° and tilted by \(Layout.short(tilt))°"
+  }
+}
+
+extension FrameReport {
+  var camera: CameraReading { CameraReading(centre: centre, zoom: zoom, bearing: bearing, tilt: tilt) }
+
+  /// Why what this frame draws is not what its camera shows: a layer is still on its way, or a tile does not
+  /// lie where the camera puts it, by the ±0.5 pt of STEPS 3.8 for the part that is drawn. nil: it is.
+  var astray: String? {
+    if let motion = motions.first { return "the map glides (\(motion))" }
+    // The stub's frames are of no map with a size.
+    guard widthPt > 0, heightPt > 0 else { return nil }
+    let world = 512 * exp2(zoom)
+    let middle = worldPt(centre, mapZoom: zoom)
+    for tile in tiles {
+      let size = 512 * exp2(zoom - Double(tile.key.z))
+      // The map goes round to the east and west.
+      let x = (tile.x - (Double(tile.key.x) * size - middle.x + widthPt / 2)).remainder(dividingBy: world)
+      let y = tile.y - (Double(tile.key.y) * size - middle.y + heightPt / 2)
+      let wrong = [x, y, tile.width - size, tile.height - size].map { abs($0) * tile.share }.max() ?? 0
+      guard wrong <= edgeTolerance + 1e-6 else {
+        return "the tile \(tile.key) lies \(Layout.short(wrong)) pt beside its place"
+      }
+    }
+    return nil
   }
 }

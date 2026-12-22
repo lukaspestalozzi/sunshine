@@ -294,6 +294,14 @@ struct GesturesControlsGraphTests {
       try await drag(right: 250, down: 20)
       #expect(opacity.index > before)
       #expect(try await shown("settings-page").scroll?.offset == 200)
+      // The world keeps what a step has chosen, for the overlay's colours.
+      #expect(world.overlayOpacity.value == 0.6)
+      let book = try StepBook(vocabulary: Repository.vocabulary(), registry: Registry.all(), allowMissing: true)
+      let step = try Rig.scenario("When the user moves the slider `#setting-overlay-opacity` to `80 %`").steps[0]
+      let call = try book.call(step)
+      let body = try #require(call.body)
+      try await body(world, device, call.arguments)
+      #expect(world.overlayOpacity.value == 0.8)
     }
   }
 

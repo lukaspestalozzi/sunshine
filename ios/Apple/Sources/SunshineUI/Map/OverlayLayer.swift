@@ -33,6 +33,26 @@ final class OverlayLayer: CALayer {
     isHidden = false
   }
 
+  /// The images of cells that can be seen, in pt of the map's layer: one, or two while they blend.
+  @MainActor func drawn(in map: CALayer) -> [DrawnOverlay] {
+    guard !isHidden, opacity > 0 else { return [] }
+    var drawn: [DrawnOverlay] = []
+    let parts = sublayers ?? []
+    // The pattern is cut by an image of cells too.
+    let masks = parts.compactMap { $0.mask }
+    for image in parts where !(image is PatternLayer) && image.contents != nil && !image.isHidden && image.opacity > 0 {
+      let place = map.convert(image.bounds, from: image)
+      let isHard = ([image] + masks).allSatisfy {
+        $0.magnificationFilter == .nearest && $0.minificationFilter == .nearest
+      }
+      drawn.append(
+        DrawnOverlay(
+          x: Double(place.minX), y: Double(place.minY), width: Double(place.width), height: Double(place.height),
+          opacity: Double(opacity * image.opacity), hardEdges: isHard))
+    }
+    return drawn
+  }
+
   private func removeParts() {
     shade?.removeFromSuperlayer()
     pattern?.removeFromSuperlayer()

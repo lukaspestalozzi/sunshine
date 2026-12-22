@@ -18,6 +18,9 @@ final class MapView: UIView {
   private let sunSymbolMark = MapMark()
   private let dotMark = MapMark()
   private let accuracyMark = MapMark()
+  /// Until the view has drawn the scene on a screen.
+  private var isNew = true
+  private var isLayingOut = false
 
   init(scene: MapSceneModel) {
     self.scene = scene
@@ -26,9 +29,7 @@ final class MapView: UIView {
     backgroundColor = UIColor(Palette.fog)
     isMultipleTouchEnabled = true
     clipsToBounds = true
-    for sublayer in [tileLayer, overlayLayer, sunLineLayer, positionDotLayer, crosshairLayer] as [CALayer] {
-      layer.addSublayer(sublayer)
-    }
+    for sublayer in mapLayers { layer.addSublayer(sublayer) }
     addSubview(overlayMark)
     addSubview(sunLineMark)
     addSubview(sunSymbolMark)
@@ -48,6 +49,7 @@ final class MapView: UIView {
     }
     // The scene decodes off the main thread; the picture that comes back is ready for the display.
     scene.decode { file in UIImage(data: file)?.preparingForDisplay() }
+    scene.drawn { [weak self] in self?.drawn() }
   }
 
   @available(*, unavailable)
@@ -60,6 +62,10 @@ final class MapView: UIView {
   /// thread as that.
   override func layoutSubviews() {
     super.layoutSubviews()
+    isLayingOut = true
+    defer { isLayingOut = false }
+    let isFirst = isNew && window != nil
+    if isFirst { scene.viewBegins() }
     withObservationTracking {
       redraw()
     } onChange: { [weak self] in
@@ -68,6 +74,15 @@ final class MapView: UIView {
         self.setNeedsLayout()
       }
     }
+    if isFirst {
+      isNew = false
+      scene.viewIsNew()
+    }
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if isNew { setNeedsLayout() }
   }
 
   private func redraw() {
@@ -88,6 +103,47 @@ final class MapView: UIView {
       CGRect(x: scene.crosshair.x - size / 2, y: scene.crosshair.y - size / 2, width: size, height: size))
     sunLineMark.show(scene.sunLine.line, CGRect(scene.sunLine.lineFrame))
     sunSymbolMark.show(scene.sunLine.symbol, CGRect(scene.sunLine.symbolFrame))
+  }
+
+  // MARK: What a test build reads (STEPS 4.6 item 9)
+
+  private var mapLayers: [CALayer] { [tileLayer, overlayLayer, sunLineLayer, positionDotLayer, crosshairLayer] }
+
+  /// What the layers show now; the scene asks for it in a test build alone. nil: the view is on no screen.
+  private func drawn() -> DrawnMap? {
+    guard window != nil else { return nil }
+    if !isLayingOut { layoutIfNeeded() }
+    var drawn = DrawnMap()
+    drawn.tiles = tileLayer.drawn(in: layer)
+    for sublayer in layer.sublayers ?? [] {
+      if let overlay = sublayer as? OverlayLayer { drawn.overlays += overlay.drawn(in: layer) }
+    }
+    drawn.attitude = attitude
+    // The size of the view is its window's matter, and may follow a keyboard. A transform turns or glides
+    // the map.
+    drawn.motions = (layer.animationKeys() ?? []).filter { $0.contains("transform") }
+    for one in mapLayers { drawn.motions += motions(in: one) }
+    return drawn
+  }
+
+  private func motions(in layer: CALayer) -> [String] {
+    var found = layer.animationKeys() ?? []
+    for sublayer in layer.sublayers ?? [] { found += motions(in: sublayer) }
+    return found
+  }
+
+  /// Where the axes of the tiles point in the window, by the transforms of every layer up to it.
+  private var attitude: MapAttitude {
+    var whole = CATransform3DIdentity
+    var at: CALayer? = tileLayer
+    while let one = at, one !== window?.layer {
+      whole = CATransform3DConcat(whole, one.transform)
+      if let around = one.superlayer { whole = CATransform3DConcat(whole, around.sublayerTransform) }
+      at = one.superlayer
+    }
+    return MapAttitude(
+      right: (x: Double(whole.m11), y: Double(whole.m12), z: Double(whole.m13), w: Double(whole.m14)),
+      down: (x: Double(whole.m21), y: Double(whole.m22), z: Double(whole.m23), w: Double(whole.m24)))
   }
 
   // MARK: Touches

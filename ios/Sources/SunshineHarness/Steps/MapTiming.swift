@@ -199,7 +199,7 @@ extension Registry {
       let frames = try await world.framesSince(args.word(0))
       guard !frames.isEmpty else { throw StepError("the map has drawn no frame since the \(args.word(0))") }
       for (i, frame) in frames.enumerated() {
-        if let reason = frame.difference(from: now) {
+        if let reason = frame.camera.difference(from: now) ?? frame.astray {
           throw StepError("frame \(i + 1) of \(frames.count) since the \(args.word(0)) has another camera: \(reason)")
         }
       }
@@ -215,10 +215,20 @@ extension Registry {
         guard frame.overlays.allSatisfy(\.hardEdges) else {
           throw StepError("the frame at \(world.describe(frame.at)) smooths the overlay's cells")
         }
+        if let reason = frame.astray {
+          throw StepError("the frame at \(world.describe(frame.at)) blends or moves what it draws: \(reason)")
+        }
+        // An image that fades in or out has colours of no class.
+        let expected = world.overlayOpacity
+        guard frame.at < expected.since || frame.overlays.allSatisfy({ abs($0.opacity - expected.value) < 0.005 })
+        else {
+          throw StepError(
+            "the frame at \(world.describe(frame.at)) draws the overlay at the opacity \(frame.overlays[0].opacity)")
+        }
       }
       // The frame that is on the screen now, by its pixels where the device has them.
       guard !device.kind.isModel else { return }
-      let colours = try await world.overlayColours()
+      let colours = world.overlayColours()
       try await world.countedPixels(in: try await Layout(of: world).window()) { found, p in
         guard [OverlayClass.sun, .shade, .unknown].contains(where: { colours.fits(found, $0) }) else {
           throw StepError("the pixel at (\(Layout.short(p.x)), \(Layout.short(p.y))) pt is \(found), of no class")
@@ -229,6 +239,9 @@ extension Registry {
       guard case .tiles(let tiles) = try await device.side.read(.drawnTiles) else {
         throw StepError("the app does not say which map tiles it draws")
       }
+      if let reason = try await world.records().frames.last?.astray {
+        throw StepError("the map does not draw what its camera shows: \(reason)")
+      }
       let window = try await Layout(of: world).window()
       let inside = tiles.filter {
         ScreenRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height).intersection(window) != nil
@@ -237,7 +250,8 @@ extension Registry {
       let zooms = try args.zooms(0)
       let by = args.has(2) ? try args.tolerance(2).value : 0.5
       for tile in inside {
-        guard zooms.contains(tile.key.z), abs(tile.width - (try args.number(1))) <= by + 1e-9 else {
+        // Of a tile that stands in, the part that is drawn has that share of the width, and is judged.
+        guard zooms.contains(tile.key.z), abs(tile.width - (try args.number(1))) * tile.share <= by + 1e-9 else {
           throw StepError("the map draws the tile \(tile.key) \(Layout.short(tile.width)) pt wide")
         }
       }

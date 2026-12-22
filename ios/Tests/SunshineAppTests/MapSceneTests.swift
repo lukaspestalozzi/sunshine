@@ -128,4 +128,67 @@ struct MapSceneTests {
     #expect(scene.picture(of: first.key) as? Int == Self.png.count)
     #expect(fake.hook.frames.last?.tiles.count == scene.tiles.count)
   }
+
+  // MARK: What the view's layers show (STEPS 4.6 item 9)
+
+  /// With a view the frames are of its layers, one for each frame, and none while no view is on a screen.
+  @Test func theFramesAreOfTheViewsLayers() throws {
+    let graph = launch { _ in .answer(body: Self.png) }
+    defer { shutDown(graph) }
+    let scene = graph.screen.map.scene
+    let own = try #require(fake.hook.frames.last)
+    var layers: DrawnMap? = DrawnMap()
+    layers?.motions = ["position"]
+    layers?.attitude = MapAttitude(right: (0, 1, 0, 0), down: (-1, 0, 0, 0))
+    layers?.tiles = [DrawnTile(key: TileKey(z: 1, x: 0, y: 0), x: 1, y: 2, width: 3, height: 3)]
+    var reads = 0
+    scene.drawn {
+      reads += 1
+      return layers
+    }
+    let before = fake.hook.frames.count
+    scene.redraw()
+    fake.settle()
+    #expect(fake.hook.frames.count == before + 1 && reads == 1)
+    let frame = try #require(fake.hook.frames.last)
+    #expect(frame.motions == ["position"] && frame.bearing == -90 && frame.tilt == 0 && frame.tiles == layers?.tiles)
+    #expect(frame.centre == own.centre && frame.widthPt == 393 && frame.heightPt == 852)
+    // A turn needs no frame to be seen.
+    layers?.attitude = MapAttitude(right: (1, 0, 0, 0), down: (0, 0.6, 0.8, 0))
+    #expect(abs((scene.frameNow()?.tilt ?? 0) - 53.13) < 0.01 && fake.hook.frames.count == before + 1)
+    layers = nil
+    scene.redraw()
+    fake.settle()
+    #expect(fake.hook.frames.count == before + 1 && scene.frameNow() == nil)
+  }
+
+  /// The first frame of a new view is reported, and it is of the camera of that moment (VIEW-3, FIND-7).
+  @Test func aNewViewBeginsWithTheMapAsItIs() throws {
+    let graph = launch { _ in .answer(body: Self.png) }
+    defer { shutDown(graph) }
+    let scene = graph.screen.map.scene
+    let there = LatLon(lat: 46.57763, lon: 8.00547)
+    graph.camera.set(Camera(centre: there, zoom: 12), animated: false)
+    #expect(scene.centre != there)
+    let before = fake.hook.frames.count
+    scene.viewBegins()
+    #expect(scene.centre == there && fake.hook.frames.count == before)
+    scene.viewIsNew()
+    #expect(fake.hook.frames.count == before + 1 && fake.hook.frames.last?.centre == there)
+  }
+
+  @Test func aFlatMapIsNorthUpAndAPerspectiveIsATilt() {
+    let flat = MapAttitude(right: (0.5, 0, 0, 0), down: (0, 2, 0, 0))
+    #expect(flat.bearing == 0 && flat.tilt == 0)
+    #expect(MapAttitude(right: (1, 0, 0, 0.001), down: (0, 1, 0, 0)).tilt > 0)
+    let turned = MapAttitude(right: (cos(0.1), sin(0.1), 0, 0), down: (-sin(0.1), cos(0.1), 0, 0))
+    #expect(abs(turned.bearing + 0.1 * 180 / .pi) < 1e-9 && turned.tilt == 0)
+  }
+
+  @Test func aPartOfATileSaysWhereAllOfItWouldLie() {
+    let tile = SceneTile.drawn(
+      TileKey(z: 12, x: 1, y: 1), LayoutRect(x: 0.5, y: 0, width: 0.25, height: 0.25),
+      in: LayoutRect(x: 100, y: 50, width: 64, height: 64))
+    #expect(tile.x == -28 && tile.y == 50 && tile.width == 256 && tile.height == 256 && tile.share == 0.25)
+  }
 }

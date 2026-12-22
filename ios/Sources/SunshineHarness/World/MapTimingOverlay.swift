@@ -69,16 +69,29 @@ extension World {
   /// Steps 144 and 145.
   func checkOverlay(_ expected: OverlayClass, in area: ScreenRect) async throws {
     guard !device.kind.isModel else { return try await checkCells(expected, in: area) }
-    var judge = OverlayJudge(expected, try await overlayColours())
+    var judge = OverlayJudge(expected, overlayColours())
     try await countedPixels(in: area) { try judge.add($0, at: $1) }
     try judge.finish()
   }
 
-  func overlayColours() async throws -> OverlayColours {
-    guard case .number(let opacity) = try await device.side.read(.other(name: "overlay-opacity", values: [])) else {
-      throw StepError("the app does not say how opaque the overlay is")
-    }
-    return OverlayColours(opacity: opacity)
+  /// The colours at the `Overlay opacity` that the scenario has chosen: the app is never asked for it.
+  func overlayColours() -> OverlayColours { OverlayColours(opacity: overlayOpacity.value) }
+
+  /// The `Overlay opacity` that the scenario's own steps have led to, 0 to 1, and since when: 60 % until one
+  /// says otherwise (CFG-1).
+  var overlayOpacity: (value: Double, since: Instant) {
+    (extras["map-opacity"] as? Double ?? Self.standardOpacity, extras["map-opacity-since"] as? Instant ?? start)
+  }
+  static let standardOpacity = 0.6
+  static let opacitySetting = "Overlay opacity"
+
+  /// A step has chosen a value of the setting (33, 89) or put it back (34, 42; nil). One that is not among the
+  /// slider's stops counts as not stored (STATE-4).
+  func choosesOpacity(_ written: String?) {
+    let percent = (written?.wholeMatch(of: /(\d+) %/)).flatMap { Int($0.1) }
+    let isStop = percent.map { (20...90).contains($0) && $0 % 10 == 0 } ?? false
+    extras["map-opacity"] = isStop ? Double(percent ?? 0) / 100 : Self.standardOpacity
+    extras["map-opacity-since"] = now
   }
 
   /// Gives every counted pixel of the map in an area, in bands: a whole window is millions of them.

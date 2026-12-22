@@ -92,9 +92,13 @@ extension Registry {
       }
       for row in args.table.dropFirst() {
         try world.keep(.seed(.setting(name: row[0], value: row[0] == "Last view" ? Self.lastView(row[1]) : row[1])))
+        if row[0] == World.opacitySetting { world.choosesOpacity(row[1]) }
       }
     }
-    define(34) { world, _, _ in try world.keep(.seed(.unreadableSettings)) }
+    define(34) { world, _, _ in
+      try world.keep(.seed(.unreadableSettings))
+      world.choosesOpacity(nil)
+    }
     define(35) { world, _, _ in try world.keep(.seed(.setting(name: "First-run hint", value: "dismissed"))) }
     define(36, "text", "n", "n", "duration") { world, _, args in
       let places = Blob(try SearchPlaces.geoJSON(args.table))

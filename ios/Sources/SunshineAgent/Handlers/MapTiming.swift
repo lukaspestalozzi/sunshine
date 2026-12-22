@@ -21,6 +21,10 @@ import SunshineState
 ///     cell <x> <y> <w> <h> <sun|shade|unknown>  a cell of the overlay at the opacity 60 %, drawn too
 ///     map-tile <z/x/y> <x> <y> <w> <h> draws a frame with this tile beside those of the last frame
 ///     map-overlays <hard|soft> <n>     draws a frame with so many overlays
+///     map-faint <opacity>              draws a frame with one overlay of this opacity, 0 to 1
+///     map-glides                       draws a frame in which the map's layers are still on their way
+///     map-beside <pt>                  draws a frame with the window's size and its middle tile so far
+///                                      right of where the camera puts it
 ///     dot <lat> <lon> <fresh|old> <m>  the position dot and its accuracy circle
 ///     overlay-step <started|ended|abandoned> <n>  reports the computation of the day's n-th step
 ///     work <name> <ms,ms,…> <z/x/y> …  how long the next runs of a work take, the last one again and
@@ -56,10 +60,11 @@ enum MapTimingHandlers {
     let scene = graph.screen.map.scene
     switch query {
     case .camera:
-      // Only a frame can be turned or tilted: the state has neither.
-      let last = agent.records.frames.last
+      // Only what is drawn can be turned or tilted: the state has neither. The view says it as it stands
+      // now, since no frame need come after a turn; while a page covers the map, the last frame does.
+      let drawn = scene.frameNow() ?? agent.records.frames.last
       return .camera(
-        CameraReading(centre: camera.centre, zoom: camera.zoom, bearing: last?.bearing ?? 0, tilt: last?.tilt ?? 0))
+        CameraReading(centre: camera.centre, zoom: camera.zoom, bearing: drawn?.bearing ?? 0, tilt: drawn?.tilt ?? 0))
     case .positionDot:
       let dot = scene.position
       guard dot.dot.isShown, let centre = dot.centre else { return .positionDot(nil) }
@@ -82,8 +87,6 @@ enum MapTimingHandlers {
       }
       return .cells(found)
     case .drawnTiles: return .tiles(agent.records.frames.last?.tiles ?? [])
-    case .other("overlay-opacity", _):
-      return .number(Double(graph.settings.values.overlayOpacityPercent) / 100)
     case .other("work", _): return .texts(written(graph.works.last))
     default: return nil
     }
@@ -161,7 +164,6 @@ enum MapTimingHandlers {
           return frame.intersection(area) == nil ? nil : CellReading(frame: frame, state: String(words[4]))
         })
     case .drawnTiles: return .tiles(agent.records.frames.last?.tiles ?? [])
-    case .other("overlay-opacity", _): return .number(0.6)
     case .other("work", _):
       return .texts((notes(stub).states["last"] ?? "running").split(separator: " ").map(String.init))
     default: return nil
@@ -190,12 +192,20 @@ enum MapTimingHandlers {
     let numbers = words.dropFirst().compactMap { Double($0) }
     let hook = agent.platform.hook
     let now = agent.platform.clock.now
-    func frame(_ tiles: [DrawnTile], _ overlays: [DrawnOverlay] = []) {
+    let last = agent.records.frames.last?.tiles ?? []
+    func frame(
+      _ tiles: [DrawnTile], _ overlays: [DrawnOverlay] = [], width: Double = 0, height: Double = 0,
+      motions: [String] = []
+    ) {
       let camera = stub.camera
       hook?.frame(
         FrameReport(
           at: now, centre: camera.centre, zoom: camera.zoom, bearing: camera.bearing, tilt: camera.tilt, tiles: tiles,
-          overlays: overlays))
+          overlays: overlays, widthPt: width, heightPt: height, motions: motions))
+    }
+    func overlay(_ opacity: Double, isHard: Bool) -> DrawnOverlay {
+      DrawnOverlay(
+        x: 0, y: 0, width: agent.window.width, height: agent.window.height, opacity: opacity, hardEdges: isHard)
     }
     switch (words.first ?? "", numbers.count) {
     case ("white", 0):
@@ -221,12 +231,17 @@ enum MapTimingHandlers {
     case ("map-tile", 4) where words.count == 6:
       guard let key = TileKey(words[1]) else { throw SideError(.refused, "no tile \(words[1])") }
       let tile = DrawnTile(key: key, x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3])
-      frame((agent.records.frames.last?.tiles ?? []) + [tile])
+      frame(last + [tile])
     case ("map-overlays", 1) where words.count == 3:
-      let overlay = DrawnOverlay(
-        x: 0, y: 0, width: agent.window.width, height: agent.window.height, opacity: 0.6, hardEdges: words[1] == "hard")
-      frame(
-        agent.records.frames.last?.tiles ?? [], [DrawnOverlay](repeating: overlay, count: Int(numbers[0])))
+      frame(last, [DrawnOverlay](repeating: overlay(0.6, isHard: words[1] == "hard"), count: Int(numbers[0])))
+    case ("map-faint", 1): frame(last, [overlay(numbers[0], isHard: true)])
+    case ("map-glides", 0): frame(last, motions: ["position"])
+    case ("map-beside", 1):
+      let (width, height) = (agent.window.width, agent.window.height)
+      let camera = Camera(centre: stub.camera.centre, zoom: stub.camera.zoom)
+      guard let tile = tileLayout(camera, widthPt: width, heightPt: height).first else { return false }
+      let drawn = DrawnTile(key: tile.key, x: tile.x + numbers[0], y: tile.y, width: tile.width, height: tile.height)
+      frame([drawn], width: width, height: height)
     case ("dot", 3) where words.count == 5:
       notes(stub).states["dot"] = "\(words[1]) \(words[2]) \(words[4])"
       stub.find("position-dot").states["age"] = words[3]

@@ -110,7 +110,9 @@ extension Registry {
       if isOn != (args.word(0) == "on") { try await world.tap(target) }
     }
     define(89, "target", "text") { world, _, args in
-      try await world.moveSlider(try args.target(0), to: try args.text(1))
+      let (slider, text) = (try args.target(0), try args.text(1))
+      try await world.moveSlider(slider, to: text)
+      if [.id("setting-overlay-opacity"), .text(World.opacitySetting)].contains(slider) { world.choosesOpacity(text) }
     }
     define(97, "text", "text") { world, _, args in
       let label = try args.text(1)
