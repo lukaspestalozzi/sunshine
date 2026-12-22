@@ -10,9 +10,12 @@ and Android's.
 - Change: `openspec/changes/ios-app/`. Helpers work in worktrees `/home/user/wt/i<nn>` on local
   branches `helper/i<nn>`, by `docs/generation/helper-rules.md`; the orchestrator merges, pushes
   and reads macOS CI for them.
-- Done: phase 1.
-- In progress: wave 0, the architect's design (i00).
-- Next: wave 1 (project, Swift package, seam, CI jobs, spikes).
+- Done: phase 1. Wave 0: the design (i00, Fable) merged: `design.md` D1 to D10, `tasks.md` with 7
+  waves, 43 package briefs in `packages/`.
+- In progress: wave 1: packages 01 `toolchain-seam` and 01b `spikes`.
+- Next: gate 1.3 (Linux), gate 1.4 (the spikes on macOS CI, results in `ios-spikes.md`), wave 2.
+- Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked
+  as `/usr/local/bin/swift`), Node 22.23.5 in `/opt/node-22.23.5` (linked in `/root/.local/bin`).
 
 A new context resumes from this file (GEN-13). The orchestrator updates it with every merge.
 
