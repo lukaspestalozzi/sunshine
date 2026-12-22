@@ -208,3 +208,108 @@ struct WithoutInternetTests {
     fake.cleanUp()
   }
 }
+
+/// Decision I7: a server that is down, and one lost request to another one, do not keep the app offline
+/// while any server works (STATE-2, PRIN-2).
+@MainActor
+struct OneServerDownTests {
+  private let fake = FakePlatform()
+  private let connectivity: Connectivity
+  private let maps: MapTiles
+  private let elevation: ElevationStore
+  private let down = Guarded<Set<String>>([])
+  private let log = Log()
+
+  private final class Log { var states: [Bool] = [] }
+
+  nonisolated private static let map = "opentopomap"
+  nonisolated private static let heights = "mapterhorn"
+  private static let near = (0..<3).map { TileKey(z: 12, x: 2137 + $0, y: 1445) }
+
+  init() {
+    connectivity = Connectivity(platform: fake.platform)
+    let scheduler = Scheduler(platform: fake.platform)
+    let tiles = TileStore(platform: fake.platform, database: try? fake.storage.database("tiles.sqlite"))
+    maps = MapTiles(platform: fake.platform, tiles: tiles, scheduler: scheduler, connectivity: connectivity)
+    elevation = ElevationStore(
+      platform: fake.platform, tiles: tiles, scheduler: scheduler, connectivity: connectivity)
+    connectivity.onChange { [log] in log.states.append($0) }
+    // A 404 is an answer: the sea of an elevation tile, a map tile that is not published.
+    fake.http.answer { [down] request in
+      down.with { $0 }.contains { request.url.contains($0) } ? .failure(.network) : .answer(status: 404)
+    }
+  }
+
+  private func fails(_ servers: String...) { down.with { $0 = Set(servers) } }
+
+  private func calls(_ server: String) -> [String] {
+    fake.http.calls.map(\.request.url).filter { $0.contains(server) }
+  }
+
+  /// Whether a need has the three tiles: the sea at each.
+  private var hasHeights: Bool {
+    var read: [TileHeights] = []
+    elevation.read(Self.near, for: .altitude) { read = $0 }
+    fake.settle()
+    return read.count == 3 && read.allSatisfy { if case .sea = $0 { true } else { false } }
+  }
+
+  /// Both servers fail once each: the app is offline.
+  private func lose() {
+    fails(Self.map, Self.heights)
+    maps.setVisible((0..<3).map { TileKey(z: 12, x: 2137 + $0, y: 1451) })
+    fake.settle()
+    #expect(!hasHeights)
+    #expect(!connectivity.isOnline && log.states == [false])
+  }
+
+  @Test(arguments: [map, heights])
+  func theAnswerOfAnyServerEndsIt(_ stillDown: String) {
+    lose()
+    fake.advance(60_000)
+    #expect(!connectivity.isOnline)
+    fails(stillDown)
+    fake.advance(5000)
+    #expect(connectivity.isOnline && log.states == [false, true], "within 5 s (STATE-2)")
+    #expect(hasHeights == (stillDown == Self.map))
+
+    // The one that is down says nothing of the internet while another has answered since, and its tiles
+    // wait longer each time (NETW-8): 1, 2, 4 s and so on in place of every 4 s.
+    let before = calls(Self.map).count
+    fake.advance(600_000)
+    #expect(connectivity.isOnline && log.states == [false, true])
+    let asked = calls(Self.map).count - before
+    #expect(stillDown == Self.map ? (21...30).contains(asked) : asked == 0)
+    fake.cleanUp()
+  }
+
+  /// Every 4 s each server gets one request, for a tile that a need could not have, each in turn.
+  @Test func eachServerIsAskedForWhatWaitsForIt() {
+    lose()
+    let before = (calls(Self.map).count, calls(Self.heights).count)
+    fake.advance(12_000)
+    let asked = (calls(Self.map).dropFirst(before.0), calls(Self.heights).dropFirst(before.1))
+    #expect(asked.0.count == 3 && Set(asked.0).count == 3)
+    #expect(asked.1.count == 3 && Set(asked.1).count == 3)
+    // Nobody needs these heights any more.
+    elevation.needChanged(.altitude)
+    fake.advance(12_000)
+    #expect(calls(Self.map).count == before.0 + 6 && calls(Self.heights).count == before.1 + 3)
+    fake.cleanUp()
+  }
+
+  /// A failure while the app asks for the internet leaves the tile with those who lack it.
+  @Test func aTileThatFailedAgainIsStillMissed() {
+    lose()
+    fake.advance(20_000)
+    #expect(!hasHeights)
+    fails(Self.map)
+    fake.advance(5000)
+    #expect(connectivity.isOnline && hasHeights)
+    // The tile whose answer said so is kept: each was asked for once after the return at most.
+    let asked = calls(Self.heights).count
+    elevation.memoryWarning()
+    #expect(hasHeights && calls(Self.heights).count == asked)
+    fake.cleanUp()
+  }
+}

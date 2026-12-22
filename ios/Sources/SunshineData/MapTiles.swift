@@ -79,7 +79,7 @@ public enum MapTileImage: Sendable, Hashable {
     self.memoryLimit = memoryLimit
     connectivity.onChange { [weak self] in $0 ? self?.networkReturned() : self?.scheduler.wentOffline() }
     scheduler.onSign = { [weak connectivity] in connectivity?.heard($0, from: $1) }
-    connectivity.onCheck = { [weak self] in self?.askForOne() ?? false }
+    connectivity.onCheck { [weak self] in self?.askForOne() ?? false }
   }
 
   /// What there is of a tile now; never starts a request.

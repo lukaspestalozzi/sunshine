@@ -65,6 +65,8 @@ public enum SearchNotice: Sendable, Hashable {
   @ObservationIgnored private var turn = 0
   @ObservationIgnored private var pause: Cancel?
   @ObservationIgnored private var request: Cancel?
+  /// What the text would be asked for if the internet were there.
+  @ObservationIgnored private var waiting: (query: String, bias: LatLon)?
 
   /// From the last change of the text to the request (FIND-2; overview decision 4).
   nonisolated static let pauseMs: Int64 = 300
@@ -85,8 +87,9 @@ public enum SearchNotice: Sendable, Hashable {
     self.router = router
     connectivity.onChange { [weak self] _ in
       guard let self, isOpen else { return }
-      handle()
+      networkChanged()
     }
+    connectivity.onCheck { [weak self] in self?.askWhileOffline() ?? false }
   }
 
   /// Calls `f` after every change of what the page shows.
@@ -162,7 +165,24 @@ public enum SearchNotice: Sendable, Hashable {
     turn += 1
     pause?.cancel()
     request?.cancel()
-    (pause, request) = (nil, nil)
+    (pause, request, waiting) = (nil, nil, nil)
+  }
+
+  private func networkChanged() {
+    // The request that found the internet again goes on: its answer is the one of the text.
+    guard connectivity.isOnline, request != nil else { return handle() }
+    notice = .searching
+    noneFound = false
+    changes.tell()
+  }
+
+  /// No internet seems to be there: asks for the text as it stands, once a time (decision I7). false: the
+  /// text needs no answer.
+  private func askWhileOffline() -> Bool {
+    guard isOpen, let waiting else { return false }
+    guard request == nil else { return true }
+    findOnline(waiting.query, waiting.bias)
+    return true
   }
 
   /// Begins anew with the text and the network as they are now.
@@ -195,24 +215,35 @@ public enum SearchNotice: Sendable, Hashable {
       noneFound = entries.isEmpty && !isOnline
       changes.tell()
     }
-    guard isOnline, query.count >= Self.onlineLength else { return }
-    pause = platform.clock.after(Self.pauseMs, "search pause") { [weak self] in self?.findOnline(query, area.centre) }
+    guard query.count >= Self.onlineLength else { return }
+    pause = platform.clock.after(Self.pauseMs, "search pause") { [weak self] in
+      guard let self else { return }
+      pause = nil
+      if connectivity.isOnline { findOnline(query, area.centre) } else { waiting = (query, area.centre) }
+    }
   }
 
   /// A saved answer that may be reused, else a request.
   private func findOnline(_ query: String, _ bias: LatLon) {
-    pause = nil
     let turn = turn
     let maxAge = Int64(settings.values.reuseSearchesHours) * 3_600_000
     places.answer(to: query, bias: bias, maxAgeMs: maxAge) { [weak self] saved in
-      guard let self, turn == self.turn else { return }
-      if let saved { answered(saved) } else { ask(query, bias) }
-      changes.tell()
+      guard let self, turn == self.turn, request == nil else { return }
+      if connectivity.isOnline {
+        if let saved { answered(saved) } else { ask(query, bias) }
+        changes.tell()
+      } else if saved == nil {
+        ask(query, bias)
+      } else {
+        // It is not shown offline (FIND-5), and nothing has to be asked for when the internet is back.
+        waiting = nil
+      }
     }
   }
 
   private func ask(_ query: String, _ bias: LatLon) {
-    notice = .searching
+    let wasOffline = !connectivity.isOnline
+    if !wasOffline { notice = .searching }
     let turn = turn
     request = photon.search(query, bias: bias) { [weak self] result in
       guard let self, turn == self.turn else { return }
@@ -221,6 +252,10 @@ public enum SearchNotice: Sendable, Hashable {
       case .success(let found):
         places.save(answer: found, to: query, bias: bias, receivedAt: platform.clock.now)
         answered(found)
+      case .failure where wasOffline:
+        // Nothing has changed, unless the internet came back meanwhile: then the text is handled again.
+        if connectivity.isOnline { handle() }
+        return
       case .failure(let why):
         // The saved places stay. The failure can come just before the word that the network is gone.
         notice = why == .offline ? .offline : .unavailable

@@ -16,14 +16,15 @@ enum NetworkSign {
 /// not tell a network without internet from another one, so the app's own requests do: it counts as
 /// offline when requests to two servers have failed without a word from them and no server has answered
 /// since the first of them. One silent server may be down itself; its failures are told where they
-/// matter. From then on, every 4 s, one map tile in view is asked for; the first answer of any server
-/// says that the internet is back. So nothing is sent only to see, and no server gets a request while
-/// none can be reached.
+/// matter. From then on, every 4 s, each server is asked for one thing that waits for it: a map tile in
+/// view, an elevation tile, the text of the search (`onCheck`). The first answer of any server says that
+/// the internet is back, so one that is down keeps the app offline no longer than all the others are. And
+/// nothing is sent only to see.
 ///
 /// The 4 s do not grow, as the waits of a tile do (NETW-8): the return has to show within 5 s
-/// (STATE-2), however long the internet was missing. Each check asks for the tile that failed longest
-/// ago, so a single tile waits longer the more of them are in view. Nothing is asked for without a path,
-/// in the background, or while nothing on the screen waits for the internet (`isAwaited`).
+/// (STATE-2), however long the internet was missing. Each check asks for the tile that was asked for
+/// longest ago, so a single tile waits longer the more of them are needed. Nothing is asked for without a
+/// path, in the background, or while nothing on the screen waits for the internet (`isAwaited`).
 @MainActor public final class Connectivity: Service {
   private let platform: Platform
   private let changes = Observers<Bool>()
@@ -33,8 +34,7 @@ enum NetworkSign {
   private var lacksInternet = false
   private var check: Cancel?
   private var isInFront = true
-  /// Asks a server for one thing that the app needs anyway; false: it needs nothing.
-  var onCheck: (@MainActor () -> Bool)?
+  private var askers: [@MainActor () -> Bool] = []
 
   private var checkedAt: Instant?
   /// Whether the screen or a download waits for the internet. `needChanged` follows each change of it.
@@ -53,6 +53,10 @@ enum NetworkSign {
 
   /// Calls `f` with the new state at every change, in the order in which the listeners were added.
   public func onChange(_ f: @escaping @MainActor (Bool) -> Void) { changes.add(f) }
+
+  /// While the internet seems to be missing, calls `ask` every 4 s: it sends its server one request for
+  /// something that the app needs anyway, unless one is still on its way; false: it needs nothing.
+  public func onCheck(_ ask: @escaping @MainActor () -> Bool) { askers.append(ask) }
 
   /// How a request to a server went.
   func heard(_ sign: NetworkSign, from server: String) {
@@ -88,7 +92,7 @@ enum NetworkSign {
 
   public func shutDown() {
     endCheck()
-    onCheck = nil
+    askers = []
     changes.removeAll()
   }
 
@@ -128,7 +132,10 @@ enum NetworkSign {
     guard isAwaited() else { return endCheck() }
     checkedAt = platform.clock.now
     checkLater()
-    if platform.connectivity.isOnline, onCheck?() != true { assume(internet: true) }
+    guard platform.connectivity.isOnline else { return }
+    // Every one is asked, also after one that needs something.
+    let needs = askers.map { $0() }
+    if !needs.contains(true) { assume(internet: true) }
   }
 
   private func endCheck() {
