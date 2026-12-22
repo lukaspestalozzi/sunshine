@@ -109,5 +109,5 @@ much time it saves is open.
    has seen; then whether the driver builds, and its time.
 2. `ios-selftest`: whether Hands connects and the first scenario starts, the seconds per scenario,
    then the failures by cause. With a time per scenario, check that four parts are the right number.
-3. The self-test's scenarios for other windows than the iPhone 17's (an iPad, a small iPhone) are "not
+3. The self-test's three scenarios for the iPad's window (820 × 1180 pt) will be "not
    run" there; no job runs the self-test on another device.
