@@ -177,7 +177,9 @@ extension WindowMetrics {
   }
 
   static let devices: [WindowMetrics] = [
-    .standard, WindowMetrics(width: 375, height: 667, top: 20, scale: 2),
+    .standard, WindowMetrics(width: 402, height: 874, top: 62, bottom: 34),
+    // In landscape an iPhone hides its status bar.
+    WindowMetrics(width: 375, height: 667, top: 20, scale: 2), WindowMetrics(width: 667, height: 375, scale: 2),
     WindowMetrics(width: 440, height: 956, top: 62, bottom: 34),
     WindowMetrics(width: 820, height: 1180, top: 24, bottom: 20, scale: 2),
   ]

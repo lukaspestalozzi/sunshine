@@ -50,7 +50,7 @@ final class ModelSystem: DeviceSystem {
 
   func prepare(window: WindowMetrics) async throws {
     guard WindowMetrics.devices.contains(where: { $0.width == window.width && $0.height == window.height }) else {
-      throw ModelDevice.cannot("no device has a window of \(window.width) × \(window.height) pt")
+      throw ModelDevice.cannot("no device has a window of \(Int(window.width)) × \(Int(window.height)) pt")
     }
     screen.reset()
   }

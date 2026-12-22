@@ -4,7 +4,9 @@ import Foundation
 /// an end of the driver loses one scenario at most. Trust-critical (QA-8).
 public final class ReportWriter {
   public let path: String
-  private var file: ReportFile
+  private let file: ReportFile
+  /// Every entry as JSON: a write after each scenario must not encode all of them again.
+  private var entries: [String] = []
   private var notes: [String] = []
 
   public init(path: String, part: String, commit: String) {
@@ -28,18 +30,28 @@ public final class ReportWriter {
       entry.result = "skipped"
       entry.message = "not run: \(reason)"
     }
-    file.scenarios.append(entry)
+    entries.append(String(decoding: try Self.encoder.encode(entry), as: UTF8.self))
     notes += result.notes.map { "\(result.scenario.id): \($0)" }
     try write()
+  }
+
+  private static let noScenarios = #""scenarios":[]}"#
+  /// One entry per line.
+  private static var encoder: JSONEncoder {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    return encoder
   }
 
   /// Writes the report, and beside it `<report>.notes.txt` with what the teardowns found (D6.5).
   public func write() throws {
     let url = URL(fileURLWithPath: path)
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-    try encoder.encode(file).write(to: url, options: .atomic)
+    // The keys are sorted, so `scenarios` is the file's last one.
+    let head = String(decoding: try Self.encoder.encode(file), as: UTF8.self)
+    guard head.hasSuffix(Self.noScenarios) else { throw StepError("the report's head does not end in its scenarios") }
+    let text = head.dropLast(2) + "\n" + entries.joined(separator: ",\n") + "\n]}\n"
+    try Data(text.utf8).write(to: url, options: .atomic)
     let beside = URL(fileURLWithPath: path.replacing(/\.json$/, with: "") + ".notes.txt")
     if notes.isEmpty {
       try? FileManager.default.removeItem(at: beside)
