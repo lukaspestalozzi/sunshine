@@ -346,7 +346,11 @@ On `macos-26-intel` with Xcode 26.6 and iOS 26.5, and `ios27` on `xcode-27`.
 | Scenarios 4 | 00:46 to 01:17 | 179 of 179 | 0 |
 | `ios-restarts` | 00:49 to 01:03 | the delivered app starts twice without a network and shows its screen | the scenarios of the restarts did not begin (below) |
 | `ios-process` 1 | 00:31 to 01:20 | 19 of 31, one return among them; the other 12 did not begin before the limit | 0 |
-| TODO(round 10) scenarios 3, self-test 2, `ios27` | | | |
+| Scenarios 3 | 00:38 to 01:22 | 179 of 179 | 0 |
+| Self-test 2 | 00:34 to 01:25 | 239 of 247 as expected, 1 for the iPad and 2 at the limit did not run | 8 |
+| `ios27` | 01:03 to 01:27 | 65 of 66 | 1 |
+
+Of the 892 scenarios of parts 1 to 5, 869 passed, 2 failed and 21 did not begin.
 
 | What failed | Cause | Fix |
 |---|---|---|
@@ -355,7 +359,12 @@ On `macos-26-intel` with Xcode 26.6 and iOS 26.5, and `ios27` on `xcode-27`.
 | "On flat terrain the day after a pan …" (timing) | 16 whole days take over 300 s on this Mac, the limit of a step. | A step that measures has 600 s. |
 | Step 250 "a list that has room": a drag moved it | Not known: the step did not say what moved. It ran for the first time. A guess: a scroll bar, which XCTest gives as a part of the list. | It looks only at what has an id or a text, and says what moved. |
 | "The return restores …" (5) | Below. | |
-| Step 48: `light mode`; 2 XCTests of `DeviceHttp` | As in round 9; repaired after this commit. | |
+| Step 48: `light mode`; `24-hour`; step 64 to Longyearbyen; 2 XCTests of `DeviceHttp` | As in round 9; repaired after this commit. | |
+| Step 59 (2) | Below. | |
+| Step 67 (2): the stub saw two fingers in place of a double tap | The app's log has the four touches one after the other, the end of the first tap 2 ms before the start of the second. The stub compared the times of the touches, and XCTest had given both the same. | The same time counts as after. The app itself goes by the order of the touches. |
+| Step 60 "is seen when the data must be gone" | The restart of the device took 12 min: 4 min for the boot, 8 min until XCTest reached it. The limit of such a scenario was 10 min. | 20 min. |
+| Step 250 "fails for a list that does not move": it passed | As the row of step 250 above: something moved, and the step did not say what. | As above. |
+| "A download that the platform stopped reads Paused …" on iOS 27 | In the background, after 10 simulated minutes, the app did not answer a reading of the screen for 40 s, and iOS ended it. Its main thread wrote to the log in that time. Not known why. It passes on iOS 26.5. | The driver now writes what every thread of the app does when an answer takes over 8 s. |
 | `ios-devices`, `ios-restarts` | `run.mjs` refused the new option `--gallery` that CI gives. | It takes it, and a test reads CI's commands. |
 | 12 scenarios of `ios-process` 1 did not begin | The first touch waited 11 min: XCTest's test ended twice before it answered, and was started again. A restart of the device took 9 min more. | As the row below. |
 | 21 scenarios of part 1 did not begin | The machine was slow: 584 s for the boot (251 and 302 s in parts 5 and 2), 11 s for a scenario (8 s). | The limits of the jobs are longer. |
