@@ -1510,7 +1510,7 @@ jobs:
       matrix:
         shard: [1, 2]
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1519,10 +1519,12 @@ jobs:
         with:
           command: selftest --shard ${{ matrix.shard }}/2 ${{ contains(needs.ios-build.outputs.jobs, ',selftest-complete,') && '--complete' || '' }}
           part: selftest-${{ matrix.shard }}
+          minutes: '70'
 
   # The behaviour scenarios on the iPhone 17 that neither end the process nor need another device, in as
   # many parts as macOS jobs run at once: by round 8's durations (ios/harness/weights.json) each has 31 min
-  # of scenarios after 14 min of preparation. After 50 min none begins any more.
+  # of scenarios after 14 min of preparation. The Intel machines differ by more than half in their speed
+  # (round 10), so none begins any more only after 80 min.
   ios-scenarios:
     name: "iOS: scenarios (${{ matrix.shard }}/5)"
     needs: ios-build
@@ -1533,7 +1535,7 @@ jobs:
         shard: [1, 2, 3, 4, 5]
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     # The audit starts a process for each scenario, which doubles their time.
-    timeout-minutes: ${{ inputs.value == 'fresh-process' && 120 || 65 }}
+    timeout-minutes: ${{ inputs.value == 'fresh-process' && 120 || 95 }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1542,14 +1544,14 @@ jobs:
         with:
           command: scenarios --shard ${{ matrix.shard }}/5 ${{ inputs.value == 'fresh-process' && '--fresh-process' || '' }}
           part: shard-${{ matrix.shard }}
-          minutes: ${{ inputs.value == 'fresh-process' && '100' || '50' }}
+          minutes: ${{ inputs.value == 'fresh-process' && '100' || '80' }}
 
   ios-process:
     name: "iOS: scenarios of the process (${{ matrix.shard }}/2)"
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',process,')
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 65
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -1562,6 +1564,7 @@ jobs:
         with:
           command: process --shard ${{ matrix.shard }}/2
           part: process-${{ matrix.shard }}
+          minutes: '70'
 
   ios-timing:
     name: "iOS: timing scenarios (DX-4), cases on the simulator"
@@ -1588,7 +1591,7 @@ jobs:
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',devices,')
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 65
+    timeout-minutes: 90
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1597,6 +1600,7 @@ jobs:
         with:
           command: devices --gallery
           part: devices
+          minutes: '70'
       - name: Upload the gallery
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1617,7 +1621,7 @@ jobs:
     needs: ios-build
     if: contains(needs.ios-build.outputs.jobs, ',restarts,')
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 80
+    timeout-minutes: 90
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1633,7 +1637,7 @@ jobs:
             restarts --gallery
             start
           part: restarts
-          minutes: '55'
+          minutes: '65'
       - name: Upload the delivered app's screen after each start
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

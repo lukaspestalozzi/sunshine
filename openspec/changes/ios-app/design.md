@@ -1051,10 +1051,12 @@ waits for a runner of its own, on 22 December between 33 s and 14 min for an Int
 
 Round 8 measured the scenarios at 10.4 s each in the mean, after 12 to 14 min of preparation (the
 boot, the install, the start of Hands). With the 892 scenarios of `ios-scenarios` that is 155 min:
-five parts of 31 min, which take the five places that GitHub gives at once and end after about 45 min. The two parts of the self-test and the other jobs follow
-in the places that become free. Six parts would end 5 min sooner each, but one of them would wait
-for a place. No scenario begins after 50 min, and GitHub ends the job after 65: between them lie the
-last scenario, the logs and the upload.
+five parts of 31 min, which take the five places that GitHub gives at once and end after about 45 min.
+The two parts of the self-test and the other jobs follow in the places that become free. Six parts would
+end 5 min sooner each, but one of them would wait for a place. In round 10 the machines differed by more
+than half in their speed: one booted its simulator in 251 s and ran 179 scenarios in 24 min, another took
+584 s and had run 155 of its 176 after 28 min, when the limit of 50 min ended it. So no scenario begins
+after 80 min, and GitHub ends the job after 95: between them lie the last scenario, the logs and the upload.
 
 Why build once: the simulator jobs download one artifact (the two `.app` folders, the
 `Hands-Runner.app` with its `.xctestrun`, the driver's binary) and run `xcodebuild
