@@ -49,7 +49,7 @@ struct ConnectedSimulator: Device {
     simctl.spending = spending
     let still = Stillness()
     simctl.still = still
-    let link = SimulatorSide(spending: spending, still: still)
+    let link = SimulatorSide(spending: spending, still: still, hangs: Self.look(at: settings.app))
     let hands = HandsClient(
       try ListeningSocket(port: settings.handsPort), bundle: settings.bundle, spending: spending, still: still)
     let process = SimulatorProcess(settings, simctl: simctl, hands: hands, link: link, listener: try ListeningSocket())
@@ -65,6 +65,23 @@ struct ConnectedSimulator: Device {
   }
 
   func spent() -> String { spending.take() }
+
+  /// Writes what every thread of the app does to a file beside the logs, for an app that does not answer. A
+  /// simulator's processes are the Mac's own.
+  private static func look(at app: String) -> @Sendable (String) -> Void {
+    let name = URL(fileURLWithPath: app).deletingPathExtension().lastPathComponent
+    let count = Guarded(0)
+    return { message in
+      let n = count.with { n -> Int in
+        n += 1
+        return n
+      }
+      // An app that hangs in every scenario says the same each time.
+      guard n <= 10 else { return }
+      let file = "ios/build/logs/hang-\(n)-\(message).txt"
+      _ = try? Simctl.execute(["/usr/bin/sample", name, "1", "-mayDie", "-file", file], seconds: 30)
+    }
+  }
 }
 
 /// Where the window's top left corner lies on the screen: beside it only in a window of the iPad.

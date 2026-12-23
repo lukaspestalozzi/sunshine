@@ -288,12 +288,13 @@ struct SimulatorTests {
   func appHangs() async throws {
     let listener = try ListeningSocket()
     let app = try StreamSocket.connect(port: listener.port)
-    let side = SimulatorSide(limitMs: 100)
+    let looked = Mutex<[String]>([])
+    let side = SimulatorSide(limitMs: 100, hangMs: 20, hangs: { name in looked.withLock { $0.append(name) } })
     side.open(LinkSide(try listener.accept(timeoutMs: 1000)))
     await #expect { try await side.send(.idle(limitMs: 50, isLast: true)) } throws: {
       "\($0)".contains("did not answer idle")
     }
-    #expect(!side.isOpen)
+    #expect(!side.isOpen && looked.withLock { $0 } == ["idle"])
     app.shutDown()
   }
 

@@ -61,7 +61,7 @@ struct Simctl: Sendable {
     return try await blocking { try Self.execute(line, seconds: seconds) }
   }
 
-  private static func execute(_ line: [String], seconds: Double) throws -> Data {
+  static func execute(_ line: [String], seconds: Double) throws -> Data {
     #if os(Linux) || os(macOS)
       // Files, not pipes: a full pipe would hold up a program that nobody reads yet.
       let folder = FileManager.default.temporaryDirectory.appending(path: "sunshine-\(UUID().uuidString)")

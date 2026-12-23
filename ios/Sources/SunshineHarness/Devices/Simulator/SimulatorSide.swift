@@ -14,11 +14,20 @@ final class SimulatorSide: Side {
 
   private let spending: Spending?
   private let still: Stillness?
+  /// How long an answer takes at most where the app does not hang, and what then looks at the app: a limit
+  /// that has passed says only that it hung (DX-5).
+  private let hangMs: Int
+  private let hangs: (@Sendable (String) -> Void)?
 
-  init(limitMs: Int = 60_000, spending: Spending? = nil, still: Stillness? = nil) {
+  init(
+    limitMs: Int = 60_000, spending: Spending? = nil, still: Stillness? = nil, hangMs: Int = 8_000,
+    hangs: (@Sendable (String) -> Void)? = nil
+  ) {
     self.limitMs = limitMs
     self.spending = spending
     self.still = still
+    self.hangMs = hangMs
+    self.hangs = hangs
   }
 
   /// Whether a process is connected, as far as the last message has shown.
@@ -74,9 +83,17 @@ final class SimulatorSide: Side {
     guard let side = link.withLock({ $0 }) else { throw LinkError.closed }
     let since = ContinuousClock.now
     defer { spending?.add("app \(Self.name(r))", since: since) }
-    var limitMs = limitMs
-    if case .idle(let own, _) = r { limitMs += own }
+    var (limitMs, hangMs) = (limitMs, hangMs)
+    if case .idle(let own, _) = r {
+      limitMs += own
+      hangMs += own
+    }
     let wait = Guarded(Wait.open)
+    if let hangs {
+      DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(hangMs)) {
+        if wait.with({ $0 }) == .open { hangs(Self.name(r)) }
+      }
+    }
     DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(limitMs)) {
       let isLate = wait.with { wait -> Bool in
         guard wait == .open else { return false }
