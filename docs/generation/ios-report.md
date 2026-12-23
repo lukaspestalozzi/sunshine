@@ -350,7 +350,8 @@ Each round's failures with their causes and repairs are in `docs/generation/ios-
 1. Review the trust-critical files (`docs/trust-critical-files.md`) and the changed scenarios that
    the job `Trust-critical files and scenarios changed` lists.
 2. Try the app. On a Mac open CI's simulator build (`ios/README.md`). Without one look at the
-   pictures in the artifact `ios-gallery`.
+   pictures in the artifacts `ios-gallery-restarts` (iPhone 17) and `ios-gallery-devices` (the smallest and
+   the largest iPhone, an iPad).
 3. Decide about an Apple Developer account. TestFlight and the App Store need one, and only it shows
    whether `com.sunshine.app` is free.
 4. Run the 39 manual checks once an iPhone and a signed app are there. The project builds without

@@ -49,6 +49,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     #endif
   }
 
+  /// The buttons of an iPad's window stand in the system's bar and not over the search pill (VIEW-11).
+  func preferredWindowingControlStyle(for windowScene: UIWindowScene) -> UIWindowScene.WindowingControlStyle {
+    .minimal
+  }
+
   func sceneDidEnterBackground(_ scene: UIScene) { app?.enteredBackground() }
   func sceneWillEnterForeground(_ scene: UIScene) { app?.enteredForeground() }
   func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? { app?.restorationActivity() }
