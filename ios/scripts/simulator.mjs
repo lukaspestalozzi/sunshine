@@ -14,7 +14,8 @@
 //   restarts    the scenarios that restart the device; with --gallery then the views on an iPhone 17
 //   timing      the timing scenarios
 //   cases       the cases, with the code of the simulator's build
-//   gallery     a picture of every view of ios/harness/gallery.json, in ios/build/gallery/
+//   gallery     a picture of every view of ios/harness/gallery.json, or with --name of those whose name
+//               holds the text, in ios/build/gallery/
 //   start       the delivered app alone, without the harness, starts twice with no way to the map servers:
 //               its process lives and its screen shows something (app-start.mjs)
 //   run         builds the delivered app and opens it in a simulator that stays
@@ -368,9 +369,10 @@ export function galleryFeature(views) {
 
 const PICTURES = path.join(BUILD, 'gallery');
 
-/** What the test program runs for the gallery's views of each window, into an empty folder. */
-function galleryRuns() {
-  const { views } = JSON.parse(readFileSync(path.join(DEFAULT_ROOT, GALLERY), 'utf8'));
+/** What the test program runs for each window's views whose name holds `text`, into an empty folder. */
+function galleryRuns(text = '') {
+  const views = JSON.parse(readFileSync(path.join(DEFAULT_ROOT, GALLERY), 'utf8')).views.filter((v) => v.name.includes(text));
+  if (views.length === 0) throw new UsageError(`no view of ${GALLERY} has "${text}" in its name`);
   rmSync(PICTURES, { recursive: true, force: true });
   const standard = table().default;
   const runs = new Map();
@@ -383,9 +385,10 @@ function galleryRuns() {
   return runs;
 }
 
-async function gallery({ tools, products, major, rest }) {
+async function gallery({ tools, products, major, selection, rest }) {
+  if (selection.length > 0 && selection[0] !== '--name') throw new UsageError('gallery takes only --name');
   let code = EXIT.fine;
-  for (const [window, run] of galleryRuns()) code = Math.max(code, await drive({ tools, products, window, major }, [...run, ...rest]));
+  for (const [window, run] of galleryRuns(selection[1])) code = Math.max(code, await drive({ tools, products, window, major }, [...run, ...rest]));
   galleryPage();
   return code;
 }

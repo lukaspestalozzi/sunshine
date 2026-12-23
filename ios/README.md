@@ -92,7 +92,7 @@ node ios/scripts/run.mjs sim scenarios --rule VIEW-1
 | `app` | Builds everything in Release, checks the delivered app (identity, keys, no symbol of the test build) and packs `build/products/`: `test-products.tar` for `sim`, and `Sunshine-simulator.zip`. |
 | `sim scenarios` (selectors as above, `--runtime 27`) | The scenarios that no other job has. With a selector: the chosen ones, each on the device of its window. With `--runtime 27` alone: those of `harness/ios27.txt`; it needs Xcode 27, named in `SUNSHINE_XCODE`, for `app` too. |
 | `sim process`, `sim devices`, `sim restarts` | The scenarios that end the app's process; those of the other windows; those that restart the device. The last two take `--gallery`: then the views of the gallery on the same devices too. |
-| `sim timing`, `sim cases`, `sim gallery` | The timing scenarios; the cases with the simulator's code; pictures of the views of `harness/gallery.json` in `build/gallery/`. |
+| `sim timing`, `sim cases`, `sim gallery` | The timing scenarios; the cases with the simulator's code; pictures of the views of `harness/gallery.json` in `build/gallery/` (`--name dialog`: of those with `dialog` in their name). |
 | `sim start` | The delivered app that `app` built, without the harness: it starts twice, must live and show something, and leaves its screen in `build/start/`. A test calls no live server (QA-6), so it starts nothing while the Mac reaches the map servers: switch the network off first. CI's machine cuts itself off (`scripts/app-start.mjs`). |
 
 Each `sim` command makes a new simulator and deletes it at its end. In Xcode, open
@@ -144,7 +144,7 @@ starts such jobs again, and refuses when a job really failed.
 
 How long the macOS jobs take: TODO(final run)
 
-One rule, scenario, capability or case (DX-2):
+One rule, scenario, capability or case, or views of the gallery (`-f select=gallery -f value=dialog`; DX-2):
 `gh workflow run ci.yml --ref <branch> -f platform=ios -f select=rule -f value=VIEW-1`; with
 `-f build_run=<run>` it takes the app that this run's `ios-build` built, and with `-f runner=xcode-27` it runs
 on iOS 27.

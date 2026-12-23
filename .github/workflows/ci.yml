@@ -38,16 +38,18 @@ on:
       select:
         description: >-
           What to run: the scenarios of a rule, of a name or of a capability; one case; the
-          scenarios or the cases that failed in an earlier run of this workflow; or, iOS only, the
-          suite: every job on macOS as a pull request runs it, without waiting for other platforms
+          scenarios or the cases that failed in an earlier run of this workflow; or, iOS only, views
+          of the gallery, or the suite: every job on macOS as a pull request runs it, without waiting
+          for other platforms
         type: choice
-        options: [rule, name, capability, case, failed-scenarios, failed-cases, suite]
+        options: [rule, name, capability, case, failed-scenarios, failed-cases, gallery, suite]
         default: rule
       value:
         description: >-
           The rule id (VIEW-11), the scenario's exact name, the capability (map-screen) or the
           case's id, its folder name (ref-60); for failed-scenarios and failed-cases the id of the
-          run whose report parts name the failures (the number in the run's address); for suite: all,
+          run whose report parts name the failures (the number in the run's address); for gallery a
+          text that the names of the views hold (ios/harness/gallery.json: dialog); for suite: all,
           or fresh-process: the scenarios alone, each in a process of its own (the audit of isolation)
         type: string
         required: true
@@ -1762,12 +1764,12 @@ jobs:
       - name: Check the inputs
         run: |
           case "$SELECT" in
-            rule | name | capability | case)
+            rule | name | capability | case | gallery)
               if [ -z "$VALUE" ]; then echo "The input value is empty: it names what to run." >&2; exit 2; fi ;;
             failed-scenarios | failed-cases)
               if ! [[ "$VALUE" =~ ^[1-9][0-9]*$ ]]; then echo "The input value must be the id of a run of this workflow." >&2; exit 2; fi ;;
             *)
-              echo "The input select must be one of: rule, name, capability, case, failed-scenarios, failed-cases." >&2
+              echo "The input select must be one of: rule, name, capability, case, failed-scenarios, failed-cases, gallery." >&2
               exit 2 ;;
           esac
           if [ -n "$BUILD_RUN" ] && ! [[ "$BUILD_RUN" =~ ^[1-9][0-9]*$ ]]; then echo "The input build_run must be the id of a run of this workflow." >&2; exit 2; fi
@@ -1803,6 +1805,7 @@ jobs:
         run: |
           case "$SELECT" in
             rule | name | capability) node ios/scripts/run.mjs sim scenarios "--$SELECT" "$VALUE" --allow-missing ;;
+            gallery) node ios/scripts/run.mjs sim gallery --name "$VALUE" ;;
             case) node ios/scripts/run.mjs cases --case "$VALUE" ;;
             failed-cases)
               echo "All cases run: together they take seconds."
@@ -1835,6 +1838,7 @@ jobs:
           name: ios-targeted-artifacts
           path: |
             ios/reports/
+            ios/build/gallery/
             ios/build/logs/
           if-no-files-found: ignore
 
