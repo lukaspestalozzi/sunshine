@@ -61,8 +61,7 @@ extension World {
     guard let i = StepValues.works.firstIndex(of: written) else { throw StepError("no work: \(written)") }
     guard let view = timedView else { throw StepError("no timed view is stated") }
     if !isRunning { try await buildApp() }
-    // A whole day takes longer than a step usually may.
-    stepLimitMs = max(stepLimitMs, StepLimits.wholeDay)
+    stepLimitMs = max(stepLimitMs, StepLimits.measurement)
     let tiles = try await run(Self.workNames[i], on: view, isCold: true).tiles
     var runs: [Double] = []
     for n in 0..<(Self.warmUps + Self.repetitions) {

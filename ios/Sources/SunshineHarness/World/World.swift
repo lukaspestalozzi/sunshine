@@ -319,7 +319,11 @@ public enum StepLimits {
   /// After a step that makes a whole `Sun & shade` day compute at the reference view (STEPS 5.5).
   public static let wholeDay = 300_000
   public static let scenario = 360_000
-  /// With a restart of the device, or a timing scenario that takes medians of whole days: on GitHub's Intel
-  /// Macs the pair of the pan alone takes over 5 min.
+  /// With a restart of the device.
   public static let longScenario = 600_000
+  /// A timing step, which may compute 16 whole days: on GitHub's Intel Macs 3 min once, over 5 min another
+  /// time (rounds 9 and 10).
+  public static let measurement = 600_000
+  /// A timing scenario: two such steps.
+  public static let timingScenario = 1_200_000
 }
