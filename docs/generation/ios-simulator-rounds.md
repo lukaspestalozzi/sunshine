@@ -345,7 +345,8 @@ On `macos-26-intel` with Xcode 26.6 and iOS 26.5, and `ios27` on `xcode-27`.
 | `ios-process` 2 | 00:33 to 00:49 | 27 of 32 | 5, all of them returns after an end by iOS |
 | Scenarios 4 | 00:46 to 01:17 | 179 of 179 | 0 |
 | `ios-restarts` | 00:49 to 01:03 | the delivered app starts twice without a network and shows its screen | the scenarios of the restarts did not begin (below) |
-| TODO(round 10) scenarios 3, `ios-process` 1, self-test 2, `ios27` | | | |
+| `ios-process` 1 | 00:31 to 01:20 | 19 of 31, one return among them; the other 12 did not begin before the limit | 0 |
+| TODO(round 10) scenarios 3, self-test 2, `ios27` | | | |
 
 | What failed | Cause | Fix |
 |---|---|---|
@@ -356,6 +357,7 @@ On `macos-26-intel` with Xcode 26.6 and iOS 26.5, and `ios27` on `xcode-27`.
 | "The return restores …" (5) | Below. | |
 | Step 48: `light mode`; 2 XCTests of `DeviceHttp` | As in round 9; repaired after this commit. | |
 | `ios-devices`, `ios-restarts` | `run.mjs` refused the new option `--gallery` that CI gives. | It takes it, and a test reads CI's commands. |
+| 12 scenarios of `ios-process` 1 did not begin | The first touch waited 11 min: XCTest's test ended twice before it answered, and was started again. A restart of the device took 9 min more. | As the row below. |
 | 21 scenarios of part 1 did not begin | The machine was slow: 584 s for the boot (251 and 302 s in parts 5 and 2), 11 s for a scenario (8 s). | The limits of the jobs are longer. |
 
 ### Round 10: why the state does not come back
