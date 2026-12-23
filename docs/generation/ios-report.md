@@ -162,11 +162,11 @@ The two you may want to look at first:
   about 65 of them on iOS 27. The design had planned it the other way round; the runners with Xcode 27
   mostly did not start. The result on iOS 27: TODO(final run)
 - **The delivered app with its state given back by iOS.** `Sunshine.app` itself is only started twice,
-  without a network, and must live and show something (`sim start` in the job `ios-devices`). The
+  without a network, and must live and show something (`sim start` in the job `ios-restarts`). The
   scenarios, also those in which iOS gives the state back, run the harness's app.
 - **Three self-test scenarios** for the iPad's full-screen window run in no job.
-- **The Android steps** of the local check did not run in this container, which has no Android SDK.
-  CI runs them.
+- **Android's emulator run** cannot run in this container, which has no KVM. CI runs it. All other
+  Android steps of the local check run here since the SDK was installed.
 
 ### 6.2 What the simulator models
 
@@ -284,11 +284,10 @@ None so far. After the last run: TODO(final run)
   scenario: TODO(final run)
 - **Timing scenarios**: a scenario takes the median of 5 runs, in a job of its own (S6). Their
   results on the simulator: TODO(final run)
-- **Open: the timing run on the model crashes.** `node ios/scripts/run.mjs timing` ended by SIGSEGV
-  in each of four runs of all 25 scenarios in one process (22 December, `1fd06a84`). 15 had passed
-  and the 16th, `The altitude at Interlaken reads at most 4 elevation tiles of zoom 12`, had
-  not ended; alone it passes. The cause is not found. No CI job runs this command. The
-  simulator's timing job runs the same calculations in the app, so it may meet the same fault.
+- **The timing run on the model crashed, repaired.** All 25 scenarios in one process ended by SIGSEGV
+  after the 15th, in each of four runs: a closure that lies bare in a `Mutex` is wrapped once more by
+  every access, here once for every tile. It is held in a box now (`Guarded.swift`, with a test), and
+  all 25 pass on the model.
 - **Failures that came and went**: TODO(final run)
 - **Runners**: `ios-runners.yml` measured which macOS runner starts. Only the Intel ones did so
   within seconds, so the jobs ask for `macos-26-intel`; `ios27`
