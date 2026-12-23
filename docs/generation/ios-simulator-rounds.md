@@ -406,9 +406,11 @@ Started by hand, with the repairs of round 10. On `macos-26-intel` with Xcode 26
 | `ios-build` | 01:37 to 01:56 | the app is built and its files are checked | |
 | `ios-process` 2 | 01:56 to 02:41 | 32 of 32, the five returns among them | 0 |
 | `ios-timing` | 02:08 to 02:42 | 25 of 25, and the 96 cases in the simulator's build | 0 |
+| Scenarios 1 | 02:58 to 04:15 | 99 of 176 | 77, all after an `Allow Once` |
 | Scenarios 2 | 01:56 to 02:52 | 110 of 179 | 69, all after an `Allow Once` |
 | Scenarios 3 | 02:36 to 02:58 | 179 of 179 | 0 |
 | Scenarios 5 | 02:43 to 03:32 | 179 of 179 | 0 |
+| `ios-process` 1 | 03:18 to 03:56 | 31 of 31 | 0 |
 | `ios-restarts` | 02:52 to 03:46 | 3 of 4, the gallery's 28, and the delivered app's two starts without a network | 1, the background |
 | Self-test 1 | 01:56 to 03:18 | 159 as expected | 38 after an `Allow Once`; 67 not begun when the time was over |
 | Self-test 2 | 02:41 to 03:15 | 249 as expected | 0 |
