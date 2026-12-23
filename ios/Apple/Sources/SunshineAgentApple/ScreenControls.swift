@@ -1,11 +1,13 @@
 // What the driver does in the app's process, because XCTest cannot do it or takes too long (design
 // D6.3, D6.6; spikes S1, S3, S5): a window of the iPad, a day of the calendar, a field's whole text
-// in one change, three keys, and the system's question for the location. Trust-critical (QA-8).
+// in one change, three keys, the system's question for the location, and the count of the touches.
+// Trust-critical (QA-8).
 import Foundation
 import SunshineAgent
 import SunshineApple
 import SunshinePlatform
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 extension ScreenAgent {
   /// Gives the app's window a size inside its scene; without one it fills the scene.
@@ -133,15 +135,19 @@ extension ScreenAgent {
 /// asked when the app under test asks the simulated location for access, which holds what the scenario
 /// states.
 @MainActor final class LocationQuestion {
-  /// Made with the first question: most scenarios have none.
-  private var device: (any LocationSystem)?
+  /// The one that asked last; most scenarios ask nothing.
+  private var device: DeviceLocation?
   /// How many of the app's questions have been passed on.
   private var passedOn = 0
   private var isAsked = false
 
+  /// Whether the system would ask. A new location manager reads it from the system; one that lives on
+  /// knows only what it was told, and it was not always told of a reset by `simctl` (round 10).
+  static var isUndecided: Bool { DeviceLocation().access == .notDetermined }
+
   /// Whether it waits for the user's answer.
   var isOpen: Bool {
-    if isAsked, let device, device.access != .notDetermined { isAsked = false }
+    if isAsked, !Self.isUndecided { isAsked = false }
     return isAsked
   }
 
@@ -150,10 +156,34 @@ extension ScreenAgent {
     passedOn = min(passedOn, reading.questions)
     guard reading.questions > passedOn else { return }
     passedOn = reading.questions
-    let device = device ?? Platform.device().location
+    let device = DeviceLocation()
     self.device = device
     guard device.access == .notDetermined else { return }
     isAsked = true
     device.requestWhenInUse()
+  }
+}
+
+/// Counts the fingers that have left the window, whatever took the touch: the driver goes on once the app
+/// has had the touch that XCTest made. It recognises nothing and holds nothing back.
+final class TouchCounter: UIGestureRecognizer {
+  private(set) var lifted = 0
+
+  init() {
+    super.init(target: nil, action: nil)
+    cancelsTouchesInView = false
+    delaysTouchesBegan = false
+    delaysTouchesEnded = false
+  }
+
+  override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { left(touches, event) }
+  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { left(touches, event) }
+  override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+  override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+
+  private func left(_ touches: Set<UITouch>, _ event: UIEvent) {
+    lifted += touches.count
+    let isOver = event.touches(for: self)?.allSatisfy { $0.phase == .ended || $0.phase == .cancelled } ?? true
+    if isOver { state = .failed }
   }
 }

@@ -27,6 +27,11 @@ private final class FakePhone: Sendable {
   let files = Mutex<[FileReading]>([])
   let scene = Mutex(SceneReading())
   let typed = Mutex(TypedReading())
+  /// How long a finger of Hands takes to the app; nil: it never comes.
+  let touchTravel = Mutex<Double?>(0)
+  private let lifted = Mutex(0)
+  /// How many resets of the access the app does not hear of.
+  let deafToResets = Mutex(0)
   /// The property list of the app's settings, as the system's defaults have it.
   let settingsList = Mutex(Data())
   /// The harness app's own commands and the seam's, by name and values.
@@ -138,6 +143,8 @@ private final class FakePhone: Sendable {
       case .read(.other(name: "harness-elements", values: _)): Self.json(elements.withLock { $0 })
       case .read(.other(name: "harness-scene", values: _)): Self.json(sceneNow())
       case .read(.other(name: "harness-typed", values: _)): Self.json(typed.withLock { $0 })
+      case .read(.other(name: "harness-touches", values: _)): .answer(.texts(["\(lifted.withLock { $0 })"]))
+      case .read(.other(name: "harness-location", values: _)): .answer(.bool(hearsOfReset()))
       case .read(.other(name: "harness-settings", values: _)):
         .answer(.texts([settingsList.withLock { $0.base64EncodedString() }]))
       case .read(.other(name: "harness-files", values: _)): Self.json(files.withLock { $0 })
@@ -167,6 +174,21 @@ private final class FakePhone: Sendable {
     let file = container.appending(path: name)
     try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     try data.write(to: file)
+  }
+
+  private func hearsOfReset() -> Bool {
+    deafToResets.withLock { left in
+      defer { left = max(0, left - 1) }
+      return left == 0
+    }
+  }
+
+  /// A finger of Hands comes to the app after a while.
+  private func fingers(of command: HandsCommand) {
+    guard ["tap", "drag"].contains(command.command), let travel = touchTravel.withLock({ $0 }) else { return }
+    let count = command.count ?? 1
+    guard travel > 0 else { return lifted.withLock { $0 += count } }
+    DispatchQueue.global().asyncAfter(deadline: .now() + travel) { [self] in lifted.withLock { $0 += count } }
   }
 
   private func idle(_ isLast: Bool) -> SideResponse {
@@ -202,6 +224,7 @@ private final class FakePhone: Sendable {
         else { break }
         commands.withLock { $0.append(command) }
         guard var given = answer(command) else { break }
+        fingers(of: command)
         given.id = command.id
         guard (try? Self.write(given, socket)) != nil else { break }
       }
@@ -876,6 +899,52 @@ struct SimulatorTests {
     #expect(phone.commands.withLock { $0.map(\.command) } == ["ping", "ping", "home"])
     #expect(try phone.calls().last?.hasPrefix("terminate") == true)
     withExtendedLifetime((first, second)) {}
+  }
+
+  @Test("a tap and a drag end when the app has had them, and fail when they never come")
+  func arrival() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    phone.touchTravel.withLock { $0 = 0.2 }
+    let drag = [TimedPoint(x: 10, y: 10, ms: 0), TimedPoint(x: 10, y: 60, ms: 100)]
+    for touches in [
+      { try await phone.touch.tap(ScreenPoint(x: 10, y: 10), count: 2, fingers: 1) },
+      { try await phone.touch.path([drag]) },
+    ] as [() async throws -> Void] {
+      let begin = ContinuousClock.now
+      try await touches()
+      #expect(begin.duration(to: .now) >= .milliseconds(200))
+    }
+    phone.touchTravel.withLock { $0 = nil }
+    var touch = phone.touch
+    touch.arrivalSeconds = 0.05
+    let lost = await #expect(throws: SideError.self) {
+      try await touch.tap(ScreenPoint(x: 10, y: 10), count: 1, fingers: 1)
+    }
+    #expect(lost?.description == "the tap did not reach the app within 0.05 s")
+    withExtendedLifetime(app) {}
+  }
+
+  @Test("the access to the location is reset until the app itself finds it undecided")
+  func resetOfTheAccess() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    phone.deafToResets.withLock { $0 = 1 }
+    let before = try phone.calls().count
+    var system = phone.system
+    system.seconds = 30
+    try await system.setLocationAccess(.notDecided)
+    let reset = "privacy U1 reset location com.sunshine.app"
+    #expect(try Array(phone.calls().dropFirst(before)) == [reset, reset])
+    phone.deafToResets.withLock { $0 = 1000 }
+    system.seconds = 0.05
+    let deaf = await #expect(throws: SideError.self) { try await system.setLocationAccess(.notDecided) }
+    #expect(deaf?.description == "the app's access to the location was not reset within 0 s")
+    withExtendedLifetime(app) {}
   }
 
   @Test("typing ends when the app's model has the text")

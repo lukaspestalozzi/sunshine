@@ -232,6 +232,8 @@ private enum HandedState {
       scene.isInBackground = isInBackground
       return try json(scene)
     case "harness-typed": return try json(screen.typed(agent))
+    case "harness-touches": return .answer(.texts(["\(screen.touches.lifted)"]))
+    case "harness-location": return .answer(.bool(LocationQuestion.isUndecided))
     case "harness-settings":
       // As the system's defaults have them now, which reach the disk later.
       let values = UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "") ?? [:]

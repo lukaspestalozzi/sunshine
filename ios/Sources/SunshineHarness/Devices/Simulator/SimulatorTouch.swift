@@ -11,11 +11,34 @@ struct SimulatorTouch: Touch {
   let screen: SimulatorScreen
   /// How long the app may take to hear of a typed text.
   var typedSeconds = 10.0
+  /// How long a finger of XCTest may take to reach the app.
+  var arrivalSeconds = 20.0
 
   /// A command with places of the window.
   @discardableResult
   private func send(_ command: HandsCommand) async throws -> HandsAnswer {
     try await hands.send(command.inWindow(at: screen.origin.with { $0 }))
+  }
+
+  /// One finger by XCTest, `times` times. XCTest may say that it is done before the app has the touch: 2.4 s
+  /// before on a Mac that had just started, where the step had long gone on (round 10).
+  private func touch(_ command: HandsCommand, times: Int = 1) async throws {
+    let before = try await liftedFingers()
+    try await send(command)
+    let end = Date(timeIntervalSinceNow: arrivalSeconds)
+    while try await liftedFingers() < before + times {
+      guard end.timeIntervalSinceNow > 0 else {
+        throw SideError(.broken, "the \(command.command) did not reach the app within \(arrivalSeconds) s")
+      }
+      try await Task.sleep(for: .milliseconds(20))
+    }
+  }
+
+  /// How many fingers have left the app's window since its start.
+  private func liftedFingers() async throws -> Int {
+    guard case .texts(let texts) = try await side.harness("harness-touches"), let n = texts.first.flatMap({ Int($0) })
+    else { throw SideError(.broken, "harness-touches: the harness app gave no number") }
+    return n
   }
 
   func tap(_ p: ScreenPoint, count: Int, fingers: Int) async throws {
@@ -24,13 +47,13 @@ struct SimulatorTouch: Touch {
     command.x = p.x
     command.y = p.y
     command.count = count
-    try await send(command)
+    try await touch(command, times: count)
   }
 
   func path(_ fingers: [[TimedPoint]]) async throws {
     guard fingers.count == 1 else { return try await fingersOnMap(fingers) }
     if let drag = try Self.drag(fingers[0]) {
-      try await send(drag)
+      try await touch(drag)
     } else {
       let start = ScreenPoint(x: fingers[0][0].x, y: fingers[0][0].y)
       try await side.touches(fingers, on: try Self.door(at: start, in: try await screen.snapshot()))

@@ -769,7 +769,13 @@ probe measured a coordinate tap at 0.4 s and a query by identifier at more.
   calendar's day cells and month arrows). If S5 finds that slower than 3 s per pick or
   unreliable, the picker's value is set in-process (`setDate` and its value-changed action) and
   the dialog's own Cancel and OK are still tapped for real.
-- System alerts (29, 31, 256): Hands reads and taps SpringBoard's alert.
+- System alerts (29, 31, 256): Hands reads and taps SpringBoard's alert. Whether the system would ask
+  is read from a new location manager each time, and a reset by `simctl` is repeated until that says so:
+  the running app was not always told of a reset that followed an answer (round 10).
+- After a tap or a drag of XCTest the driver waits, at most 20 s, until the app's window has seen the
+  finger leave: XCTest said that a tap was done 2.4 s before the app had it (round 10). A gesture
+  recogniser of the agent counts; it recognises nothing and holds nothing back. A touch that never
+  comes is an error of the harness, and is not made again.
 
 **Fall-back (B): events injected in the app.** If S1 fails rule A, taps and drags enter at
 `UIWindow.sendEvent`'s level where a public route exists, else at the two doors the app owns:

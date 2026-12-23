@@ -7,6 +7,7 @@ import UIKit
 
 @MainActor final class ScreenAgent: NSObject {
   let window: UIWindow
+  let touches = TouchCounter()
   private var link: CADisplayLink?
   private var frames = 0
   /// The display frame at which nothing was left to do; nil while something is.
@@ -17,6 +18,7 @@ import UIKit
   init(window: UIWindow) {
     self.window = window
     super.init()
+    window.addGestureRecognizer(touches)
     let link = CADisplayLink(target: self, selector: #selector(refresh))
     link.isPaused = true
     link.add(to: .main, forMode: .common)

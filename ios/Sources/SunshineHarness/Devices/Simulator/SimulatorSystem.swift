@@ -70,7 +70,7 @@ struct SimulatorSystem: DeviceSystem {
       changes.with { $0.isUpdated = false }
     }
     if changes.with({ $0.location }) {
-      try await simctl.run("privacy", ["reset", "location", settings.bundle])
+      try await resetLocationAccess()
       changes.with { $0.location = false }
     }
     if changes.with({ $0.textSize }) {
@@ -294,14 +294,26 @@ struct SimulatorSystem: DeviceSystem {
   /// What the system itself holds. Approximate access is the seam's: the simulator's question has no
   /// switch for it, and the Settings app takes longer than a step may (spike S3).
   func setLocationAccess(_ access: LocationAccessState) async throws {
-    let command =
-      switch access {
-      case .notDecided: "reset"
-      case .precise, .approximate, .preciseForThisSessionOnly: "grant"
-      case .refusedForGood: "revoke"
-      }
     changes.with { $0.location = true }
-    try await simctl.run("privacy", [command, "location", settings.bundle])
+    switch access {
+    case .notDecided: try await resetLocationAccess()
+    case .precise, .approximate, .preciseForThisSessionOnly:
+      try await simctl.run("privacy", ["grant", "location", settings.bundle])
+    case .refusedForGood: try await simctl.run("privacy", ["revoke", "location", settings.bundle])
+    }
+  }
+
+  /// Until the app itself finds it undecided: only then does the system ask again. After an answer to its
+  /// question the system did not always tell the running app of the reset (round 10).
+  private func resetLocationAccess() async throws {
+    let reset = { _ = try await simctl.run("privacy", ["reset", "location", settings.bundle]) }
+    try await reset()
+    guard await process.isRunning else { return }
+    try await wait("the app's access to the location was not reset") {
+      if try await side.harnessBool("harness-location") { return true }
+      try await reset()
+      return false
+    }
   }
 
   func locationDialog() async throws -> LocationDialog? {

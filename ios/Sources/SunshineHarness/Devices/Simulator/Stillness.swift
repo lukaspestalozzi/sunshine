@@ -66,7 +66,7 @@ final class Stillness: Sendable {
   private static let readings: Set = [
     "harness-window", "harness-background", "harness-front", "harness-device", "harness-elements", "harness-files",
     "harness-slider", "harness-picked-time", "harness-picker", "harness-edits-text", "harness-scene", "harness-typed",
-    "harness-settings",
+    "harness-settings", "harness-touches", "harness-location",
   ]
 
   /// Whether a message can change what the app shows. A wait for idle says it itself.
