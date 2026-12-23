@@ -213,8 +213,8 @@ while the app is closed (`1fd06a84`).
 
 ### 6.4 Findings of the final review
 
-Six reviewers with a fresh context (Fable) read the app and its tests in the night to 23 December, at
-`5bcf8187`, `77c0f083` and `d32c2497`: three read the app, two the tests, one both. They found no wrong result, loss of data
+Seven reviewers with a fresh context (Fable) read the app and its tests in the night to 23 December, at
+`5bcf8187`, `77c0f083`, `d32c2497` and `a34ee58c`: four read the app, two the tests, one both. They found no wrong result, loss of data
 or crash in the app, and two test steps that proved nothing. Every finding was fixed or is listed under
 "left as it is".
 
@@ -230,6 +230,8 @@ or crash in the app, and two test steps that proved nothing. Every finding was f
 | Offline, a search text with a saved answer used up one internet check. | STATE-2 | `550c136b` |
 | At 310 % the notice line of `Search` left the list almost no room in a low window. | LOOK-5 | `c265a9ca` |
 | A finger that landed during a double tap's zoom ended it between two levels. | VIEW-6 | `977737c2` |
+| Where two states of the strip met inside a pixel, that pixel was lighter than both. | LOOK-1 | `bef38a9d` |
+| At the largest text sizes `Cancel` and `Delete` would break inside the word. | LOOK-5 | `bef38a9d` |
 
 | Finding in the tests | Fixed in |
 | --- | --- |
@@ -252,7 +254,6 @@ Left as it is:
 - The timed calculations that end on the main actor share it with the harness's messages. That can only
   make a time longer.
 - A scenario's tolerance for a time of day also holds across midnight.
-
 - With `Sun & shade` the progress counts a step of the night only when the day's work has reached it,
   although the strip shows the night at once. So it stays low while the daylight steps are computed and
   then jumps, and in that time a drag into the night shows `Computing sun and shade …` for a moment.
@@ -260,13 +261,15 @@ Left as it is:
   computations of the day ("exactly 48 Sun & shade computations have started", and "at most 1" while only the
   selected step is due).
 
-Nobody read these parts: the views of the tape, the strip and the chips, and the dialog of the
-licences.
+An eighth helper compared the documents with the code: 29 statements were wrong or stale, all
+corrected (`8fd6773b`). One of them was a fault of the code: CI's jobs for the other windows and the
+restarts called an option that `run.mjs` refused (`5f9a2f82`).
 
 ### 6.5 Known limits
 
-- **Memory (BUDGET-6).** An iPad in full screen at zoom 11 can need 491 elevation tiles for one step
-  and 570 for a day. Memory holds 256, so tiles are read again from storage.
+- **Memory (BUDGET-6).** 256 decoded elevation tiles of 1 MiB stay in memory. The day of an iPad in full
+  screen at zoom 11 needs up to 584; for such a view the app keeps up to 672, until iOS warns of low
+  memory. Whether iOS then ends the app shows only on an iPad (manual check).
 - **A tile can be fetched twice** when the map and a region need it at the same moment (NETW-3).
 - **After a suspension** a request that iOS cut off may end by its timeout. Only a device shows it.
 - **`Agreement check`**: while it is on, each check forgets which tiles had failed, so the overlay
