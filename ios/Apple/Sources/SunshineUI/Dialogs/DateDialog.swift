@@ -38,19 +38,17 @@ struct PickerDialog<Content: View>: View {
   @ViewBuilder let picker: () -> Content
 
   var body: some View {
-    ElementGroup(root) {
-      VStack(alignment: .leading, spacing: CGFloat(Metrics.gap)) {
-        ElementText(title, .title)
-        picker()
-          .labelsHidden()
-          .tint(Color(Palette.ink))
-          .environment(\.locale, PickerCalendar.locale)
-          .environment(\.calendar, PickerCalendar.calendar)
-          .environment(\.timeZone, PickerCalendar.calendar.timeZone)
-          .frame(maxWidth: .infinity)
-        DialogButtons(cancel: cancel, confirm: ok, look: .sun)
-      }
-      .padding(CGFloat(Metrics.padding))
+    DialogBody(root: root) {
+      ElementText(title, .title)
+      picker()
+        .labelsHidden()
+        .tint(Color(Palette.ink))
+        .environment(\.locale, PickerCalendar.locale)
+        .environment(\.calendar, PickerCalendar.calendar)
+        .environment(\.timeZone, PickerCalendar.calendar.timeZone)
+        .frame(maxWidth: .infinity)
+    } buttons: {
+      DialogButtons(cancel: cancel, confirm: ok, look: .sun)
     }
   }
 }

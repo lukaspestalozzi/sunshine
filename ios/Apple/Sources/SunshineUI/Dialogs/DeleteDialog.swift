@@ -6,13 +6,10 @@ struct DeleteDialog: View {
   let model: DeleteDialogModel
 
   var body: some View {
-    ElementGroup(model.root) {
-      VStack(alignment: .leading, spacing: CGFloat(Metrics.gap)) {
-        ElementText(model.question)
-        DialogButtons(cancel: model.cancel, confirm: model.confirm, look: .destructive)
-      }
-      .padding(CGFloat(Metrics.padding))
-      .frame(maxWidth: .infinity, alignment: .leading)
+    DialogBody(root: model.root) {
+      ElementText(model.question)
+    } buttons: {
+      DialogButtons(cancel: model.cancel, confirm: model.confirm, look: .destructive)
     }
   }
 }
