@@ -1147,6 +1147,10 @@ struct SimulatorTests {
     let app = try phone.appConnects()
     try await phone.system.prepare(window: .device(width: 667, height: 375))
     #expect(phone.commands.withLock { $0.last?.to } == "landscape")
+    // The next run on the simulator takes it for upright.
+    try await phone.system.putBack()
+    #expect(phone.commands.withLock { $0.last?.to } == "portrait")
+    try await phone.system.rotate(to: .landscape)
     try await phone.system.setWindow(width: 375, height: 667, aboutThatSize: false)
     #expect(phone.commands.withLock { $0.last?.to } == "portrait")
     let other = await #expect(throws: SideError.self) {

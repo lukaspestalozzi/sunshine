@@ -61,6 +61,9 @@ public enum ScenariosCommand {
       try report.add(result, device: device.kind, seed: seed)
       tally.add(result)
     }
+    do { try await device.system.putBack() } catch {
+      print("note  the device stays as the last scenario left it: \(error)")
+    }
     print(tally.summary)
     if deadline.missed > 0 { print(deadline.summary) }
     print("report: \(report.path)")

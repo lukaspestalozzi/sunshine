@@ -118,7 +118,8 @@ and Android's.
   failures among them; the one that failed did not begin, because XCTest did not reach the simulator.
 - The documents and the report are written, and `verify-local.sh` passed (23 December, 09:26 UTC).
 - In progress: the pull request's normal run on the last commit, which is the one that says so here or a later
-  one. The run on `3ec5f230` was stopped for the repair of the dialogs. When the last one is green, the pull
+  one. The run on `3ec5f230` was stopped for the repair of the dialogs, the one on `ccc015a2` for one of the
+  driver (`docs/generation/ios-simulator-rounds.md`, at the end). When the last one is green, the pull
   request is marked ready for review; the change stays open for the product owner, who also archives it.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.

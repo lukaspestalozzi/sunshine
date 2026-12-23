@@ -193,6 +193,9 @@ public protocol DeviceSystem: Sendable {
   /// to STEPS 4.1, and the window is the one of the scenario's tag (D6.5 point 6). Throws
   /// `notOnThisDevice` for a window that this device does not have.
   func prepare(window: WindowMetrics) async throws
+  /// After a run's last scenario: gives the device back as `prepare` does, for the next run on it, which does
+  /// not know what this one changed.
+  func putBack() async throws
 
   /// Steps 44 and 251. `aboutThatSize`: the nearest one that the iPad gives.
   func setWindow(width: Double, height: Double, aboutThatSize: Bool) async throws
@@ -245,6 +248,11 @@ public protocol DeviceSystem: Sendable {
   func installedApp() async throws -> InstalledApp
   /// Step 259: whether a backup of the device would hold a file with such data.
   func backupHolds(_ data: KeptData) async throws -> Bool
+}
+
+extension DeviceSystem {
+  /// A device that ends with its run leaves nothing behind.
+  public func putBack() async throws {}
 }
 
 public enum Orientation: String, Sendable, CaseIterable { case portrait, landscape }

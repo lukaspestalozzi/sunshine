@@ -535,3 +535,13 @@ difference between the two ways to run either: part 5's first scenario did not b
 396 s, XCTest needed 9 min more to start, then gave up ("Timed out waiting for AX loaded notification"), and
 xcodebuild took 4 min to end after that. `simulator.mjs` now ends xcodebuild at this message and starts Hands
 again at once, and the driver waits 900 s.
+
+## The first last run: 51300651959 on `ccc015a2`
+
+Stopped at 11:15 on 23 December for one repair of the driver. Until then the web, Android and Linux jobs, the
+process scenarios, the timing tests, the cases and the self-test 2/2 had passed, and one job was red: the
+picture "smallest phone sun and shade" asked for an elevation tile outside the pinned sets. The phone lay on its
+side. The last of the smallest iPhone's scenarios had turned it, and the gallery is a run of its own on the same
+simulator, which took it for upright. The order of the scenarios is random, so earlier rounds did not show it. A
+run now gives the simulator back as it found it: upright, with the usual text size, settings and access
+(`putBack` in `ios/Sources/SunshineHarness/Devices/Simulator/SimulatorSystem.swift`).

@@ -52,6 +52,8 @@ struct SimulatorSystem: DeviceSystem {
     try await turn(to: orientation)
   }
 
+  func putBack() async throws { try await prepare(window: .device(width: settings.width, height: settings.height)) }
+
   /// Each change is struck off once it is undone, so that one that fails is tried again.
   private func takeBack() async throws {
     if await process.isRunning, try await side.device().asksForLocation {
