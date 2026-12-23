@@ -72,7 +72,8 @@ Asked before the run; answered by the product owner on 22 December 2026. The ful
 | 3 | What may `main` take during the run? | Merges that concern only the website or Android. |
 | 4 | The other terms | As for Android: no cap on usage; Opus for helpers, Fable for the design and the final review; version 0.1.0; one pull request. |
 
-The go came at 10:45 UTC. Your decisions during the run: TODO(final run).
+The go came at 10:45 UTC. During the run you were asked nothing. At 12:15 UTC you asked for an hourly
+report with an estimate of the end.
 
 ### What the spikes decided
 
@@ -279,7 +280,20 @@ restarts called an option that `run.mjs` refused (`5f9a2f82`).
 
 ### 6.6 Tests thought wrong
 
-None so far. After the last run: TODO(final run)
+No approved scenario and no case was thought wrong, and none was changed. Some of the generation's own
+tests had a wrong expected value. These were corrected, and each is listed here because rule QA-2 forbids
+to bend a test to the code:
+
+| Test | Before | Now | Why |
+| --- | --- | --- | --- |
+| `PhotonTests`, `SchedulerTests` | no `Accept-Language` header | `Accept-Language: *` | Without the header URLSession adds one with the device's languages (`6748c753`). |
+| `TapeGesturesTests`, a fling of the tape | stops after half a second | slows down as a list of the platform does, for about 3 s | INFO-5 and the reviewers' finding in 6.4 (`678680a5`). |
+| `LayoutTests`, `ChromeModelTests`, the debug box | 4 lines in 96 pt | as many lines as fit above the crosshair | A line that had room was left out (`37b8e7d8`). |
+| `HttpTests` (Apple), two tests | an answer from its headers alone | an answer from its first bytes | URLSession does not report headers without a body (section 4.2, NETW-6). |
+| Self-test, step 48 | the app says that it is dark | the device says so | iOS keeps the dark appearance from an app that is always light (`bf804b70`). |
+| Self-test, step 64 | a pan to Longyearbyen | a pan to Cape Town | The finger began on the stub's list, which took the drag. |
+| Self-test, steps 128 and 130 | a window of 400 × 850 pt | 402 × 874 pt | The iPhone 17's real window. |
+| `check-boundaries.test.mjs` | one more file that may animate | that line is gone | The exception itself was removed, so the rule is stricter (`0ed2604e`). |
 
 ## 7 Stability, timing, and failures that came and went
 
