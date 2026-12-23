@@ -19,9 +19,10 @@
 //                                 the scenarios on the model device
 //   timing                        the timing scenarios on the model device: a reading, no verdict
 //   app                           macOS: both apps and Hands, the delivered app checked and zipped
-//   sim <what>                    macOS: cases, selftest, scenarios, timing, devices, process,
-//                                 gallery or start (the delivered app alone, offline) on the
-//                                 simulator; the same selectors, --runtime 27
+//   sim <what>                    macOS: cases, selftest, scenarios, timing, devices, restarts,
+//                                 process, gallery or start (the delivered app alone, offline) on
+//                                 the simulator; the same selectors, --runtime 27; with --gallery
+//                                 devices and restarts make their part of the gallery as well
 //   run                           macOS: builds the delivered app and opens it in a simulator
 //   verify                        every iOS step of scripts/verify-local.sh that this machine can run
 //
@@ -68,7 +69,7 @@ export const COMMANDS = {
   scenarios: { values: [...SELECTORS, ...PASSED_ON.values], flags: PASSED_ON.flags },
   timing: { values: [...SELECTORS, ...PASSED_ON.values], flags: PASSED_ON.flags },
   app: { macOS: true },
-  sim: { macOS: true, positional: SIM, values: [...SELECTORS, 'case', 'runtime', ...PASSED_ON.values], flags: ['complete', ...PASSED_ON.flags] },
+  sim: { macOS: true, positional: SIM, values: [...SELECTORS, 'case', 'runtime', ...PASSED_ON.values], flags: ['complete', 'gallery', ...PASSED_ON.flags] },
   run: { macOS: true },
   verify: {},
 };

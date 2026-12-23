@@ -28,6 +28,20 @@ describe('the command line', () => {
   for (const argv of [[], ['test'], ['toString'], ['build', '--fast'], ['build', 'release'], ['unit', '--module'], ['unit', '--module', '--filter'], ['sim'], ['sim', 'all'], ['scenarios', 'VIEW-1'], ['scenarios', '--rule', 'VIEW-1', '--name', 'x'], ['scenarios', '--shard', '3/2'], ['scenarios', '--shard', '0/2'], ['scenarios', '--shard', '1'], ['cases', '--rule', 'VIEW-1']]) {
     test(`refuses "${argv.join(' ')}"`, () => assert.throws(() => parseCommand(argv), UsageError));
   }
+  test('reads every command that CI gives the simulator', () => {
+    // As the action `ios-simulator` does: one command a line, its words split at spaces.
+    const lines = read('.github/workflows/ci.yml').split('\n');
+    const commands = [];
+    for (let i = 0; i < lines.length; i++) {
+      const [, indent, value] = /^( +)command: (.*)$/.exec(lines[i]) ?? [];
+      if (value === undefined) continue;
+      if (value !== '|') commands.push(value);
+      else while (lines[i + 1].startsWith(`${indent}  `)) commands.push(lines[++i].trim());
+    }
+    const words = commands.map((c) => c.replace(/\$\{\{ matrix\.shard \}\}/g, '1').replace(/\$\{\{.*?'(--[\w-]+)'.*?\}\}/g, '$1').split(/ +/));
+    assert.deepEqual(new Set(words.map(([what]) => what)), new Set(['selftest', 'scenarios', 'process', 'timing', 'cases', 'devices', 'restarts', 'start']));
+    for (const argv of words) assert.equal(parseCommand(['sim', ...argv]).what, argv[0], argv.join(' '));
+  });
   test('a usage error exits with 2', () => {
     const r = command('unit', '--module', 'Nothing');
     assert.equal(r.status, 2);
