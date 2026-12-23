@@ -231,13 +231,14 @@ struct Layout {
     }
   }
 
-  /// How far down the parts of an element stand within it, by their order; what a scroll changes.
+  /// How far down the content of an element stands within it, by its order; what a scroll changes. Content
+  /// is what has an id or a text: XCTest also gives a list's scroll bars, which are neither.
   func parts(of i: Int) -> [(name: String, y: Double)] {
     let elements = snapshot.elements
-    return elements.indices.filter { $0 != i && snapshot.isInside($0, i) }.map { k in
+    return elements.indices.compactMap { k in
       let e = elements[k]
-      let name = e.id.isEmpty ? "the \(e.role) `\(e.name)`" : "#\(e.id)"
-      return (name, e.frame.y - elements[i].frame.y)
+      guard k != i, !e.id.isEmpty || !e.text.isEmpty, snapshot.isInside(k, i) else { return nil }
+      return (e.id.isEmpty ? "`\(e.text)`" : "#\(e.id)", e.frame.y - elements[i].frame.y)
     }
   }
 }
