@@ -94,12 +94,14 @@ and Android's.
   latch when one server is down, a fixed `Accept-Language`, 310 % text in small windows, the frames and
   the attitude of the map read from the view, and the start of the delivered app in CI. The small job of the
   other iOS version is now `ios27` (the main run is on iOS 26.5).
-- Open cause: after iOS ended the app in the background, the return is a launch in the simulator (7
-  scenarios). Round 10's messages say where the state is lost.
-- In progress: round 10, with all repairs and for the first time `ios27`, `ios-restarts` and the start of the
-  delivered app.
-- Next: what round 10 shows; then package 41's second half, the audit with `--fresh-process`, the Android
-  SDK for `verify-local.sh`, the normal run of the pull request.
+- Round 10 (run 51199138705 on `10032f26`, 23 December): in the parts read until 01:00 UTC every failure has
+  its cause in the harness or in a job's time limit; the repairs are in the commits after `10032f26`. The
+  returns that looked like a launch (7 scenarios): the driver ended the app in front within 12 s of its
+  start, and iOS then dropped the scene's state for good; it waits 16 s now
+  (`docs/generation/ios-simulator-rounds.md`).
+- In progress: the rest of round 10; a targeted run of its failures on the repaired commit.
+- Next: round 11 as the pull request's normal run, the audit with `--fresh-process`, package 41's second
+  half, `verify-local.sh` with `BASE_REF`.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked
