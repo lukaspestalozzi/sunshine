@@ -28,17 +28,18 @@ struct SimulatorTouch: Touch {
     let before = try await liftedFingers()
     let name = command.command
     try await send(command)
-    if try await !arrive(before + times) {
-      guard try await liftedFingers() == before else {
+    let arrived = try await fingers(upTo: before + times)
+    if arrived < before + times {
+      guard arrived == before else {
         throw SideError(.broken, "only a part of the \(name) reached the app within \(arrivalSeconds) s")
       }
       print("note  the \(name) did not reach the app within \(arrivalSeconds) s and is made again")
       try await send(command)
-      guard try await arrive(before + times) else {
+      guard try await fingers(upTo: before + times) >= before + times else {
         throw SideError(.broken, "the \(name) did not reach the app within \(arrivalSeconds) s, made twice")
       }
       // The first one may still be on its way.
-      if try await arrive(before + times + 1) {
+      if try await fingers(upTo: before + times + 1) > before + times {
         throw SideError(.broken, "the \(name) reached the app twice: the first one was late")
       }
     }
@@ -46,14 +47,15 @@ struct SimulatorTouch: Touch {
     screen.still?.touched()
   }
 
-  /// Waits until so many fingers have left the app's window; false: not in time.
-  private func arrive(_ fingers: Int) async throws -> Bool {
+  /// How many fingers have left the app's window, once they are as many as expected or the time is over.
+  private func fingers(upTo expected: Int) async throws -> Int {
     let end = Date(timeIntervalSinceNow: arrivalSeconds)
-    while try await liftedFingers() < fingers {
-      guard end.timeIntervalSinceNow > 0 else { return false }
+    while true {
+      let isLast = end.timeIntervalSinceNow <= 0
+      let n = try await liftedFingers()
+      if n >= expected || isLast { return n }
       try await Task.sleep(for: .milliseconds(20))
     }
-    return true
   }
 
   /// How many fingers have left the app's window since its start.

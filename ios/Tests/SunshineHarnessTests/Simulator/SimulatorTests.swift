@@ -29,9 +29,12 @@ private final class FakePhone: Sendable {
   let typed = Mutex(TypedReading())
   /// How long a finger of Hands takes to the app; nil: it never comes.
   let touchTravel = Mutex<Double?>(0)
-  /// How many of the next touches never come.
+  /// How many of the next touches do not come.
   let lostTouches = Mutex(0)
+  /// The lost touches come with the next one after all.
+  let isLateWithNext = Mutex(false)
   private let lifted = Mutex(0)
+  private let late = Mutex(0)
   /// How many resets of the access the app does not hear of.
   let deafToResets = Mutex(0)
   /// The property list of the app's settings, as the system's defaults have it.
@@ -193,10 +196,11 @@ private final class FakePhone: Sendable {
       n -= 1
       return n >= 0
     }
-    if isLost { return }
-    let count = command.count ?? 1
+    var count = command.count ?? 1
+    if isLost { return late.withLock { $0 = count } }
+    if isLateWithNext.withLock({ $0 }) { count += late.withLock { $0 } }
     guard travel > 0 else { return lifted.withLock { $0 += count } }
-    DispatchQueue.global().asyncAfter(deadline: .now() + travel) { [self] in lifted.withLock { $0 += count } }
+    DispatchQueue.global().asyncAfter(deadline: .now() + travel) { [self, count] in lifted.withLock { $0 += count } }
   }
 
   private func idle(_ isLast: Bool) -> SideResponse {
@@ -975,8 +979,8 @@ struct SimulatorTests {
     phone.lostTouches.withLock { $0 = 1 }
     try await touch.tap(ScreenPoint(x: 10, y: 10), count: 1, fingers: 1)
     #expect(phone.commands.withLock { $0.filter { $0.command == "tap" }.count } == 2)
-    // The first comes at last while the second is awaited.
-    phone.touchTravel.withLock { $0 = 0.4 }
+    phone.lostTouches.withLock { $0 = 1 }
+    phone.isLateWithNext.withLock { $0 = true }
     let twice = await #expect(throws: SideError.self) {
       try await touch.tap(ScreenPoint(x: 10, y: 10), count: 1, fingers: 1)
     }
