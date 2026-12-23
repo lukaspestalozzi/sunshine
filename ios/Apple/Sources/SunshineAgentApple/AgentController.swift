@@ -54,7 +54,9 @@ private enum HandedState {
 
 /// What the system loads once after a boot, before the first scenario needs it: the first keyboard held
 /// the app's main thread for 66 s on a busy Mac, in which XCTest waited for it, and the first wheels of a
-/// clock took up to 26 s (round 8). The driver waits longer for a start than for a step.
+/// clock took up to 26 s (round 8). The driver waits longer for a start than for a step. The field asks for
+/// the keyboard of the app's own fields (`ElementField`): another one loads anew, once for 15 s, after which
+/// iOS took the focus from the field that had it (round 12).
 @MainActor private enum WarmUp {
   static func run(in window: UIWindow, then: @escaping @MainActor () -> Void) {
     let clock = UIDatePicker()
@@ -64,6 +66,9 @@ private enum HandedState {
     calendar.datePickerMode = .date
     calendar.preferredDatePickerStyle = .inline
     let field = UITextField(frame: CGRect(x: 40, y: 80, width: 200, height: 40))
+    field.autocorrectionType = .no
+    field.autocapitalizationType = .none
+    field.returnKeyType = .search
     let views: [UIView] = [clock, calendar, field]
     // The window takes part in the scene only after this call.
     after(0.5) {

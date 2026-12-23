@@ -490,14 +490,14 @@ Round 12 runs them all.
 
 ## Round 12: run 51250980328 on `b10159b6`
 
-The pull request's own run, started on 23 December at 04:53. What was done at 06:56:
+The pull request's own run, started on 23 December at 04:53. What was done at 07:03:
 
 | Part | Result |
 |---|---|
 | All Linux jobs, `ios-build` | green |
 | Timing 25 of 25, cases, restarts 4 of 4 and the delivered app's start | green |
 | Self-test 2/2: 249; process 31 and 32; scenarios 3/5: 179 | green |
-| Scenarios 1/5; 2/5; 5/5 | 175 of 176; 178 of 179; 177 of 179 |
+| Scenarios 1/5; 2/5; 4/5; 5/5 | 175 of 176; 178 of 179; 178 of 179; 177 of 179 |
 
 | What failed | Cause | Fix |
 |---|---|---|
@@ -505,6 +505,7 @@ The pull request's own run, started on 23 December at 04:53. What was done at 06
 | "iOS shows no notification of the app while a region downloads": the app did not leave the front within 20 s | The Mac, 15 min after its start, had hardly any time for the simulator: SpringBoard sent the scene to the background at 05:39:16, the app got it at 05:39:52, and at 05:42 and 05:43 the logs of both almost stop. | The driver waits 60 s for what iOS has to do. |
 | "The debug box does not scroll or cover the crosshair in a low window": "a drag moves … `Overlay: none yet` from -252 to 34" | No scrolling. With the attribution card open the box has room for one line only. The step's drag is short, 15 pt, and this time the map took it for a gesture; the card closed, as VIEW-13 says, and the box got all its lines. The step took a line without room for one at height 0 of the window. In round 10 the same drag did not move the map. | The step looks only at what is shown. |
 | "On iOS a region downloads in the background and with the screen off …": a tap on `#settings-button` "did not reach the app within 20.0 s" | The app was active again at 06:28:54.24, XCTest made the tap at about 06:28:55, and no touch came to the app, then or later. SpringBoard's own change from one app to the other had ended only at 06:28:54.75. Probably the tap went to the system; the logs do not show where. | A touch of which the app's window has seen nothing in 30 s is made once more, with a note; if both come, the scenario fails. |
+| "Choosing an entry closes the page and centres the map on it at once": "no text field has the focus" | The part's first real keyboard. The field had the focus at 06:35:21.15; loading the keyboard then held the main thread until 06:35:36, and at 06:35:42 SpringBoard's keyboard service lost its connection to the app, upon which UIKit took the focus away. The driver's preparation had loaded a keyboard that writes capitals, the app asks for one without, and that one was loaded anew. | The preparation asks for the keyboard of the app's own fields. |
 
 The pictures of this round show the map with the real terrain, and at Interlaken on 21 December 2025
 `Sunshine 10:09–14:51, 15:11–15:52`. One fault of the app: at the largest text size the date dialog's `OK` and

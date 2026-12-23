@@ -108,14 +108,15 @@ and Android's.
 - A last fresh review of the changes since `a34ee58c` found nothing serious; its findings are repaired
   (`7b7f0476`) or in the report (6.4).
 - `platform-ios` passed after that on iOS 26.5 and 27.2, 36 of 36 each (51242734993, 51248869789).
-- Round 12 (run 51250980328 on `b10159b6`, the pull request's normal run): four of its five scenario parts
-  gave 709 of 713; all four failures come from the driver and are repaired
+- Round 12 (run 51250980328 on `b10159b6`, the pull request's normal run): its five scenario parts
+  gave 887 of 892; all five failures come from the driver and are repaired
   (`docs/generation/ios-simulator-rounds.md`). Its pictures showed one fault of the app, a date dialog's
   buttons out of view at the largest text size, repaired in `a083baa0`.
-- In progress (23 December, 07:00 UTC): the rest of round 12 (scenarios 4/5, self-test 1/2, the iPad, iOS 27)
-  and the pictures of the dialogs (51265515002 on `d9b08b5e`).
-- Next: round 13 with all repairs; the audit (`value=fresh-process`); the report's `TODO(final run)`;
-  `verify-local.sh` with `BASE_REF`.
+- In progress (23 December, 07:00 UTC): the rest of round 12 (self-test 1/2, the iPad, iOS 27), the
+  pictures of the dialogs (51265515002 on `d9b08b5e`), and the audit with a new process for each scenario
+  (51272575410 on `8a575cfb`).
+- Next: the pull request's normal run on the last commit, compared with the audit; the report's
+  `TODO(final run)`; `verify-local.sh` with `BASE_REF`.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked
