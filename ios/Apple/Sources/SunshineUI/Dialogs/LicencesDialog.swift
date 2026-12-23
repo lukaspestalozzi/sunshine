@@ -18,8 +18,6 @@ struct LicencesDialog: View {
             }
           }
         }
-        // The least height that the sheet host reckons with; the dialog takes all that there is.
-        .frame(minHeight: 0, idealHeight: 160, maxHeight: .infinity)
         ElementButton(model.close, .edged)
           .frame(maxWidth: .infinity, alignment: .trailing)
       }

@@ -48,13 +48,7 @@ struct SheetHost<DialogView: View>: View {
           .frame(height: CGFloat(SheetHandleView.height))
           .accessibilityHidden(true)
       }
-      // A dialog that is higher than the window scrolls: above its buttons, or as a whole where they leave
-      // the rest no room (LOOK-5).
-      ViewThatFits(in: .vertical) {
-        dialog(shown)
-        dialog(shown).environment(\.dialogScrolls, true)
-        ScrollView { dialog(shown) }
-      }
+      dialog(shown)
     }
     .padding(.bottom, CGFloat(bottom))
     .frame(maxWidth: .infinity)
