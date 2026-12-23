@@ -474,3 +474,9 @@ windows among them, where XCTest gave the window's corner as (0, 0). "A download
 reads Paused …" failed, and the scenario after it could not begin. The app's log has the pause of the
 background again: its answer to XCTest took 14.9 s from 04:08:19 on, then nothing came for 20 s, and at 04:09
 the process had ended. This driver did not yet keep up the priority.
+
+### Round 11: the repairs repeated on iOS 26.5
+
+`platform-ios` on `1bfff6db` (51242734993, 03:59 to 05:11): 36 of 36 pass, on all four windows. The driver's
+log says ten times that the app in the background had the lowest priority, and each time the system took the
+higher one.

@@ -33,17 +33,13 @@ struct BackgroundPriority: Sendable {
 
   /// Until it is cancelled: iOS sets the role about 2 s after the app has left the front, and may again.
   func keep(_ process: Int32) async {
-    var raises = 0
     while !Task.isCancelled {
       if read(process) == Self.lowest {
         let error = write(process, Self.outOfSight)
-        raises += 1
-        if raises == 1 || error != 0 {
-          print(
-            "note  the app in the background had the lowest priority; given back: \(error == 0 ? "yes" : "error \(error)")"
-          )
+        guard error == 0 else {
+          print("note  the app in the background keeps the lowest priority: error \(error)")
+          return
         }
-        if error != 0 { return }
       }
       try? await Task.sleep(for: .milliseconds(everyMs))
     }
