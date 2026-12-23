@@ -490,13 +490,14 @@ Round 12 runs them all.
 
 ## Round 12: run 51250980328 on `b10159b6`
 
-The pull request's own run, started on 23 December at 04:53. What was done at 07:33:
+The pull request's own run, 23 December, 04:53 to 07:38: complete, 5 of 1275 tests failed. Five macOS jobs
+at once, other runs beside it; the longest job, scenarios 5/5, took 61 min.
 
 | Part | Result |
 |---|---|
 | All Linux jobs, `ios-build` | green |
 | Timing 25 of 25, cases, restarts 4 of 4 and the delivered app's start | green |
-| Self-test 264 and 249; process 31 and 32; scenarios 3/5: 179; iOS 27.2: 66 of 66 | green |
+| Self-test 264 and 249; process 31 and 32; scenarios 3/5: 179; iOS 27.2: 66 of 66; the iPad, the largest and the smallest iPhone: 10, with 14 pictures | green |
 | Scenarios 1/5; 2/5; 4/5; 5/5 | 175 of 176; 178 of 179; 178 of 179; 177 of 179 |
 
 | What failed | Cause | Fix |

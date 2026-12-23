@@ -142,7 +142,10 @@ only the scenarios run, each in a process of its own: the audit of isolation, wh
 A macOS job can wait 15 min and be dropped without a runner. `node ios/scripts/ci-rerun.mjs <run>`
 starts such jobs again, and refuses when a job really failed.
 
-How long the macOS jobs take: TODO(final run)
+How long the macOS jobs take (round 12, 23 December 2026, Intel runners): `ios-build` 24 min, a part of the
+scenarios 35 to 61 min, a part of the self-test or of the process 34 to 53 min, the timing with the cases
+36 min, the restarts or the other windows with their pictures about 50 min, `ios27` 23 min. With five macOS
+jobs at once the whole run takes about 2 h 45 min.
 
 One rule, scenario, capability or case, or views of the gallery (`-f select=gallery -f value=dialog`; DX-2):
 `gh workflow run ci.yml --ref <branch> -f platform=ios -f select=rule -f value=VIEW-1`; with
