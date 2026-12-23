@@ -72,9 +72,11 @@ on:
         type: string
         default: ''
       runner:
-        description: iOS only, the kind of Mac; those with an Apple chip are often not to be had
+        description: >-
+          iOS only, the kind of Mac; those with an Apple chip are often not to be had. xcode-27 is for a
+          targeted run alone, which then runs on iOS 27
         type: choice
-        options: [macos-26-intel, macos-26]
+        options: [macos-26-intel, macos-26, xcode-27]
         default: macos-26-intel
 
 permissions:
@@ -1754,6 +1756,8 @@ jobs:
       VALUE: ${{ inputs.value }}
       BUILD_RUN: ${{ inputs.build_run }}
       SCENARIOS: ${{ inputs.select != 'case' && inputs.select != 'failed-cases' }}
+      # As in the job ios27; empty is the version of ios/.xcode-version.
+      SUNSHINE_XCODE: ${{ inputs.runner == 'xcode-27' && '27.1' || '' }}
     steps:
       - name: Check the inputs
         run: |
@@ -1808,9 +1812,16 @@ jobs:
               # One report after the other: each holds the failures of its own scenarios.
               for report in earlier/*/*.json; do
                 node -e 'process.exit(JSON.parse(require("fs").readFileSync(process.argv[1])).scenarios.some((s) => s.result === "failed") ? 0 : 1)' "$report" || continue
-                case "$report" in */cases.json | */cases-simulator.json | */selftest.json | */timing.json | */gallery-*.json) continue ;; esac
-                node ios/scripts/run.mjs sim scenarios --failed "$report" --allow-missing || code=1
-                mkdir -p ios/reports/failed && mv ios/reports/targeted*.json ios/reports/failed/ || true
+                case "$report" in
+                  */cases*.json | */gallery-*.json) continue ;;
+                  */selftest*.json) node ios/scripts/run.mjs sim selftest --failed "$report" || code=1 ;;
+                  */timing*.json) node ios/scripts/run.mjs sim timing --failed "$report" || code=1 ;;
+                  *) node ios/scripts/run.mjs sim scenarios --failed "$report" --allow-missing || code=1 ;;
+                esac
+                # Each run writes its part anew.
+                for part in ios/reports/targeted*.json ios/reports/selftest*.json; do
+                  [ ! -f "$part" ] || { mkdir -p ios/reports/failed && mv "$part" "ios/reports/failed/$(basename "$report")"; }
+                done
               done
               exit "$code" ;;
           esac

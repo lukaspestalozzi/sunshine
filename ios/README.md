@@ -145,7 +145,8 @@ How long the macOS jobs take: TODO(final run)
 
 One rule, scenario, capability or case (DX-2):
 `gh workflow run ci.yml --ref <branch> -f platform=ios -f select=rule -f value=VIEW-1`; with
-`-f build_run=<run>` it takes the app that this run's `ios-build` built.
+`-f build_run=<run>` it takes the app that this run's `ios-build` built, and with `-f runner=xcode-27` it runs
+on iOS 27.
 
 ## What the simulator cannot show
 
