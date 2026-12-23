@@ -396,3 +396,34 @@ An app that ends in the background is not concerned, so the app stays as it is.
 The driver now waits before an end in front until the app has been there for 16 s of real time (steps 54,
 58 and 61). S does not move meanwhile. A targeted run (51214276866 on `34b2ff61`) repeated the failures of
 `ios-process` 2 and of parts 2 and 5 alone: all 7 pass, the five returns among them.
+
+## Round 11: run 51220169859 on `d31c3a0b`
+
+Started by hand, with the repairs of round 10. On `macos-26-intel` with Xcode 26.6 and iOS 26.5.
+
+| Job | Began to end (UTC) | Passed | Failed |
+|---|---|---|---|
+| `ios-build` | 01:37 to 01:56 | the app is built and its files are checked | |
+| `ios-process` 2 | 01:56 to 02:41 | 32 of 32, the five returns among them | 0 |
+| `ios-timing` | 02:08 to 02:42 | 25 of 25, and the 96 cases in the simulator's build | 0 |
+| Scenarios 2 | 01:56 to 02:52 | 110 of 179 | 69, all from one cause (below) |
+
+**Every scenario after an `Allow Once` failed**: "the app's access to the location was not reset within 20 s".
+In part 2 that was "A tap goes on as a tap with access when the user allows access once" at place 110. Once
+the user has allowed access for one session, `simctl privacy reset` does not take it back from the running
+process: up to 30 resets changed nothing, and iOS told each new location manager of the process that it
+has access. Since round 10 the driver waits until the app finds the access undecided, so it waited in vain
+before each later scenario. Before, it had gone on without a word. Now the driver ends the process between the
+two scenarios when it does not find the access undecided within 3 s. With the process the session ends,
+and the next one is asked again (gap G6).
+
+### Round 11: `platform-ios` on iOS 27.2
+
+Two targeted runs on `xcode-27` looked for the app that had stopped answering in round 10. In the first,
+51219800368 on `d31c3a0b`, it answered: "A download that the platform stopped reads Paused …" passed in 7 s.
+26 of 36 scenarios passed. The other ten had two causes, both in the driver:
+
+| What failed | Cause | Fix |
+|---|---|---|
+| Every scenario after "Access allowed once holds while the session lasts" (9) | As in part 2 above. | As above. |
+| "The app runs in half the width of an iPad in portrait": `#coordinates-label` at −214.5 | The picture shows the window right, 375 pt wide in the middle of the screen. XCTest gave the elements' places from the window's corner, and the driver took the corner's 222.5 pt off once more. | The corner is that of the window in XCTest's own snapshot. |
