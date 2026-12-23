@@ -1809,20 +1809,23 @@ jobs:
               node ios/scripts/run.mjs cases ;;
             failed-scenarios)
               code=0
+              ran=0
               # One report after the other: each holds the failures of its own scenarios.
               for report in earlier/*/*.json; do
-                node -e 'process.exit(JSON.parse(require("fs").readFileSync(process.argv[1])).scenarios.some((s) => s.result === "failed") ? 0 : 1)' "$report" || continue
+                case "$report" in */cases*.json | */gallery-*.json) continue ;; esac
+                if [ "$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).scenarios.some((s) => s.result === "failed")' "$report")" = false ]; then continue; fi
+                ran=$((ran + 1))
                 case "$report" in
-                  */cases*.json | */gallery-*.json) continue ;;
                   */selftest*.json) node ios/scripts/run.mjs sim selftest --failed "$report" || code=1 ;;
                   */timing*.json) node ios/scripts/run.mjs sim timing --failed "$report" || code=1 ;;
                   *) node ios/scripts/run.mjs sim scenarios --failed "$report" --allow-missing || code=1 ;;
                 esac
-                # Each run writes its part anew.
+                # Each run writes its parts anew, one for each window.
                 for part in ios/reports/targeted*.json ios/reports/selftest*.json; do
-                  [ ! -f "$part" ] || { mkdir -p ios/reports/failed && mv "$part" "ios/reports/failed/$(basename "$report")"; }
+                  [ ! -f "$part" ] || { mkdir -p ios/reports/failed && mv "$part" "ios/reports/failed/$(basename "$report" .json)-$(basename "$part")"; }
                 done
               done
+              if [ "$ran" -eq 0 ]; then echo "The run $VALUE has no report part with a failed scenario." >&2; exit 2; fi
               exit "$code" ;;
           esac
       - name: Upload the report part, the logs and the screenshots of failed steps (DX-5)

@@ -32,6 +32,8 @@ struct SimulatorTouch: Touch {
       }
       try await Task.sleep(for: .milliseconds(20))
     }
+    // The control looks pressed from now on, not since XCTest's answer.
+    screen.still?.touched()
   }
 
   /// How many fingers have left the app's window since its start.

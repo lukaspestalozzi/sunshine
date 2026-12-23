@@ -231,14 +231,16 @@ struct Layout {
     }
   }
 
-  /// How far down the content of an element stands within it, by its order; what a scroll changes. Content
-  /// is what has an id or a text: XCTest also gives a list's scroll bars, which are neither.
+  /// How far down the content of an element stands within it, by its order; what a scroll changes. The
+  /// toolkit's own groups are no content: XCTest gives a list's scroll bars as such, without an id or a text.
   func parts(of i: Int) -> [(name: String, y: Double)] {
     let elements = snapshot.elements
     return elements.indices.compactMap { k in
       let e = elements[k]
-      guard k != i, !e.id.isEmpty || !e.text.isEmpty, snapshot.isInside(k, i) else { return nil }
-      return (e.id.isEmpty ? "`\(e.text)`" : "#\(e.id)", e.frame.y - elements[i].frame.y)
+      let isGroundOnly = e.role == "group" && e.id.isEmpty && e.text.isEmpty
+      guard k != i, !isGroundOnly, snapshot.isInside(k, i) else { return nil }
+      let name = e.id.isEmpty ? e.text.isEmpty ? "a \(e.role)" : "`\(e.text)`" : "#\(e.id)"
+      return (name, e.frame.y - elements[i].frame.y)
     }
   }
 }
@@ -268,10 +270,15 @@ extension World {
       let after = (try layout.list(target)?.offset, layout.parts(of: i))
       if let a = before.0, let b = after.0 {
         if abs(a - b) > edgeTolerance { moved = moved ?? "the list from \(a) to \(b)" }
-      } else if before.1.count == after.1.count,
-        let (a, b) = zip(before.1, after.1).first(where: { abs($0.y - $1.y) > edgeTolerance })
-      {
-        moved = moved ?? "\(a.name) from \(a.y) to \(b.y)"
+      } else {
+        // Where a part has come or gone, those that are still there say it.
+        let pairs =
+          before.1.count == after.1.count
+          ? Array(zip(before.1, after.1))
+          : before.1.compactMap { a in after.1.first { $0.name == a.name }.map { (a, $0) } }
+        if let (a, b) = pairs.first(where: { abs($0.0.y - $0.1.y) > edgeTolerance }) {
+          moved = moved ?? "\(a.name) from \(a.y) to \(b.y)"
+        }
       }
     }
     return moved
