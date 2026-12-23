@@ -362,8 +362,8 @@ Each round's failures with their causes and repairs are in `docs/generation/ios-
 | Rule | What | Numbers |
 | --- | --- | --- |
 | DX-3, a pull request's checks in 20 min | Not met. macOS jobs wait for runners, 5 at once, and the simulator takes 4 to 5 min to start. | TODO(final run) |
-| DX-3, the fast jobs in 5 min | | TODO(final run) |
-| DX-3, a clean build on CI in 10 min | `ios-build` built everything in 10 min in round 6 and 12 min in round 7. | TODO(final run) |
+| DX-3, the fast jobs in 5 min | Met on a push: 15 jobs of the three platforms, done after 4 min 13 s (run 51250975630 on `b10159b6`). In the pull request's run beside it `ios-unit-core` took 5 min 6 s. | – |
+| DX-3, a clean build on CI in 10 min | Not met. `ios-build` builds two apps, the UI test and the driver twice: 12 to 24 min on the Intel runners (24 min in round 12). | – |
 | DX-3, the quick local check in 1 min | Not met: 163 s and, once Gradle is running, 123 s on an idle machine with 4 cores. The shared tools' tests take 64 s of it, Android's part 34 s and iOS's 22 s, one after the other. | – |
 | DX-3, one scenario run locally in 30 s | 11 s on the model, with the app's start. The simulator needs a Mac. | – |
 | DX-3, a local build after one change in 1 min | Met for most changes, not for one in `SunshineCore`, on which every module depends: 97 s. After a change in `SunshinePresentation` 32 s (2 jobs, an idle machine with 4 cores). | – |
