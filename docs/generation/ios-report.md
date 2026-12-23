@@ -213,8 +213,8 @@ while the app is closed (`1fd06a84`).
 
 ### 6.4 Findings of the final review
 
-Five reviewers with a fresh context (Fable) read the app and its tests in the evening of 22 December, at
-`5bcf8187` and `77c0f083`: two read the app, two the tests, one both. They found no wrong result, loss of data
+Six reviewers with a fresh context (Fable) read the app and its tests in the night to 23 December, at
+`5bcf8187`, `77c0f083` and `d32c2497`: three read the app, two the tests, one both. They found no wrong result, loss of data
 or crash in the app, and two test steps that proved nothing. Every finding was fixed or is listed under
 "left as it is".
 
@@ -253,9 +253,15 @@ Left as it is:
   make a time longer.
 - A scenario's tolerance for a time of day also holds across midnight.
 
-Nobody read these parts: the region downloader, some of the overlay day's details, the headline, the badge
-and the panel's details, the pages `Settings`, `Offline maps` and `Custom resolution`, the dialogs, and the
-harness's check of the network requests in part.
+- With `Sun & shade` the progress counts a step of the night only when the day's work has reached it,
+  although the strip shows the night at once. So it stays low while the daylight steps are computed and
+  then jumps, and in that time a drag into the night shows `Computing sun and shade …` for a moment.
+  Counting the night at once was tried and taken back: approved scenarios count these steps among the
+  computations of the day ("exactly 48 Sun & shade computations have started", and "at most 1" while only the
+  selected step is due).
+
+Nobody read these parts: the views of the tape, the strip and the chips, and the dialog of the
+licences.
 
 ### 6.5 Known limits
 
@@ -334,6 +340,10 @@ TODO(final run)
 - **POS-4**: say how old a first position may be with approximate access.
 - **INFO-3, INFO-8**: name the days that begin or end with a clock change, and dates that a zone
   skips.
+- **INFO-6**: say whether a step of the night is "ready to show" with `Sun & shade` before its turn in the
+  day's work, as it is without the overlay.
+- **NETW-6**: URLSession does not tell when headers alone have arrived. Say whether an app may count an
+  answer from the first byte of its body.
 - **STEPS 4.6**: say for each platform what "the app is closed" and "the app's data is cleared" mean.
 - **GEN-19**: macOS runners are scarce. A run should ask first which runner starts, and start the
   iOS jobs alone while only iOS changes.
