@@ -343,7 +343,9 @@ On `macos-26-intel` with Xcode 26.6 and iOS 26.5, and `ios27` on `xcode-27`.
 | Self-test 1 | 23:51 to 00:37 | 260 of 264 as expected, 2 for the iPad did not run | 4 |
 | `ios-devices` | 00:37 to 00:38 | nothing ran | |
 | `ios-process` 2 | 00:33 to 00:49 | 27 of 32 | 5, all of them returns after an end by iOS |
-| TODO(round 10) scenarios 3 and 4, `ios-process` 1, self-test 2, `ios-restarts`, `ios27` | | | |
+| Scenarios 4 | 00:46 to 01:17 | 179 of 179 | 0 |
+| `ios-restarts` | 00:49 to 01:03 | the delivered app starts twice without a network and shows its screen | the scenarios of the restarts did not begin (below) |
+| TODO(round 10) scenarios 3, `ios-process` 1, self-test 2, `ios27` | | | |
 
 | What failed | Cause | Fix |
 |---|---|---|
