@@ -374,10 +374,11 @@ were in order themselves, because after a first loss nearly every later start lo
 | in front | 3.6 to 12.0 s | 0 of 9 |
 | in front | 15.5 to 1028 s | 6 of 7; the seventh lived 224 s, and the start after it behaved as after a new installation |
 
-We conclude that iOS takes an end in front soon after the start for a crash at the launch. That it then
-drops the state is known of iOS; that it goes on doing so for every later start, until the app is installed
-again or the device has a new scene, is what the logs show, and we found no document that says it. An app
-that a user starts and that then ends in the background is not concerned, so the app stays as it is.
+We conclude that iOS takes an end in front soon after the start for a crash at the launch. An older guide
+of Apple's said that the system deletes the state "if the app crashes twice during launch" (we have it only
+as Mozilla's bug 1159754 quotes it). That iOS goes on dropping the state at every later start, until the app
+is installed again or the device has a new scene, is what the logs show; we found no document that says it.
+An app that ends in the background is not concerned, so the app stays as it is.
 
 The driver now waits before an end in front until the app has been there for 16 s of real time (steps 54,
 58 and 61). S does not move meanwhile. Not yet seen on a simulator.
