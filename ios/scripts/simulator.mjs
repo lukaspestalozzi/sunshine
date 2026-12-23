@@ -216,11 +216,14 @@ function collect(tools, { udid, window }, since) {
   };
   attempt(['io', udid, 'screenshot', path.join(LOGS, `last-screen-${window}.png`)]);
   const minutes = Math.ceil((Date.now() - since) / 60_000) + 1;
-  attempt(['spawn', udid, 'log', 'show', '--style', 'compact', '--last', `${minutes}m`, '--predicate', 'process BEGINSWITH "Sunshine" OR process BEGINSWITH "Hands"'], `app-${window}.log`);
+  const log = (predicate, file) => attempt(['spawn', udid, 'log', 'show', '--style', 'compact', '--last', `${minutes}m`, '--predicate', predicate], file);
+  log('process BEGINSWITH "Sunshine" OR process BEGINSWITH "Hands"', `app-${window}.log`);
+  // Who started and ended the app, and whether its scene was known to the system.
+  log('(process == "SpringBoard" OR process == "runningboardd") AND eventMessage CONTAINS "com.sunshine.app"', `system-${window}.log`);
   const crashes = path.join(os.homedir(), 'Library', 'Logs', 'DiagnosticReports');
   if (!existsSync(crashes)) return;
   for (const f of readdirSync(crashes)) {
-    if (/^(Sunshine|Hands|sunshine)/.test(f) && statSync(path.join(crashes, f)).mtimeMs >= since) copyFileSync(path.join(crashes, f), path.join(LOGS, f));
+    if (/^(Sunshine|Hands|sunshine|SpringBoard|backboardd)/.test(f) && statSync(path.join(crashes, f)).mtimeMs >= since) copyFileSync(path.join(crashes, f), path.join(LOGS, f));
   }
 }
 
