@@ -233,12 +233,14 @@ struct Layout {
 
   /// How far down the content of an element stands within it, by its order; what a scroll changes. The
   /// toolkit's own groups are no content: XCTest gives a list's scroll bars as such, without an id or a text.
+  /// Nor is what is not shown: a line of the debug box that has no room stands nowhere, and a drag that also
+  /// moves the map gives it room, because the attribution card closes.
   func parts(of i: Int) -> [(name: String, y: Double)] {
     let elements = snapshot.elements
     return elements.indices.compactMap { k in
       let e = elements[k]
       let isGroundOnly = e.role == "group" && e.id.isEmpty && e.text.isEmpty
-      guard k != i, !isGroundOnly, snapshot.isInside(k, i) else { return nil }
+      guard k != i, !isGroundOnly, snapshot.isInside(k, i), snapshot.isShown(k) else { return nil }
       let name = e.id.isEmpty ? e.text.isEmpty ? "a \(e.role)" : "`\(e.text)`" : "#\(e.id)"
       return (name, e.frame.y - elements[i].frame.y)
     }

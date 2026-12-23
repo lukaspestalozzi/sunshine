@@ -490,19 +490,20 @@ Round 12 runs them all.
 
 ## Round 12: run 51250980328 on `b10159b6`
 
-The pull request's own run, started on 23 December at 04:53. What was done at 06:20:
+The pull request's own run, started on 23 December at 04:53. What was done at 06:40:
 
 | Part | Result |
 |---|---|
 | All Linux jobs, `ios-build` | green |
 | Timing 25 of 25, cases, restarts 4 of 4 and the delivered app's start | green |
 | Self-test 2/2: 249; process 1/2: 31 | green |
-| Scenarios 5/5 | 177 of 179 |
+| Scenarios 5/5; 2/5 | 177 of 179; 178 of 179 |
 
 | What failed | Cause | Fix |
 |---|---|---|
 | "The date chip writes the full weekday …" took over 360 s | From 05:58 on, after "Type 'eiger'", XCTest missed the end of every animation in this process and waited 60 s before and 60 s after each touch: 12 times in four scenarios. Rounds 9 and 12 show it, about once in a thousand touches. The app was idle, as it had told the driver before each touch. | `ios/Hands/Waits.swift`: XCTest waits in vain once in a process, then no more. |
 | "iOS shows no notification of the app while a region downloads": the app did not leave the front within 20 s | The Mac, 15 min after its start, had hardly any time for the simulator: SpringBoard sent the scene to the background at 05:39:16, the app got it at 05:39:52, and at 05:42 and 05:43 the logs of both almost stop. | The driver waits 60 s for what iOS has to do. |
+| "The debug box does not scroll or cover the crosshair in a low window": "a drag moves … `Overlay: none yet` from -252 to 34" | No scrolling. With the attribution card open the box has room for one line only. The step's drag is short, 15 pt, and this time the map took it for a gesture; the card closed, as VIEW-13 says, and the box got all its lines. The step took a line without room for one at height 0 of the window. In round 10 the same drag did not move the map. | The step looks only at what is shown. |
 
 The pictures of this round show the map with the real terrain, and at Interlaken on 21 December 2025
 `Sunshine 10:09–14:51, 15:11–15:52`. One fault of the app: at the largest text size the date dialog's `OK` and

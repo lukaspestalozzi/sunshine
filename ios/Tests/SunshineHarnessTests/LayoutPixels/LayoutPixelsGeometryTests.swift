@@ -97,6 +97,16 @@ struct LayoutPixelsGeometryTests {
     #expect(try Layout(Snapshot(all)).touch(.id("settings-button")) == rect((320, 60, 70, 60)))
   }
 
+  @Test("a line without room is no content that a drag could move (step 250)")
+  func givenWay() throws {
+    var all = screen([:])
+    let headline = try #require(all.firstIndex { $0.id == "sunshine-headline" })
+    let panel = try #require(all.firstIndex { $0.id == "sun-panel" })
+    #expect(Layout(Snapshot(all)).parts(of: panel).map(\.name).first == "#sunshine-headline")
+    all[headline].isShown = false
+    #expect(!Layout(Snapshot(all)).parts(of: panel).map(\.name).contains("#sunshine-headline"))
+  }
+
   @Test("without a floating element, and without bounds, nothing is proved")
   func nothing() throws {
     var empty = Array(screen([:]).prefix(1))
