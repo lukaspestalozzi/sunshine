@@ -369,6 +369,7 @@ struct SimulatorSystem: DeviceSystem {
   // MARK: Leaving and coming back (55 to 57, 162)
 
   func leaveApp() async throws {
+    await process.leavesFront()
     try await hands.send(HandsCommand("home"))
     try await wait("the app did not leave the front with its state kept") {
       try await side.harnessBool("harness-background")

@@ -977,6 +977,33 @@ struct SimulatorTests {
     withExtendedLifetime(app) {}
   }
 
+  @Test("an app in the background gets back the priority that iOS takes from it, each time")
+  func priorityInTheBackground() async throws {
+    let role = Mutex<Int32>(3)
+    let writes = Mutex(0)
+    var priority = BackgroundPriority()
+    priority.everyMs = 1
+    priority.read = { $0 == 7 ? role.withLock { $0 } : nil }
+    priority.write = { _, new in
+      role.withLock { $0 = new }
+      writes.withLock { $0 += 1 }
+      return 0
+    }
+    let keeper = Task { [priority] in await priority.keep(7) }
+    for n in 1...3 {
+      role.withLock { $0 = 6 }
+      while writes.withLock({ $0 }) < n { try await Task.sleep(for: .milliseconds(1)) }
+      #expect(role.withLock { $0 } == 3)
+    }
+    keeper.cancel()
+    await keeper.value
+    priority.write = { _, _ in 1 }
+    role.withLock { $0 = 6 }
+    // Where the system refuses it, it is not asked again.
+    await priority.keep(7)
+    #expect(writes.withLock { $0 } == 3)
+  }
+
   @Test("a process that does not hear of the reset ends before the next scenario")
   func deafToTheReset() async throws {
     let phone = try FakePhone()

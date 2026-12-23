@@ -35,6 +35,9 @@ actor SimulatorProcess: AppProcess {
   /// the start for a crash, and then gives no later process its scene's state, until the app is installed
   /// again: so it was after each of 9 ends within 12 s, and after none of 6 from 15 s on (rounds 8 to 10).
   private let crashSeconds: Double
+  /// The number of the process that runs, and what holds up its priority while it is in the background.
+  private var number: Int32?
+  private var priority: Task<Void, Never>?
   /// How often the simulator was restarted because its own system had hung.
   private var rescues = 0
 
@@ -67,7 +70,17 @@ actor SimulatorProcess: AppProcess {
 
   var isRunning: Bool { link.isOpen }
 
-  func cameToFront() { inFrontSince = Date() }
+  func cameToFront() {
+    priority?.cancel()
+    inFrontSince = Date()
+  }
+
+  /// The app is about to leave the front.
+  func leavesFront() {
+    guard let number else { return }
+    priority?.cancel()
+    priority = Task { await BackgroundPriority().keep(number) }
+  }
 
   /// The next start has these arguments; the process that runs has read its own and ends.
   func setDeviceArguments(_ arguments: [String]) async throws {
@@ -137,6 +150,7 @@ actor SimulatorProcess: AppProcess {
       // The end between two scenarios has its purpose all the same; any other belongs to a step.
       if wasOpen, how != .discarded { throw error }
     }
+    priority?.cancel()
     link.close()
     if isStateKept { sceneFiles.append("after the end \(filesOfScene())") }
     if how == .powerLoss { try await restartDevice() }
@@ -155,7 +169,9 @@ actor SimulatorProcess: AppProcess {
   /// The driver's own ends come after the Home button, which takes less time than `waitOutCrash`. Whether the
   /// app has left the front; where it has not, its process ends all the same.
   private func leaveFront() async -> Bool {
-    guard hands.isConnected, (try? await hands.send(HandsCommand("home"))) != nil else { return false }
+    guard hands.isConnected else { return false }
+    leavesFront()
+    guard (try? await hands.send(HandsCommand("home"))) != nil else { return false }
     let end = Date(timeIntervalSinceNow: 5)
     while end.timeIntervalSinceNow > 0 {
       guard let scene: SceneReading = try? await link.reading("harness-scene") else { return false }
@@ -206,6 +222,7 @@ actor SimulatorProcess: AppProcess {
   /// Steps 60 and 219: the simulator shuts down and boots. Hands ends with it, and `simulator.mjs`
   /// starts it again. Whether the next start restores the app is the system's decision (G5).
   func restartDevice() async throws {
+    priority?.cancel()
     link.close()
     // Whether it gives the state back is its own decision then (G5).
     isStateKept = false
@@ -241,7 +258,10 @@ actor SimulatorProcess: AppProcess {
       link.open(LinkSide(socket))
       // The connection of a process that has ended since may still wait here.
       do {
-        guard case .hello = try await link.send(.hello) else { throw SideError(.broken, "the agent does not greet") }
+        guard case .hello(let process) = try await link.send(.hello) else {
+          throw SideError(.broken, "the agent does not greet")
+        }
+        number = process
         return true
       } catch is LinkError { continue }
     }

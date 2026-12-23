@@ -406,7 +406,13 @@ Started by hand, with the repairs of round 10. On `macos-26-intel` with Xcode 26
 | `ios-build` | 01:37 to 01:56 | the app is built and its files are checked | |
 | `ios-process` 2 | 01:56 to 02:41 | 32 of 32, the five returns among them | 0 |
 | `ios-timing` | 02:08 to 02:42 | 25 of 25, and the 96 cases in the simulator's build | 0 |
-| Scenarios 2 | 01:56 to 02:52 | 110 of 179 | 69, all from one cause (below) |
+| Scenarios 2 | 01:56 to 02:52 | 110 of 179 | 69, all after an `Allow Once` |
+| Scenarios 3 | 02:36 to 02:58 | 179 of 179 | 0 |
+| Scenarios 5 | 02:43 to 03:32 | 179 of 179 | 0 |
+| `ios-restarts` | 02:52 to 03:46 | 3 of 4, the gallery's 28, and the delivered app's two starts without a network | 1, the background |
+| Self-test 1 | 01:56 to 03:18 | 159 as expected | 38 after an `Allow Once`; 67 not begun when the time was over |
+| Self-test 2 | 02:41 to 03:15 | 249 as expected | 0 |
+| `ios27` | 03:15 to 03:50 | 18 of 66 | 48, all after an `Allow Once` |
 
 **Every scenario after an `Allow Once` failed**: "the app's access to the location was not reset within 20 s".
 In part 2 that was "A tap goes on as a tap with access when the user allows access once" at place 110. Once
@@ -416,6 +422,25 @@ has access. Since round 10 the driver waits until the app finds the access undec
 before each later scenario. Before, it had gone on without a word. Now the driver ends the process between the
 two scenarios when it does not find the access undecided within 3 s. With the process the session ends,
 and the next one is asked again (gap G6).
+
+**The app that stops answering in the background is found**, and it was round 10's open question too. "The last
+view is kept across a restart of the device" failed in `ios-restarts`: `simctl terminate` found no process.
+The system's log of that run:
+
+| Time | What |
+|---|---|
+| 03:13:36 | Home; the app is in the background. |
+| 03:13:38.3 | iOS gives the process the role `Background`, the lowest priority that the kernel has. |
+| to 03:14:07.4 | The app's main thread does nothing for 29 s. |
+| 03:14:07.408 | iOS changes the role to `NonUserInteractive`. The app goes on 1 ms later. |
+| 03:14:16 | The time that the app may have in the background is over. iOS tries to stop the process, which the simulator cannot do, and ends it (code `0x2182BAD2`). |
+
+In round 10 the same went on for 42 s. So the app did not hang: a busy Mac gave it no processor time. Of some
+305 ends in the background in rounds 9 to 11, about five show such a pause, of 12 to 29 s, and two or three of
+them failed. Now the driver looks at the role four times a second while the app is in the background and gives
+it back that of an app out of sight (`BackgroundPriority.swift`). The app itself stays as it is. How much time
+an iPhone gives it in the background is a question for the manual checks. The driver also writes what the Mac's processes do when an answer takes over 8 s, and says so when it
+cannot look; in this run its look at the app's threads had failed without a word.
 
 ### Round 11: `platform-ios` on iOS 27.2
 

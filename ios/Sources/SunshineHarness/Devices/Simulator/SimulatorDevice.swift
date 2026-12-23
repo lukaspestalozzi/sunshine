@@ -78,8 +78,13 @@ struct ConnectedSimulator: Device {
       }
       // An app that hangs in every scenario says the same each time.
       guard n <= 10 else { return }
-      let file = "ios/build/logs/hang-\(n)-\(message).txt"
-      _ = try? Simctl.execute(["/usr/bin/sample", name, "1", "-mayDie", "-file", file], seconds: 30)
+      let file = "ios/build/logs/hang-\(n)-\(message)"
+      do {
+        // What the Mac does meanwhile: the app may only be waiting for its turn.
+        let all = try Simctl.execute(["/bin/ps", "-Aro", "pid,pri,pcpu,state,comm"], seconds: 30)
+        try all.write(to: URL(fileURLWithPath: "\(file)-mac.txt"))
+        _ = try Simctl.execute(["/usr/bin/sample", name, "1", "-mayDie", "-file", "\(file).txt"], seconds: 60)
+      } catch { print("note  no look at the app that does not answer \(message): \(error)") }
     }
   }
 }
