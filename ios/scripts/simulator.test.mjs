@@ -9,7 +9,8 @@ import { after, before, describe, test } from 'node:test';
 import { DEFAULT_ROOT } from '../../tools/spec/lib/cli.mjs';
 import { loadVocabulary, matchStep } from '../../tools/spec/lib/steps-doc.mjs';
 import { isBehaviour, readFeature, readFeatures, stepNumbers } from './features.mjs';
-import { chooseRuntime, deviceType, galleryFeature, IOS27, jobOf, listed, readArguments, simulate, table, timeLeft, windowOf } from './simulator.mjs';
+import { programOptions } from './run.mjs';
+import { chooseRuntime, deviceType, galleryFeature, galleryText, IOS27, jobOf, listed, readArguments, simulate, table, timeLeft, windowOf } from './simulator.mjs';
 
 const vocabulary = loadVocabulary(DEFAULT_ROOT);
 const numbersOf = stepNumbers(vocabulary);
@@ -69,6 +70,12 @@ describe('what runs where', () => {
       for (const step of s.steps) assert.equal(matchStep(vocabulary, step).length, 1, `${s.name}: ${step}`);
     }
   });
+});
+
+test('the gallery takes the name as run.mjs hands it on', () => {
+  assert.equal(galleryText(programOptions({ name: 'dialog' })), 'dialog');
+  assert.equal(galleryText([]), undefined);
+  assert.throws(() => galleryText(programOptions({ rule: 'VIEW-1' })), /gallery takes only --name/);
 });
 
 test('the program ends before the job does, and has no limit without a job', () => {

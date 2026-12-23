@@ -385,10 +385,18 @@ function galleryRuns(text = '') {
   return runs;
 }
 
+/** The text of --name, which `run.mjs` hands on as the driver's `--only scenario=<text>`. */
+export function galleryText(selection) {
+  const [option, value] = selection;
+  if (option === undefined) return undefined;
+  if (option !== '--only' || !value.startsWith('scenario=') || selection.length > 2) throw new UsageError('gallery takes only --name');
+  return value.slice('scenario='.length);
+}
+
 async function gallery({ tools, products, major, selection, rest }) {
-  if (selection.length > 0 && selection[0] !== '--name') throw new UsageError('gallery takes only --name');
+  const text = galleryText(selection);
   let code = EXIT.fine;
-  for (const [window, run] of galleryRuns(selection[1])) code = Math.max(code, await drive({ tools, products, window, major }, [...run, ...rest]));
+  for (const [window, run] of galleryRuns(text)) code = Math.max(code, await drive({ tools, products, window, major }, [...run, ...rest]));
   galleryPage();
   return code;
 }
