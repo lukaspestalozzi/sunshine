@@ -44,10 +44,6 @@ struct SimulatorScreen: Screen {
     guard window != ScreenPoint(x: 0, y: 0), let own = elements.first(where: { $0.type == "window" }),
       own.frame.count == 4
     else { return window }
-    let label = elements.first { $0.identifier == "coordinates-label" }
-    print(
-      "  the window is at \(window.x), \(window.y); XCTest has the app at \(elements[0].frame), the window at",
-      "\(own.frame), the search pill at \(label?.frame ?? [])")
     return ScreenPoint(x: own.frame[0], y: own.frame[1])
   }
 

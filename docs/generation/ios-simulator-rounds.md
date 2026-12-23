@@ -465,3 +465,9 @@ Two targeted runs on `xcode-27` looked for the app that had stopped answering in
 |---|---|---|
 | Every scenario after "Access allowed once holds while the session lasts" (9) | As in part 2 above. | As above. |
 | "The app runs in half the width of an iPad in portrait": `#coordinates-label` at −214.5 | The picture shows the window right, 375 pt wide in the middle of the screen. XCTest gave the elements' places from the window's corner, and the driver took the corner's 222.5 pt off once more. | The corner is that of the window in XCTest's own snapshot. |
+
+The repeat with both repairs (51231050700 on `21493afd`, 03:50 to 04:37): 34 of 36 pass, the iPad's three
+windows among them, where XCTest gave the window's corner as (0, 0). "A download that the platform stopped
+reads Paused …" failed, and the scenario after it could not begin. The app's log has the pause of the
+background again: its answer to XCTest took 14.9 s from 04:08:19 on, then nothing came for 20 s, and at 04:09
+the process had ended. This driver did not yet keep up the priority.
