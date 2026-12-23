@@ -184,6 +184,14 @@ describe('a run with programs in place of Xcode\'s', () => {
     assert.deepEqual(lines, ['boot', 'Hands', 'boot', 'Hands', 'boot', 'Hands', 'boot', 'Hands']);
   });
 
+  test('Hands that cannot touch the simulator is ended at once and started again', async () => {
+    const since = Date.now();
+    const once = `[ -e "${folder}/second" ] && exit 0; touch "${folder}/second"; echo "Hands-Runner Failed to initialize for UI testing: Timed out waiting for AX loaded notification"; exec sleep 30`;
+    assert.equal(await run(['selftest', '--shard', '2/2'], 'sleep 2', once), 0);
+    assert.ok(log().filter((l) => /testServe/.test(l)).length > 1);
+    assert.ok(Date.now() - since < 20_000);
+  });
+
   test('chosen scenarios of two windows run on two devices, one after the other', async () => {
     const ids = ['platform-ios: The app runs on an iPad in portrait and in landscape', 'map-screen: The map fills the whole screen of an iPhone'];
     const code = await run(['scenarios', '--only', 'rule=APPLE-1', '--seed', '3'], `case "$*" in *--list*) echo "${ids.join('\n')}" ;; esac`);

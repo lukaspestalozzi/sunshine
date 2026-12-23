@@ -134,6 +134,8 @@ function call(argv, { seconds = 60, quiet = false } = {}) {
 
 /** Hands that ends so soon has not worked at all; one that ends later went with the simulator (steps 60 and 219). */
 const HANDS_FAILS_WITHIN_MS = 60_000;
+/** XCTest did not get to the simulator's accessibility. xcodebuild takes minutes more to end after it. */
+const HANDS_CANNOT_TOUCH = 'Failed to initialize for UI testing';
 
 /** Hands: a UI test that runs until the driver goes. When it ends before, it is started again. */
 class Hands {
@@ -153,6 +155,14 @@ class Hands {
     this.child = spawn(this.tools.xcodebuild, argv, { env: { ...process.env, TEST_RUNNER_SUNSHINE_HANDS_PORT: String(HANDS_PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
     this.child.stdout.pipe(out, { end: false });
     this.child.stderr.pipe(out, { end: false });
+    const { child } = this;
+    for (const stream of [child.stdout, child.stderr]) {
+      let end = '';
+      stream.on('data', (data) => {
+        end = (end + data).slice(-10_000);
+        if (end.includes(HANDS_CANNOT_TOUCH)) child.kill('SIGKILL');
+      });
+    }
     this.child.on('error', (e) => out.write(`${e.message}\n`));
     this.child.on('close', (code) => {
       out.end();

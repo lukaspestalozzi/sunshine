@@ -514,3 +514,19 @@ The pictures of this round show the map with the real terrain, and at Interlaken
 content, although the window has room for 804. Probably `ViewThatFits` measured the calendar before it had
 grown to the text size; that was not proven. `DialogBody` now measures its content whenever it changes and
 always scrolls it above the buttons, and the gallery's views of the dialogs check that `OK` is fully visible.
+
+## The audit of isolation: run 51272575410 on `8a575cfb`
+
+Every scenario of the five parts in a process of its own (`value=fresh-process`), on 23 December from 07:27.
+Part 3/5 still runs; the others:
+
+| Part | Result |
+|---|---|
+| Scenarios 1/5; 2/5; 4/5 | 176 of 176; 179 of 179; 179 of 179 |
+| Scenarios 5/5 | 178 of 179 |
+
+The five failures of round 12 passed. The one that failed is no difference between the two ways to run: part
+5's first scenario did not begin, because Hands did not connect within 720 s. The simulator had booted in
+396 s, XCTest needed 9 min more to start, then gave up ("Timed out waiting for AX loaded notification"), and
+xcodebuild took 4 min to end after that. `simulator.mjs` now ends xcodebuild at this message and starts Hands
+again at once, and the driver waits 900 s.

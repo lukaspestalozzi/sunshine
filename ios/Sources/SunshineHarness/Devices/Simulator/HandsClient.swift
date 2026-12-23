@@ -71,9 +71,10 @@ final class HandsClient: Sendable {
   private let state = Mutex(State())
   private let queue = DispatchQueue(label: "sunshine.hands")
 
-  /// A fresh simulator took up to 4 min to start a UI test (the spikes).
+  /// A fresh simulator took up to 4 min to start a UI test (the spikes), and once 9 min to fail to: the second
+  /// start needs its time too (the audit).
   init(
-    _ listener: ListeningSocket, bundle: String, connectSeconds: Double = 720, answerSeconds: Double = 120,
+    _ listener: ListeningSocket, bundle: String, connectSeconds: Double = 900, answerSeconds: Double = 120,
     spending: Spending? = nil, still: Stillness? = nil
   ) {
     self.listener = listener
