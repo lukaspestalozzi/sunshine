@@ -18,7 +18,11 @@ struct OverlayToggleView: View {
           ElementOption(model.sunShade, fillsWidth: true)
         }
       }
+      // The card's own edge runs around the segments, not over the Ink edge of the chosen one, and
+      // takes no room from the layout.
+      .padding(CGFloat(Metrics.edge))
       .floating()
+      .padding(CGFloat(-Metrics.edge))
     }
   }
 }
