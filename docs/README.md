@@ -44,14 +44,6 @@ the same commit.
 | [`generation/android-emulator-rounds.md`](generation/android-emulator-rounds.md) | The harness's self-test on the emulator, round by round: its problems grouped by cause, the fix and the result expected in the next round. |
 | [`generation/web-report.md`](generation/web-report.md) | The website's generation report (GEN-16): the state against GEN-15, time and usage, the phase 1 answers, the gaps and contradictions for the product owner, stability, and what the product owner must still do. |
 | [`generation/android-report.md`](generation/android-report.md) | The Android app's generation report (GEN-16): the state against GEN-15 as CI showed it, time and usage, the phase 1 answers, the conflict W and the gaps, the models of the JVM run, the checks CI cannot make, stability and the timing tests, DX-3, and what the product owner must still do. |
-| [`generation/ios-report.md`](generation/ios-report.md) | The iPhone app's generation report (GEN-16): the state against GEN-15, time, the phase 1 answers, the spikes, the gaps G1 to G16 and the readings, what was not run and what the simulator models, the early review, and what the product owner must still do. What waits for the simulator's last run is marked `TODO(final run)`. |
+| [`generation/ios-report.md`](generation/ios-report.md) | The iPhone app's generation report (GEN-16): the state against GEN-15, time, the phase 1 answers, the spikes, the gaps G1 to G16 and the readings, what was not run and what the simulator models, the reviews' findings, stability, and what the product owner must still do. |
 | [`generation/ios-spikes.md`](generation/ios-spikes.md) | The six measurements on GitHub's macOS runners that decide the iPhone app's simulator harness: rules, decisions with the run's id, how to repeat them. |
 | [`generation/ios-simulator-rounds.md`](generation/ios-simulator-rounds.md) | The iPhone app's build and the harness's self-test on GitHub's macOS runners, round by round: run, commit, counts, causes and fixes, and what the next round should look at first. |
-
-## Still to be written
-
-The results of the iPhone app's last run on the simulator: every place that waits for them reads
-`TODO(final run)`, in `generation/ios-report.md` and `ios/README.md`.
-
-Each platform's generation adds its paths to `trust-critical-files.md` and, where its report differs
-in more than its paths, its part to `test-report.md`.

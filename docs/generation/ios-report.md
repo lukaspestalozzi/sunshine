@@ -6,37 +6,39 @@ the change `ios-app`. Generation branch `claude/project-thread-c05k33`, pull req
 The run used the shared requirements, scenarios, steps and checks and changed none of them. Its
 helpers may not read the code of the website or of the Android app (GEN-7).
 
-Written on 22 and 23 December 2026. What still waits for the simulator's last run reads `TODO(final run)`.
+Written on 22 and 23 December 2026, before the last commit's own run in CI. That run is in the pull
+request's checks and its description.
 
 **In short**
 
 - The whole app is written, with every rule of sections 1 to 5 and 6.2 of the spec.
 - On Linux 1121 unit tests and 96 of 96 cases pass, and on the model of the device 784 scenarios, with none
   failed. The model leaves out 185 that need the simulator. All 25 timing scenarios pass there too.
-- The model is no evidence for the app on an iPhone. The simulator's result is the test report:
-  TODO(final run).
+- The model is no evidence for the app on an iPhone. In CI's last complete run on the simulator (round 12)
+  964 of 969 scenarios passed, all 25 timing scenarios and all 96 cases. The five failures came from the
+  test tools or the simulator, not from the app. They are repaired, and all five passed in the next run.
 - No iPhone was used. All 39 manual checks are open. The code that asks iOS to go on with a download
   in the background has never run, because the simulator refuses it.
-- The interface at Interlaken on 21 December 2025 with the pinned tiles, on the simulator:
-  TODO(final run).
+- At Interlaken on 21 December 2025 the app on the simulator shows `Sunshine 10:09–14:51, 15:11–15:52`
+  with the pinned tiles.
 
 ## 1 State against GEN-15
 
-| Point of GEN-15 | On Linux, in a fresh clone of `818baea8` | In CI, on the last commit |
+| Point of GEN-15 | On Linux, in a fresh clone of `818baea8` | In CI, on the simulator |
 | --- | --- | --- |
-| Every scenario and case passes, apart from conflicts (QA-2) | 96 of 96 cases. iOS has 994 behaviour scenarios, 25 of them timing scenarios. On the model 784 of the 969 others pass, 0 fail, and 185 need the simulator; the 25 pass. No conflict with the spec is known. | TODO(final run) |
-| Strict validation, scenario check, rule check, report check, lock | Strict validation, the scenario check and the rule check pass. The report check of the cases and of the model's run passes. | TODO(final run) |
-| The tests are shown stable in CI's configuration | – | TODO(final run) |
-| The app shows the two sun periods of `ref-60` at Interlaken on 21 December 2025, on the pinned tiles | Passes on the model. | TODO(final run) |
+| Every scenario and case passes, apart from conflicts (QA-2) | 96 of 96 cases. iOS has 994 behaviour scenarios, 25 of them timing scenarios. On the model 784 of the 969 others pass, 0 fail, and 185 need the simulator; the 25 pass. No conflict with the spec is known. | Round 12 (`b10159b6`): 964 of 969, the timing 25 of 25, the cases 96 of 96. No failure of the app; the five are in section 7. |
+| Strict validation, scenario check, rule check, report check, lock | Strict validation, the scenario check and the rule check pass. The report check of the cases and of the model's run passes. | All pass; the report check finds the test report complete and red for the five. |
+| The tests are shown stable in CI's configuration | – | Round 12, and the 892 scenarios of the five parts once more with a new process for each (section 7). What came and went has its cause and a repair. |
+| The app shows the two sun periods of `ref-60` at Interlaken on 21 December 2025, on the pinned tiles | Passes on the model. | Passes, and the pictures show it (`ios-gallery-restarts`). |
 | A review with a fresh context, each finding fixed or reported | An early review (r1) of the app's code found six defects; all are fixed (section 6.3). | Eight reviews of the finished code; every finding is fixed or reported (section 6.4). |
-| CI has built the deliverable (a simulator build) | – | The job `ios-build` makes the artifact `ios-simulator-app`: TODO(final run) |
+| CI has built the deliverable (a simulator build) | – | The job `ios-build` makes the artifact `ios-simulator-app`. CI also starts it without a network. |
 | The documents match the implementation | A helper compared every statement with the code (section 6.4). | – |
-| The pull request is ready for review, CI green apart from conflicts | – | TODO(final run) |
+| The pull request is ready for review, CI green apart from conflicts | – | It is marked ready only after the last commit's run. |
 | The generation report is written | This file. | – |
 
 ## 2 Time and usage
 
-Times are UTC on 22 December 2026, from the merge commits (`merge: ios package NN`). A helper's
+Times are UTC, on 22 December 2026 where no date is given, from the merge commits (`merge: ios package NN`). A helper's
 start is not recorded, so a step runs from the merge before it to its own last merge.
 
 | Step | When | Wall clock | Packages | Usage |
@@ -48,8 +50,8 @@ start is not recorded, so a step runs from the merge before it to its own last m
 | Rest of waves 3 and 4: map and timing steps, engine, settings, time, chrome (13, 21, 23, 24, 26) | 16:00–16:54 | 54 min | 5 | not recorded |
 | Wave 5, first part: search, sunshine at the crosshair, overlay, location, debug box (25, 27 to 30) | 16:54–17:52 | 58 min | 5 | not recorded |
 | Wave 5, second part: download, `Offline maps`, windows and restoration (31 to 33); the early review's repairs | 17:52–18:55 | 1 h 3 min | 3 | not recorded |
-| Wave 6: closing on the simulator (34 to 40) | TODO(final run) | TODO(final run) | 7 | TODO(final run) |
-| Wave 7: release and the final review | TODO(final run) | TODO(final run) | TODO(final run) | TODO(final run) |
+| Wave 6: closing on the simulator (34 to 40), rounds 7 to 12 | 22 December 18:55 – 23 December 07:38 | 12 h 43 min | 7 | not recorded |
+| Wave 7: release (41), the final review, the audit of isolation; from 21:45 beside wave 6 | 23 December, from 07:38 | the last run is open | 1 | not recorded |
 
 To the merge of 18:55 the run took 8 h 10 min of wall clock. The app has about 40 000 lines of Swift
 with its harness, and 19 000 lines of unit tests.
@@ -109,7 +111,7 @@ is the user or the tests.
 | G11 | UIKit's own clock cannot be simulated. | tests | The app times nothing through UIKit. |
 | G12 | 16 steps have no scenario on iOS. | tests | They have definitions and self-test scenarios. |
 | G13 | Some keys assume a hardware keyboard. | tests | Return is tapped on the screen's keyboard. Enter, Escape and Backspace go into the app as input (S5). |
-| G14 | A real touch cannot reach a point under a floating element. | tests | The step fails and names the element that covers the point. Scenarios that do this: TODO(final run) |
+| G14 | A real touch cannot reach a point under a floating element. | tests | The step fails and names the element that covers the point. No scenario does this. |
 | G15 | The simulator has the Mac's time zone. | tests | The zone is simulated. |
 | G16 | DX-3's 20 min for a pull request's checks. | developer | Not met, as the design expected (section 9). |
 
@@ -130,7 +132,7 @@ is the user or the tests.
 
 ### 4.3 Conflicts (QA-2)
 
-None is known on Linux. On the simulator: TODO(final run)
+None is known, neither on Linux nor on the simulator.
 
 ## 5 Decisions a user could notice
 
@@ -300,8 +302,10 @@ to bend a test to the code:
 
 ## 7 Stability, timing, and failures that came and went
 
-- **Stability**: the last commit's repeated runs, and the comparison with a new process for each
-  scenario: TODO(final run)
+- **Stability**: the 892 scenarios of the five parts ran twice on nearly the same code. Round 12 took one
+  process for many scenarios: 887 passed. Then each scenario had a process of its own: 891 passed, among them
+  round 12's five failures, and one did not begin. No scenario depends on the one before it. The six failures
+  are in the table below. The last commit's own run is the third.
 - **Timing scenarios**: a scenario takes the median of 5 runs, in a job of its own (S6). All 25 pass on
   the simulator, in rounds 11 and 12. In round 12 the horizon at Interlaken took 22 ms, one time of the
   overlay 69 to 164 ms, and the sun's position with its events 0.1 ms. These are the times of a Mac's
@@ -323,6 +327,7 @@ to bend a test to the code:
   | A tap 0.7 s after the app's return to the front never came to the app. | once, round 12 | A touch of which the app's window has seen nothing in 30 s is made once more, with a note in the run's output. |
   | iOS took 36 s to send the app to the background on a Mac that had just started. | once, round 12 | The driver waits 60 s for what iOS has to do. |
   | The first keyboard of a part held the app for 15 s, and iOS then took the focus from the search field. | once, round 12 | The driver loads the same keyboard before the first scenario. |
+  | XCTest could not reach the simulator after its start, and gave up after 9 min. | twice, round 6 and the run with single processes | CI ends it at its message and starts it again; the driver waits 15 min. |
   | A short drag moved the map, or did not, and the lines of the debug box came or stayed away with it. | once in three rounds, round 12 | Step 250 looks only at lines that are shown. |
   | The simulator's own system hung, and no start reached the app any more. | once, round 9 | The driver restarts such a simulator, twice at most in a run. |
   | GitHub lost a runner, or a job got none. | rounds 2, 3 and 8, and one repeat of round 11 | The job is started again. |
@@ -347,6 +352,7 @@ driver did not compile, then nearly all scenarios stopped before their first ste
 | 10, `10032f26` | 922 of 969 | 915 | 7 | 24 of 25 |
 | 11, `d31c3a0b` | 969 of 969 | 821 | 148, of them 146 from one fault of the driver (`Allow Once`, above) | 25 of 25 |
 | 12, `b10159b6` | 969 of 969 | 964 | 5 | 25 of 25 |
+| A process for each scenario, `8a575cfb` | 892 of 892 | 891 | 1 | – |
 
 Each round's failures with their causes and repairs are in `docs/generation/ios-simulator-rounds.md`.
 
@@ -368,7 +374,7 @@ Each round's failures with their causes and repairs are in `docs/generation/ios-
 
 | Rule | What | Numbers |
 | --- | --- | --- |
-| DX-3, a pull request's checks in 20 min | Not met. macOS jobs wait for runners, 5 at once, and the simulator takes 4 to 5 min to start. | TODO(final run) |
+| DX-3, a pull request's checks in 20 min | Not met. GitHub runs 5 macOS jobs at once, there are 14 of them, and the simulator takes 4 to 7 min to start. | The whole run: 2 h 45 min (round 12, with other runs beside it). The longest job: 61 min. |
 | DX-3, the fast jobs in 5 min | Met on a push: 15 jobs of the three platforms, done after 4 min 13 s (run 51250975630 on `b10159b6`). In the pull request's run beside it `ios-unit-core` took 5 min 6 s. | – |
 | DX-3, a clean build on CI in 10 min | Not met. `ios-build` builds two apps, the UI test and the driver twice: 12 to 24 min on the Intel runners (24 min in round 12). | – |
 | DX-3, the quick local check in 1 min | Not met: 163 s and, once Gradle is running, 123 s on an idle machine with 4 cores. The shared tools' tests take 64 s of it, Android's part 34 s and iOS's 22 s, one after the other. | – |
@@ -393,4 +399,5 @@ Each round's failures with their causes and repairs are in `docs/generation/ios-
 - **STEPS 4.6**: say for each platform what "the app is closed" and "the app's data is cleared" mean.
 - **GEN-19**: macOS runners are scarce. A run should ask first which runner starts, and start the
   iOS jobs alone while only iOS changes.
-- More after the last run: TODO(final run)
+- **DX-3**: give an app on the simulator its own time for a pull request's checks. 20 min cannot be met with
+  5 macOS jobs at once.

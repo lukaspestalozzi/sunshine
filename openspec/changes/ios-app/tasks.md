@@ -82,27 +82,27 @@ Start 42, 19, 06 and 14 first: 42 and 19 need the most macOS rounds. Packages 06
 - [x] 5.6 Package 33 `adaptive-restoration`: nothing lost on window changes and returns; iPad windows; the largest text sizes. Verify: its brief's checks.
 - [x] 5.7 Package 30 `debug-box`: the debug switches and the box. Verify: its brief's checks.
 - [x] 5.8 Gate, Linux: merge all 7. The whole model run and `verify-model-report.mjs`: every scenario that the model can run has run. Verify: the report's counts per capability in `docs/generation/progress.md`.
-- [ ] 5.9 Gate, macOS round 4: push. Verify, from CI: every simulator job runs to its end and `report-ios` merges the parts (it may be red for failed scenarios, not for missing ones); the orchestrator lists the failures per capability for the closers, with the artifacts' names.
+- [x] 5.9 Gate, macOS round 4: push. Verify, from CI: every simulator job runs to its end and `report-ios` merges the parts (it may be red for failed scenarios, not for missing ones); the orchestrator lists the failures per capability for the closers, with the artifacts' names.
 
 ## 6. Wave 6: closing (7, 4 at a time)
 
 The closers may meet in a file; the orchestrator merges them one by one, each rebased on the
 last. Package 40 alone owns the workflow, the scripts and `ios/harness/`.
 
-- [ ] 6.1 Package 34 `close-overlay-performance`. Verify: its brief's checks.
-- [ ] 6.2 Package 35 `close-map-net`. Verify: its brief's checks.
-- [ ] 6.3 Package 36 `close-time-info`. Verify: its brief's checks.
-- [ ] 6.4 Package 37 `close-search-location-settings`. Verify: its brief's checks.
-- [ ] 6.5 Package 38 `close-offline-platform`. Verify: its brief's checks.
-- [ ] 6.6 Package 39 `close-look-navigation`. Verify: its brief's checks.
-- [ ] 6.7 Package 40 `close-simulator`. Verify: its brief's checks.
-- [ ] 6.8 Gate, macOS round 5 and after: push after each merged closer's fixes, or start `ios-targeted` for a closer's list. Verify, from CI on the last commit: `report-ios` passes its check: every behaviour scenario on iOS has one result, and each one not passed is listed with its rule and reason in `docs/generation/progress.md`; `ios-timing`, `ios27`, `ios-devices` with the gallery, and every Linux job are green or their red is such a listed scenario; no shard over 20 min.
+- [x] 6.1 Package 34 `close-overlay-performance`. Verify: its brief's checks.
+- [x] 6.2 Package 35 `close-map-net`. Verify: its brief's checks.
+- [x] 6.3 Package 36 `close-time-info`. Verify: its brief's checks.
+- [x] 6.4 Package 37 `close-search-location-settings`. Verify: its brief's checks.
+- [x] 6.5 Package 38 `close-offline-platform`. Verify: its brief's checks.
+- [x] 6.6 Package 39 `close-look-navigation`. Verify: its brief's checks.
+- [x] 6.7 Package 40 `close-simulator`. Verify: its brief's checks.
+- [x] 6.8 Gate, macOS round 5 and after: push after each merged closer's fixes, or start `ios-targeted` for a closer's list. Verify, from CI on the last commit: `report-ios` passes its check: every behaviour scenario on iOS has one result, and each one not passed is listed with its rule and reason in `docs/generation/progress.md`; `ios-timing`, `ios27`, `ios-devices` with the gallery, and every Linux job are green or their red is such a listed scenario; no shard over 20 min.
 
 ## 7. Wave 7: release and review (1, then the review)
 
-- [ ] 7.1 Package 41 `release`: the README, the overview's iOS parts and decisions, the report `docs/generation/ios-report.md`, the roadmap and `CLAUDE.md`, the isolation audit, the spikes removed. Verify: its brief's checks.
-- [ ] 7.2 Gate, the audit: the orchestrator runs the whole suite once with `--fresh-process` (by hand, over the shards) and package 41's script compares the two reports. Verify: no scenario differs, or each difference is fixed or in the report.
-- [ ] 7.3 Review by a fresh helper that has seen none of the run (GEN-13): the pull request against the spec, section 7 first; the trust-critical files; the modelled steps against GEN-19; its findings are fixed by their owners or reported. Verify: its list is empty or answered line by line in the report.
+- [x] 7.1 Package 41 `release`: the README, the overview's iOS parts and decisions, the report `docs/generation/ios-report.md`, the roadmap and `CLAUDE.md`, the isolation audit, the spikes removed. Verify: its brief's checks.
+- [x] 7.2 Gate, the audit: the orchestrator runs the whole suite once with `--fresh-process` (by hand, over the shards) and package 41's script compares the two reports. Verify: no scenario differs, or each difference is fixed or in the report.
+- [x] 7.3 Review by a fresh helper that has seen none of the run (GEN-13): the pull request against the spec, section 7 first; the trust-critical files; the modelled steps against GEN-19; its findings are fixed by their owners or reported. Verify: its list is empty or answered line by line in the report.
 - [ ] 7.4 Gate, final: `./scripts/verify-local.sh` and `BASE_REF=<the base as the remote has it> ./scripts/verify-local.sh` pass; `pnpm exec openspec validate --all --strict --no-interactive`; `node tools/checks/trust.mjs --check`; CI green on the pull request's last commit, or red only for scenarios that the report lists with their reasons; the pull request is marked ready for review (GEN-9) with the report's summary, the gallery's link and the open points for the product owner. Nobody of the run merges it (GEN-5).
 
 ## Who has which rule and which case

@@ -112,11 +112,13 @@ and Android's.
   gave 887 of 892; all five failures come from the driver and are repaired
   (`docs/generation/ios-simulator-rounds.md`). Its pictures showed one fault of the app, a date dialog's
   buttons out of view at the largest text size, repaired in `a083baa0`.
-- In progress (23 December, 07:00 UTC): the rest of round 12 (self-test 1/2, the iPad, iOS 27), the
-  pictures of the dialogs (51265515002 on `d9b08b5e`), and the audit with a new process for each scenario
-  (51272575410 on `8a575cfb`).
-- Next: the pull request's normal run on the last commit, compared with the audit; the report's
-  `TODO(final run)`; `verify-local.sh` with `BASE_REF`.
+- The rest of round 12 passed: self-test, process, restarts, the iPad, iOS 27.2 (66 of 66).
+- The audit (run 51272575410 on `8a575cfb`, a new process for each scenario): 891 of 892, round 12's five
+  failures among them; the one that failed did not begin, because XCTest did not reach the simulator.
+- The documents and the report are written (23 December, 09:10 UTC).
+- Next: `verify-local.sh` with `BASE_REF`, and the pull request's normal run on the last commit. When it is
+  green, the pull request is marked ready for review; the change stays open for the product owner, who also
+  archives it.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked

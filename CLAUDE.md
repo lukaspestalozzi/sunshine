@@ -17,8 +17,8 @@ and review done), and `docs/generation/android-report.md` is its report. The iOS
 the change `ios-app` (`openspec/changes/ios-app/`), in work packages: `ios/` holds the whole app
 (version 0.1.0) with its case runner, scenario harness, step definitions for the model of the device
 on Linux and for the simulator, and timing tests; CI builds the app and runs the simulator on macOS;
-the change is in its closing wave (what the simulator shows), then release and review.
-`docs/generation/ios-report.md` is its report; `TODO(final run)` marks what waits for the simulator.
+the change is in its last wave (release and review done), and `docs/generation/ios-report.md` is its
+report.
 `docs/roadmap.md` lists the planned work; `docs/generation/progress.md` says what the running
 generation has done, is doing and does next. Resume from that file.
 

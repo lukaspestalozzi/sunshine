@@ -517,16 +517,17 @@ always scrolls it above the buttons, and the gallery's views of the dialogs chec
 
 ## The audit of isolation: run 51272575410 on `8a575cfb`
 
-Every scenario of the five parts in a process of its own (`value=fresh-process`), on 23 December from 07:27.
-Part 3/5 still runs; the others:
+Every scenario of the five parts in a process of its own (`value=fresh-process`), on 23 December, 07:07 to
+09:07.
 
 | Part | Result |
 |---|---|
-| Scenarios 1/5; 2/5; 4/5 | 176 of 176; 179 of 179; 179 of 179 |
+| Scenarios 1/5 to 4/5 | 176, 179, 179 and 179: all |
 | Scenarios 5/5 | 178 of 179 |
 
-The five failures of round 12 passed. The one that failed is no difference between the two ways to run: part
-5's first scenario did not begin, because Hands did not connect within 720 s. The simulator had booted in
+`compare-reports.mjs` finds 6 of the 892 scenarios with another result than in round 12: its five failures,
+which now passed, and one that now failed. So no scenario depends on the one before it. The new failure is no
+difference between the two ways to run either: part 5's first scenario did not begin, because Hands did not connect within 720 s. The simulator had booted in
 396 s, XCTest needed 9 min more to start, then gave up ("Timed out waiting for AX loaded notification"), and
 xcodebuild took 4 min to end after that. `simulator.mjs` now ends xcodebuild at this message and starts Hands
 again at once, and the driver waits 900 s.
