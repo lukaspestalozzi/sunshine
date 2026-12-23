@@ -219,8 +219,9 @@ public final class SQLiteDatabase: @unchecked Sendable {
   private func failure(_ code: Int32, _ sql: String) -> SQLiteError {
     let message = connection.map { String(cString: sqlite3_errmsg($0)) } ?? String(cString: sqlite3_errstr(code))
     let error = SQLiteError(code: code, message: message, sql: sql)
-    // Not now: other statements still use the file.
-    if isOpen, error.isDamage { FileManager.default.createFile(atPath: Self.mark(of: path), contents: nil) }
+    // Not now: other statements still use the file. Where there is no room for the mark, the next read of the
+    // damage tries again.
+    if isOpen, error.isDamage { _ = FileManager.default.createFile(atPath: Self.mark(of: path), contents: nil) }
     return error
   }
 }

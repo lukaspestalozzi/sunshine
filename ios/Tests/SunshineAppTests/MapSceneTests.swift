@@ -121,7 +121,7 @@ struct MapSceneTests {
     let scene = graph.screen.map.scene
     scene.decode { $0.count }
     // Until the pictures are there, nothing is drawn.
-    fake.clock.fireNext()
+    _ = fake.clock.fireNext()
     #expect(scene.tiles.isEmpty)
     fake.settle()
     let first = try #require(scene.tiles.first)

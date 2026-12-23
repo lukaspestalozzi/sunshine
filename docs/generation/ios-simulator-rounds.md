@@ -475,8 +475,11 @@ reads Paused …" failed, and the scenario after it could not begin. The app's l
 background again: its answer to XCTest took 14.9 s from 04:08:19 on, then nothing came for 20 s, and at 04:09
 the process had ended. This driver did not yet keep up the priority.
 
-### Round 11: the repairs repeated on iOS 26.5
+### Round 11: the repairs repeated on both systems
 
 `platform-ios` on `1bfff6db` (51242734993, 03:59 to 05:11): 36 of 36 pass, on all four windows. The driver's
 log says ten times that the app in the background had the lowest priority, and each time the system took the
 higher one.
+
+On iOS 27.2 with `9b524802` (51248869789, 04:39 to 05:19): 36 of 36 pass, "A download that the platform
+stopped reads Paused …" among them. The log has the priority eight times.
