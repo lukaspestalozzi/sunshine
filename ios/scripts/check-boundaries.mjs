@@ -88,7 +88,7 @@ export const NAMES = [
 
   // The views (packages/00-common.md, "The SwiftUI and UIKit subset").
   { rule: 'platform in a view', in: [UI], pattern: /(?<!\w)(?:URLSession|CLLocationManager|UserDefaults|FileManager|Timer|DispatchQueue)(?!\w)|@(?:AppStorage|SceneStorage)(?!\w)/, why: 'a view draws its model; the platform is behind the seam' },
-  { rule: 'motion', in: [UI], except: inFile('Look/Motion.swift'), pattern: /(?<!\w)withAnimation(?!\w)|\.animation\s*\(/, why: 'only Look/Motion.swift animates, on the app\'s clock (D5.2)' },
+  { rule: 'motion', in: [UI], pattern: /(?<!\w)withAnimation(?!\w)|\.animation\s*\(/, why: 'the motions come from Motion in SunshinePresentation, on the app\'s clock (D5.2)' },
   { rule: 'gesture recogniser', in: [UI], except: inFile('Look/Pages.swift'), pattern: /(?<!\w)UI\w*GestureRecognizer(?!\w)/, why: 'touches go to the app\'s own gestures (D5.5); only Look/Pages.swift has the edge swipe' },
   { rule: 'SwiftUI gesture', in: [UI], pattern: /\.(?:gesture|simultaneousGesture|highPriorityGesture|onTapGesture|onLongPressGesture)(?!\w)/, why: 'SwiftUI times its gestures itself (D5.5)' },
   { rule: 'SwiftUI container', in: [UI], pattern: /(?<![\w.])(?:NavigationStack|NavigationView|NavigationSplitView|TabView|List|Form)\s*[({]|\.(?:sheet|fullScreenCover|popover|alert|confirmationDialog|task)\s*[({]/, why: 'pages and sheets are the app\'s own (D4.7)' },

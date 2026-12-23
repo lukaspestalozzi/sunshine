@@ -242,7 +242,6 @@ private enum HandedState {
       reading.asksForLocation = question.isOpen
       return try json(reading)
     case "harness-files": return try json(screen.files())
-    case "harness-anchor": screen.placeAnchor(numbers)
     case "harness-size": screen.setSize(numbers)
     case "harness-pick-date": try screen.pick(day: numbers.map { Int($0) })
     case "harness-picked-time": return .answer(.texts([try screen.pickedTime()]))

@@ -147,7 +147,6 @@ describe('the forbidden names', () => {
     for (const module of behind) assert.deepEqual(inModule(module, `func f() {\n${fine.join('\n')}\n}\n`), [], module);
   });
   test('the files that a rule leaves out', () => {
-    assert.deepEqual(inModule('SunshineUI', 'withAnimation { }\n', 'Look/Motion.swift'), []);
     assert.deepEqual(inModule('SunshineUI', 'final class Edge: UIScreenEdgePanGestureRecognizer {}\n', 'Look/Pages.swift'), []);
     assert.deepEqual(inModule('SunshineUI', 'GeometryReader { proxy in }\n', 'Look/WindowReader.swift'), []);
     assert.deepEqual(rules(inModule('SunshineUI', 'withAnimation { }\n', 'Look/Pages.swift')), ['motion']);

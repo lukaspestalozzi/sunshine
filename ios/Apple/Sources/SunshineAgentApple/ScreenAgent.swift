@@ -1,6 +1,6 @@
 // What the agent reads of the window (design D5.3 point 4, D6.3): whether it has settled, its size,
-// its pixels; and the element that a turn is performed on. The other readings are in
-// `ScreenReadings.swift`, what the driver does in the app's process in `ScreenControls.swift`.
+// its pixels. The other readings are in `ScreenReadings.swift`, what the driver does in the app's
+// process in `ScreenControls.swift`.
 import Foundation
 import SunshineAgent
 import UIKit
@@ -13,7 +13,6 @@ import UIKit
   private var calmSince: Int?
   /// When the keyboard began to move; one that never says that it has arrived counts for a second.
   private var keyboardSince: Double?
-  private var anchor: UIView?
 
   init(window: UIWindow) {
     self.window = window
@@ -126,22 +125,5 @@ import UIKit
     guard isDrawn, let data = context.data else { throw SideError(.broken, "the window could not be drawn") }
     return PixelBlock(
       width: width, height: height, scale: scale, rgba: Blob(Data(bytes: data, count: width * height * 4)))
-  }
-
-  // MARK: The turn of two fingers
-
-  /// Puts the transparent element of the turn at `x, y, width, height`, or takes it away. Its touches
-  /// go to what lies under it.
-  func placeAnchor(_ frame: [Double]) {
-    anchor?.removeFromSuperview()
-    anchor = nil
-    guard frame.count == 4 else { return }
-    let view = UIView(frame: CGRect(x: frame[0], y: frame[1], width: frame[2], height: frame[3]))
-    view.isUserInteractionEnabled = false
-    view.isAccessibilityElement = true
-    view.accessibilityIdentifier = "harness-anchor"
-    view.accessibilityLabel = "harness-anchor"
-    window.addSubview(view)
-    anchor = view
   }
 }

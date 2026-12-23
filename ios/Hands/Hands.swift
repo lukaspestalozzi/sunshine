@@ -13,8 +13,6 @@
 //     tap (x, y, count)                 one tap or a double tap
 //     drag (x, y, toX, toY, press, speed, hold)
 //                                       pt/s; without a hold the finger leaves in motion
-//     pinch (is, scale, speed) · turn (is, degrees, speed)
-//                                       two fingers on the element with that identifier
 //     type (text) · key (key, shift)    into what has the focus
 //     wheel (index, to)                 turns a picker's wheel to a value
 //     snapshot (type, seconds)          every element of the app as `elements`, a parent before its
@@ -135,15 +133,6 @@ private func numbers(_ rect: CGRect) -> [Double] {
         forDuration: number(m, "press", 0.05), thenDragTo: point(m, "toX", "toY"),
         withVelocity: XCUIGestureVelocity(rawValue: CGFloat(number(m, "speed", 1000))),
         thenHoldForDuration: number(m, "hold", 0.1))
-    case "pinch", "turn":
-      let element = find(m)
-      guard element.exists else { return ["error": "no element \(m["is"] ?? "")"] }
-      let speed = CGFloat(number(m, "speed", 2))
-      if command == "pinch" {
-        element.pinch(withScale: CGFloat(number(m, "scale", 1)), velocity: speed)
-      } else {
-        element.rotate(CGFloat(number(m, "degrees") * .pi / 180), withVelocity: speed)
-      }
     case "type": app(m).typeText(m["text"] as? String ?? "")
     case "key": key(m)
     case "wheel":
