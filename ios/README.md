@@ -268,7 +268,6 @@ Beside these checks, look at five things that neither they nor a test show:
 | `Apple/` | The package of what needs Apple's frameworks: `SunshineUI` (the views), `SunshineApple` (the scene and the real `Platform`), `SunshineAgentApple` (the agent's part in the harness app), and their XCTests. |
 | `Hands/` | The UI test that performs the driver's touches and reads the screen. Its head lists the commands. |
 | `harness/` | What the tests read: `steps/` (which steps need the simulator), `selftest/` (the harness's own scenarios), `weights.json` (durations, by which the shards are balanced), `simulators.json` (the device of each window), `ios27.txt` (the scenarios of the job `ios27`), `gallery.json` (the views of the pictures), `ci.json` (the switch above). |
-| `spikes/` | The measurements that chose how the harness works (`docs/generation/ios-spikes.md`). They are removed at the end of the change. |
 | `App/Resources/licences.json` | What `Open-source licences` shows. Written by `scripts/notices.mjs`. |
 | `licences/manifest.json` | Every work that is bundled in the app, with its licence texts. |
 | `scripts/` | `run.mjs` and what it starts: `check-boundaries.mjs`, `vendor-libwebp.mjs`, `notices.mjs`, `app.mjs`, `simulator.mjs`, `app-start.mjs`; for CI `ci-plan.mjs` (the switch), `ci-rerun.mjs`, `shards.mjs`, `weights.mjs`, `verify-model-report.mjs`, `verify-ios27-report.mjs`; `compare-reports.mjs` (the audit of isolation); `features.mjs`; and their tests (`node --test ios/scripts/`). |

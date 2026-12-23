@@ -1,2 +1,0 @@
-s2 xcode-27
-s5 macos-26

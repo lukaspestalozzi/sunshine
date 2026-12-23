@@ -1299,7 +1299,7 @@ that the briefs name (`.github/workflows/ci.yml` by packages 01, 05 and 40, in t
 job blocks; `scripts/verify-local.sh`; `CLAUDE.md`'s table; `docs/`). The change is built on the
 branch of the run in waves (`tasks.md`), merged by the orchestrator package by package; one pull
 request at the end, which the product owner reviews and merges (GEN-5). To back out: the branch
-is not merged. `ios/spikes/` and `ios-spike.yml` exist from wave 1 to wave 7 only.
+is not merged. `ios/spikes/`, `ios-spike.yml` and `ios-runners.yml` existed from wave 1 to wave 7 only.
 
 ## Open Questions
 

@@ -292,7 +292,7 @@ None so far. After the last run: TODO(final run)
   every access, here once for every tile. It is held in a box now (`Guarded.swift`, with a test), and
   all 25 pass on the model.
 - **Failures that came and went**: TODO(final run)
-- **Runners**: `ios-runners.yml` measured which macOS runner starts. Only the Intel ones did so
+- **Runners**: a throwaway workflow measured which macOS runner starts. Only the Intel ones did so
   within seconds, so the jobs ask for `macos-26-intel`; `ios27`
   alone needs `xcode-27`. `node ios/scripts/ci-rerun.mjs <run>` starts
   a job again that got no runner, and refuses when a job really failed.

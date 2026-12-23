@@ -1,8 +1,8 @@
 # The spikes of the iPhone app: decisions
 
-What the six spikes of the change `ios-app` decided on macOS CI. The spikes are in `ios/spikes/`
-(package 01b) and are run by `.github/workflows/ios-spike.yml`; both are deleted in wave 7, this
-table stays. The orchestrator fills the last three columns: the decision is the line
+What the six spikes of the change `ios-app` decided on macOS CI. The spikes were in `ios/spikes/`
+(package 01b) and were run by `.github/workflows/ios-spike.yml`; both were deleted in wave 7 and are in
+the history of the change's branch, this table stays. The orchestrator fills the last three columns: the decision is the line
 `DECISION S<n>: …` as the run printed it, never one written by hand. Until a row is decided,
 packages build the preferred option (design D6.9).
 
