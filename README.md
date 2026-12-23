@@ -9,13 +9,15 @@ when the sun clears it.
 
 ## What is here
 
-This repository holds what a generation starts from (GEN-11 of the specification). AI agents
-generate three implementations from it without supervision: a static website first, then an
-Android app and an iOS app.
+AI agents generate three implementations from the specification without supervision: a static website
+(`web/`), an Android app (`android/`) and an iPhone and iPad app (`ios/`). The README in each folder says
+how to install, build, run and test it, and `docs/implementation-overview.md` how it is made.
+
+A generation starts from these files (GEN-11 of the specification):
 
 | Path | What |
 |------|------|
-| `spec/SPEC.md` | The specification, draft 0.12, the single source of truth. Section 7 describes how a generation runs; GEN-20 holds the prompt that starts one. |
+| `spec/SPEC.md` | The specification, draft 0.14, the single source of truth. Section 7 describes how a generation runs; GEN-20 holds the prompt that starts one. |
 | `spec/cases/` | The approved test cases of the calculations, with their expected values. `spec/cases/README.md` defines their format (QA-4). |
 | `spec/testdata/` | The elevation tiles that the tests read, with their `ATTRIBUTION.md`; `SETS.md` defines the tile sets. |
 | `spec/notes.md` | Notes from earlier runs: approaches that worked and what they cost. They bind nothing (GEN-1). |
@@ -55,7 +57,7 @@ is written without a change. [`CLAUDE.md`](CLAUDE.md) describes the workflow ste
 
 | Path | What |
 |------|------|
-| `openspec/specs/` | The requirements and scenarios, one spec per capability. Empty until the first change is archived. |
+| `openspec/specs/` | The requirements and scenarios, one spec per capability. |
 | `openspec/changes/` | Changes in progress; finished ones are under `archive/`, with their proposal, design decisions and tasks. |
 | `openspec/config.yaml` | Project context and rules: product, hard constraints, stack, modules, quality bar and glossary. |
 | `docs/roadmap.md` | The planned work and its status. |
