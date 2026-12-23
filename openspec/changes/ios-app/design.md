@@ -772,10 +772,13 @@ probe measured a coordinate tap at 0.4 s and a query by identifier at more.
 - System alerts (29, 31, 256): Hands reads and taps SpringBoard's alert. Whether the system would ask
   is read from a new location manager each time, and a reset by `simctl` is repeated until that says so:
   the running app was not always told of a reset that followed an answer (round 10).
-- After a tap or a drag of XCTest the driver waits, at most 20 s, until the app's window has seen the
+- After a tap or a drag of XCTest the driver waits, at most 60 s, until the app's window has seen the
   finger leave: XCTest said that a tap was done 2.4 s before the app had it (round 10). A gesture
   recogniser of the agent counts; it recognises nothing and holds nothing back. A touch that never
   comes is an error of the harness, and is not made again.
+- XCTest itself waits before and after a touch until the app's animations have ended, for at most 60 s, and
+  sometimes misses that end in a process for good (rounds 9 and 12). `ios/Hands/Waits.swift` lets it wait in
+  vain once in a process and not again; the driver's own wait for idle stays.
 
 **Fall-back (B): events injected in the app.** If S1 fails rule A, taps and drags enter at
 `UIWindow.sendEvent`'s level where a public route exists, else at the two doors the app owns:

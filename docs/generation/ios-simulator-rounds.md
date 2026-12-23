@@ -487,3 +487,26 @@ stopped reads Paused …" among them. The log has the priority eight times.
 The other failures of round 11 were repeated on `f7a4e899` (51247271806), without a result: GitHub lost the
 runner after 47 min of scenarios ("The hosted runner lost communication with the server"), as in round 8.
 Round 12 runs them all.
+
+## Round 12: run 51250980328 on `b10159b6`
+
+The pull request's own run, started on 23 December at 04:53. What is done at 06:35:
+
+| Part | Result |
+|---|---|
+| All Linux jobs, `ios-build` | green |
+| Timing 25 of 25, cases, restarts 4 of 4 and the delivered app's start | green |
+| Self-test 2/2: 249; process 1/2: 31 | green |
+| Scenarios 5/5 | 177 of 179 |
+
+| What failed | Cause | Fix |
+|---|---|---|
+| "The date chip writes the full weekday …" took over 360 s | From 05:58 on, after "Type 'eiger'", XCTest missed the end of every animation in this process and waited 60 s before and 60 s after each touch: 12 times in four scenarios. Rounds 9 and 12 show it, about once in a thousand touches. The app was idle, as it had told the driver before each touch. | `ios/Hands/Waits.swift`: XCTest waits in vain once in a process, then no more. |
+| "iOS shows no notification of the app while a region downloads": the app did not leave the front within 20 s | The Mac, 15 min after its start, had hardly any time for the simulator: SpringBoard sent the scene to the background at 05:39:16, the app got it at 05:39:52, and at 05:42 and 05:43 the logs of both almost stop. | The driver waits 60 s for what iOS has to do. |
+
+The pictures of this round show the map with the real terrain, and at Interlaken on 21 December 2025
+`Sunshine 10:09–14:51, 15:11–15:52`. One fault of the app: at the largest text size the date dialog's `OK` and
+`Cancel` were half below the edge of the screen. The sheet was 583 pt high, about 100 pt less than its
+content, although the window has room for 804. Probably `ViewThatFits` measured the calendar before it had
+grown to the text size; that was not proven. `DialogBody` now measures its content whenever it changes and
+always scrolls it above the buttons, and the gallery's views of the dialogs check that `OK` is fully visible.

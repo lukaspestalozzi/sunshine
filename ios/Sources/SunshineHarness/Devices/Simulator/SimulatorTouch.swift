@@ -12,7 +12,7 @@ struct SimulatorTouch: Touch {
   /// How long the app may take to hear of a typed text.
   var typedSeconds = 10.0
   /// How long a finger of XCTest may take to reach the app.
-  var arrivalSeconds = 20.0
+  var arrivalSeconds = 60.0
 
   /// A command with places of the window.
   @discardableResult

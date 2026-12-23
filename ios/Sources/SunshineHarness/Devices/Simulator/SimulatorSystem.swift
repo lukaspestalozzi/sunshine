@@ -26,8 +26,9 @@ struct SimulatorSystem: DeviceSystem {
   let side: SimulatorSide
   let process: SimulatorProcess
   let screen: SimulatorScreen
-  /// How long the scene and the settings may take to follow.
-  var seconds = 20.0
+  /// How long the scene and the settings may take to follow: on a Mac that had just started iOS told the app
+  /// 36 s late that it was in the background (round 12).
+  var seconds = 60.0
   /// How long the system may take to write the user defaults.
   var settingsSeconds = 60.0
   let changes = Guarded(Changes())

@@ -83,6 +83,7 @@ private func numbers(_ rect: CGRect) -> [Double] {
 
   func testServe() {
     continueAfterFailure = true
+    print("HANDS waits in vain only once: \(Waits.endAfterOneInVain())")
     // The driver waits for Hands; the other way round only for a driver that has not started.
     guard let link = HandsLink.toDriver(seconds: 600) else {
       print("HANDS no driver on port \(HandsLink.port)")
