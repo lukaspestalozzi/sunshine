@@ -490,7 +490,7 @@ Round 12 runs them all.
 
 ## Round 12: run 51250980328 on `b10159b6`
 
-The pull request's own run, started on 23 December at 04:53. What is done at 06:35:
+The pull request's own run, started on 23 December at 04:53. What was done at 06:20:
 
 | Part | Result |
 |---|---|
