@@ -70,7 +70,9 @@ struct SimulatorSystem: DeviceSystem {
       changes.with { $0.isUpdated = false }
     }
     if changes.with({ $0.location }) {
-      try await resetLocationAccess()
+      // iOS 27 told a process nothing of it once the user had allowed access for one session, not even a new
+      // location manager (round 11); the next process asks the system anew.
+      if try await !resetLocationAccess(within: min(3, seconds)) { try await process.end(.discarded) }
       changes.with { $0.location = false }
     }
     if changes.with({ $0.textSize }) {
@@ -296,7 +298,10 @@ struct SimulatorSystem: DeviceSystem {
   func setLocationAccess(_ access: LocationAccessState) async throws {
     changes.with { $0.location = true }
     switch access {
-    case .notDecided: try await resetLocationAccess()
+    case .notDecided:
+      guard try await resetLocationAccess(within: seconds) else {
+        throw SideError(.broken, "the app's access to the location was not reset within \(Int(seconds)) s")
+      }
     case .precise, .approximate, .preciseForThisSessionOnly:
       try await simctl.run("privacy", ["grant", "location", settings.bundle])
     case .refusedForGood: try await simctl.run("privacy", ["revoke", "location", settings.bundle])
@@ -304,16 +309,17 @@ struct SimulatorSystem: DeviceSystem {
   }
 
   /// Until the app itself finds it undecided: only then does the system ask again. After an answer to its
-  /// question the system did not always tell the running app of the reset (round 10).
-  private func resetLocationAccess() async throws {
-    let reset = { _ = try await simctl.run("privacy", ["reset", "location", settings.bundle]) }
-    try await reset()
-    guard await process.isRunning else { return }
-    try await wait("the app's access to the location was not reset") {
+  /// question the system did not always tell the running app of the reset (round 10). Whether the app has
+  /// found it so in time.
+  private func resetLocationAccess(within seconds: Double) async throws -> Bool {
+    let end = Date(timeIntervalSinceNow: seconds)
+    repeat {
+      try await simctl.run("privacy", ["reset", "location", settings.bundle])
+      guard await process.isRunning else { return true }
       if try await side.harnessBool("harness-location") { return true }
-      try await reset()
-      return false
-    }
+      try await Task.sleep(for: .milliseconds(100))
+    } while end.timeIntervalSinceNow > 0
+    return false
   }
 
   func locationDialog() async throws -> LocationDialog? {

@@ -19,7 +19,7 @@ struct SimulatorScreen: Screen {
     guard let elements = try await hands.send(HandsCommand("snapshot")).elements, !elements.isEmpty else {
       throw SideError(.broken, "Hands gave no elements")
     }
-    var all = Self.snapshots(elements, origin: origin.with { $0 })
+    var all = Self.snapshots(elements, origin: Self.origin(of: elements, window: origin.with { $0 }))
     let reading: ScreenReading = try await side.reading("harness-elements")
     Self.add(reading, to: &all, scrollers: elements.indices.filter { elements[$0].type == "scroller" })
     if reading.asksForLocation {
@@ -36,6 +36,19 @@ struct SimulatorScreen: Screen {
       still?.keep(all, said: reading, since: changes)
     }
     return all
+  }
+
+  /// Where the window's corner lies in XCTest's coordinates. For a window beside the screen's corner these are
+  /// not always the screen's (iOS 27.2, round 11): the app's window says it in the same snapshot.
+  static func origin(of elements: [HandsElement], window: ScreenPoint) -> ScreenPoint {
+    guard window != ScreenPoint(x: 0, y: 0), let own = elements.first(where: { $0.type == "window" }),
+      own.frame.count == 4
+    else { return window }
+    let label = elements.first { $0.identifier == "coordinates-label" }
+    print(
+      "  the window is at \(window.x), \(window.y); XCTest has the app at \(elements[0].frame), the window at",
+      "\(own.frame), the search pill at \(label?.frame ?? [])")
+    return ScreenPoint(x: own.frame[0], y: own.frame[1])
   }
 
   /// The system's open alert, which is SpringBoard's; empty when there is none within the time.

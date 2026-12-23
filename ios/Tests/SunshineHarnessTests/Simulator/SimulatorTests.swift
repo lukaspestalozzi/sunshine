@@ -977,6 +977,21 @@ struct SimulatorTests {
     withExtendedLifetime(app) {}
   }
 
+  @Test("a process that does not hear of the reset ends before the next scenario")
+  func deafToTheReset() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    phone.deafToResets.withLock { $0 = 1000 }
+    phone.system.changes.with { $0.location = true }
+    try await phone.system.prepare(window: .standard)
+    #expect(try phone.calls().contains("terminate U1 com.sunshine.app"))
+    #expect(await !phone.process.isRunning)
+    #expect(phone.system.changes.with { !$0.location })
+    withExtendedLifetime(app) {}
+  }
+
   @Test("typing ends when the app's model has the text")
   func typing() async throws {
     let phone = try FakePhone()
@@ -1133,6 +1148,23 @@ struct SimulatorTests {
     }
     #expect(try holds(.settings) && !holds(.storedTiles) && !holds(.offlineRegions))
     #expect(throws: SideError.self) { try holds(.savedPlaces) }
+  }
+
+  @Test("the corner of a window beside the screen's is that of XCTest's own snapshot")
+  func cornerOfTheWindow() {
+    func e(_ type: String, _ frame: [Double]) -> HandsElement {
+      HandsElement(
+        type: type, identifier: "", label: "", value: "", placeholder: "", frame: frame, enabled: true,
+        selected: false, focus: false, parent: -1)
+    }
+    let app = e("application", [0, 0, 375, 1180])
+    func corner(_ elements: [HandsElement], x: Double) -> Double {
+      SimulatorScreen.origin(of: elements, window: ScreenPoint(x: x, y: 0)).x
+    }
+    #expect(corner([app, e("window", [0, 0, 375, 1180])], x: 222.5) == 0)
+    #expect(corner([app, e("window", [222.5, 0, 375, 1180])], x: 222.5) == 222.5)
+    #expect(corner([app], x: 222.5) == 222.5)
+    #expect(corner([app, e("window", [5, 0, 375, 1180])], x: 0) == 0)
   }
 
   @Test("the app's process adds what XCTest does not say of an element")
