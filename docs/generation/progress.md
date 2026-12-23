@@ -116,8 +116,8 @@ and Android's.
 - The audit (run 51272575410 on `8a575cfb`, a new process for each scenario): 891 of 892, round 12's five
   failures among them; the one that failed did not begin, because XCTest did not reach the simulator.
 - The documents and the report are written (23 December, 09:10 UTC).
-- Next: `verify-local.sh` with `BASE_REF`, and the pull request's normal run on the last commit. When it is
-  green, the pull request is marked ready for review; the change stays open for the product owner, who also
+- In progress (09:17 UTC): `verify-local.sh`, and the pull request's normal run on the last commit, which is
+  the one that says so here or a later one. When it is green, the pull request is marked ready for review; the change stays open for the product owner, who also
   archives it.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
