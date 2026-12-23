@@ -94,13 +94,15 @@ and Android's.
   latch when one server is down, a fixed `Accept-Language`, 310 % text in small windows, the frames and
   the attitude of the map read from the view, and the start of the delivered app in CI. The small job of the
   other iOS version is now `ios27` (the main run is on iOS 26.5).
-- Round 10 (run 51199138705 on `10032f26`, 23 December): in the parts read until 01:00 UTC every failure has
-  its cause in the harness or in a job's time limit; the repairs are in the commits after `10032f26`. The
-  returns that looked like a launch (7 scenarios): the driver ended the app in front within 12 s of its
-  start, and iOS then dropped the scene's state for good; it waits 16 s now
-  (`docs/generation/ios-simulator-rounds.md`).
-- In progress: the rest of round 10; a targeted run of its failures on the repaired commit.
-- Next: round 11 as the pull request's normal run, the audit with `--fresh-process`, package 41's second
+- Round 10 (run 51199138705 on `10032f26`, 23 December): 869 of 871 scenarios that ran passed. Every failure
+  but one has its cause in the harness or in a job's time limit, and is repaired. The returns that looked
+  like a launch (7 scenarios): the driver ended the app in front within 12 s of its start, and iOS then
+  dropped the scene's state for good; it waits 16 s now (`docs/generation/ios-simulator-rounds.md`).
+- Open cause: on iOS 27 the app once stopped answering in the background (one scenario of `ios27`). The
+  driver now writes what its threads do (`ios/build/logs/hang-*.txt`, in the job's artifacts).
+- In progress (01:40 UTC): a targeted run of round 10's failures (51214276866), one of `platform-ios` on iOS
+  27 (51219800368), and round 11, started by hand on `d31c3a0b`.
+- Next: round 12 as the pull request's normal run, the audit with `--fresh-process`, package 41's second
   half, `verify-local.sh` with `BASE_REF`.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
