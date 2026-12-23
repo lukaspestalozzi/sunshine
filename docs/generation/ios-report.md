@@ -159,7 +159,8 @@ The two you may want to look at first:
 - **Most scenarios on iOS 27.** The report's scenarios run on iOS 26.5 with Xcode 26.6 (runner
   `macos-26-intel`), which is APPLE-1's lowest version. The job `ios27` builds with Xcode 27 and runs
   about 65 of them on iOS 27. The design had planned it the other way round; the runners with Xcode 27
-  mostly did not start. The result on iOS 27: TODO(final run)
+  mostly did not start. On iOS 27.2 all 66 pass (round 12), and so did the 36 of `platform-ios`
+  (run 51248869789).
 - **The delivered app with its state given back by iOS.** `Sunshine.app` itself is only started twice,
   without a network, and must live and show something (`sim start` in the job `ios-restarts`). The
   scenarios, also those in which iOS gives the state back, run the harness's app.
@@ -301,8 +302,10 @@ to bend a test to the code:
 
 - **Stability**: the last commit's repeated runs, and the comparison with a new process for each
   scenario: TODO(final run)
-- **Timing scenarios**: a scenario takes the median of 5 runs, in a job of its own (S6). Their
-  results on the simulator: TODO(final run)
+- **Timing scenarios**: a scenario takes the median of 5 runs, in a job of its own (S6). All 25 pass on
+  the simulator, in rounds 11 and 12. In round 12 the horizon at Interlaken took 22 ms, one time of the
+  overlay 69 to 164 ms, and the sun's position with its events 0.1 ms. These are the times of a Mac's
+  processor, not of an iPhone's.
 - **The timing run on the model crashed, repaired.** All 25 scenarios in one process ended by SIGSEGV
   after the 15th, in each of four runs: a closure that lies bare in a `Mutex` is wrapped once more by
   every access, here once for every tile. It is held in a box now (`Guarded.swift`, with a test), and

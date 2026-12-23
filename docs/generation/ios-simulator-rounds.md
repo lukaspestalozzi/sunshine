@@ -490,13 +490,13 @@ Round 12 runs them all.
 
 ## Round 12: run 51250980328 on `b10159b6`
 
-The pull request's own run, started on 23 December at 04:53. What was done at 07:03:
+The pull request's own run, started on 23 December at 04:53. What was done at 07:33:
 
 | Part | Result |
 |---|---|
 | All Linux jobs, `ios-build` | green |
 | Timing 25 of 25, cases, restarts 4 of 4 and the delivered app's start | green |
-| Self-test 2/2: 249; process 31 and 32; scenarios 3/5: 179 | green |
+| Self-test 264 and 249; process 31 and 32; scenarios 3/5: 179; iOS 27.2: 66 of 66 | green |
 | Scenarios 1/5; 2/5; 4/5; 5/5 | 175 of 176; 178 of 179; 178 of 179; 177 of 179 |
 
 | What failed | Cause | Fix |
