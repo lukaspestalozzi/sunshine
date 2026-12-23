@@ -12,7 +12,7 @@ struct SimulatorTouch: Touch {
   /// How long the app may take to hear of a typed text.
   var typedSeconds = 10.0
   /// How long a finger of XCTest may take to reach the app.
-  var arrivalSeconds = 60.0
+  var arrivalSeconds = 30.0
 
   /// A command with places of the window.
   @discardableResult
@@ -21,19 +21,39 @@ struct SimulatorTouch: Touch {
   }
 
   /// One finger by XCTest, `times` times. XCTest may say that it is done before the app has the touch: 2.4 s
-  /// before on a Mac that had just started, where the step had long gone on (round 10).
+  /// before on a Mac that had just started, where the step had long gone on (round 10). And iOS may lose it:
+  /// a tap 0.7 s after the app's return to the front never came (round 12). A touch of which the app's window
+  /// has seen nothing is made once more; no code of the app can have had to do with it.
   private func touch(_ command: HandsCommand, times: Int = 1) async throws {
     let before = try await liftedFingers()
+    let name = command.command
     try await send(command)
-    let end = Date(timeIntervalSinceNow: arrivalSeconds)
-    while try await liftedFingers() < before + times {
-      guard end.timeIntervalSinceNow > 0 else {
-        throw SideError(.broken, "the \(command.command) did not reach the app within \(arrivalSeconds) s")
+    if try await !arrive(before + times) {
+      guard try await liftedFingers() == before else {
+        throw SideError(.broken, "only a part of the \(name) reached the app within \(arrivalSeconds) s")
       }
-      try await Task.sleep(for: .milliseconds(20))
+      print("note  the \(name) did not reach the app within \(arrivalSeconds) s and is made again")
+      try await send(command)
+      guard try await arrive(before + times) else {
+        throw SideError(.broken, "the \(name) did not reach the app within \(arrivalSeconds) s, made twice")
+      }
+      // The first one may still be on its way.
+      if try await arrive(before + times + 1) {
+        throw SideError(.broken, "the \(name) reached the app twice: the first one was late")
+      }
     }
     // The control looks pressed from now on, not since XCTest's answer.
     screen.still?.touched()
+  }
+
+  /// Waits until so many fingers have left the app's window; false: not in time.
+  private func arrive(_ fingers: Int) async throws -> Bool {
+    let end = Date(timeIntervalSinceNow: arrivalSeconds)
+    while try await liftedFingers() < fingers {
+      guard end.timeIntervalSinceNow > 0 else { return false }
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    return true
   }
 
   /// How many fingers have left the app's window since its start.

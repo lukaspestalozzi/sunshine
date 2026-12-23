@@ -29,6 +29,8 @@ private final class FakePhone: Sendable {
   let typed = Mutex(TypedReading())
   /// How long a finger of Hands takes to the app; nil: it never comes.
   let touchTravel = Mutex<Double?>(0)
+  /// How many of the next touches never come.
+  let lostTouches = Mutex(0)
   private let lifted = Mutex(0)
   /// How many resets of the access the app does not hear of.
   let deafToResets = Mutex(0)
@@ -187,6 +189,11 @@ private final class FakePhone: Sendable {
   /// A finger of Hands comes to the app after a while.
   private func fingers(of command: HandsCommand) {
     guard ["tap", "drag"].contains(command.command), let travel = touchTravel.withLock({ $0 }) else { return }
+    let isLost = lostTouches.withLock { n in
+      n -= 1
+      return n >= 0
+    }
+    if isLost { return }
     let count = command.count ?? 1
     guard travel > 0 else { return lifted.withLock { $0 += count } }
     DispatchQueue.global().asyncAfter(deadline: .now() + travel) { [self] in lifted.withLock { $0 += count } }
@@ -953,7 +960,27 @@ struct SimulatorTests {
     let lost = await #expect(throws: SideError.self) {
       try await touch.tap(ScreenPoint(x: 10, y: 10), count: 1, fingers: 1)
     }
-    #expect(lost?.description == "the tap did not reach the app within 0.05 s")
+    #expect(lost?.description == "the tap did not reach the app within 0.05 s, made twice")
+    withExtendedLifetime(app) {}
+  }
+
+  @Test("a touch of which the app had nothing is made once more, and one that comes twice fails")
+  func lostTouch() async throws {
+    let phone = try FakePhone()
+    try phone.handsConnects { _ in HandsAnswer(ms: 1) }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    var touch = phone.touch
+    touch.arrivalSeconds = 0.3
+    phone.lostTouches.withLock { $0 = 1 }
+    try await touch.tap(ScreenPoint(x: 10, y: 10), count: 1, fingers: 1)
+    #expect(phone.commands.withLock { $0.filter { $0.command == "tap" }.count } == 2)
+    // The first comes at last while the second is awaited.
+    phone.touchTravel.withLock { $0 = 0.4 }
+    let twice = await #expect(throws: SideError.self) {
+      try await touch.tap(ScreenPoint(x: 10, y: 10), count: 1, fingers: 1)
+    }
+    #expect(twice?.description == "the tap reached the app twice: the first one was late")
     withExtendedLifetime(app) {}
   }
 
