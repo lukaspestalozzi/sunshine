@@ -30,7 +30,7 @@ the app's scenarios. What still waits for the simulator's last run reads `TODO(f
 | Strict validation, scenario check, rule check, report check, lock | Strict validation, the scenario check and the rule check pass. The report check of the cases and of the model's run passes. | TODO(final run) |
 | The tests are shown stable in CI's configuration | – | TODO(final run) |
 | The app shows the two sun periods of `ref-60` at Interlaken on 21 December 2025, on the pinned tiles | Passes on the model. | TODO(final run) |
-| A review with a fresh context, each finding fixed or reported | An early review (r1) of the app's code found six defects; all are fixed (section 6.3). | The final review: TODO(final run) |
+| A review with a fresh context, each finding fixed or reported | An early review (r1) of the app's code found six defects; all are fixed (section 6.3). | Eight reviews of the finished code; every finding is fixed or reported (section 6.4). |
 | CI has built the deliverable (a simulator build) | – | The job `ios-build` makes the artifact `ios-simulator-app`. It was green at `330b7271` (run 51138048946). On the last commit: TODO(final run) |
 | The documents match the implementation | Written by package 41 against the code of `1fd06a84`. | TODO(final run) |
 | The pull request is ready for review, CI green apart from conflicts | – | TODO(final run) |
@@ -262,7 +262,11 @@ Left as it is:
   computations of the day ("exactly 48 Sun & shade computations have started", and "at most 1" while only the
   selected step is due).
 
-An eighth helper compared the documents with the code: 29 statements were wrong or stale, all
+A last reviewer read what had changed after these reviews, `a34ee58c` to `21493afd`: nothing serious, six
+small faults of the driver and of CI. Four were repaired (`7b7f0476`). One of the others is a guess about
+the order of the windows that XCTest lists, and one would give a clear error by itself.
+
+A ninth helper compared the documents with the code: 29 statements were wrong or stale, all
 corrected (`8fd6773b`). One of them was a fault of the code: CI's jobs for the other windows and the
 restarts called an option that `run.mjs` refused (`5f9a2f82`).
 
@@ -305,7 +309,18 @@ to bend a test to the code:
   after the 15th, in each of four runs: a closure that lies bare in a `Mutex` is wrapped once more by
   every access, here once for every tile. It is held in a box now (`Guarded.swift`, with a test), and
   all 25 pass on the model.
-- **Failures that came and went**: TODO(final run)
+- **Failures that came and went.** Each was read in the logs until its cause was known. None came from
+  the app:
+
+  | What | Seen | What was done |
+  | --- | --- | --- |
+  | A busy Mac gave the app in the background no time for up to 29 s, and iOS ended it. | rounds 10 and 11, two or three times in about 305 | The driver gives the process its priority back. |
+  | iOS did not give the app its state back. It takes an end in front within some 12 s of the start for a crash, and drops the state from then on. | rounds 8 to 10 | The driver ends no process in front before 16 s. |
+  | After `Allow Once` the running app kept its access, and every later scenario waited in vain. | round 11 | The driver ends such a process. |
+  | XCTest reported a tap as done 2.4 s before the app had the finger. | once, round 10 | The driver waits until the app has seen the finger leave. |
+  | XCTest waited 4 min for "animations complete" in a process that it had lost sight of. | once in about 1300 taps, round 9 | A longer limit. |
+  | The simulator's own system hung, and no start reached the app any more. | once, round 9 | The driver restarts such a simulator, twice at most in a run. |
+  | GitHub lost a runner, or a job got none. | rounds 2, 3 and 8 | The job is started again. |
 - **Runners**: a throwaway workflow measured which macOS runner starts. Only the Intel ones did so
   within seconds, so the jobs ask for `macos-26-intel`; `ios27`
   alone needs `xcode-27`. `node ios/scripts/ci-rerun.mjs <run>` starts
@@ -315,11 +330,20 @@ to bend a test to the code:
   −79.996°). The website's timing job hung once for 30 min. Both are `main`'s code and were left as
   they are.
 
-The simulator's rounds, each with its causes and repairs, are in
-`docs/generation/ios-simulator-rounds.md`. Rounds 1 to 3 gave no result of the simulator. Round 4
-failed to compile the app, round 5 the driver. Round 6 ran the first scenarios: 60 of 507 of the
-self-test ended as they must, and nearly all others had not started. Rounds from 7 on:
-TODO(final run)
+Rounds 1 to 6 gave no result for a scenario of the app: the runners did not start, then the app or the
+driver did not compile, then nearly all scenarios stopped before their first step. From round 7 on, on iOS
+26.5:
+
+| Round, commit | Behaviour scenarios that ran | Passed | Failed | Timing |
+| --- | --- | --- | --- | --- |
+| 7, `330b7271` | 187 | 144 | 43 | – |
+| 8, `aa3e26bc` | 567 | 548 | 19 | – |
+| 9, `5bcf8187` | 960 of 969 | 945 | 15 | 24 of 25 |
+| 10, `10032f26` | 922 of 969 | 915 | 7 | 24 of 25 |
+| 11, `d31c3a0b` | TODO(final run) | TODO(final run) | TODO(final run) | 25 of 25 |
+| 12 | TODO(final run) | TODO(final run) | TODO(final run) | TODO(final run) |
+
+Each round's failures with their causes and repairs are in `docs/generation/ios-simulator-rounds.md`.
 
 ## 8 What you must still do
 
@@ -341,7 +365,7 @@ TODO(final run)
 | DX-3, a pull request's checks in 20 min | Not met. macOS jobs wait for runners, 5 at once, and the simulator takes 4 to 5 min to start. | TODO(final run) |
 | DX-3, the fast jobs in 5 min | | TODO(final run) |
 | DX-3, a clean build on CI in 10 min | `ios-build` built everything in 10 min in round 6 and 12 min in round 7. | TODO(final run) |
-| DX-3, the quick local check in 1 min | Took 167 s once, while other builds ran on the machine; it now checks three platforms. A run on an idle machine: TODO(final run) | – |
+| DX-3, the quick local check in 1 min | Not met: 163 s and, once Gradle is running, 123 s on an idle machine with 4 cores. The shared tools' tests take 64 s of it, Android's part 34 s and iOS's 22 s, one after the other. | – |
 | DX-3, one scenario run locally in 30 s | 11 s on the model, with the app's start. The simulator needs a Mac. | – |
 | DX-3, a local build after one change in 1 min | Not met for a change in `SunshineCore`, on which every module depends: 4 min 54 s with 2 jobs. After a change in `SunshinePresentation` 62 s. Other builds used the machine meanwhile (load 10 to 14). On an idle machine: TODO(final run) | – |
 | GEN-9, the local check runs what CI runs | On Linux without the macOS jobs (G9). | – |
