@@ -143,9 +143,10 @@ extension Registry {
     define(250, "target") { world, _, args in
       let target = try args.target(0)
       _ = try await Layout(of: world).bounds(target)
-      let can = try await world.canBeScrolled(target)
-      guard can == (args.word(0) == "can") else {
-        throw StepError("a drag \(can ? "moves" : "does not move") the content of \(target)")
+      let moved = try await world.movedByDrag(target)
+      guard (moved != nil) == (args.word(0) == "can") else {
+        throw StepError(
+          "a drag \(moved == nil ? "does not move" : "moves") the content of \(target)\(moved.map { ": \($0)" } ?? "")")
       }
     }
     define(134, "target", "n", "tolerance") { world, _, args in

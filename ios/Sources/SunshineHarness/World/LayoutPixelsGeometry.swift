@@ -231,20 +231,21 @@ struct Layout {
     }
   }
 
-  /// Where the parts of an element stand within it, by their order; what a scroll changes.
-  func parts(of i: Int) -> [ScreenRect] {
-    let frame = snapshot.elements[i].frame
-    return snapshot.elements.indices.filter { $0 != i && snapshot.isInside($0, i) }.map { k in
-      let e = snapshot.elements[k].frame
-      return ScreenRect(x: e.x - frame.x, y: e.y - frame.y, width: e.width, height: e.height)
+  /// How far down the parts of an element stand within it, by their order; what a scroll changes.
+  func parts(of i: Int) -> [(name: String, y: Double)] {
+    let elements = snapshot.elements
+    return elements.indices.filter { $0 != i && snapshot.isInside($0, i) }.map { k in
+      let e = elements[k]
+      let name = e.id.isEmpty ? "the \(e.role) `\(e.name)`" : "#\(e.id)"
+      return (name, e.frame.y - elements[i].frame.y)
     }
   }
 }
 
 extension World {
-  /// Whether a finger moves the content of an element. It drags up and then down again, so that a list
-  /// at its end moves too and stands where it stood.
-  func canBeScrolled(_ target: Target) async throws -> Bool {
+  /// What of an element's content a finger moves, and how far; nil: nothing. It drags up and then down again,
+  /// so that a list at its end moves too and stands where it stood.
+  func movedByDrag(_ target: Target) async throws -> String? {
     var layout = try await Layout(of: self)
     // The drag may also move the map, and the snapshot after it then has other elements before this one.
     var i = try layout.snapshot.element(target)
@@ -253,7 +254,7 @@ extension World {
     }
     let length = min(area.height * 0.4, 120)
     let x = layout.snapshot.freeX(y: area.centre.y, in: area)
-    var hasMoved = false
+    var moved: String?
     for direction in [-1.0, 1.0] {
       let before = (try layout.list(target)?.offset, layout.parts(of: i))
       let from = ScreenPoint(x: x, y: area.centre.y - direction * length / 2)
@@ -265,11 +266,13 @@ extension World {
       i = now
       let after = (try layout.list(target)?.offset, layout.parts(of: i))
       if let a = before.0, let b = after.0 {
-        hasMoved = hasMoved || abs(a - b) > edgeTolerance
-      } else if before.1.count == after.1.count {
-        hasMoved = hasMoved || zip(before.1, after.1).contains { abs($0.y - $1.y) > edgeTolerance }
+        if abs(a - b) > edgeTolerance { moved = moved ?? "the list from \(a) to \(b)" }
+      } else if before.1.count == after.1.count,
+        let (a, b) = zip(before.1, after.1).first(where: { abs($0.y - $1.y) > edgeTolerance })
+      {
+        moved = moved ?? "\(a.name) from \(a.y) to \(b.y)"
       }
     }
-    return hasMoved
+    return moved
   }
 }
