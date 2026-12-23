@@ -962,8 +962,8 @@ steps).
   other platforms' are. A scenario's entry has its real duration, the seed, the device, and for
   a failure the step, the message, the idle report and a screenshot's file name.
 - Real-time limits: 240 s of waiting for idle per step (300 s for the whole-day step; STEPS 5.5),
-  360 s per scenario, 600 s for one with a device restart. A timing step has 600 s, a timing scenario 1200 s
-  (16 whole days a step; rounds 9 and 10). A scenario over its limit fails; the
+  360 s per scenario, 1200 s for one with a device restart (over 12 min once, round 10). A timing step has
+  600 s, a timing scenario 1200 s (16 whole days a step; rounds 9 and 10). A scenario over its limit fails; the
   process is restarted. What XCTest, `simctl` and the process's start take is no waiting for idle:
   it counts for the scenario, and `<part>.times.txt` says it.
 - `--only <rule|scenario|capability|case>`, `--failed-in <report>`, `--shard i/n`
@@ -1067,7 +1067,8 @@ The small job on the newest iOS, `ios27`: the main run covers the lowest version
 shows that the app also works on iOS 27. `harness/ios27.txt` lists about 65 scenarios by name, one to
 three per capability and those of `platform-ios` that an iPhone 17 can run; a unit test of the scripts
 fails if a listed name no longer exists. It builds the app itself, because Xcode 27 is on GitHub's image
-`xcode-27` alone, whose Macs have an Apple chip: the input `runner` does not change it. `SUNSHINE_XCODE`
+`xcode-27` alone, whose Macs have an Apple chip: the input `runner` does not change it. A targeted run
+with the runner `xcode-27` runs on iOS 27 too. `SUNSHINE_XCODE`
 in the job names the image's version, and `setup` fails when the image has another one. Its report part
 is `ios27` and is not merged into the platform's report (one scenario, one result): `report-ios` checks
 it complete against the list. Considered: the main run on iOS 27 and the small one on iOS 26, as first

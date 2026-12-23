@@ -73,7 +73,8 @@ extension StubApp {
   func touchedMap(_ fingers: [[TimedPoint]]) {
     guard let first = fingers.first, let start = first.first, let end = first.last else { return }
     if fingers.count == 2, let second = fingers[1].first {
-      return second.ms > end.ms ? tappedTwice(start) : twoFingers(first, fingers[1])
+      // XCTest gives the end of the first tap and the start of the second the same time.
+      return second.ms >= end.ms ? tappedTwice(start) : twoFingers(first, fingers[1])
     }
     guard let way = way(of: first) else {
       let (x, y) = Self.world(camera.centre, camera.zoom)
