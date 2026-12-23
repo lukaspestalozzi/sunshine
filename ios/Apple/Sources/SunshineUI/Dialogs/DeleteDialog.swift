@@ -9,11 +9,7 @@ struct DeleteDialog: View {
     ElementGroup(model.root) {
       VStack(alignment: .leading, spacing: CGFloat(Metrics.gap)) {
         ElementText(model.question)
-        HStack(spacing: CGFloat(Metrics.gap)) {
-          Spacer(minLength: 0)
-          ElementButton(model.cancel, .edged)
-          ElementButton(model.confirm, .destructive)
-        }
+        DialogButtons(cancel: model.cancel, confirm: model.confirm, look: .destructive)
       }
       .padding(CGFloat(Metrics.padding))
       .frame(maxWidth: .infinity, alignment: .leading)

@@ -79,10 +79,13 @@ final class TimeTapeView: UIView {
 
   /// The part of the selected day that the tape shows.
   private var strip: CGRect {
-    let left = max(bounds.minX, bounds.midX + CGFloat(model.dayStart))
-    let right = min(bounds.maxX, bounds.midX + CGFloat(model.dayEnd))
+    let left = max(bounds.minX, onPixel(bounds.midX + CGFloat(model.dayStart)))
+    let right = min(bounds.maxX, onPixel(bounds.midX + CGFloat(model.dayEnd)))
     return CGRect(x: left, y: 0, width: max(0, right - left), height: CGFloat(TapeMetrics.strip))
   }
+
+  /// The states meet between two pixels: in one that each covered in part, the Fog below them would show.
+  private func onPixel(_ x: CGFloat) -> CGFloat { (x * contentScaleFactor).rounded() / contentScaleFactor }
 
   override func draw(_ rect: CGRect) {
     guard let context = UIGraphicsGetCurrentContext() else { return }
@@ -90,8 +93,8 @@ final class TimeTapeView: UIView {
     // What is not computed yet is Fog (LOOK-1).
     fill(context, strip, Palette.fog)
     for piece in model.strip.pieces {
-      let left = max(strip.minX, bounds.midX + CGFloat(model.x(of: piece.start)))
-      let right = min(strip.maxX, bounds.midX + CGFloat(model.x(of: piece.end)))
+      let left = max(strip.minX, onPixel(bounds.midX + CGFloat(model.x(of: piece.start))))
+      let right = min(strip.maxX, onPixel(bounds.midX + CGFloat(model.x(of: piece.end))))
       guard left < right else { continue }
       draw(piece.state, in: context, CGRect(x: left, y: strip.minY, width: right - left, height: strip.height))
     }

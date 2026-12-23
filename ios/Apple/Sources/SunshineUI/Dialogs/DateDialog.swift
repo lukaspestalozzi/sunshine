@@ -48,11 +48,7 @@ struct PickerDialog<Content: View>: View {
           .environment(\.calendar, PickerCalendar.calendar)
           .environment(\.timeZone, PickerCalendar.calendar.timeZone)
           .frame(maxWidth: .infinity)
-        HStack(spacing: CGFloat(Metrics.gap)) {
-          Spacer(minLength: 0)
-          ElementButton(cancel, .edged)
-          ElementButton(ok, .sun)
-        }
+        DialogButtons(cancel: cancel, confirm: ok, look: .sun)
       }
       .padding(CGFloat(Metrics.padding))
     }
