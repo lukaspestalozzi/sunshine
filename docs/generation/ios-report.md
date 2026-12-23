@@ -267,6 +267,12 @@ A last reviewer read what had changed after these reviews, `a34ee58c` to `21493a
 small faults of the driver and of CI. Four were repaired (`7b7f0476`). One of the others is a guess about
 the order of the windows that XCTest lists, and one would give a clear error by itself.
 
+The pictures that CI takes showed three faults of the app that no scenario and no reviewer had found, all under
+LOOK-5 or VIEW-11: in a low window the date dialog's buttons were out of view, an iPad window's own buttons lay
+over the search pill, and at the largest text the date and clock dialogs stood too low, `OK` half below the edge
+of the screen. All three are repaired. No shared scenario opens these dialogs at the largest text, so the views of
+the pictures now check on iOS that `OK` is fully visible (`ios/harness/gallery.json`).
+
 A ninth helper compared the documents with the code: 29 statements were wrong or stale, all
 corrected (`8fd6773b`). One of them was a fault of the code: CI's jobs for the other windows and the
 restarts called an option that `run.mjs` refused (`5f9a2f82`).

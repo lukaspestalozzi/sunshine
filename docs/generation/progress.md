@@ -110,15 +110,16 @@ and Android's.
 - `platform-ios` passed after that on iOS 26.5 and 27.2, 36 of 36 each (51242734993, 51248869789).
 - Round 12 (run 51250980328 on `b10159b6`, the pull request's normal run): its five scenario parts
   gave 887 of 892; all five failures come from the driver and are repaired
-  (`docs/generation/ios-simulator-rounds.md`). Its pictures showed one fault of the app, a date dialog's
-  buttons out of view at the largest text size, repaired in `a083baa0`.
+  (`docs/generation/ios-simulator-rounds.md`). Its pictures showed one fault of the app, a dialog's
+  buttons out of view at the largest text size. `a083baa0` did not repair it (run 51277151891); the cause is
+  found and repaired in `ElementPage`: the page grew with an element over the map that has no room.
 - The rest of round 12 passed: self-test, process, restarts, the iPad, iOS 27.2 (66 of 66).
 - The audit (run 51272575410 on `8a575cfb`, a new process for each scenario): 891 of 892, round 12's five
   failures among them; the one that failed did not begin, because XCTest did not reach the simulator.
-- The documents and the report are written (23 December, 09:10 UTC).
-- In progress (09:17 UTC): `verify-local.sh`, and the pull request's normal run on the last commit, which is
-  the one that says so here or a later one. When it is green, the pull request is marked ready for review; the change stays open for the product owner, who also
-  archives it.
+- The documents and the report are written, and `verify-local.sh` passed (23 December, 09:26 UTC).
+- In progress: the pull request's normal run on the last commit, which is the one that says so here or a later
+  one. The run on `3ec5f230` was stopped for the repair of the dialogs. When the last one is green, the pull
+  request is marked ready for review; the change stays open for the product owner, who also archives it.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked

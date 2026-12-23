@@ -7,8 +7,7 @@ struct DialogBody<Content: View, Buttons: View>: View {
   let root: Element
   @ViewBuilder let content: () -> Content
   @ViewBuilder let buttons: () -> Buttons
-  /// How high the content is by itself. It is read whenever it changes: the system's calendar grows with the
-  /// text size only once it is on the screen.
+  /// How high the content is by itself, read whenever it changes.
   @State private var height: CGFloat = 0
 
   var body: some View {

@@ -510,10 +510,14 @@ at once, other runs beside it; the longest job, scenarios 5/5, took 61 min.
 
 The pictures of this round show the map with the real terrain, and at Interlaken on 21 December 2025
 `Sunshine 10:09–14:51, 15:11–15:52`. One fault of the app: at the largest text size the date dialog's `OK` and
-`Cancel` were half below the edge of the screen. The sheet was 583 pt high, about 100 pt less than its
-content, although the window has room for 804. Probably `ViewThatFits` measured the calendar before it had
-grown to the text size; that was not proven. `DialogBody` now measures its content whenever it changes and
-always scrolls it above the buttons, and the gallery's views of the dialogs check that `OK` is fully visible.
+`Cancel` were half below the edge of the screen. The first repair took `ViewThatFits` for the cause: `DialogBody`
+now measures its content whenever it changes and scrolls it above the buttons, and the gallery's views of the
+dialogs check that `OK` is fully visible. They showed that the cause was another (run 51277151891): the small
+clock dialog stood too low as well, by about 85 pt, and in landscape the date dialog by about 345 pt. An element
+over the map that finds no room stays in the page, not drawn, to be measured at its full height, which at 310 %
+is more than the window's. The page grew with it, and the dialog was placed in the middle of what was then
+higher than the window. A page now has the window's size whatever it holds (`ElementPage` in
+`ios/Apple/Sources/SunshineUI/Look/Surfaces.swift`). The last commit's own run takes the pictures again.
 
 ## The audit of isolation: run 51272575410 on `8a575cfb`
 

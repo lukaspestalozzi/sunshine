@@ -27,7 +27,9 @@ struct ElementGroup<Content: View>: View {
   }
 }
 
-/// A page: Paper over the whole window, its content inside the insets.
+/// A page: Paper over the whole window, its content inside the insets. It is as large as the window whatever
+/// it holds: what floats over the map is measured at its full height even where it finds no room, and at the
+/// largest text a page that grew with it would push an open dialog out of the window (LOOK-5).
 struct ElementPage<Content: View>: View {
   let element: Element
   /// The map lies under the system's bars too, and places what floats over it by itself.
@@ -44,7 +46,7 @@ struct ElementPage<Content: View>: View {
   var body: some View {
     content()
       .padding(isEdgeToEdge ? EdgeInsets() : insets)
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
       .background(Color(Palette.paper))
       .described(by: element)
   }
