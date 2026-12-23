@@ -58,20 +58,21 @@ output is in `ios/build/logs/`.
 Compile jobs: 2 at once, because several builds share the generation's machine;
 `SUNSHINE_JOBS=8 node ios/scripts/run.mjs build` uses more.
 
-How long the commands take, measured once on 22 December 2026 on 4 cores with 2 compile jobs, while
-other builds ran on the same machine:
+How long the commands take, measured on 23 December 2026 in a fresh clone, one after the other, on 4 cores
+with 2 compile jobs and nothing else running:
 
 | Command | Time |
 | --- | --- |
-| `setup` with the toolchain's download | 30 s (at the start of the change) |
-| `style` | 7 s |
-| `node --test ios/scripts/` | 27 s, 169 tests |
-| `build`, the first one | 4 min |
-| `unit` after it | 2 min 10 s, 1019 tests |
-| `cases`, with the first release build of the test program | 2 min 42 s, of it 19 s for the 96 cases |
-| `selftest --complete` after it | 23 s |
-| `scenarios`, all that the model can run | 7 min 50 s, 784 scenarios |
-| `timing` | crashed after 15 of 25 scenarios and 2 min 30 s (`docs/generation/ios-report.md`, section 7) |
+| `setup` with the toolchain's download | 30 s; without it 1 s |
+| `style` | 11 s |
+| `node --test ios/scripts/` | 14 s, 191 tests |
+| `build`, the first one | 2 min 35 s |
+| `unit` after it | 2 min 33 s, 1121 tests |
+| `cases`, with the first release build of the test program | 3 min 27 s, of it 19 s for the 96 cases |
+| `selftest --complete` after it | 25 s |
+| `scenarios --rule VIEW-1` | 8 s |
+| `scenarios`, all that the model can run | 5 min 51 s, 784 scenarios |
+| `timing` | 2 min 35 s, 25 scenarios |
 
 ## Build, run and test on a Mac
 

@@ -6,15 +6,13 @@ the change `ios-app`. Generation branch `claude/project-thread-c05k33`, pull req
 The run used the shared requirements, scenarios, steps and checks and changed none of them. Its
 helpers may not read the code of the website or of the Android app (GEN-7).
 
-Package 41 wrote this report on 22 December 2026 at commit `1fd06a84`, before the simulator had run
-the app's scenarios. What still waits for the simulator's last run reads `TODO(final run)`.
+Written on 22 and 23 December 2026. What still waits for the simulator's last run reads `TODO(final run)`.
 
 **In short**
 
-- The whole app is written: every package that builds a part of it is merged.
-- On Linux 1019 unit tests and 96 of 96 cases pass, and on the model of the device 784 scenarios,
-  with none failed. The model leaves out 185 that need the simulator. One run is broken: the timing
-  scenarios on the model crash after the 15th of 25 (section 7).
+- The whole app is written, with every rule of sections 1 to 5 and 6.2 of the spec.
+- On Linux 1121 unit tests and 96 of 96 cases pass, and on the model of the device 784 scenarios, with none
+  failed. The model leaves out 185 that need the simulator. All 25 timing scenarios pass there too.
 - The model is no evidence for the app on an iPhone. The simulator's result is the test report:
   TODO(final run).
 - No iPhone was used. All 39 manual checks are open. The code that asks iOS to go on with a download
@@ -24,15 +22,15 @@ the app's scenarios. What still waits for the simulator's last run reads `TODO(f
 
 ## 1 State against GEN-15
 
-| Point of GEN-15 | On Linux, at `1fd06a84` | In CI, on the last commit |
+| Point of GEN-15 | On Linux, in a fresh clone of `818baea8` | In CI, on the last commit |
 | --- | --- | --- |
-| Every scenario and case passes, apart from conflicts (QA-2) | 96 of 96 cases. On the model 784 behaviour scenarios pass, 0 fail, 185 need the simulator. iOS has 994 behaviour scenarios, 25 of them timing scenarios. No conflict with the spec is known. | TODO(final run) |
+| Every scenario and case passes, apart from conflicts (QA-2) | 96 of 96 cases. iOS has 994 behaviour scenarios, 25 of them timing scenarios. On the model 784 of the 969 others pass, 0 fail, and 185 need the simulator; the 25 pass. No conflict with the spec is known. | TODO(final run) |
 | Strict validation, scenario check, rule check, report check, lock | Strict validation, the scenario check and the rule check pass. The report check of the cases and of the model's run passes. | TODO(final run) |
 | The tests are shown stable in CI's configuration | – | TODO(final run) |
 | The app shows the two sun periods of `ref-60` at Interlaken on 21 December 2025, on the pinned tiles | Passes on the model. | TODO(final run) |
 | A review with a fresh context, each finding fixed or reported | An early review (r1) of the app's code found six defects; all are fixed (section 6.3). | Eight reviews of the finished code; every finding is fixed or reported (section 6.4). |
-| CI has built the deliverable (a simulator build) | – | The job `ios-build` makes the artifact `ios-simulator-app`. It was green at `330b7271` (run 51138048946). On the last commit: TODO(final run) |
-| The documents match the implementation | Written by package 41 against the code of `1fd06a84`. | TODO(final run) |
+| CI has built the deliverable (a simulator build) | – | The job `ios-build` makes the artifact `ios-simulator-app`: TODO(final run) |
+| The documents match the implementation | A helper compared every statement with the code (section 6.4). | – |
 | The pull request is ready for review, CI green apart from conflicts | – | TODO(final run) |
 | The generation report is written | This file. | – |
 
@@ -320,7 +318,7 @@ to bend a test to the code:
   | XCTest reported a tap as done 2.4 s before the app had the finger. | once, round 10 | The driver waits until the app has seen the finger leave. |
   | XCTest waited 4 min for "animations complete" in a process that it had lost sight of. | once in about 1300 taps, round 9 | A longer limit. |
   | The simulator's own system hung, and no start reached the app any more. | once, round 9 | The driver restarts such a simulator, twice at most in a run. |
-  | GitHub lost a runner, or a job got none. | rounds 2, 3 and 8 | The job is started again. |
+  | GitHub lost a runner, or a job got none. | rounds 2, 3 and 8, and one repeat of round 11 | The job is started again. |
 - **Runners**: a throwaway workflow measured which macOS runner starts. Only the Intel ones did so
   within seconds, so the jobs ask for `macos-26-intel`; `ios27`
   alone needs `xcode-27`. `node ios/scripts/ci-rerun.mjs <run>` starts

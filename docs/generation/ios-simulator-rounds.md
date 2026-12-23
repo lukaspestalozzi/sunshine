@@ -483,3 +483,7 @@ higher one.
 
 On iOS 27.2 with `9b524802` (51248869789, 04:39 to 05:19): 36 of 36 pass, "A download that the platform
 stopped reads Paused …" among them. The log has the priority eight times.
+
+The other failures of round 11 were repeated on `f7a4e899` (51247271806), without a result: GitHub lost the
+runner after 47 min of scenarios ("The hosted runner lost communication with the server"), as in round 8.
+Round 12 runs them all.
