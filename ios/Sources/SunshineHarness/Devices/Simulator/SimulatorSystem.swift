@@ -373,6 +373,7 @@ struct SimulatorSystem: DeviceSystem {
     guard await process.isRunning else { return try await process.start() }
     try await hands.send(HandsCommand("activate"))
     try await wait("the app did not come back to the front") { try await appIsInFront() }
+    await process.cameToFront()
   }
 
   func appIsInFront() async throws -> Bool {

@@ -29,6 +29,12 @@ actor SimulatorProcess: AppProcess {
   private var isWarm = false
   /// Whether the process that runs was started from the icon.
   private var isFromIcon = false
+  /// When the app came to the front last.
+  private var inFrontSince = Date.distantPast
+  /// How long the app is in front at the least before its process may end there. iOS takes an end sooner after
+  /// the start for a crash, and then gives no later process its scene's state, until the app is installed
+  /// again: so it was after each of 9 ends within 12 s, and after none of 6 from 15 s on (rounds 8 to 10).
+  private let crashSeconds: Double
   /// How often the simulator was restarted because its own system had hung.
   private var rescues = 0
 
@@ -48,7 +54,7 @@ actor SimulatorProcess: AppProcess {
   /// `limit`: the first start on a fresh simulator took up to 116 s (the spikes).
   init(
     _ settings: SimulatorSettings, simctl: Simctl, hands: HandsClient, link: SimulatorSide,
-    listener: ListeningSocket, limit: Double = 300
+    listener: ListeningSocket, limit: Double = 300, crashSeconds: Double = 16
   ) {
     self.settings = settings
     self.simctl = simctl
@@ -56,9 +62,12 @@ actor SimulatorProcess: AppProcess {
     self.link = link
     self.listener = listener
     self.limit = limit
+    self.crashSeconds = crashSeconds
   }
 
   var isRunning: Bool { link.isOpen }
+
+  func cameToFront() { inFrontSince = Date() }
 
   /// The next start has these arguments; the process that runs has read its own and ends.
   func setDeviceArguments(_ arguments: [String]) async throws {
@@ -102,6 +111,7 @@ actor SimulatorProcess: AppProcess {
     misses = 0
     isWarm = true
     isFromIcon = false
+    cameToFront()
   }
 
   func end(_ how: EndKind) async throws {
@@ -111,7 +121,9 @@ actor SimulatorProcess: AppProcess {
     // In the middle of a write the app answers nothing.
     if wasOpen, how == .killed || how == .endedInBackground { isStateKept = try await waitForStoredState() }
     if isStateKept { container = await dataFolder() }
-    if wasOpen, how == .discarded { await leaveFront() }
+    let isBehind = if wasOpen, how == .discarded { await leaveFront() } else { isStateKept }
+    // A restart of the device makes iOS forget the crash.
+    if wasOpen, !isBehind, how != .powerLoss { try await waitOutCrash() }
     if wasOpen { settingsAtEnd = nil }
     if wasOpen, how == .killed || how == .endedInBackground || how == .closedByUser {
       settingsAtEnd = await settingsNow()
@@ -140,16 +152,23 @@ actor SimulatorProcess: AppProcess {
     return false
   }
 
-  /// The driver's own ends come after the Home button. iOS takes an end in front for a crash, and after
-  /// some of those it gave no later process its scene's state (S4, and round 9: all seven returns after the
-  /// third such end). Where the app does not leave the front, its process ends all the same.
-  private func leaveFront() async {
-    guard hands.isConnected, (try? await hands.send(HandsCommand("home"))) != nil else { return }
+  /// The driver's own ends come after the Home button, which takes less time than `waitOutCrash`. Whether the
+  /// app has left the front; where it has not, its process ends all the same.
+  private func leaveFront() async -> Bool {
+    guard hands.isConnected, (try? await hands.send(HandsCommand("home"))) != nil else { return false }
     let end = Date(timeIntervalSinceNow: 5)
     while end.timeIntervalSinceNow > 0 {
-      guard let scene: SceneReading = try? await link.reading("harness-scene"), !scene.isInBackground else { return }
+      guard let scene: SceneReading = try? await link.reading("harness-scene") else { return false }
+      if scene.isInBackground { return true }
       try? await Task.sleep(for: .milliseconds(50))
     }
+    return false
+  }
+
+  /// Until an end in front is no crash for iOS (`crashSeconds`). S does not move meanwhile.
+  private func waitOutCrash() async throws {
+    let left = crashSeconds + inFrontSince.timeIntervalSinceNow
+    if left > 0 { try await Task.sleep(for: .seconds(left)) }
   }
 
   private func settingsNow() async -> Data? {
@@ -252,6 +271,7 @@ actor SimulatorProcess: AppProcess {
     iconMisses = 0
     isFromIcon = true
     next = .fresh
+    cameToFront()
   }
 
   /// The user starts the app from the Home Screen, on whatever page of it the icon lies. Gives the

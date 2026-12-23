@@ -48,7 +48,7 @@ private final class FakePhone: Sendable {
   /// `remembers`: the driver knows whether the screen can have changed, as with a real simulator.
   init(
     isStub: Bool = false, limit: Double = 5, type: String = "iPhone 17", width: Double = 402, height: Double = 874,
-    remembers: Bool = false
+    remembers: Bool = false, crashSeconds: Double = 0
   ) throws {
     still = remembers ? Stillness() : nil
     link = SimulatorSide(still: still)
@@ -98,7 +98,8 @@ private final class FakePhone: Sendable {
       $0.window = $0.screen
     }
     hands = HandsClient(forHands, bundle: settings.bundle, connectSeconds: limit, answerSeconds: 1, still: still)
-    process = SimulatorProcess(settings, simctl: simctl, hands: hands, link: link, listener: forApp, limit: limit)
+    process = SimulatorProcess(
+      settings, simctl: simctl, hands: hands, link: link, listener: forApp, limit: limit, crashSeconds: crashSeconds)
     system = SimulatorSystem(
       settings: settings, simctl: simctl, hands: hands, side: link, process: process,
       screen: SimulatorScreen(
@@ -899,6 +900,34 @@ struct SimulatorTests {
     #expect(phone.commands.withLock { $0.map(\.command) } == ["ping", "ping", "home"])
     #expect(try phone.calls().last?.hasPrefix("terminate") == true)
     withExtendedLifetime((first, second)) {}
+  }
+
+  @Test("an end in front waits until iOS no longer takes it for a crash, an end behind the Home button does not")
+  func endsThatAreNoCrash() async throws {
+    let phone = try FakePhone(crashSeconds: 1)
+    try phone.handsConnects { _ in HandsAnswer(ms: 1, exists: true, hittable: true) }
+    func seconds(_ how: EndKind, comesBack: Bool = false) async throws -> Double {
+      let app = try phone.appConnects()
+      let begin = ContinuousClock.now
+      try await phone.process.start()
+      if comesBack {
+        try await Task.sleep(for: .seconds(1))
+        try await phone.system.returnToApp()
+      }
+      let started = ContinuousClock.now
+      try await phone.process.end(how)
+      withExtendedLifetime(app) {}
+      return (comesBack ? started : begin).duration(to: .now) / .seconds(1)
+    }
+    for how in [EndKind.closedByUser, .killed, .whileStoring] { #expect(try await seconds(how) >= 1) }
+    #expect(try await seconds(.killed, comesBack: true) >= 0.9)
+    let slow = try FakePhone(crashSeconds: 100)
+    try slow.handsConnects { _ in HandsAnswer(ms: 1) }
+    let app = try slow.appConnects()
+    try await slow.process.start()
+    try await slow.process.end(.discarded)
+    #expect(try slow.calls().last?.hasPrefix("terminate") == true)
+    withExtendedLifetime(app) {}
   }
 
   @Test("a tap and a drag end when the app has had them, and fail when they never come")

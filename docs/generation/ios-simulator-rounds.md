@@ -328,3 +328,56 @@ What the message "the system did not give the app its state back: ..." means in 
 "The app cannot read its saved state of N bytes" is another message: the state came, and the decoding failed.
 If all seven pass, that speaks for the end in front as the cause; it does not prove it. If nothing of this is said and a return still looks like a
 launch, the state came and was read, and the fault is in what the app does with it.
+
+## Round 10: run 51199138705 on `10032f26`
+
+On `macos-26-intel` with Xcode 26.6 and iOS 26.5, and `ios27` on `xcode-27`.
+
+| Job | Began to end (UTC) | Passed | Failed |
+|---|---|---|---|
+| `ios-build` | 23:35 to 23:51 | the app is built and its files are checked | |
+| Scenarios 1 | 23:51 to 00:46 | 155 of 176; the other 21 did not begin before the limit | 0 |
+| Scenarios 2 | 23:51 to 00:34 | 178 of 179 | 1 |
+| Scenarios 5 | 23:51 to 00:33 | 178 of 179 | 1 |
+| `ios-timing` | 23:51 to 00:26 | 24 of 25, and the 96 cases in the simulator's build | 1 |
+| Self-test 1 | 23:51 to 00:37 | 260 of 264 as expected, 2 for the iPad did not run | 4 |
+| `ios-devices` | 00:37 to 00:38 | nothing ran | |
+| `ios-process` 2 | 00:33 to 00:49 | 27 of 32 | 5, all of them returns after an end by iOS |
+| TODO(round 10) scenarios 3 and 4, `ios-process` 1, self-test 2, `ios-restarts`, `ios27` | | | |
+
+| What failed | Cause | Fix |
+|---|---|---|
+| "A tap goes on as a tap with access when the user allows access in its dialog" (part 2); step 31 twice in the self-test | The app asked, and the harness did not ask the system: its location manager still had the access that the user had allowed a scenario before. `simctl privacy reset` had taken it back, and the manager was not told. | The harness asks a new manager each time, and repeats the reset until the app finds the access undecided. |
+| "Surfaces are Paper and icons are Ink" (part 5, the first scenario of the run) | XCTest took 17 s for the tap, said that it was done, and the app had the finger 2.4 s later. The step had gone on. | After a tap or a drag the driver waits until the app's window has seen the finger leave. |
+| "On flat terrain the day after a pan …" (timing) | 16 whole days take over 300 s on this Mac, the limit of a step. | A step that measures has 600 s. |
+| Step 250 "a list that has room": a drag moved it | Not known: the step did not say what moved. It ran for the first time. A guess: a scroll bar, which XCTest gives as a part of the list. | It looks only at what has an id or a text, and says what moved. |
+| "The return restores …" (5) | Below. | |
+| Step 48: `light mode`; 2 XCTests of `DeviceHttp` | As in round 9; repaired after this commit. | |
+| `ios-devices`, `ios-restarts` | `run.mjs` refused the new option `--gallery` that CI gives. | It takes it, and a test reads CI's commands. |
+| 21 scenarios of part 1 did not begin | The machine was slow: 584 s for the boot (251 and 302 s in parts 5 and 2), 11 s for a scenario (8 s). | The limits of the jobs are longer. |
+
+### Round 10: why the state does not come back
+
+The new message gave the same answer five times: iOS had stored the scene's state with our activity, the
+files were there before the start, and the new process's scene came without an activity. So neither the app
+nor the harness lost it. Round 9's guess was wrong in one point and right in the other: an end in front is
+the cause, but not each one, and Home before the driver's own ends left the ends of steps 54 and 58.
+
+We put every process of the simulators of rounds 8 to 10 side by side: how long it lived, whether it ended
+in front, and whether UIKit logged "Persistent SceneSession Map Update" at the next start. That line means
+that UIKit takes the scene for a new one, and then the state does not come back. Only processes count that
+were in order themselves, because after a first loss nearly every later start lost it too:
+
+| The process ended | Its life | The next start had the scene's record |
+|---|---|---|
+| in the background | 5.9 to 68 s | 11 of 11 |
+| in front | 3.6 to 12.0 s | 0 of 9 |
+| in front | 15.5 to 1028 s | 6 of 7; the seventh lived 224 s, and the start after it behaved as after a new installation |
+
+We conclude that iOS takes an end in front soon after the start for a crash at the launch. That it then
+drops the state is known of iOS; that it goes on doing so for every later start, until the app is installed
+again or the device has a new scene, is what the logs show, and we found no document that says it. An app
+that a user starts and that then ends in the background is not concerned, so the app stays as it is.
+
+The driver now waits before an end in front until the app has been there for 16 s of real time (steps 54,
+58 and 61). S does not move meanwhile. Not yet seen on a simulator.
