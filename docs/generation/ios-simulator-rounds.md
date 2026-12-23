@@ -394,4 +394,5 @@ is installed again or the device has a new scene, is what the logs show; we foun
 An app that ends in the background is not concerned, so the app stays as it is.
 
 The driver now waits before an end in front until the app has been there for 16 s of real time (steps 54,
-58 and 61). S does not move meanwhile. Not yet seen on a simulator.
+58 and 61). S does not move meanwhile. A targeted run (51214276866 on `34b2ff61`) repeated the failures of
+`ios-process` 2 and of parts 2 and 5 alone: all 7 pass, the five returns among them.
