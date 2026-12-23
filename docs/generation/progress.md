@@ -107,12 +107,15 @@ and Android's.
   (`DialogBody.swift`), and an iPad window's buttons over the search pill (`.minimal` in `ios/App/main.swift`).
 - A last fresh review of the changes since `a34ee58c` found nothing serious; its findings are repaired
   (`7b7f0476`) or in the report (6.4).
-- In progress (23 December, 04:55 UTC): `platform-ios` on iOS 26.5 with the priority's repair (51242734993 on
-  `1bfff6db`; its log says "the app in the background had the lowest priority"), round 11's failures again
-  (51247271806 on `f7a4e899`), `platform-ios` on iOS 27 (51248869789 on `9b524802`), and round 12, the pull
-  request's normal run.
-- Next: the audit (`value=fresh-process`); the pictures of the dialogs and the iPad window; the report's
-  `TODO(final run)`; `verify-local.sh` with `BASE_REF`.
+- `platform-ios` passed after that on iOS 26.5 and 27.2, 36 of 36 each (51242734993, 51248869789).
+- Round 12 (run 51250980328 on `b10159b6`, the pull request's normal run): four of its five scenario parts
+  gave 709 of 713; all four failures come from the driver and are repaired
+  (`docs/generation/ios-simulator-rounds.md`). Its pictures showed one fault of the app, a date dialog's
+  buttons out of view at the largest text size, repaired in `a083baa0`.
+- In progress (23 December, 07:00 UTC): the rest of round 12 (scenarios 4/5, self-test 1/2, the iPad, iOS 27)
+  and the pictures of the dialogs (51265515002 on `d9b08b5e`).
+- Next: round 13 with all repairs; the audit (`value=fresh-process`); the report's `TODO(final run)`;
+  `verify-local.sh` with `BASE_REF`.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked

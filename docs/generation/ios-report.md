@@ -316,7 +316,10 @@ to bend a test to the code:
   | iOS did not give the app its state back. It takes an end in front within some 12 s of the start for a crash, and drops the state from then on. | rounds 8 to 10 | The driver ends no process in front before 16 s. |
   | After `Allow Once` the running app kept its access, and every later scenario waited in vain. | round 11 | The driver ends such a process. |
   | XCTest reported a tap as done 2.4 s before the app had the finger. | once, round 10 | The driver waits until the app has seen the finger leave. |
-  | XCTest waited 4 min for "animations complete" in a process that it had lost sight of. | once in about 1300 taps, round 9 | A longer limit. |
+  | XCTest missed the end of the animations in a process, for good, and waited 60 s before and after every later touch. | twice, rounds 9 and 12 | XCTest waits in vain once in a process, then no more (`ios/Hands/Waits.swift`). |
+  | A tap 0.7 s after the app's return to the front never came to the app. | once, round 12 | A touch of which the app's window has seen nothing in 30 s is made once more, with a note in the run's output. |
+  | iOS took 36 s to send the app to the background on a Mac that had just started. | once, round 12 | The driver waits 60 s for what iOS has to do. |
+  | A short drag moved the map, or did not, and the lines of the debug box came or stayed away with it. | once in three rounds, round 12 | Step 250 looks only at lines that are shown. |
   | The simulator's own system hung, and no start reached the app any more. | once, round 9 | The driver restarts such a simulator, twice at most in a run. |
   | GitHub lost a runner, or a job got none. | rounds 2, 3 and 8, and one repeat of round 11 | The job is started again. |
 - **Runners**: a throwaway workflow measured which macOS runner starts. Only the Intel ones did so
