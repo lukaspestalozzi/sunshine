@@ -412,6 +412,7 @@ Started by hand, with the repairs of round 10. On `macos-26-intel` with Xcode 26
 | Scenarios 5 | 02:43 to 03:32 | 179 of 179 | 0 |
 | `ios-process` 1 | 03:18 to 03:56 | 31 of 31 | 0 |
 | `ios-restarts` | 02:52 to 03:46 | 3 of 4, the gallery's 28, and the delivered app's two starts without a network | 1, the background |
+| `ios-devices` | 03:33 to 04:22 | 9 of 10, and the gallery's 14 | 1, the iPad window's corner (below) |
 | Self-test 1 | 01:56 to 03:18 | 159 as expected | 38 after an `Allow Once`; 67 not begun when the time was over |
 | Self-test 2 | 02:41 to 03:15 | 249 as expected | 0 |
 | `ios27` | 03:15 to 03:50 | 18 of 66 | 48, all after an `Allow Once` |
@@ -443,6 +444,16 @@ them failed. Now the driver looks at the role four times a second while the app 
 it back that of an app out of sight (`BackgroundPriority.swift`). The app itself stays as it is. How much time
 an iPhone gives it in the background is a question for the manual checks. The driver also writes what the Mac's processes do when an answer takes over 8 s, and says so when it
 cannot look; in this run its look at the app's threads had failed without a word.
+
+**The gallery's pictures**, 42 for the first time, showed two faults of the app that no scenario looks for:
+
+| Seen | Cause | Fix |
+|---|---|---|
+| On the smallest iPhone, held sideways, the date dialog ended below its fourth week: `Cancel` and `OK` could only be reached by scrolling, and nothing said so. | A dialog higher than the window scrolled as a whole. | Its content scrolls and its buttons stay in view (`DialogBody.swift`). |
+| In an iPad window of half the width the window's three buttons lay over the corner of the search pill. | The app kept clear of 43 pt, which is what UIKit's safe area with `cornerAdaptation: .vertical` said on both systems. The buttons stood from 43 to 65 pt, below the status bar. | The app asks for the window style `.minimal`, whose buttons stand in the system's bar. |
+
+The pictures with the map were nearly empty, on the simulated plain. Those of the map screen now show the real
+terrain of Interlaken from the pinned tiles.
 
 ### Round 11: `platform-ios` on iOS 27.2
 
