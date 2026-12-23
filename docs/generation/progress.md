@@ -98,19 +98,21 @@ and Android's.
   but one has its cause in the harness or in a job's time limit, and is repaired. The returns that looked
   like a launch (7 scenarios): the driver ended the app in front within 12 s of its start, and iOS then
   dropped the scene's state for good; it waits 16 s now (`docs/generation/ios-simulator-rounds.md`).
-- Round 11 (run 51220169859 on `d31c3a0b`, by hand): parts 3 and 5 pass 358 of 358, both parts of the
-  process 63 of 63, the timing 25 of 25 and the 96 cases. The failures of part 2, of the self-test 1 and of
-  `ios27` all follow an `Allow Once` (repaired in `21493afd`). One restart scenario failed: a busy Mac gave
-  the app in the background no time, and iOS ended it. That was round 10's open cause on iOS 27 too; the
-  driver now keeps the process's priority up (`1bfff6db`). Parts 1 and 4 and the devices still run.
+- Round 11 (run 51220169859 on `d31c3a0b`, by hand): all 969 behaviour scenarios ran, 821 passed; the
+  timing 25 of 25, the 96 cases. 146 of the 148 failures follow an `Allow Once` (repaired in `21493afd`), one
+  is the iPad window's corner (the same commit), and one the app in the background, which a busy Mac gave no
+  time until iOS ended it: round 10's open cause on iOS 27 too. The driver now keeps the process's priority up
+  (`1bfff6db`).
+- The first gallery showed two faults of the app, both repaired: a dialog's buttons out of view in a low window
+  (`DialogBody.swift`), and an iPad window's buttons over the search pill (`.minimal` in `ios/App/main.swift`).
 - A last fresh review of the changes since `a34ee58c` found nothing serious; its findings are repaired
   (`7b7f0476`) or in the report (6.4).
-- In progress (23 December, 04:10 UTC): `platform-ios` on iOS 27 with the repairs (51231050700 on
-  `21493afd`), and on iOS 26.5 with the priority's repair (51242734993 on `1bfff6db`; its log says
-  "the app in the background had the lowest priority").
-- Next: remove the `print` of `SimulatorScreen.origin` once 51231050700's log is read; repeat round 11's
-  failures (`select=failed-scenarios`, `value=51220169859`); round 12 as the pull request's normal run; the
-  audit (`value=fresh-process`); the report's `TODO(final run)`; `verify-local.sh` with `BASE_REF`.
+- In progress (23 December, 04:55 UTC): `platform-ios` on iOS 26.5 with the priority's repair (51242734993 on
+  `1bfff6db`; its log says "the app in the background had the lowest priority"), round 11's failures again
+  (51247271806 on `f7a4e899`), `platform-ios` on iOS 27 (51248869789 on `9b524802`), and round 12, the pull
+  request's normal run.
+- Next: the audit (`value=fresh-process`); the pictures of the dialogs and the iPad window; the report's
+  `TODO(final run)`; `verify-local.sh` with `BASE_REF`.
 - `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
   `/tmp/watch-ci.log`.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked

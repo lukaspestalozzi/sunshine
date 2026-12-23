@@ -409,6 +409,7 @@ Started by hand, with the repairs of round 10. On `macos-26-intel` with Xcode 26
 | Scenarios 1 | 02:58 to 04:15 | 99 of 176 | 77, all after an `Allow Once` |
 | Scenarios 2 | 01:56 to 02:52 | 110 of 179 | 69, all after an `Allow Once` |
 | Scenarios 3 | 02:36 to 02:58 | 179 of 179 | 0 |
+| Scenarios 4 | 03:46 to 04:40 | 179 of 179 | 0 |
 | Scenarios 5 | 02:43 to 03:32 | 179 of 179 | 0 |
 | `ios-process` 1 | 03:18 to 03:56 | 31 of 31 | 0 |
 | `ios-restarts` | 02:52 to 03:46 | 3 of 4, the gallery's 28, and the delivered app's two starts without a network | 1, the background |
@@ -416,6 +417,8 @@ Started by hand, with the repairs of round 10. On `macos-26-intel` with Xcode 26
 | Self-test 1 | 01:56 to 03:18 | 159 as expected | 38 after an `Allow Once`; 67 not begun when the time was over |
 | Self-test 2 | 02:41 to 03:15 | 249 as expected | 0 |
 | `ios27` | 03:15 to 03:50 | 18 of 66 | 48, all after an `Allow Once` |
+
+All 969 behaviour scenarios ran: 821 passed and 148 failed, 146 of them after an `Allow Once`.
 
 **Every scenario after an `Allow Once` failed**: "the app's access to the location was not reset within 20 s".
 In part 2 that was "A tap goes on as a tap with access when the user allows access once" at place 110. Once

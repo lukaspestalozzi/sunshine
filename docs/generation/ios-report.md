@@ -340,7 +340,7 @@ driver did not compile, then nearly all scenarios stopped before their first ste
 | 8, `aa3e26bc` | 567 | 548 | 19 | – |
 | 9, `5bcf8187` | 960 of 969 | 945 | 15 | 24 of 25 |
 | 10, `10032f26` | 922 of 969 | 915 | 7 | 24 of 25 |
-| 11, `d31c3a0b` | TODO(final run) | TODO(final run) | TODO(final run) | 25 of 25 |
+| 11, `d31c3a0b` | 969 of 969 | 821 | 148, of them 146 from one fault of the driver (`Allow Once`, above) | 25 of 25 |
 | 12 | TODO(final run) | TODO(final run) | TODO(final run) | TODO(final run) |
 
 Each round's failures with their causes and repairs are in `docs/generation/ios-simulator-rounds.md`.
