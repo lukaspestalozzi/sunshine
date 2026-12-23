@@ -167,10 +167,10 @@ by line and fails on anything else; it holds the exact tables, and its tests pin
 | `SunshineState` | Core, Platform, Data, Engine, `Observation` | the same |
 | `SunshinePresentation` | Core, Platform (types only), State, `Observation` | the same |
 | `SunshineApp` | all of the above | the same |
-| `SunshineUI` (Apple) | Core (types and formats), Presentation, SwiftUI, UIKit, QuartzCore | State, Engine, Data, Platform's services; `URLSession`, `CLLocationManager`, `UserDefaults`, `FileManager`, `Timer`, `DispatchQueue`, `Task.sleep`, `withAnimation` and `.animation(` outside `Look/Motion.swift`, `UIGestureRecognizer` subclasses outside `Look/Pages.swift` |
-| `SunshineApple` (Apple) | Core, Platform, App, UIKit, Core Location, Network, BackgroundTasks | – (the real seam) |
+| `SunshineUI` (Apple) | Core (types and formats), Presentation, SwiftUI, UIKit, QuartzCore | State, Engine, Data, Platform's services; `URLSession`, `CLLocationManager`, `UserDefaults`, `FileManager`, `Timer`, `DispatchQueue`, `Task.sleep`, `withAnimation` and `.animation(`, `UIGestureRecognizer` subclasses outside `Look/Pages.swift` |
+| `SunshineApple` (Apple) | Core, Platform, App, UIKit, Core Location, Network, BackgroundTasks, Foundation, Synchronization | – (the real seam) |
 | `SunshineAgent` | Core, Platform, Data, Engine, State, Presentation, App | nothing of `SunshineHarness` |
-| `SunshineAgentApple` (Apple) | Agent, Apple, UI, UIKit | – |
+| `SunshineAgentApple` (Apple) | Core, Platform, Agent, Apple, UI, UIKit, Foundation, Synchronization | – |
 | `SunshineHarness` | Core, Platform (types), Agent through `Side` alone, `CWebPEncoder`, Foundation | In `Steps/**`: any app module but Core's value types. Outside `Devices/Model/`: `SunshineApp`, `SunshineState`, `SunshinePresentation`. |
 
 Further rules of the check: no `static var`, no global `var`, no `nonisolated(unsafe)` and no
@@ -441,8 +441,8 @@ window, the insets and the elements' measured sizes and return each element's fr
 - `RootView(screen: ScreenModel)`: the page host and the sheets. `Look/`: the palette, type and
   spacing tokens, the fonts' registration, `Symbol`, `Hatching`, the primitives that draw one
   element each (`ElementText`, `ElementButton`, `ElementToggle`, `ElementSlider`,
-  `ElementField`, `ElementLinkLine`, `ElementRow`), `SheetHost`, `PageHost` with the edge swipe,
-  `Motion` (the only place that animates; it reads reduce motion from the model).
+  `ElementField`, `ElementLinkLine`, `ElementRow`), `SheetHost`, `PageHost` with the edge swipe. The motions come from `Motion` in `SunshinePresentation`, the only
+  place that animates; it knows whether the device reduces motion.
 - `RootController` is the root of the window: it posts to UIKit what `VoiceModel` says (a page or a
   dialog has come or gone, where the focus goes, the messages that waited) and takes VoiceOver's
   escape (`ScreenModel.escape()`) where no SwiftUI view has.
@@ -466,6 +466,9 @@ window, the insets and the elements' measured sizes and return each element's fr
 Every effect that a test must control goes through one value that `App/main.swift` builds once
 and `AppGraph` holds. `SunshineApple` holds the real parts; `SunshineAgent` holds the simulated
 ones; `SunshinePlatform/Testing.swift` holds a fake platform for unit tests.
+
+The code has grown since; `ios/Sources/SunshinePlatform/` and, for D6.2, `ios/Sources/SunshineAgent/Side/Side.swift`
+hold the interfaces as they are.
 
 ```swift
 public struct Platform: Sendable {
@@ -575,12 +578,12 @@ idle, and for no further frame unless the app has worked since.
    written.
 4. On the simulator only (`SunshineAgentApple`): the key window has no pending layout, no layer
    under it has an animation (`animationKeys`), no view controller is in a transition, and the
-   keyboard is not moving. The location button's pulse is drawn by `Clock.onFrame` under test and
+   keyboard is not moving. The location button's pulse is drawn by `Clock.decorate`, which
    never counts.
 5. In the driver: no answer is due at S and undelivered, and Hands has returned from its last
    command.
 
-Each step ends with a wait for idle. Its real-time limit is 120 s; 300 s for a step after which a
+Each step ends with a wait for idle. Its real-time limit is 240 s; 300 s for a step after which a
 whole `Sun & shade` day computes at the reference view (STEPS 5.5). At the limit the step fails
 and names the busy labels, the due timers and what of point 4 did not settle. The background day,
 the agreement check and a region download are busy work (STEPS 5.2).
@@ -708,7 +711,7 @@ public struct ElementSnapshot: Sendable { public var id: String; public var role
 
 The link's messages are length-prefixed JSON (`Codable`), one request and one answer at a time
 per direction; tile bodies and pixel blocks go as a binary frame after their header. Both ends
-are `SunshineAgent/Link.swift`, written on POSIX sockets (Foundation on Linux has no
+are in `SunshineAgent/Link/`, written on POSIX sockets (Foundation on Linux has no
 `Network.framework`), so the link itself is tested on Linux. `ModelDevice` uses the same message
 handlers without the socket, and one unit test sends every message through a socket pair, so the
 two devices cannot drift apart in what a message means.
@@ -734,7 +737,7 @@ truth.
 
 #### D6.3 Touches, text and the screen on the simulator
 
-**Preferred (A): real events from outside.** Hands performs every tap, drag, pinch, fling and
+**Preferred (A): real events from outside.** Hands performs every tap, drag, fling and
 key press of 6.7 to 6.9 with XCUITest's coordinate API on the app's window, so a touch goes
 through the system's hit testing, and an element that is covered or off the screen cannot be
 operated. A step targets an element by its test id; the driver resolves it to the centre of its
@@ -751,11 +754,8 @@ probe measured a coordinate tap at 0.4 s and a query by identifier at more.
 - The driver notes everything that can change the screen: a message, a command of Hands, a call of
   `simctl`, a wait in which the app worked. Until the next such thing a second reading of the screen is
   the first one, if the app's process still says the same of its elements (`Stillness`).
-- Pinch (66): `pinch(withScale:velocity:)` on an element; "about {point}" needs the pinch
-  centred there. `SunshineAgentApple` therefore adds, in the harness app only, a transparent
-  accessibility element that the driver places and sizes around the point; Hands pinches on it.
-  The app's own views are unchanged. If S1 shows the pinch's centre to be off by more than 4 pt,
-  pinches come as touch samples through the door of D5.5 (fall-back B for this step alone).
+- Pinch (66): XCUITest's `pinch(withScale:velocity:)` misses its centre by 5 pt (S1), so pinches come
+  as touch samples through the door of D5.5.
 - Two-finger rotate (69): XCUITest's `rotate(_:withVelocity:)` also pinches (round 7), and tilt (a
   two-finger vertical drag) has no public XCUITest gesture: the driver sends both as touch samples
   through the door of D5.5 and the report's legend says so (D6.6).
@@ -801,7 +801,7 @@ What it can run: every step whose row in `harness/steps/*.json` (one file per pa
 checked against the step definitions by a unit test) says `model: true`. A scenario runs on the
 model when all its steps do; the driver decides that before it starts, and reports the others as
 `not run: needs the simulator`. From the steps' kinds and the counts of the scenarios that use
-them, about 800 of the 994 behaviour scenarios run on the model; the rest need pixels (122
+them, 784 of the 969 behaviour scenarios run on the model; the rest need pixels (122
 layout and pixel scenarios), the real permission dialog, the bundle or a real process.
 
 What the model run is for, and what it is not:
@@ -841,7 +841,7 @@ the report's notes: the run goes on, the finding is not hidden.
 
 The process is ended and started only where a scenario observes it: steps 42, 54, 58 to 61, 209
 and 219, and steps 49 and the 12-hour setting of 48, which the system reads at process start.
-Those 72 scenarios run in their own shard (`ios-process`).
+Those 67 scenarios run in jobs of their own: 63 in `ios-process`, the 4 of step 60 in `ios-restarts`.
 
 How isolation is proven rather than assumed:
 
@@ -895,12 +895,12 @@ check of QA-7 where the spec has one.
 | 54 the app is closed | The process ends and the saved state of the scene is discarded (STEPS 4.6 item 16). The driver ends the process and starts it with `--discard-restoration`, which the harness app alone understands (S4: iOS refuses `requestSceneSessionDestruction` on an iPhone). For its own ends between two scenarios and before an update it presses Home first, for at most 5 s | No public command performs the user's swipe in the app switcher. S4 saw iOS drop the state after it, 5 of 5 (G1). Manual check. |
 | 55, 56 background, foreground | real: Hands presses Home, then activates the app | |
 | 57 screen off/on | modelled as 55 and 56 | The simulator's lock is a device button that XCUITest cannot press on every runtime; the app sees the same scene events. |
-| 58 process ends | real: host `simctl terminate` after the agent flushed nothing (a kill), then `launch` | State restoration follows as the system does it. Where iOS had taken the state and the next process does not get it, the step that starts it fails and says where the state was lost. |
+| 58 process ends | real: host `simctl terminate` after the agent flushed nothing (a kill), then a start from the icon through Hands | State restoration follows as the system does it. Where iOS had taken the state and the next process does not get it, the step that starts it fails and says where the state was lost. |
 | 59 platform ends the app in the background | real: background (55), wait for the scene's saved state (the agent reports it written), then `simctl terminate`, then start; a lost state fails as in 58 | Jetsam itself cannot be asked for. |
 | 60 device restarts | host: `simctl shutdown`, `boot`, wait for boot, start the app from its icon through Hands | 5 to 7 min each on the Intel runner, most of it until Hands is back (round 9): 4 scenarios, in `ios-restarts`. What iOS restores after a restart is what the simulator does (G5). |
 | 61 process ends while storing | seam + real: `checkpoint` blocks at the stated tile, tells the driver, the driver kills the process (`simctl terminate`), then starts it | The kill is real; the instant is chosen. |
 | 219 loses power while storing | as 61, and the driver then also shuts the simulator down and boots it | A power loss also drops unsynced file data; the simulator's files are the Mac's and survive. The database's journal mode and `synchronous=FULL` on commits are asserted by unit tests instead (KEEP-2). |
-| 209 updated | host: install the same build with a higher `CFBundleVersion` (`app.mjs` makes it from the built app) over the install, then start. Before it the driver waits until the preferences file holds the settings that the app had at its end, at most 60 s | Real install over real data. Unproven: an update within seconds of a setting, before iOS has written it. |
+| 209 updated | host: install the same build with a higher `CFBundleVersion` (the driver makes it from the built app with `plutil`) over the install, then start. Before it the driver waits until the preferences file holds the settings that the app had at its end, at most 60 s | Real install over real data. Unproven: an update within seconds of a setting, before iOS has written it. |
 | 255 platform stops the region download | seam: `BackgroundWork`'s simulated task calls `onStop` | `BGContinuedProcessingTask` is not available in the simulator (measured). Unproven: the real task's submission and its Live Activity; `SunshineApple`'s code for it is compiled and unit-tested up to the system's call, and it is a manual check (G2). |
 | 62 to 65, 67, 68, 74 to 85, 88 to 91, 93, 94, 96 to 99 touches | real (D6.3); a drag shorter than 24 pt or one that ends outside the window: touch samples given to the app's map or tape | Unproven for those: that UIKit gives the view such a touch. What the map view and the tape make of one, and of a cancelled one, is shown by the XCTest `TouchTests`. |
 | 66 pinch, 69 rotate and tilt | touch samples given to the app's map | XCUITest's pinch is off its centre by 5 pt (S1), its turn also pinches, and for the tilt it has no public gesture. Unproven: that UIKit gives the map the two fingers so. What the map view makes of two is shown by the XCTest `TouchTests`. |
@@ -956,7 +956,8 @@ steps).
   other platforms' are. A scenario's entry has its real duration, the seed, the device, and for
   a failure the step, the message, the idle report and a screenshot's file name.
 - Real-time limits: 240 s of waiting for idle per step (300 s for the whole-day step; STEPS 5.5),
-  360 s per scenario, 600 s for one with a device restart and for a timing scenario. A scenario over its limit fails; the
+  360 s per scenario, 600 s for one with a device restart. A timing step has 600 s, a timing scenario 1200 s
+  (16 whole days a step; rounds 9 and 10). A scenario over its limit fails; the
   process is restarted. What XCTest, `simctl` and the process's start take is no waiting for idle:
   it counts for the scenario, and `<part>.times.txt` says it.
 - `--only <rule|scenario|capability|case>`, `--failed-in <report>`, `--shard i/n`
@@ -988,8 +989,8 @@ files that the table of D6.6 and the briefs name, so that a late decision moves 
 ### D7 CI and the local check
 
 The web's and Android's jobs are not touched. Every iOS job runs one `run.mjs` command, and each
-command is a step of `scripts/verify-local.sh` (GEN-9), which skips the macOS ones on Linux and
-says so in its summary.
+command is a step of `scripts/verify-local.sh` (GEN-9), but `sim start` and the job `ios27`, which need
+CI's machines. On Linux the script skips the macOS ones and says so in its summary.
 
 #### D7.1 Jobs
 
@@ -1003,11 +1004,11 @@ requests and on `main`.
 | Job | Runner | When | Command | Est. min |
 | --- | --- | --- | --- | --- |
 | `ios-checks` | Linux | push | `style`, `node --test ios/scripts/`, `build` | 3 |
-| `ios-unit-core` | Linux | push | `unit --module SunshineCore,SunshinePlatform` | 4 |
+| `ios-unit-core` | Linux | push | `unit --module CWebP,SunshineCore,SunshinePlatform` | 4 |
 | `ios-unit-app` | Linux | push | `unit --module SunshineData,SunshineEngine,SunshineState,SunshinePresentation,SunshineApp` | 5 |
 | `ios-unit-harness` | Linux | push | `unit --module SunshineAgent,SunshineHarness` | 5 |
 | `ios-cases` | Linux | push | `cases` (96 cases, report check `--only cases`) | 3 |
-| `ios-model-selftest` | Linux | push | `selftest` | 3 |
+| `ios-model-selftest` | Linux | push | `selftest --complete` | 3 |
 | `ios-model` (2 shards) | Linux | PR | `scenarios --shard i/2`, then `verify-model-report.mjs` in `ios-model-report` | 5 each |
 | `ios-build` | `macos-26-intel` | PR | `app`; uploads the harness app, Hands' runner, the delivered app's zip, the driver | 12 |
 | `ios-selftest` (2 parts) | `macos-26-intel` | PR, after `ios-build` | `sim selftest --shard i/2 --complete`; part 1 also the XCTests | 37 each |
@@ -1108,8 +1109,8 @@ loop spends macOS minutes without anyone seeing why.
 
 #### D7.3 Simulators
 
-`ios/harness/simulators.json` names, per runtime, the device type of each window that a scenario
-states, written by package 05 from S5's listing:
+`ios/harness/simulators.json` names the device type of each window that a scenario states, written by
+package 05 from S5's listing:
 
 | Window (tag) | Device type |
 | --- | --- |
@@ -1120,18 +1121,18 @@ states, written by package 05 from S5's listing:
 | `@window-820x1180`, step 251 | iPad (A16), full screen and windowed |
 
 `simulator.mjs` creates the device by type and runtime identifier, boots it, waits for
-`bootstatus`, sets the status bar's time off (the app does not read it), and deletes it at the
+`bootstatus`, sets the status bar's time to 09:41 (the app does not read it), and deletes it at the
 end. One simulator per runner (two failed on iOS 26). If a type is missing on a runtime, the
-window's scenarios are `not run: no device of this window on iOS <n>` (G7), which the report
-check counts as open, not as passed.
+command ends with 2 and the window's scenarios are missing in the report (G7), which its check
+finds incomplete.
 
 #### D7.4 Targeted runs (DX-2)
 
-`gh workflow run ci.yml --ref <branch> -f platform=ios -f select=<rule|scenario|capability|case|failed> -f value=<…>`
+`gh workflow run ci.yml --ref <branch> -f platform=ios -f select=<rule|name|capability|case|failed-scenarios|failed-cases|suite> -f value=<…>`
 starts `ios-targeted` alone: it builds (or takes the build artifact of the given run with
 `-f build_run=<id>`), boots the device that the selection needs, and runs `sim scenarios` with the
 selector. On Linux the same selectors work with `run.mjs scenarios` and `run.mjs cases` without
-CI. `failed` takes the report of an earlier run. The inputs reach a script through the
+CI. `failed-scenarios` and `failed-cases` take the id of an earlier run; cases run on Linux. The inputs reach a script through the
 environment only, as the other platforms' do.
 
 #### D7.5 Screenshots and the gallery
@@ -1139,10 +1140,10 @@ environment only, as the other platforms' do.
 There is no Apple Developer account and no iPhone in this run, so the product owner sees the app
 through CI: (1) every failed step's screenshot, in the shard's artifact, named in the report;
 (2) `ios-devices` and `ios-restarts` make the gallery with `--gallery` (alone: `sim gallery`): the list `harness/gallery.json` (about 40 views: every page, every dialog, the panel's states, the device in dark mode (the app stays light, LOOK-1), the smallest phone, the largest, iPad
-full and windowed, text size 310 %) as PNG files with an `index.html`, and one screen recording
-(`simctl io recordVideo`) of a scripted minute; the artifact `ios-gallery` is kept 30 days;
+full and windowed, text size 310 %) as PNG files with an `index.html`; the artifacts
+`ios-gallery-devices` and `ios-gallery-restarts` are kept 30 days;
 (3) `ios-build` uploads the delivered simulator build, which runs in any Mac's simulator
-(`ios/README.md` says how). The 39 manual checks of QA-6 stay open and are listed in the report.
+(`ios/README.md` says how). The 39 manual checks of QA-7 stay open and are listed in the report.
 
 #### D7.6 Trust-critical files (QA-8)
 
@@ -1177,7 +1178,7 @@ expects, and where the Android app took a reading of the same sentence, the same
 | I13 | On an iPad the app runs in any window size and shows the wide layout from the width that the spec names. | APPLE-1, VIEW-10. |
 | I14 | The search field has the Search key, no autocorrection and no capitalisation. | FIND-1; place names are not dictionary words. |
 | I15 | On a memory warning the app drops its in-memory tiles and the kept days of the overlay; nothing the user sees changes but the time to show them again. | Everyday behaviour the spec is silent on (GEN-6). |
-| I16 | The app's icon is the sun symbol in Sun on Fog, drawn from the palette; there is no designer's icon. | LOOK-1's palette. |
+| I16 | The app's icon is a disc of Sun with an Ink edge on Fog, drawn from the palette; there is no designer's icon. | LOOK-1's palette. |
 | I17 | The interface is English with the spec's own formats, whatever the device's language and region. | The spec's texts; step 49's scenarios. |
 
 ### D9 Contradictions and gaps, with the reading taken (GEN-6)
@@ -1279,7 +1280,7 @@ owner sees them in one place.
   G1, G2: reported, modelled, manual checks named.
 - **Our own gestures and page host feel unlike the system's.** → They follow the system's
   measured constants where the spec is silent (edge swipe from 20 pt, fling deceleration 0.998
-  per ms); the gallery's recording shows them to the product owner.
+  per ms); the product owner tries them in the simulator build.
 - **XcodeGen or the runner image changes under us.** → Pinned binary with checksum; the runner's
   label names the Xcode; `setup` fails on another version with the two versions in its message.
 

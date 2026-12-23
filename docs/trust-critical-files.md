@@ -35,7 +35,7 @@ is `shared`, `web`, `android` or `ios`. The kinds `Step definitions`, `Case runn
 
 | Paths | Kind | Platform |
 | --- | --- | --- |
-| `.github/**` | The CI configuration: the workflow and the action that installs the pinned tools | shared |
+| `.github/**` | The CI configuration: the workflow, the action that installs the pinned tools, and the action that runs iOS's simulator jobs | shared |
 | `scripts/**` | The local check script, `scripts/verify-local.sh` (GEN-9) | shared |
 | `tools/checks/**` | Checks: the test report's reader and merge, the report check, the lock, the check and the listing of this list, with their tests | shared |
 | `tools/spec/**` | Checks (lint, rule check, scenario check, manual checks) and what produces the runnable scenarios (generator, listing), with their tests | shared |

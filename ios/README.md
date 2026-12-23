@@ -47,7 +47,7 @@ output is in `ios/build/logs/`.
 | Command | What |
 | --- | --- |
 | `setup` | Checks the toolchain and installs the pinned one; on macOS also Xcode, XcodeGen and the project. |
-| `style` (`--fix`) | The boundary check, `swift format lint --strict`, the licence notices and the vendored sources. `--fix` formats and writes the notices first. |
+| `style` (`--fix`) | The boundary check, `swift format lint --strict`, the licence notices and the vendored sources. `--fix` formats and writes the notices first. On a Mac `swift format` is left out: the toolchain on Linux decides on the format. |
 | `build` (`--release`) | The portable package and its tests; `--release`: the test program, as `cases` and the others use it. |
 | `unit` (`--module SunshineCore,CWebP`, `--filter <regular expression>`) | The unit tests, by module and by name. It fails when nothing matches. |
 | `cases` (`--case <id>`) | The case runner and the report check of the cases. |
@@ -120,7 +120,8 @@ iPad): pictures of the app's views, which the jobs `ios-restarts` and `ios-devic
 ## CI
 
 On every push, on Linux: `ios-checks`, `ios-unit-core`, `ios-unit-app`, `ios-unit-harness`,
-`ios-cases` and `ios-model-selftest`. For a pull request and on `main` also `ios-model`, and on macOS
+`ios-cases` and `ios-model-selftest`. For a pull request and on `main` also `ios-model` (two parts) with
+`ios-model-report`, which checks them, and on macOS
 `ios-build`, which builds everything once, and the jobs that wait for it alone: `ios-selftest` (the
 harness's self-test on the simulator, in two parts), `ios-scenarios` (five parts), `ios-process` (two), `ios-timing`,
 `ios-devices`, `ios-restarts` and `ios27`. They run on iOS 26.5, but `ios27`, which builds with Xcode 27 and
@@ -165,7 +166,7 @@ reasons, is the table of design D6.6 (`openspec/changes/ios-app/design.md`); thi
 | Positions and heading (27, 28, 203) | Simulated. | Core Location's own positions, how often they come and how old the first one is. |
 | What the app asks of Core Location (32, 205) | Simulated: the seam notes the calls. | The calls of `Apple/`. |
 | Low storage, a removal that fails (38, 39, 41) | Simulated. | |
-| The app is launched (51, 52) | A new app inside the process that is there. | A start of the process, except in the scenarios of `sim process`, `sim devices` and `sim restarts`. |
+| The app is launched (51, 52) | A new app inside the process that is there. | A start of the process, except in the scenarios of `sim process` and `sim restarts`. |
 | The app is closed (54) | The app starts with a flag that drops its saved state. | A user's swipe in the app switcher. A spike showed that iOS drops the state then, 5 of 5. |
 | Screen off and on (57) | The app goes to the background and returns. | |
 | Loss of power while storing (61, 219) | The process ends at a chosen instant. | Data that the device had not yet written to its flash. |
@@ -228,8 +229,6 @@ processor and has no VoiceOver.
 | LOOK-2 (3), PRIN-6, APPLE-3 controls and pickers | Install afresh. Go through the map, every page, every dialog and both pickers. Tap the location button. | The app's text is Atkinson Hyperlegible and its symbols are its own. The calendar, the wheels and the permission dialog are the system's. |
 | LOOK-5 text size, APPLE-3 Dynamic Type, VIEW-11 text, INFO-8 wrapping | Settings of iOS, Accessibility, Larger Text: go through every size on a small iPhone, held upright and sideways. | No text is cut; the headline wraps between two periods. |
 | LOOK-5 status messages | VoiceOver on. Go offline, search, download a region. | VoiceOver says each message, and its focus stays where it was. |
-| LOOK-5 pages and dialogs | VoiceOver on. Open and leave `Settings`, `Search` offline and the date dialog, each once with the back arrow or `Cancel` and once with the two-finger Z. | The focus moves into what opens and back to the control that opened it. Nothing behind a dialog can be reached. `Offline · showing saved places` is read although the page has just opened. |
-| LOOK-5 links | VoiceOver on. Swipe through the attribution card. | The line is read, then each of its links as a link; a double tap opens it. |
 | LOOK-4 | Screen recording: open the details, tap and double-tap the map, open and leave `Settings`. | Each motion ends within 300 ms. Only the waiting location button moves by itself. |
 | VIEW-8 | Drag the map slowly. | Coordinates and altitude follow the finger. |
 | VIEW-2 | On the map swipe from the left edge, then go Home. | Nothing happens at the edge; the app is left as other apps are. |
@@ -239,9 +238,17 @@ processor and has no VoiceOver.
 | BUDGET-4 | `Timings` on. The places, dates and resolutions that each check names. | The debug box's medians within the budgets. The sun's position and the colour of one tape step cannot be read on a phone; the timing scenarios check them on the simulator. |
 | BUDGET-6 | Compute the day at two places on two dates, then choose each of the four days again. | iOS never ends the app; each day shows at once. |
 
-Beside these checks, look at three things that no test shows: a download that goes on while the app
-is in the background, with iOS's own display of it (REG-5, APPLE-3); a request that a suspension
-cut off; and the first position with approximate access (I10 of `docs/implementation-overview.md`).
+Beside these checks, look at five things that neither they nor a test show:
+
+- a download that goes on while the app is in the background, with iOS's own display of it (REG-5, APPLE-3);
+- a request that a suspension cut off;
+- the first position with approximate access (I10 of `docs/implementation-overview.md`);
+- pages and dialogs with VoiceOver (LOOK-5): open and leave `Settings`, `Search` offline and the date
+  dialog, each once with the back arrow or `Cancel` and once with the two-finger Z. The focus moves into
+  what opens and back to the control that opened it, nothing behind a dialog can be reached, and
+  `Offline · showing saved places` is read although the page has just opened;
+- links with VoiceOver (LOOK-5): in the attribution card the line is read, then each of its links as a
+  link, and a double tap opens it.
 
 ## What is where
 
@@ -276,7 +283,7 @@ cut off; and the first position with approximate access (I10 of `docs/implementa
 | `.github/workflows/ci.yml` | The runner of the macOS jobs: `macos-26-intel`. Runners with an Apple chip mostly did not start (`docs/generation/ios-simulator-rounds.md`). |
 | `tools.json` | Address and SHA-256 of the Swift toolchain for Linux and of XcodeGen 2.49.1. |
 | `project.yml` | The identity, version 0.1.0 (100), the `Info.plist` and the lowest system of the apps. |
-| `Package.swift`, `Apple/Package.swift` | The language mode (6), the lowest systems (iOS 26, macOS 15) and the tools version, 6.2: the lowest that knows iOS 26, so that the older Xcode of the iOS 26 job reads it. |
+| `Package.swift`, `Apple/Package.swift` | The language mode (6), the lowest systems (iOS 26, macOS 15) and the tools version, 6.2: the lowest that knows iOS 26, so that the Swift of Xcode 26.6, older than the one on Linux, reads it. |
 | `Vendor/libwebp/VENDOR.json` | libwebp 1.6.0: its tag, commit and the SHA-256 of every file. |
 
 No Swift package comes from outside.
