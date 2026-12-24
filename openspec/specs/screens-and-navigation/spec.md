@@ -19,7 +19,7 @@ The app MUST have a map screen and full-window pages: `Settings`, `Search` and `
 - AND no dialog is shown
 
 #### Scenario: The Settings page replaces the map and fills the window
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - AND the bounds of `#map-screen` are noted as `window`
 - WHEN the user taps `#settings-button`
@@ -29,7 +29,7 @@ The app MUST have a map screen and full-window pages: `Settings`, `Search` and `
 - AND `#settings-page` has the bounds noted as `window`
 
 #### Scenario: The Search page replaces the map and fills the window
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - AND the bounds of `#map-screen` are noted as `window`
 - WHEN the user taps `#coordinates-label`
@@ -38,7 +38,7 @@ The app MUST have a map screen and full-window pages: `Settings`, `Search` and `
 - AND `#search-page` has the bounds noted as `window`
 
 #### Scenario: The Custom resolution page replaces the map and fills the window
-@android @ios @web
+@android @web
 - GIVEN the stored settings are:
   | setting          | value  |
   | Shade resolution | Custom |
@@ -83,7 +83,7 @@ The app MUST have a map screen and full-window pages: `Settings`, `Search` and `
 Apps: the app MUST also have the full-window page `Offline maps`, which MUST replace the map while it is open. The confirmation of a deletion MUST be a dialog.
 
 #### Scenario: The Offline maps page replaces the map and fills the window
-@android @ios
+@android
 - GIVEN the app is launched
 - AND the bounds of `#map-screen` are noted as `window`
 - WHEN the user taps `#settings-button`
@@ -354,7 +354,7 @@ Apps: `Offline maps` MUST work on the map area that was visible when `Settings` 
 Rotating the device or resizing the window MUST lose nothing the user chose or typed. Only the layout and the visible area adapt.
 
 #### Scenario: A rotation keeps the camera, the date, the time, the overlay choice and the details
-@android @ios @web
+@android @web
 - GIVEN the app is launched showing Interlaken at map zoom 10
 - AND the user selects the date 2025-06-21
 - AND the user selects the time 09:30

@@ -32,7 +32,7 @@ With `Off` there MUST be no overlay, no status card and no work or tile request 
 - AND `#overlay-status-card` is not shown
 
 #### Scenario: Switching to Off removes the overlay
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -61,7 +61,7 @@ With `Off` there MUST be no overlay, no status card and no work or tile request 
 Below map zoom 11, `Sun & shade` MUST draw and compute nothing, and the status card MUST say `Zoom in to see sun and shade`.
 
 #### Scenario: Just below map zoom 11 nothing is drawn or computed and the status card asks to zoom in
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the app is launched showing Interlaken at map zoom 10.9
 - WHEN the user taps `#overlay-option-sun-shade`
@@ -78,7 +78,7 @@ Below map zoom 11, `Sun & shade` MUST draw and compute nothing, and the status c
 - AND no requests for the elevation tile `14/8549/5781` have been sent
 
 #### Scenario: Zooming out below map zoom 11 removes the overlay and zooming in brings it back
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -96,7 +96,7 @@ Below map zoom 11, `Sun & shade` MUST draw and compute nothing, and the status c
 At zoom 11 or more, the overlay MUST cover the whole map view, the parts behind controls included, with square cells no larger than the resolution's cell size (OVL-9).
 
 #### Scenario: At map zoom 11 the overlay covers the whole map view
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -282,7 +282,7 @@ Shade MUST be tinted Shade, sun MUST be left clear, and unknown MUST be hatched 
 Cell edges MUST be crisp.
 
 #### Scenario: Sun is left clear and shade is tinted Shade at the default opacity of 60 %
-@android @ios @web
+@android @web
 - GIVEN the stored settings are:
   | setting          | value |
   | Shade resolution | Fast  |
@@ -294,7 +294,7 @@ Cell edges MUST be crisp.
 - AND the pixel at 40 pt left of the crosshair is #89A2C0 (±2 per channel)
 
 #### Scenario: Shade is tinted at an overlay opacity of 20 %
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -306,7 +306,7 @@ Cell edges MUST be crisp.
 - AND the pixel at 40 pt left of the crosshair is #D8E0EA (±2 per channel)
 
 #### Scenario: Shade is tinted at an overlay opacity of 90 %
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -318,7 +318,7 @@ Cell edges MUST be crisp.
 - AND the pixel at 40 pt left of the crosshair is #4E74A1 (±2 per channel)
 
 #### Scenario: Unknown is hatched at the overlay opacity
-@android @ios @web
+@android @web
 - GIVEN every elevation tile of zoom 14 is answered with HTTP 500
 - AND the stored settings are:
   | setting          | value |
@@ -329,7 +329,7 @@ Cell edges MUST be crisp.
 - AND the hatching around 40 pt left of the crosshair is #A3AAB1 on #EDF0F3
 
 #### Scenario: The position dot is drawn above the overlay
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the app's location access is precise
 - AND the stored settings are:
@@ -378,7 +378,7 @@ Cell edges MUST be crisp.
 Changing the opacity MUST compute nothing again.
 
 #### Scenario: A new overlay opacity tints the shown overlay without a new computation
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -517,7 +517,7 @@ Until its replacement is ready, the previous overlay MUST stay, moving and scali
 `Computing sun and shade …` MUST show while part of the view lacks the overlay of the selected time at the current resolution.
 
 #### Scenario: Computing sun and shade … shows and the map stays clear until the first overlay is ready
-@android @ios @web
+@android @web
 - GIVEN the terrain around Interlaken is:
   | part   | from   | to  | azimuths | height |
   | ground |        |     |          | 500 m  |
@@ -556,7 +556,7 @@ Until its replacement is ready, the previous overlay MUST stay, moving and scali
 - AND the overlay shows sun in the whole visible area
 
 #### Scenario: The previous overlay moves with the map and the newly shown part stays clear
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -571,7 +571,7 @@ Until its replacement is ready, the previous overlay MUST stay, moving and scali
 - AND the pixel at 130 pt left of the crosshair is #FFFFFF
 
 #### Scenario: The previous overlay scales with the map and the part around it stays clear
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |

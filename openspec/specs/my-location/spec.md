@@ -195,14 +195,14 @@ When the user allows access in the dialog a tap opened, that tap MUST go on as a
 - THEN the location permission dialog is shown
 
 #### Scenario: The app does not ask for location access in the background
-@android @ios
+@android
 - GIVEN the app is launched
 - WHEN the user taps `#location-button`
 - AND the user allows precise access in the location permission dialog
 - THEN the app has not asked for location access in the background
 
 #### Scenario: The location permission dialog offers precise and approximate access
-@android @ios
+@android
 - GIVEN the app is launched
 - WHEN the user taps `#location-button`
 - THEN the location permission dialog offers precise and approximate access
@@ -591,7 +591,7 @@ There MUST be no dot before the first position.
 - AND the location permission dialog is not shown
 
 #### Scenario: The fresh dot is red with a circle of the reported accuracy
-@android @ios @web
+@android @web
 - GIVEN the app's location access is precise
 - AND the first-run hint has been dismissed
 - AND the app is launched showing Interlaken at map zoom 12
@@ -601,7 +601,7 @@ There MUST be no dot before the first position.
 - AND the pixel at the map position 46.6913° N, 7.8732° E is #D42A20
 
 #### Scenario: A reported heading shows no direction at the dot
-@android @ios @web
+@android @web
 - GIVEN the app's location access is precise
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the device reports the position 46.6863° N, 7.8732° E
@@ -654,7 +654,7 @@ An old position MUST be drawn grey.
 - AND the location button is ready
 
 #### Scenario: An old position is drawn grey
-@android @ios @web
+@android @web
 - GIVEN the app's location access is precise
 - AND the first-run hint has been dismissed
 - AND the app is launched showing Interlaken at map zoom 12

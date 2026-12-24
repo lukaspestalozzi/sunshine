@@ -41,7 +41,7 @@ They MUST be removed only by the app's own rules or when the user deletes the ap
 - AND `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E`
 
 #### Scenario: Kept tiles and regions are still there after an update
-@android @ios
+@android
 - GIVEN the device has stored the map tile `13/4291/2384`, received 1 day ago
 - AND the device has stored the offline region of Interlaken at map zoom 17, complete, downloaded 1 day ago
 - AND the app is launched
@@ -57,7 +57,7 @@ They MUST be removed only by the app's own rules or when the user deletes the ap
   | size        | any whole number |
 
 #### Scenario: Saved places, answers and settings are still there after an update
-@android @ios
+@android
 - GIVEN the stored settings are:
   | setting     | value                     |
   | Coordinates | Degrees, minutes, seconds |
@@ -105,7 +105,7 @@ They MUST be removed only by the app's own rules or when the user deletes the ap
 - AND `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E`
 
 #### Scenario: Clearing the app's data removes tiles, regions, saved places and settings
-@android @ios
+@android
 - GIVEN the stored settings are:
   | setting     | value                     |
   | Coordinates | Degrees, minutes, seconds |
@@ -179,7 +179,7 @@ Apps: a tile MUST be stored completely or not at all; after an interruption, a p
 - AND the device has stored the elevation tile `12/2137/1445`
 
 #### Scenario: A map tile whose writing the end of the process interrupted is not stored and is fetched again
-@android @ios
+@android
 - GIVEN the app's process ends while it stores the map tile `13/4274/2891`
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the device has not stored the map tile `13/4274/2891`

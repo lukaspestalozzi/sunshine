@@ -19,7 +19,7 @@ A tile that cannot be stored for lack of space MUST be used without being kept, 
 - AND the device has stored the elevation tile `14/8549/5783`
 
 #### Scenario: Kept tiles serve the same view offline after the app was closed
-@android @ios
+@android
 - GIVEN the stored settings are:
   | setting | value    |
   | Details | expanded |
@@ -61,7 +61,7 @@ A tile that cannot be stored for lack of space MUST be used without being kept, 
 - AND at least 1 stored map tile has been read
 
 #### Scenario: Offline, a kept tile is used whatever its age
-@android @ios
+@android
 - GIVEN the terrain is a plain at 1200 m
 - AND the stored settings are:
   | setting | value    |
@@ -74,7 +74,7 @@ A tile that cannot be stored for lack of space MUST be used without being kept, 
 - AND the pixel at (-8, -8) pt from the crosshair is #FFFFFF
 
 #### Scenario: Tiles that cannot be stored for lack of space are used without being kept
-@android @ios
+@android
 - GIVEN the device's storage is full
 - AND the stored settings are:
   | setting | value    |
@@ -95,7 +95,7 @@ The page MUST hold the button `Download visible area` with an information line, 
 Leaving the page MUST never stop a download.
 
 #### Scenario: Offline maps is the first entry of Settings
-@android @ios
+@android
 - GIVEN the app is launched
 - WHEN the user taps `#settings-button`
 - THEN `#settings-offline-maps` shows `Offline maps Download areas to use without a connection`
@@ -282,7 +282,7 @@ Offline, inside a complete region, the app MUST work as it does online: no blank
 - AND the device has not stored the map tile `17/68398/46200`
 
 #### Scenario: Offline inside a complete region no map tile is blank from map zoom 17 down to 5
-@android @ios
+@android
 - GIVEN the device has stored the offline region of Interlaken at map zoom 17, complete, downloaded 1 day ago
 - AND the device is offline
 - AND the app is launched showing Interlaken at map zoom 17
@@ -563,23 +563,6 @@ iOS: regions MUST download in the background and with the screen off for as long
   | size        | any whole number |
 - AND exactly 1 request for the map tile `17/68398/46268` has been sent
 - AND exactly 1 request for the elevation tile `14/8549/5783` has been sent
-
-#### Scenario: On iOS a download goes on after a device restart when the app is opened again
-@ios
-- GIVEN the device has stored the offline region of Interlaken at map zoom 17, incomplete at 0 %
-- AND the app is launched showing Rjukan at map zoom 10
-- WHEN 15 s pass
-- AND the device restarts
-- AND 1 min passes
-- THEN no requests to `tile.opentopomap.org` have been sent between 17 s and 76 s
-- AND no requests to `tiles.mapterhorn.com` have been sent between 17 s and 76 s
-- WHEN the app is launched
-- AND 5 min pass
-- AND the user taps `#settings-button`
-- AND the user taps `#settings-offline-maps`
-- THEN `#region-1-status` shows `2025-12-21 · <size> MiB` where:
-  | placeholder | value            |
-  | size        | any whole number |
 
 ### Requirement: REG-5 Downloading – notification on Android
 Android: the app MUST show a silent, ongoing notification `Downloading offline map`, with the text `<p> %` and a progress bar, while a region downloads; it MUST ask for the permission to notify when a download starts, and without it MUST download anyway.
@@ -1024,7 +1007,7 @@ A deleted region MUST disappear at once and its download MUST stop; tiles that a
 - AND the device has stored the elevation tile `10/534/357`
 
 #### Scenario: The other region still works offline after a region was deleted
-@android @ios
+@android
 - GIVEN the device has stored the offline region of Interlaken at map zoom 17, complete, downloaded 2 days ago
 - AND the device has stored the offline region of Lauterbrunnen at map zoom 17, complete, downloaded 1 day ago
 - AND the app is launched

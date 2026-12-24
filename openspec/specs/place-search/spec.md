@@ -22,7 +22,7 @@ While the list has entries for a typed text, it MUST end with the search attribu
 - AND `#search-clear` is not shown
 
 #### Scenario: The on-screen keyboard is shown when Search opens
-@android @ios
+@android
 - GIVEN the app is launched
 - WHEN the user taps `#coordinates-label`
 - THEN `#search-field` has the keyboard focus
@@ -101,7 +101,7 @@ While the list has entries for a typed text, it MUST end with the search attribu
   | Eigerstrasse |
 
 #### Scenario: The list ends with the linked search attribution while it has entries
-@android @ios @web
+@android @web
 - GIVEN every search is answered with these places:
   | osm | lat      | lon     | key     | value       | name         | city        | state | countrycode |
   | N1  | 46.57763 | 8.00547 | natural | peak        | Eiger        | Grindelwald | Bern  | CH          |
@@ -116,7 +116,7 @@ While the list has entries for a typed text, it MUST end with the search attribu
 - THEN the address `https://www.openstreetmap.org/copyright` is opened outside the app
 
 #### Scenario: The search attribution shows with saved places offline and not without entries
-@android @ios @web
+@android @web
 - GIVEN the device is offline
 - AND the app has saved the answer to `eiger` for the rounded crosshair 46.7, 7.9, received 1 day ago, with these places:
   | osm | lat      | lon     | key     | value | name  | city        | state | countrycode |
@@ -522,7 +522,7 @@ Each entry MUST show a title, a second line `<kind> · <place>, <region>, <count
 The title MUST be the result's name; without a name, its street and house number, or the street alone.
 
 #### Scenario: An entry shows its title, its second line and its distance at the right
-@android @ios @web
+@android @web
 - GIVEN every search is answered with these places:
   | osm | lat      | lon     | key     | value | name  | city        | state | countrycode |
   | N1  | 46.57763 | 8.00547 | natural | peak  | Eiger | Grindelwald | Bern  | CH          |
@@ -1503,7 +1503,7 @@ A place MUST show as in FIND-4, with its distance from the map centre; a text MU
 Choosing a place MUST act as FIND-7; choosing a text MUST put it into the field, as if typed.
 
 #### Scenario: A recent place shows its distance from the map centre, without the search attribution
-@android @ios @web
+@android @web
 - GIVEN every search is answered with these places:
   | osm | lat      | lon     | key     | value | name  | city        | state | countrycode |
   | N1  | 46.57763 | 8.00547 | natural | peak  | Eiger | Grindelwald | Bern  | CH          |

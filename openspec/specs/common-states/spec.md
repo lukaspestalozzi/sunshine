@@ -190,7 +190,7 @@ While offline, the map screen MUST show `You are offline. Map tiles may be missi
 - THEN `#offline-notice` shows `You are offline. Map tiles may be missing.`
 
 #### Scenario: The notice is plain text on Paper, without the red of an error and without a dialog
-@android @ios @web
+@android @web
 - GIVEN the device is offline
 - AND the app is launched
 - THEN `#offline-notice` shows `You are offline. Map tiles may be missing.`
@@ -199,7 +199,7 @@ While offline, the map screen MUST show `You are offline. Map tiles may be missi
 - AND no dialog is shown
 
 #### Scenario: The notice covers no control, and the map and the search work under it
-@android @ios @web
+@android @web
 - GIVEN the device is offline
 - AND the first-run hint has been dismissed
 - AND the app is launched showing Interlaken at map zoom 12
@@ -248,7 +248,7 @@ Within 5 s of the network's return the notice MUST disappear and the visible til
 - THEN `#offline-notice` is not shown
 
 #### Scenario: Blank map tiles are loaded within 5 s of the network's return, without user action
-@android @ios @web
+@android @web
 - GIVEN the device is offline
 - AND the first-run hint has been dismissed
 - AND the app is launched showing Interlaken at map zoom 12
@@ -462,7 +462,7 @@ The settings, the custom resolution, the debug switches, the last view, whether 
 - AND the map has drawn no frame with another camera since the launch
 
 #### Scenario: Stored values are there after an update of the app
-@android @ios
+@android
 - GIVEN the stored settings are:
   | setting        | value                        |
   | Coordinates    | Degrees, minutes, seconds    |

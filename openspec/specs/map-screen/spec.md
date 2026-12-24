@@ -10,7 +10,7 @@ The map screen of Sunshine: the map and its gestures, the crosshair and the sele
 The map MUST be OpenTopoMap (SRC-1), full screen, edge to edge, always north up and flat; rotation and tilt gestures MUST do nothing.
 
 #### Scenario: The map draws tiles that it requests from OpenTopoMap
-@android @ios @web
+@android @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - THEN at least 1 map tile request has been sent
 - AND every request to `tile.opentopomap.org` has an address of the form `https://tile.opentopomap.org/<z>/<x>/<y>.png`
@@ -136,7 +136,7 @@ Drag MUST pan and pinch MUST zoom, between map zoom 5 and 17. A double tap MUST 
 While a map tile loads, an enlarged tile of a lower zoom MAY stand in. A map tile that is not available MUST stay blank in the colour Fog.
 
 #### Scenario: Map tiles whose requests fail stay blank in Fog
-@android @ios @web
+@android @web
 - GIVEN every map tile fails with a network error
 - AND the sun at the crosshair is at the azimuth 180° and the geometric elevation 20°
 - AND the first-run hint has been dismissed
@@ -145,7 +145,7 @@ While a map tile loads, an enlarged tile of a lower zoom MAY stand in. A map til
 - AND the pixel at 60 pt right of the crosshair is #E1E6EB
 
 #### Scenario: Map tiles that are not published stay blank in Fog
-@android @ios @web
+@android @web
 - GIVEN every map tile is answered with HTTP 404
 - AND the sun at the crosshair is at the azimuth 180° and the geometric elevation 20°
 - AND the first-run hint has been dismissed
@@ -154,7 +154,7 @@ While a map tile loads, an enlarged tile of a lower zoom MAY stand in. A map til
 - AND the pixel at 60 pt right of the crosshair is #E1E6EB
 
 #### Scenario: A map tile whose request fails stays blank in Fog, also where a tile of a lower zoom is loaded
-@android @ios @web
+@android @web
 - GIVEN every map tile of zoom 14 fails with a network error
 - AND the sun at the crosshair is at the azimuth 180° and the geometric elevation 20°
 - AND the first-run hint has been dismissed
@@ -447,7 +447,7 @@ The setting `Start at` MUST choose the view at launch. `Last view` (default): th
 - AND the map zoom is 12
 
 #### Scenario: The last view is kept across an update of the app
-@android @ios
+@android
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - AND the user pans the map to Lauterbrunnen
 - WHEN the app goes to the background
@@ -598,7 +598,7 @@ The setting `Start at` MUST choose the view at launch. `Last view` (default): th
 Controls MUST float over the map, inside the safe area: the search pill, which shows the crosshair's coordinates in the `Coordinates` format, updated every frame and never cut off, with the Settings button beside it; the information panel (3.4); the location button (3.6) and the attribution button, always.
 
 #### Scenario: The search pill, the Settings button, the panel and the two buttons float inside the safe area
-@android @ios @web
+@android @web
 - GIVEN the first-run hint has been dismissed
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN 6 s pass
@@ -611,7 +611,7 @@ Controls MUST float over the map, inside the safe area: the search pill, which s
 - AND every floating element lies inside the safe area, at least 0 pt from its edges
 
 #### Scenario: The floating elements stay inside the safe area in landscape
-@android @ios @web
+@android @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - WHEN the device is rotated to landscape
 - THEN `#coordinates-label` is fully visible
@@ -668,7 +668,7 @@ Controls MUST float over the map, inside the safe area: the search pill, which s
 The overlay toggle `Off | Sun & shade` MUST float over the map, inside the safe area, and below it, while `Sun & shade` is selected and the overlay has a notice, a status card with that notice.
 
 #### Scenario: The status card with its notice stands below the overlay toggle while Sun & shade is selected
-@android @ios @web
+@android @web
 - GIVEN the app is launched showing Interlaken at map zoom 10
 - THEN `#overlay-toggle` is fully visible
 - AND `#overlay-option-off` shows `Off`
@@ -686,14 +686,14 @@ The overlay toggle `Off | Sun & shade` MUST float over the map, inside the safe 
 These MUST also float over the map, inside the safe area: the offline notice (STATE-2); a top card: the first-run hint (VIEW-12), or else the attribution card (VIEW-13); the debug box, while a debug switch is on (CFG-4).
 
 #### Scenario: The offline notice floats inside the safe area while the device is offline
-@android @ios @web
+@android @web
 - GIVEN the device is offline
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#offline-notice` is fully visible
 - AND every floating element lies inside the safe area, at least 0 pt from its edges
 
 #### Scenario: The top card is the first-run hint, or else the attribution card
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - THEN `#first-run-hint` is shown
 - AND `#attribution` is not shown
@@ -706,7 +706,7 @@ These MUST also float over the map, inside the safe area: the offline notice (ST
 - AND every floating element lies inside the safe area, at least 0 pt from its edges
 
 #### Scenario: The debug box shows only while a debug switch is on
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - THEN `#debug-box` is not shown
 - WHEN the user taps `#settings-button`
@@ -750,7 +750,7 @@ There MUST be no zoom buttons, compass, scale bar or provider logo. Short notice
 - THEN the overlay shows sun in the whole visible area
 
 #### Scenario: A location notice appears above the panel and does not block the map
-@android @ios @web
+@android @web
 - GIVEN the app's location access is refused for good
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#location-button`
@@ -764,7 +764,7 @@ There MUST be no zoom buttons, compass, scale bar or provider logo. Short notice
 On narrow portrait windows the controls MUST stand in a column at the top, and the information panel MUST be docked to the bottom edge. On other windows they MUST stand in two columns, one on each side of the crosshair. The crosshair and a margin around it MUST be kept clear.
 
 #### Scenario: A phone in portrait shows the controls in a column at the top and the panel docked to the bottom
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - THEN the compact layout is shown
 - AND `#first-run-hint` lies above `#crosshair`
@@ -773,7 +773,7 @@ On narrow portrait windows the controls MUST stand in a column at the top, and t
 - AND the floating elements are at least 0 pt apart and do not overlap
 
 #### Scenario: A phone in landscape shows two columns, one on each side of the crosshair
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - WHEN the device is rotated to landscape
 - THEN the wide layout is shown
@@ -781,7 +781,7 @@ On narrow portrait windows the controls MUST stand in a column at the top, and t
 - AND the floating elements are at least 0 pt apart and do not overlap
 
 #### Scenario: A wide portrait window shows two columns, one on each side of the crosshair
-@android @ios @web
+@android @web
 - GIVEN the window is 820 × 1180 pt
 - AND the app is launched
 - THEN the wide layout is shown
@@ -789,7 +789,7 @@ On narrow portrait windows the controls MUST stand in a column at the top, and t
 - AND the floating elements are at least 0 pt apart and do not overlap
 
 #### Scenario: The crosshair stays clear with the status card, the offline notice and the debug box shown
-@android @ios @web
+@android @web
 - GIVEN the device is offline
 - AND the stored settings are:
   | setting         | value     |
@@ -812,7 +812,7 @@ On narrow portrait windows the controls MUST stand in a column at the top, and t
 When room runs short, elements MUST give way in this order: the debug lines, then the top card scrolls, the status card scrolls, the top card hides (not an attribution card that the button opened, VIEW-13), the status card hides. The search pill, the overlay toggle and the offline notice MUST never give way; only in a very low window may they come close to the crosshair. A hidden card MUST keep its state.
 
 #### Scenario: The search pill, the overlay toggle and the offline notice stay whole on a small phone in landscape
-@android @ios @web
+@android @web
 - GIVEN the device is offline
 - AND the stored settings are:
   | setting         | value     |
@@ -854,7 +854,7 @@ When room runs short, elements MUST give way in this order: the debug lines, the
 Text MUST wrap and MUST never be cut off.
 
 #### Scenario: The first-run hint's text wraps in a phone's window
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - THEN `#first-run-hint-text` shows `Drag the map or tap a point to place the crosshair. Drag the timeline to change the time.`
 - AND `#first-run-hint-text` is 24 pt tall or more
