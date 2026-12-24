@@ -433,6 +433,22 @@ struct SimulatorTests {
     #expect(try phone.calls().filter { $0.hasPrefix("launch") }.count == 2)
   }
 
+  @Test("an app that a step has sent to the background is closed at once")
+  func endsBehind() async throws {
+    let phone = try FakePhone(crashSeconds: 100)
+    try phone.handsConnects { command in
+      if command.command == "home" { phone.isInFront.withLock { $0 = false } }
+      return HandsAnswer(ms: 1)
+    }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    try await phone.system.leaveApp()
+    let begin = ContinuousClock.now
+    try await phone.process.end(.closedByUser)
+    #expect(begin.duration(to: .now) < .seconds(50))
+    withExtendedLifetime(app) {}
+  }
+
   @Test("the app leaves the front by the Home button and comes back, each until the scene says so")
   func leaves() async throws {
     let phone = try FakePhone()

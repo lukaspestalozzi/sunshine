@@ -29,6 +29,8 @@ actor SimulatorProcess: AppProcess {
   private var isFromIcon = false
   /// When the app came to the front last.
   private var inFrontSince = Date.distantPast
+  /// Whether the app has left the front since then.
+  private var isBehind = false
   /// How long the app is in front at the least before its process may end there. iOS takes an end sooner after
   /// the start for a crash, and then gives no later process its scene's state, until the app is installed
   /// again: so it was after each of 9 ends within 12 s, and after none of 6 from 15 s on (rounds 8 to 10).
@@ -74,10 +76,12 @@ actor SimulatorProcess: AppProcess {
   func cameToFront() {
     priority?.cancel()
     inFrontSince = Date()
+    isBehind = false
   }
 
   /// The app is about to leave the front.
   func leavesFront() {
+    isBehind = true
     guard let number else { return }
     priority?.cancel()
     priority = Task { await BackgroundPriority().keep(number) }
@@ -134,9 +138,10 @@ actor SimulatorProcess: AppProcess {
     // In the middle of a write the app answers nothing.
     if wasOpen, how == .killed || how == .endedInBackground { isStateKept = try await waitForStoredState() }
     if isStateKept { container = await dataFolder() }
-    let isBehind = if wasOpen, how == .discarded { await leaveFront() } else { isStateKept }
+    // In the background there is no crash to wait for, and iOS ends the app there itself after a while.
+    let hasLeft = if wasOpen, how == .discarded, !isBehind { await leaveFront() } else { isBehind || isStateKept }
     // A restart of the device makes iOS forget the crash.
-    if wasOpen, !isBehind, how != .powerLoss { try await waitOutCrash() }
+    if wasOpen, !hasLeft, how != .powerLoss { try await waitOutCrash() }
     if wasOpen { settingsAtEnd = nil }
     if wasOpen, how == .killed || how == .endedInBackground || how == .closedByUser {
       settingsAtEnd = await settingsNow()
