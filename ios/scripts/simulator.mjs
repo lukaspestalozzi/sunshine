@@ -212,7 +212,7 @@ async function withSimulator({ tools, window, major, name = `sunshine-${window}`
     console.log(`  booted after ${Math.round((Date.now() - start) / 1000)} s`);
     // `disable` holds over a restart of the simulator (steps 60 and 219), `bootout` ends the one that runs.
     for (const verb of ['disable', 'bootout']) {
-      const r = spawnSync(tools.xcrun, ['simctl', 'spawn', udid, 'launchctl', verb, MEDIA_ANALYSIS], { encoding: 'utf8', timeout: 120_000 });
+      const r = spawnSync(tools.xcrun, ['simctl', 'spawn', udid, 'launchctl', verb, MEDIA_ANALYSIS], { encoding: 'utf8', timeout: 300_000 });
       if (r.status !== 0) console.log(`note  launchctl ${verb} ${MEDIA_ANALYSIS}: ${(r.stderr || `ended with ${r.status ?? r.signal}`).trim()}`);
     }
     // Every picture shows the same time in the status bar; the app does not read it. Beside the rest,
