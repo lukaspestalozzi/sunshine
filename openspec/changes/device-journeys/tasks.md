@@ -39,7 +39,7 @@ Nothing below starts before pull request 60 is merged and `main` is merged into 
 
 ## 7. The whole change
 
-- [x] 7.1 Three runs of the pull request's CI on its last commit: every journey passes, no step fails on its real-time limit, and the Android report comes within 12 min as the median. A journey that cannot meet a step's limit is split (design D3). Write the minutes and the runner-minutes into `android/README.md`. Result: in runs 51618161370 and 51638531914 and in the run of this change's last commit every journey passed; the report came after 20 and 19 min in the first two, which misses the 12 min. These runs also held the website and the iPhone, whose jobs take runners from Android's, because this change touches shared inputs; a pull request that touches Android alone is not measured yet.
+- [x] 7.1 Three runs of the pull request's CI on its last commit: every journey passes, no step fails on its real-time limit, and the Android report comes within 12 min as the median. A journey that cannot meet a step's limit is split (design D3). Write the minutes and the runner-minutes into `android/README.md`. Result: in runs 51618161370, 51638531914 and 51655303970 every journey passed; the report came after 20, 19 and 27 min, which misses the 12 min. These runs also held the website and the iPhone, whose jobs take runners from Android's, because this change touches shared inputs; a pull request that touches Android alone is not measured yet.
 - [x] 7.2 `pnpm exec openspec validate device-journeys --strict` and the quick check pass; the pull request names the lock's failure and why.
 
 ## 8. The removal, in a pull request of its own
