@@ -524,6 +524,84 @@ Apps: when the system ends the app in the background, its return MUST restore th
 - AND the app returns to the foreground
 - THEN the location button is idle
 
+### Requirement: VIEW-4 Nothing is lost – journey
+Apps: on a device, rotating MUST lose nothing the user chose or typed. When the system ends the app in the background, its return MUST restore the screen, camera, time, overlay choice and an open settings dialog, and MUST NOT be a launch. A launch after the app was closed or updated MUST keep the last view, the settings and the details (STATE-4) and start the rest fresh (STATE-3).
+
+#### Scenario: Journey: Interrupted and back
+@android @ios
+- GIVEN the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Custom    |
+  | Sun & shade cell | 8 pt      |
+  | Sun & shade step | 30 min    |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Lauterbrunnen at map zoom 12
+- WHEN the user pans the map to Interlaken
+- AND the user selects the date 2025-06-21
+- AND the user selects the time 09:30
+- AND the user taps `#overlay-option-sun-shade`
+- AND the user taps `#details-toggle`
+- AND the user taps `#settings-button`
+- AND the user chooses `Swiss grid LV95` for `Coordinates`
+- AND the user taps `#settings-back`
+- THEN `#coordinates-text` shows `2'632'<e>, 1'170'<n>` where:
+  | placeholder | value            |
+  | e           | any whole number |
+  | n           | any whole number |
+- AND the compact layout is shown
+- WHEN the device is rotated to landscape
+- THEN the wide layout is shown
+- AND the map centre is Interlaken (±0.0002°)
+- AND `#date-button` shows `Saturday 21 Jun`
+- AND `#selected-time` shows `09:30`
+- AND `#overlay-option-sun-shade` is selected
+- AND `#details` is shown
+- WHEN the device is rotated to portrait
+- THEN the compact layout is shown
+- WHEN the user taps `#settings-button`
+- AND the user taps `#setting-shade-resolution`
+- AND the platform ends the app in the background
+- AND the app returns to the foreground
+- THEN `#settings-page` is shown
+- AND the choice dialog `Shade resolution` lists the options `Fast`, `Normal`, `Detailed` and `Custom`, with `Custom` marked
+- WHEN the user taps `#choice-dialog-cancel`
+- AND the user taps `#settings-back`
+- THEN the map centre is Interlaken (±0.0002°)
+- AND the map zoom is 12
+- AND `#date-button` shows `Saturday 21 Jun`
+- AND `#selected-time` shows `09:30`
+- AND `#overlay-option-sun-shade` is selected
+- WHEN 1 s passes
+- THEN `#overlay-notice` is not shown
+- AND no strip step is not computed
+- AND the overlay shows sun in the whole visible area
+- WHEN the user taps `#coordinates-label`
+- AND the user types `eig`
+- AND the device is rotated to landscape
+- THEN `#search-field` shows `eig`
+- WHEN the device is rotated to portrait
+- AND the app is closed
+- AND 5 min pass
+- AND the app is launched
+- THEN the map centre is Interlaken (±0.0002°)
+- AND the map zoom is 12
+- AND `#date-button` shows `Sunday 21 Dec`
+- AND `#selected-time` shows `12:05`
+- AND `#overlay-option-off` is selected
+- AND the location button is idle
+- AND `#attribution` is shown
+- AND `#details` is shown
+- WHEN the user drags the map 50 pt left
+- THEN `#attribution` is not shown
+- WHEN the app goes to the background
+- AND the app is closed
+- AND the app is updated to a newer version
+- AND the app is launched
+- THEN the map centre is 46.6863° N, 7.871783° E (±0.0003°)
+- WHEN the user taps `#settings-button`
+- THEN `#setting-coordinates` shows `Coordinates Swiss grid LV95`
+- AND `#setting-shade-resolution` shows `Shade resolution Custom`
+
 ### Requirement: VIEW-5 Launch
 Every launch MUST open the map screen at the `Start at` view (VIEW-9), at the current time, with the overlay `Off`, and with the details and the first-run hint as stored (STATE-4).
 
@@ -597,3 +675,68 @@ Web: every page load MUST be a launch: it MUST open the map screen at the `Start
 - AND `#overlay-option-off` is selected
 - AND `#details` is shown
 - AND `#first-run-hint` is not shown
+
+### Requirement: VIEW-5 Launch – journey
+Apps: the first launch on a device MUST open the map screen at the `Start at` view (VIEW-9), at the current time, with the overlay `Off`, and with the details and the first-run hint as stored (STATE-4).
+
+#### Scenario: Journey: A first look at a valley
+@android @ios
+- GIVEN the horizon at the Alps overview is complete at 0° in every direction
+- AND the app is launched
+- THEN the map centre is the Alps overview
+- AND the map zoom is 10
+- AND `#first-run-hint` is shown
+- AND `#overlay-option-off` is selected
+- AND the location button is idle
+- AND `#selected-time` shows `12:00`
+- WHEN the user searches for `46.6863, 7.8632`
+- AND the terrain is the pinned tile set `T-INT`
+- AND the user taps `#search-result-1`
+- AND the user pinches the map to zoom in by 1 level
+- AND the user pinches the map to zoom in by 2 levels
+- THEN the map zoom is 16
+- WHEN the user drags the map 103 pt left
+- THEN `#coordinates-text` shows `46.6863° N, 7.8643° E` with each number ±0.0002
+- AND no strip step is not computed
+- WHEN the user taps the map at 103 pt left of the crosshair
+- THEN `#coordinates-text` shows `46.6863° N, 7.8632° E` with each number ±0.0002
+- AND `#sunshine-headline` shows `Sunshine 10:09–14:51, 15:11–15:52` with each time ±5 min
+- WHEN the user drags the time tape until the needle is at 15:00
+- THEN `#selected-time` shows `15:00`
+- AND `#sun-state` shows `Shade`
+- AND the sun line is dashed
+- WHEN the user flings the time tape left
+- THEN the needle is on a step
+- WHEN the user taps `#now-button`
+- THEN `#selected-time` shows `12:00`
+- AND `#sun-state` shows `Sun`
+- AND the sun line points to the azimuth 173.5°
+- WHEN the user selects the date 2025-06-21
+- AND the user selects the time 08:30
+- THEN `#date-button` shows `Saturday 21 Jun`
+- AND `#sunshine-headline` shows `Sunshine 06:04–20:09` with each time ±5 min
+- WHEN the user taps `#details-toggle`
+- THEN `#details-altitude` shows `Altitude 568 m` with each number ±1
+- AND `#details-sunrise` shows `Sunrise 05:34` with each time ±2 min
+- WHEN the user scrolls `#sun-panel` until `#details-time-zone` is in view
+- THEN `#details-time-zone` is fully visible
+- AND `#now-button` is fully visible
+- WHEN the user taps `#details-toggle`
+- AND the terrain is a plain at 500 m
+- AND the user double-taps the map at the crosshair
+- THEN the map zoom is 17
+- WHEN the user pinches the map to zoom out by 3 levels
+- AND the user pinches the map to zoom out by 3 levels
+- AND the user pinches the map to zoom out by 3 levels
+- AND the user pinches the map to zoom out by 3 levels
+- THEN the map zoom is 5
+- WHEN the user taps `#first-run-hint-got-it`
+- THEN `#attribution` is not shown
+- WHEN the user taps `#attribution-button`
+- AND the user taps `OpenTopoMap` in `#attribution-map`
+- THEN the address `https://opentopomap.org` is opened outside the app
+- WHEN the app goes to the background
+- AND the app returns to the foreground
+- THEN `#attribution` is shown
+- AND `#selected-time` shows `08:30`
+- AND the map zoom is 5
