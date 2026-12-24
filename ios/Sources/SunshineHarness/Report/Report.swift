@@ -15,8 +15,10 @@ public final class ReportWriter {
     file = ReportFile(commit: commit, parts: [part])
   }
 
-  /// Adds a result. Its device and seed go into the entry's message.
+  /// Adds a result. Its device and seed go into the entry's message. A journey that the model cannot run
+  /// is not in the report: it counts from the simulator's (STEPS 4.8), which holds it.
   public func add(_ result: ScenarioResult, device: DeviceKind, seed: UInt64) throws {
+    if case .notRun = result.outcome, device.isModel, result.scenario.isJourney { return }
     var entry = ReportFile.Scenario(
       capability: result.scenario.capability, name: result.scenario.name, result: "passed",
       durationMs: (result.durationMs * 10).rounded() / 10)

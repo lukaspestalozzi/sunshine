@@ -8,9 +8,9 @@ import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { DEFAULT_ROOT } from '../../tools/spec/lib/cli.mjs';
 import { loadVocabulary, matchStep } from '../../tools/spec/lib/steps-doc.mjs';
-import { isBehaviour, readFeature, readFeatures, stepNumbers } from './features.mjs';
+import { isBehaviour, isJourney, readFeature, readFeatures, stepNumbers } from './features.mjs';
 import { programOptions } from './run.mjs';
-import { chooseRuntime, deviceType, galleryFeature, galleryText, IOS27, jobOf, listed, readArguments, simulate, table, timeLeft, windowOf } from './simulator.mjs';
+import { chooseRuntime, deviceType, galleryFeature, galleryText, jobOf, journeysOf, readArguments, selftestFor, simulate, table, timeLeft, windowOf } from './simulator.mjs';
 
 const vocabulary = loadVocabulary(DEFAULT_ROOT);
 const numbersOf = stepNumbers(vocabulary);
@@ -26,16 +26,25 @@ after(() => rmSync(features, { recursive: true, force: true }));
 const scenario = (tags, ...steps) => ({ tags, steps });
 
 describe('what runs where', () => {
-  test('a scenario goes by its window and by its steps', () => {
-    const job = (tags, numbers, ...steps) => jobOf(scenario(tags, ...steps), numbers);
-    assert.equal(job(['ios'], [51, 100]), 'scenarios');
-    assert.equal(job(['ios', 'window-402x874'], [44, 51]), 'scenarios');
-    assert.equal(job(['ios', 'window-820x1180'], [51, 54]), 'devices');
-    assert.equal(job(['ios'], [51, 58, 60]), 'restarts');
-    assert.equal(job(['ios'], [51, 54]), 'process');
-    assert.equal(job(['ios'], [48, 51], "the device's 12-hour clock is on"), 'process');
-    assert.equal(job(['ios'], [48, 51], "the device's dark mode is on"), 'scenarios');
+  test('a journey goes by its window, and another scenario has no job', () => {
+    assert.equal(jobOf(scenario(['ios', 'journey'])), 'journeys');
+    assert.equal(jobOf(scenario(['ios', 'journey', 'window-402x874'])), 'journeys');
+    assert.equal(jobOf(scenario(['ios', 'journey', 'window-820x1180'])), 'devices');
+    assert.equal(jobOf(scenario(['ios', 'window-820x1180'])), null);
     assert.equal(windowOf(scenario(['window-667x375'])), '375x667');
+  });
+
+  test('every journey is in one job, and both jobs have some', () => {
+    const [journeys, devices] = ['journeys', 'devices'].map((job) => journeysOf(job, features));
+    assert.ok(journeys.length > 0 && devices.length > 0);
+    assert.deepEqual([...journeys, ...devices].sort(), all.filter(isJourney).map((s) => s.id).sort());
+  });
+
+  test('the self-test on the simulator has the scenarios whose steps its runs use, and the pairs of the isolation', () => {
+    const own = selftestFor(
+      [{ id: 'used', steps: ['a', 'own'] }, { id: 'unused', steps: ['a', 'b'] }, { id: 'pair', capability: 'isolation', steps: ['b'] }],
+      [scenario(['journey'], 'a'), scenario(['ios'], 'b')], (text) => ({ a: 1, b: 2 })[text]);
+    assert.deepEqual(own.map((s) => s.id), ['used', 'pair']);
   });
 
   test('every window that a scenario of the app states has a device', () => {
@@ -44,21 +53,8 @@ describe('what runs where', () => {
     for (const s of all) assert.ok(devices[windowOf(s)], `${s.id}: ${windowOf(s)}`);
   });
 
-  test('a scenario that resizes the window runs on the iPad, one that restarts the device in a job of its own', () => {
-    for (const s of all.filter(isBehaviour)) {
-      const numbers = numbersOf(s);
-      if (numbers.includes(251)) assert.equal(windowOf(s), '820x1180', s.id);
-      if (numbers.includes(60)) assert.equal(jobOf(s, numbers), 'restarts', s.id);
-    }
-  });
-
-  test('the list for the newest iOS names scenarios of the app, each once, and of every capability', () => {
-    const names = listed(readFileSync(path.join(DEFAULT_ROOT, IOS27), 'utf8'));
-    assert.equal(new Set(names).size, names.length);
-    const known = new Map(all.filter(isBehaviour).map((s) => [s.id, s]));
-    for (const name of names) assert.ok(known.has(name), `${IOS27}: no scenario ${name}`);
-    const capabilities = new Set(names.map((n) => known.get(n).capability));
-    for (const s of known.values()) assert.ok(capabilities.has(s.capability), `${IOS27} has no scenario of ${s.capability}`);
+  test('a scenario that resizes the window runs on the iPad', () => {
+    for (const s of all.filter(isBehaviour)) if (numbersOf(s).includes(251)) assert.equal(windowOf(s), '820x1180', s.id);
   });
 
   test('the gallery is written with the steps of the vocabulary, for windows that have a device', () => {
@@ -80,8 +76,8 @@ test('the gallery takes the name as run.mjs hands it on', () => {
 
 test('the program ends before the job does, and has no limit without a job', () => {
   assert.deepEqual(timeLeft('', 0), { options: [], limitMs: null });
-  assert.deepEqual(timeLeft('600', 0), { options: ['--minutes', '10.00'], limitMs: 960_000 });
-  assert.deepEqual(timeLeft('600', 700_000), { options: ['--minutes', '0.00'], limitMs: 360_000 });
+  assert.deepEqual(timeLeft('600', 0), { options: ['--minutes', '10.00'], limitMs: 1_860_000 });
+  assert.deepEqual(timeLeft('600', 700_000), { options: ['--minutes', '0.00'], limitMs: 1_260_000 });
 });
 
 test('chooses the newest usable runtime of the version', () => {
@@ -156,7 +152,7 @@ describe('a run with programs in place of Xcode\'s', () => {
     };
     const order = [/simctl create sunshine-402x874 t17 \S*iOS-27-1/, /bootstatus UDID -b/, /-only-testing:SunshineAppleTests/, /-only-testing:Hands\/Hands\/testServe/, /simctl shutdown UDID/, /simctl delete UDID/].map(at);
     assert.deepEqual(order, order.toSorted((a, b) => a - b));
-    at(/^sunshine-test selftest --device simulator$/);
+    at(/^sunshine-test selftest --scenarios ios\/build\/selftest\.txt --device simulator$/);
     const settings = JSON.parse(readFileSync(path.join(folder, 'settings.json'), 'utf8'));
     assert.match(settings.app, /^\/.*Release-iphonesimulator\/SunshineHarnessApp\.app$/);
     assert.deepEqual([settings.udid, settings.runtime, settings.type, settings.width, settings.height, settings.isStub], ['UDID', 'iOS 27.1', 'iPhone 17', 402, 874, true]);
@@ -164,10 +160,10 @@ describe('a run with programs in place of Xcode\'s', () => {
 
   test('the first part of the self-test has the XCTests, the others have not', async () => {
     for (const [shard, count] of [['1/2', 1], ['2/2', 0]]) {
-      assert.equal(await run(['selftest', '--shard', shard, '--complete'], ':'), 0);
+      assert.equal(await run(['selftest', '--shard', shard], ':'), 0);
       const lines = log();
       assert.equal(lines.filter((l) => /SunshineAppleTests/.test(l)).length, count);
-      assert.ok(lines.includes(`sunshine-test selftest --shard ${shard} --complete --device simulator`), lines.join('\n'));
+      assert.ok(lines.includes(`sunshine-test selftest --scenarios ios/build/selftest.txt --shard ${shard} --device simulator`), lines.join('\n'));
     }
   });
 
@@ -179,7 +175,7 @@ describe('a run with programs in place of Xcode\'s', () => {
   });
 
   test('Hands that ends is started again once the simulator is up, and given up when it never works', async () => {
-    assert.equal(await run(['scenarios', '--only', 'rule=APPLE-1'], `case "$*" in *--list*) echo 'map-screen: The map fills the whole screen of an iPhone' ;; *) sleep 1 ;; esac`, 'exit 65'), 0);
+    assert.equal(await run(['scenarios', '--only', 'rule=APPLE-1'], `case "$*" in *--list*) echo 'screens-and-navigation: Journey: Interrupted and back' ;; *) sleep 1 ;; esac`, 'exit 65'), 0);
     const lines = log().filter((l) => /testServe|bootstatus/.test(l)).map((l) => (/testServe/.test(l) ? 'Hands' : 'boot'));
     assert.deepEqual(lines, ['boot', 'Hands', 'boot', 'Hands', 'boot', 'Hands', 'boot', 'Hands']);
   });
@@ -193,7 +189,7 @@ describe('a run with programs in place of Xcode\'s', () => {
   });
 
   test('chosen scenarios of two windows run on two devices, one after the other', async () => {
-    const ids = ['platform-ios: The app runs on an iPad in portrait and in landscape', 'map-screen: The map fills the whole screen of an iPhone'];
+    const ids = ['platform-ios: Journey: An iPad turned and in half its width', 'screens-and-navigation: Journey: Interrupted and back'];
     const code = await run(['scenarios', '--only', 'rule=APPLE-1', '--seed', '3'], `case "$*" in *--list*) echo "${ids.join('\n')}" ;; esac`);
     assert.equal(code, 0);
     const lines = log();
@@ -202,6 +198,17 @@ describe('a run with programs in place of Xcode\'s', () => {
     const runs = lines.filter((l) => /^sunshine-test scenarios --scenarios/.test(l));
     assert.equal(runs.length, 2);
     for (const window of ['820x1180', '402x874']) assert.ok(runs.some((l) => l.includes(`--part targeted-${window} --seed 3 --device simulator`)), runs.join('\n'));
+  });
+
+  test('the media analysis is switched off before anything runs, and a refusal stops nothing', async () => {
+    assert.equal(await run(['selftest', '--shard', '2/2'], ':'), 0);
+    const lines = log();
+    const off = ['disable', 'bootout'].map((verb) => lines.indexOf(`xcrun simctl spawn UDID launchctl ${verb} system/com.apple.mediaanalysisd`));
+    assert.ok(off.every((i) => i > 0 && i < lines.findIndex((l) => /testServe/.test(l))), lines.join('\n'));
+  });
+
+  test('without a choice, scenarios says what runs what counts', async () => {
+    await assert.rejects(run(['scenarios'], ':'), /sim journeys/);
   });
 
   test('without a build it says how to make one', async () => {

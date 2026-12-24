@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// Checks the report of the model device on its own terms (design D6.4): every scenario that the
-// model can run has run, and every other one is `not run` with its reason. Trust-critical (QA-8).
+// Checks the report of the model device on its own terms (openspec/STEPS.md 4.8): every scenario has
+// run, but for the journeys that the model cannot run, which count from the simulator's report.
+// Trust-critical (QA-8).
 //
 //   node ios/scripts/verify-model-report.mjs <report.json>... [--commit <id>] [--folder <dir>]
 //
-// The reports are the parts of one run, `ios/reports/model.json` or one per shard. They are never
-// merged into the simulator's report, which alone is the evidence of QA-3. What the model can run
-// is in ios/harness/steps/*.json: a scenario runs on it when every step's row says "model": true.
-// A step can also be refused while it runs, for what only its arguments tell, such as a window
-// that no device has: such scenarios are printed by themselves.
+// The reports are the parts of one run, `ios/reports/model.json` or one per shard. What the model can
+// run is in ios/harness/steps/*.json: a scenario runs on it when every step's row says "model": true.
+// A step can also be refused while it runs, for what only its arguments tell, such as the bounds of an
+// element. A journey that the model does not run is not in its report; any other scenario that it
+// does not run has no evidence at all, and is a finding here.
 //
 // Prints the counts of every capability. Exit codes, as report-check's: 0 complete; 3 complete, but
 // a scenario failed; 1 incomplete, with every finding; 2 the command could not run.
@@ -19,10 +20,9 @@ import path from 'node:path';
 import { RAN_AS_WRITTEN, readReport } from '../../tools/checks/lib/report.mjs';
 import { DEFAULT_ROOT, parseArgs, run, UsageError } from '../../tools/spec/lib/cli.mjs';
 import { loadVocabulary } from '../../tools/spec/lib/steps-doc.mjs';
-import { FOLDER, isBehaviour, readFeatures, stepNumbers } from './features.mjs';
+import { FOLDER, isBehaviour, isJourney, readFeatures, stepNumbers } from './features.mjs';
 
 export const STEPS = 'ios/harness/steps';
-const NOT_RUN = 'not run: needs the simulator';
 
 /** The steps' rows of every package: Map from the number to { model, row }. */
 export function readModes(folder) {
@@ -37,13 +37,12 @@ export function readModes(folder) {
 }
 
 /**
- * Compares the parts with the scenarios: { findings, failed, refused, counts }. scenarios:
- * [{ id, capability, numbers }]; modes: the rows; commit: the one that was tested.
+ * Compares the parts with the scenarios: { findings, failed, counts }. scenarios:
+ * [{ id, capability, tags, numbers }]; modes: the rows; commit: the one that was tested.
  */
 export function check(reports, scenarios, modes, commit) {
   const findings = [];
   const failed = [];
-  const refused = [];
   const counts = new Map();
   const entries = new Map();
   for (const report of reports) {
@@ -62,7 +61,8 @@ export function check(reports, scenarios, modes, commit) {
     const entry = entries.get(s.id);
     entries.delete(s.id);
     if (!entry) {
-      findings.push(`missing: ${s.id}`);
+      if (isJourney(s)) count.notRun += 1;
+      else findings.push(`missing: ${s.id}`);
       continue;
     }
     const needs = s.numbers.filter((n) => modes.get(n)?.model === false);
@@ -70,15 +70,10 @@ export function check(reports, scenarios, modes, commit) {
       count[entry.result] += 1;
       if (needs.length) findings.push(`ran without the simulator: ${s.id}: step ${needs[0]} needs it`);
       if (entry.result === 'failed') failed.push(`${s.id}: step ${entry.failedStep?.index}: ${entry.failedStep?.message}`);
-    } else if (entry.result !== 'skipped') findings.push(`${entry.result}: ${s.id}`);
-    else {
-      count.notRun += 1;
-      if (!entry.message?.startsWith(NOT_RUN)) findings.push(`not run without a reason: ${s.id}: ${entry.message ?? 'no message'}`);
-      else if (needs.length === 0) refused.push(`${s.id}: ${entry.message}`);
-    }
+    } else findings.push(`${entry.result}: ${s.id}: ${entry.message ?? 'no message'}`);
   }
   for (const id of entries.keys()) findings.push(`unknown: ${id}`);
-  return { findings, failed, refused, counts };
+  return { findings, failed, counts };
 }
 
 async function main(argv) {
@@ -95,16 +90,15 @@ async function main(argv) {
   const numbers = stepNumbers(loadVocabulary(DEFAULT_ROOT));
   const scenarios = readFeatures(path.resolve(args.root, args.folder ?? FOLDER)).filter(isBehaviour)
     .map((s) => ({ ...s, numbers: numbers(s) }));
-  const { findings, failed, refused, counts } = check(reports, scenarios, readModes(path.join(args.root, STEPS)), commit);
+  const { findings, failed, counts } = check(reports, scenarios, readModes(path.join(args.root, STEPS)), commit);
   const total = { passed: 0, failed: 0, notRun: 0 };
   for (const [capability, c] of counts) {
-    console.log(`${capability}: ${c.passed} passed, ${c.failed} failed, ${c.notRun} not run`);
+    console.log(`${capability}: ${c.passed} passed, ${c.failed} failed, ${c.notRun} for the simulator alone`);
     for (const k of Object.keys(total)) total[k] += c[k];
   }
-  for (const line of refused) console.log(`refused while it ran: ${line}`);
   for (const line of failed) console.log(`failed: ${line}`);
   for (const line of findings) console.log(line);
-  console.log(`model report: ${total.passed} passed, ${total.failed} failed, ${total.notRun} not run of ${scenarios.length}; ${findings.length ? `incomplete: ${findings.length} findings` : 'complete'}`);
+  console.log(`model report: ${total.passed} passed, ${total.failed} failed, ${total.notRun} journeys for the simulator alone, of ${scenarios.length}; ${findings.length ? `incomplete: ${findings.length} findings` : 'complete'}`);
   if (findings.length) return 1;
   return failed.length ? 3 : 0;
 }

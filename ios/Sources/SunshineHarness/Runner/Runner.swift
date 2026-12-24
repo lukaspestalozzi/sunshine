@@ -113,8 +113,8 @@ public final class Runner {
     let begin = ContinuousClock.now
     partsMs.append(Self.ms(since: before))
     var watch = MapWatch(calls.map(\.number))
-    let restarts = calls.contains { Self.restarts.contains($0.number) }
-    let limit = scenario.isTiming ? StepLimits.timingScenario : restarts ? StepLimits.longScenario : options.scenarioMs
+    let isLong = scenario.isJourney || calls.contains { Self.restarts.contains($0.number) }
+    let limit = scenario.isTiming ? StepLimits.timingScenario : isLong ? StepLimits.longScenario : options.scenarioMs
     for (i, call) in calls.enumerated() {
       guard let body = call.body else { return failed(i, "step \(call.number) has no definition yet: \(call.pattern)") }
       guard begin.duration(to: .now) < .milliseconds(limit) else {

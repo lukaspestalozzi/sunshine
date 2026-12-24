@@ -54,8 +54,7 @@ on:
           The rule id (VIEW-11), the scenario's exact name, the capability (map-screen) or the
           case's id, its folder name (ref-60); for failed-scenarios and failed-cases the id of the
           run whose report parts name the failures (the number in the run's address); for gallery a
-          text that the names of the views hold (ios/harness/gallery.json: dialog); for suite: all,
-          or fresh-process: the scenarios alone, each in a process of its own (the audit of isolation)
+          text that the names of the views hold (ios/harness/gallery.json: dialog); for suite: all
         type: string
         required: true
       platform:
@@ -141,6 +140,7 @@ jobs:
       android: ${{ steps.plan.outputs.android }}
       ios: ${{ steps.plan.outputs.ios }}
       android-device-selftest: ${{ steps.plan.outputs.android-device-selftest }}
+      ios-device-selftest: ${{ steps.plan.outputs.ios-device-selftest }}
     steps:
       - name: Check out, with the history that the merge base needs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1366,7 +1366,7 @@ jobs:
           pattern: ios-model-part-*
           path: parts
           merge-multiple: true
-      - name: Every scenario that the model can run has run and passed
+      - name: Every scenario has run and passed, but the journeys that only the simulator can run
         if: steps.plan.outputs.run == 'true'
         run: |
           node tools/spec/generate.mjs --platform ios --out ios/build/features
@@ -1399,7 +1399,7 @@ jobs:
         uses: ./.github/actions/setup-tools
       - name: Read which jobs are switched on
         id: plan
-        run: node ios/scripts/ci-plan.mjs ${{ inputs.value == 'fresh-process' && '--only scenarios' || '' }} >> "$GITHUB_OUTPUT"
+        run: node ios/scripts/ci-plan.mjs >> "$GITHUB_OUTPUT"
       - name: Check Xcode and make the project
         run: node ios/scripts/run.mjs setup
       - name: Build the app, the harness app and Hands, and check the delivered app
@@ -1426,12 +1426,14 @@ jobs:
           if-no-files-found: ignore
 
   # The harness proves itself on the simulator (GEN-13 point 2): the XCTests of ios/Apple, then the
-  # self-test against the stub, in two parts on a simulator each (about 35 min, 14 of them the
-  # simulator's preparation).
+  # self-test against the stub for the steps that the simulator's runs use (openspec/STEPS.md 4.8), in two
+  # parts on a simulator each. A pull request runs it when it changes what it tests (`plan`).
   ios-selftest:
     name: "iOS: self-test of the harness on the simulator (${{ matrix.shard }}/2)"
-    needs: ios-build
-    if: ${{ !cancelled() && needs.ios-build.result == 'success' && contains(needs.ios-build.outputs.jobs, ',selftest,') }}
+    needs: [plan, ios-build]
+    if: >-
+      ${{ !cancelled() && needs.ios-build.result == 'success' && contains(needs.ios-build.outputs.jobs, ',selftest,')
+      && (needs.plan.outputs.ios-device-selftest == 'true' || github.event_name == 'workflow_dispatch') }}
     strategy:
       fail-fast: false
       matrix:
@@ -1444,64 +1446,54 @@ jobs:
       - name: Run on the simulator
         uses: ./.github/actions/ios-simulator
         with:
-          command: selftest --shard ${{ matrix.shard }}/2 ${{ contains(needs.ios-build.outputs.jobs, ',selftest-complete,') && '--complete' || '' }}
+          command: selftest --shard ${{ matrix.shard }}/2
           part: selftest-${{ matrix.shard }}
           minutes: '70'
 
-  # The behaviour scenarios on the iPhone 17 that neither end the process nor need another device, in as
-  # many parts as macOS jobs run at once: by round 8's durations (ios/harness/weights.json) each has 31 min
-  # of scenarios after 14 min of preparation. The Intel machines differ by more than half in their speed
-  # (round 10), so none begins any more only after 80 min.
-  ios-scenarios:
-    name: "iOS: scenarios (${{ matrix.shard }}/5)"
+  # The journeys on the iPhone 17 (openspec/STEPS.md 4.8), one of them with a restart of the device and a
+  # power loss (3 to 10 min each until Hands is back), then the gallery's views.
+  ios-journeys:
+    name: "iOS: journeys on the simulator, the gallery"
     needs: ios-build
-    if: ${{ !cancelled() && needs.ios-build.result == 'success' && contains(needs.ios-build.outputs.jobs, ',scenarios,') }}
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5]
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    # The audit starts a process for each scenario, which doubles their time.
-    timeout-minutes: ${{ inputs.value == 'fresh-process' && 120 || 95 }}
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Run on the simulator
-        uses: ./.github/actions/ios-simulator
-        with:
-          command: scenarios --shard ${{ matrix.shard }}/5 ${{ inputs.value == 'fresh-process' && '--fresh-process' || '' }}
-          part: shard-${{ matrix.shard }}
-          minutes: ${{ inputs.value == 'fresh-process' && '100' || '80' }}
-
-  ios-process:
-    name: "iOS: scenarios of the process (${{ matrix.shard }}/2)"
-    needs: ios-build
-    if: ${{ !cancelled() && needs.ios-build.result == 'success' && contains(needs.ios-build.outputs.jobs, ',process,') }}
+    if: ${{ !cancelled() && needs.ios-build.result == 'success' && contains(needs.ios-build.outputs.jobs, ',journeys,') }}
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run on the simulator
         uses: ./.github/actions/ios-simulator
         with:
-          command: process --shard ${{ matrix.shard }}/2
-          part: process-${{ matrix.shard }}
-          minutes: '70'
+          command: journeys --gallery
+          part: journeys
+          minutes: '60'
+      - name: Upload the gallery
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-gallery-journeys
+          path: ios/build/gallery/
+          if-no-files-found: ignore
+          retention-days: 30
 
+  # Its last command starts the delivered app, which no scenario does, with no way to the map servers
+  # (ios/scripts/app-start.mjs, QA-6): it changes this machine's /etc/hosts and packet filter for good, so
+  # nothing may follow it that needs those servers. It is here and not in ios-build because it boots a
+  # simulator (1 to 5 min), and every other job on macOS waits for ios-build.
   ios-timing:
-    name: "iOS: timing scenarios (DX-4), cases on the simulator"
+    name: "iOS: timing scenarios (DX-4), cases on the simulator, the delivered app's start"
     needs: ios-build
     if: ${{ !cancelled() && needs.ios-build.result == 'success' && contains(needs.ios-build.outputs.jobs, ',timing,') }}
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download the delivered app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-simulator-app
+          path: ios/build/products
       - name: Run on the simulator
         uses: ./.github/actions/ios-simulator
         with:
@@ -1510,11 +1502,20 @@ jobs:
           command: |
             timing
             cases
+            start
           part: timing
           minutes: '45'
+      - name: Upload the delivered app's screen after each start
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-app-start
+          path: ios/build/start/*.png
+          if-no-files-found: ignore
+          retention-days: 30
 
   ios-devices:
-    name: "iOS: other windows, with their gallery"
+    name: "iOS: journeys of the other windows, with their gallery"
     needs: ios-build
     if: ${{ !cancelled() && needs.ios-build.result == 'success' && contains(needs.ios-build.outputs.jobs, ',devices,') }}
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
@@ -1537,58 +1538,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  # Each restart of the simulator takes 3 to 10 min until Hands is back (round 9), so these four scenarios
-  # have a job of their own.
-  # Its last command starts the delivered app, which no scenario does, with no way to the map servers
-  # (ios/scripts/app-start.mjs, QA-6): it changes this machine's /etc/hosts and packet filter for good, so
-  # nothing may follow it that needs those servers. It is here and not in ios-build because it boots a
-  # simulator (1 to 5 min), and every other job on macOS waits for ios-build.
-  ios-restarts:
-    name: "iOS: restarts of the device, the gallery, the delivered app's start"
-    needs: ios-build
-    if: ${{ !cancelled() && needs.ios-build.result == 'success' && contains(needs.ios-build.outputs.jobs, ',restarts,') }}
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 90
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Download the delivered app
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ios-simulator-app
-          path: ios/build/products
-      - name: Run on the simulator
-        uses: ./.github/actions/ios-simulator
-        with:
-          command: |
-            restarts --gallery
-            start
-          part: restarts
-          minutes: '65'
-      - name: Upload the delivered app's screen after each start
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-app-start
-          path: ios/build/start/*.png
-          if-no-files-found: ignore
-          retention-days: 30
-      - name: Upload the gallery
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-gallery-restarts
-          path: ios/build/gallery/
-          if-no-files-found: ignore
-          retention-days: 30
-
-  # The newest iOS: the jobs above run on iOS 26, APPLE-1's lowest version; this one runs about 65
-  # scenarios (ios/harness/ios27.txt) on iOS 27, with the app that the image's Xcode builds for iOS 26.0
-  # and later. GitHub has Xcode 27 on one image only, `xcode-27` (macOS 27, Apple chip), so the input
-  # `runner` does not change this job. It waits for ios-build only for the switch, and so that a broken
-  # build costs one runner. Its limit is that of a part of the scenarios and 20 min for its own build.
+  # The newest iOS: the jobs above run on iOS 26, APPLE-1's lowest version; this one runs the journeys of
+  # the iPhone 17 on iOS 27, with the app that the image's Xcode builds for iOS 26.0 and later. GitHub has
+  # Xcode 27 on one image only, `xcode-27` (macOS 27, Apple chip), so the input `runner` does not change
+  # this job. It waits for ios-build only for the switch, and so that a broken build costs one runner.
   ios27:
-    name: "iOS: scenarios on the newest iOS (27)"
+    name: "iOS: journeys on the newest iOS (27)"
     needs: ios-build
     if: ${{ !cancelled() && needs.ios-build.result == 'success' && contains(needs.ios-build.outputs.jobs, ',ios27,') }}
     runs-on: xcode-27
@@ -1607,17 +1562,18 @@ jobs:
       - name: Run on the simulator
         uses: ./.github/actions/ios-simulator
         with:
-          command: scenarios --runtime 27
+          command: journeys --runtime 27
           part: ios27
           products: 'false'
           minutes: '50'
 
-  # The platform's report (QA-3), from the simulator's parts and the cases. It runs whatever
+  # The platform's report (QA-3), from the simulator's parts, the cases and the model's parts: the journeys
+  # count from the simulator, every other scenario from the model (openspec/STEPS.md 4.8). It runs whatever
   # ios/harness/ci.json switches on, and fails unless that is every job: one that is off is green or
   # skipped with nothing run. After a build that failed or got no runner there is nothing to report.
   report-ios:
     name: iOS test report (QA-3)
-    needs: [plan, ios-cases, ios-build, ios-scenarios, ios-process, ios-timing, ios-devices, ios-restarts, ios27]
+    needs: [plan, ios-cases, ios-model, ios-build, ios-journeys, ios-timing, ios-devices, ios27]
     if: ${{ !cancelled() && needs.plan.outputs.ios == 'true' && needs.ios-build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1631,23 +1587,32 @@ jobs:
         with:
           pattern: ios-report-part-*
           path: parts
+      - name: Download the model's parts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ios-model-part-*
+          path: model
+          merge-multiple: true
       - name: Merge the parts
         run: >-
           node tools/checks/merge-reports.mjs --out ios-test-report.json parts/ios-report-part-cases/cases.json
-          parts/ios-report-part-shard-*/shard-*.json parts/ios-report-part-process-*/process-*.json
-          parts/ios-report-part-timing/timing.json parts/ios-report-part-devices/devices*.json
-          parts/ios-report-part-restarts/restarts.json
+          parts/ios-report-part-journeys/journeys.json parts/ios-report-part-timing/timing.json
+          parts/ios-report-part-devices/devices*.json
+      - name: Merge the parts of the model
+        run: node tools/checks/merge-reports.mjs --out ios-model-report.json model/*.json
       - name: The report is complete (QA-3)
         id: report
         run: |
           code=0
           node tools/checks/report-check.mjs --platform ios --report ios-test-report.json \
-            --summary "$GITHUB_STEP_SUMMARY" || code=$?
+            --in-process ios-model-report.json --summary "$GITHUB_STEP_SUMMARY" || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
-      - name: Every scenario of the list for the newest iOS passed there
+      - name: Every journey of the iPhone 17 passed on the newest iOS
         if: ${{ !cancelled() }}
-        run: node ios/scripts/verify-ios27-report.mjs parts/ios-report-part-ios27/ios27.json
+        run: |
+          node tools/spec/generate.mjs --platform ios --out ios/build/features
+          node ios/scripts/verify-ios27-report.mjs parts/ios-report-part-ios27/ios27.json
       - name: Every test job is switched on (QA-3)
         if: ${{ !cancelled() }}
         run: node ios/scripts/ci-plan.mjs --all

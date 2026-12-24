@@ -49,6 +49,9 @@ export function readFeatures(folder) {
 /** What the command `scenarios` runs: the case runner and the timing run have the others (DX-4). */
 export const isBehaviour = (s) => !s.tags.includes('case') && !s.tags.includes('timing');
 
+/** A journey (openspec/STEPS.md 2.3 and 2.7), whose result counts from the simulator (4.8). */
+export const isJourney = (s) => s.tags.includes('journey');
+
 /** Gives a scenario's step numbers, by a vocabulary of tools/spec. */
 export function stepNumbers(vocabulary) {
   const known = new Map();

@@ -92,21 +92,20 @@
 #   - node tools/checks/merge-reports.mjs and report-check.mjs - the Android test report with the
 #                                               JVM's part as the in-process report (CI job
 #                                               `report-android`): complete, every test passed
-#   - node ios/scripts/run.mjs scenarios      - every iOS scenario that the model device can run, and
-#                                               the check of its report (CI jobs `ios-model`,
+#   - node ios/scripts/run.mjs scenarios      - every iOS scenario on the model device, but the
+#                                               journeys that only the simulator can run, and the check of its report (CI jobs `ios-model`,
 #                                               `ios-model-report`), when ios/harness/ci.json has it
 #   and, on a Mac with the app's Xcode, the simulator's steps, which make the iOS test report; on
 #   another machine the script names them in a [NOTE] and does not fail on them. Those of a job that
 #   ios/harness/ci.json does not have say so and pass (ios/scripts/ci-plan.mjs):
 #   - node ios/scripts/run.mjs app            - the app, the harness app, Hands (CI job `ios-build`)
-#   - node ios/scripts/run.mjs sim selftest, scenarios, process, timing, cases, devices, restarts,
-#     gallery                                   (CI jobs `ios-selftest`, `ios-scenarios`,
-#                                               `ios-process`, `ios-timing`, `ios-devices`,
-#                                               `ios-restarts`)
+#   - node ios/scripts/run.mjs sim selftest, journeys, timing, cases, devices, gallery
+#                                               (CI jobs `ios-selftest`, `ios-journeys`, `ios-timing`,
+#                                               `ios-devices`)
 #   - node tools/checks/merge-reports.mjs and report-check.mjs - the iOS test report (CI job
 #                                               `report-ios`). The job `ios27` needs another Xcode, and
 #                                               the delivered app's start (`sim start`, CI job
-#                                               `ios-restarts`) a machine without the map servers: CI only
+#                                               `ios-timing`) a machine without the map servers: CI only
 #   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
 #   - node tools/checks/trust.mjs --changed   - the listing of QA-8 (CI job `review-list`)
 #
@@ -219,13 +218,11 @@ fi
 SIMULATOR_STEPS=(
     "node ios/scripts/run.mjs app"
     "node ios/scripts/ci-plan.mjs --has selftest --run 'node ios/scripts/run.mjs sim selftest'"
-    "node ios/scripts/ci-plan.mjs --has scenarios --run 'node ios/scripts/run.mjs sim scenarios'"
-    "node ios/scripts/ci-plan.mjs --has process --run 'node ios/scripts/run.mjs sim process'"
+    "node ios/scripts/ci-plan.mjs --has journeys --run 'node ios/scripts/run.mjs sim journeys'"
     "node ios/scripts/ci-plan.mjs --has timing --run 'node ios/scripts/run.mjs sim timing && node ios/scripts/run.mjs sim cases'"
     "node ios/scripts/ci-plan.mjs --has devices --run 'rm -f ios/reports/devices*.json; node ios/scripts/run.mjs sim devices'"
-    "node ios/scripts/ci-plan.mjs --has restarts --run 'node ios/scripts/run.mjs sim restarts'"
     "node ios/scripts/ci-plan.mjs --has devices --run 'node ios/scripts/run.mjs sim gallery'"
-    "node ios/scripts/ci-plan.mjs --has scenarios --run 'node tools/checks/merge-reports.mjs --out ios/reports/ios-test-report.json ios/reports/cases.json ios/reports/shard-1.json ios/reports/process.json ios/reports/timing.json ios/reports/devices*.json ios/reports/restarts.json && node tools/checks/report-check.mjs --platform ios --report ios/reports/ios-test-report.json'"
+    "node ios/scripts/ci-plan.mjs --has journeys --run 'node tools/checks/merge-reports.mjs --out ios/reports/ios-test-report.json ios/reports/cases.json ios/reports/journeys.json ios/reports/timing.json ios/reports/devices*.json && node tools/checks/report-check.mjs --platform ios --report ios/reports/ios-test-report.json --in-process ios/reports/model.json'"
 )
 NO_XCODE=()
 if [ "$(uname -s)" != Darwin ]; then

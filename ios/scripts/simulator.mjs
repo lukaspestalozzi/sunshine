@@ -5,13 +5,12 @@
 //   node ios/scripts/simulator.mjs <what> [--runtime <major>] [options of the test program]
 //
 //   selftest    ios/Apple's XCTests, then the self-test of the harness against the stub; with
-//               --shard i/n a part of it, the first one with the XCTests
-//   scenarios   the scenarios that no other job has; with --runtime 27 those of
-//               ios/harness/ios27.txt; with --only or --failed-in the chosen ones of every job, each
-//               on the device of its window (DX-2)
-//   process     the scenarios that end, update or start the app's process
-//   devices     the scenarios of the other windows; with --gallery then the gallery's views in each
-//   restarts    the scenarios that restart the device; with --gallery then the views on an iPhone 17
+//               --shard i/n a part of it, the first one with the XCTests. It has the scenarios whose
+//               steps the simulator's runs use; the self-test on the model has every step
+//   journeys    the journeys on an iPhone 17 (openspec/STEPS.md 4.8); with --gallery then the
+//               gallery's views there
+//   devices     the journeys of the other windows; with --gallery then the views in each
+//   scenarios   the scenarios that --only or --failed-in choose, each on the device of its window (DX-2)
 //   timing      the timing scenarios
 //   cases       the cases, with the code of the simulator's build
 //   gallery     a picture of every view of ios/harness/gallery.json, or with --name of those whose name
@@ -33,9 +32,9 @@ import { copyFileSync, createWriteStream, existsSync, mkdirSync, readdirSync, re
 import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_ROOT, run, UsageError } from '../../tools/spec/lib/cli.mjs';
-import { loadVocabulary } from '../../tools/spec/lib/steps-doc.mjs';
+import { loadVocabulary, matchStep } from '../../tools/spec/lib/steps-doc.mjs';
 import { cutOff, isRunning, pidOf, reached, serversOf, SOURCES, watch } from './app-start.mjs';
-import { FOLDER, isBehaviour, readFeatures, stepNumbers } from './features.mjs';
+import { FOLDER, isBehaviour, isJourney, readFeatures } from './features.mjs';
 import { EXIT, execute, writeInputs, xcodeVersion } from './run.mjs';
 
 const IOS = path.join(DEFAULT_ROOT, 'ios');
@@ -44,10 +43,12 @@ const LOGS = path.join(BUILD, 'logs');
 const BUNDLE = 'com.sunshine.app';
 /** Where Hands looks for the driver. */
 const HANDS_PORT = 8097;
-export const IOS27 = 'ios/harness/ios27.txt';
 const GALLERY = 'ios/harness/gallery.json';
+const SELFTEST = 'ios/harness/selftest';
+/** It analyses the new simulator's photos with one to two of a runner's four cores, for many minutes. */
+const MEDIA_ANALYSIS = 'system/com.apple.mediaanalysisd';
 
-const WHAT = ['cases', 'devices', 'gallery', 'process', 'restarts', 'run', 'scenarios', 'selftest', 'start', 'timing'];
+const WHAT = ['cases', 'devices', 'gallery', 'journeys', 'run', 'scenarios', 'selftest', 'start', 'timing'];
 /** Options that choose scenarios out of every job's. */
 const CHOOSING = ['--only', '--failed-in'];
 const VALUES = [...CHOOSING, '--runtime', '--seed', '--shard'];
@@ -64,19 +65,24 @@ export function windowOf(scenario, { default: standard } = table()) {
   return `${a}x${b}`;
 }
 
-/** Steps 42, 49, 54, 58, 59, 61, 209 and 219 end the process or need another start of it. */
-const PROCESS = [42, 49, 54, 58, 59, 61, 209, 219];
-const TWELVE_HOURS = "the device's 12-hour clock is on";
+/** The job that runs a scenario of `features.mjs`: `journeys` or `devices`; null for one that is no journey. */
+export function jobOf(scenario, devices = table()) {
+  if (!isJourney(scenario)) return null;
+  return windowOf(scenario, devices) === devices.default ? 'journeys' : 'devices';
+}
+
+/** The journeys of a job, from the generated features. */
+export const journeysOf = (job, features = path.join(DEFAULT_ROOT, FOLDER)) => readFeatures(features).filter((s) => jobOf(s) === job).map((s) => s.id);
 
 /**
- * The job of D7.1 that runs a scenario of `features.mjs`, whose steps' numbers are `numbers`:
- * `devices`, `restarts`, `process` or `scenarios`. Every scenario has one.
+ * The self-test's scenarios for the simulator: those whose steps all are steps of its runs, the journeys,
+ * the timing scenarios and the case scenarios. `number` gives a step's number, or undefined for one of
+ * the harness's own.
  */
-export function jobOf(scenario, numbers, devices = table()) {
-  if (windowOf(scenario, devices) !== devices.default) return 'devices';
-  if (numbers.includes(60)) return 'restarts';
-  if (numbers.some((n) => PROCESS.includes(n)) || scenario.steps.includes(TWELVE_HOURS)) return 'process';
-  return 'scenarios';
+export function selftestFor(selftest, scenarios, number) {
+  const used = new Set(scenarios.filter((s) => isJourney(s) || !isBehaviour(s)).flatMap((s) => s.steps.map(number)));
+  // The pairs of `isolation.feature` prove something only one after the other.
+  return selftest.filter((s) => s.capability === 'isolation' || s.steps.map(number).every((n) => n === undefined || used.has(n)));
 }
 
 /** The names in a list of scenarios: a line each, without the lines that begin with `#`. */
@@ -204,6 +210,11 @@ async function withSimulator({ tools, window, major, name = `sunshine-${window}`
     // The first boot took up to 8 min on GitHub's runners (the spikes).
     call([tools.xcrun, 'simctl', 'bootstatus', udid, '-b'], { seconds: 900 });
     console.log(`  booted after ${Math.round((Date.now() - start) / 1000)} s`);
+    // `disable` holds over a restart of the simulator (steps 60 and 219), `bootout` ends the one that runs.
+    for (const verb of ['disable', 'bootout']) {
+      const r = spawnSync(tools.xcrun, ['simctl', 'spawn', udid, 'launchctl', verb, MEDIA_ANALYSIS], { encoding: 'utf8', timeout: 120_000 });
+      if (r.status !== 0) console.log(`note  launchctl ${verb} ${MEDIA_ANALYSIS}: ${(r.stderr || `ended with ${r.status ?? r.signal}`).trim()}`);
+    }
     // Every picture shows the same time in the status bar; the app does not read it. Beside the rest,
     // because right after the boot it took a minute (round 7).
     spawn(tools.xcrun, ['simctl', 'status_bar', udid, 'override', '--time', '09:41'], { stdio: 'ignore', timeout: 120_000 }).on('error', () => {});
@@ -239,7 +250,7 @@ function collect(tools, { udid, window }, since) {
 }
 
 /** After the end of the job's time the driver may still be in its last scenario, which has a limit of its own. */
-const LAST_SCENARIO_MS = 6 * 60_000;
+const LAST_SCENARIO_MS = 21 * 60_000;
 
 /**
  * What is left of the time of the job, from `SUNSHINE_DEADLINE` in s since 1970, for a program that ends
@@ -308,27 +319,12 @@ function writeList(name, about, ids) {
 /** Runs scenarios on the device of each one's window; gives the worst exit code. */
 async function scenarios({ tools, products, what, major, runtime, selection, rest }) {
   const all = readFeatures(path.join(DEFAULT_ROOT, FOLDER)).filter(isBehaviour);
-  const numbers = stepNumbers(loadVocabulary(DEFAULT_ROOT));
   const devices = table();
-  let ids;
-  let part = what;
+  if (what === 'scenarios' && selection.length === 0) throw new UsageError('scenarios needs --rule, --name, --capability or --failed: `sim journeys` and `sim devices` run what counts');
+  const ids = selection.length > 0 ? chosen(products, selection) : journeysOf(what);
+  const part = selection.length > 0 ? 'targeted' : runtime ? `ios${major}` : what;
   const withGallery = rest.includes('--gallery');
-  rest = rest.filter((o) => o !== '--gallery');
-  let options = rest;
-  if (selection.length > 0) {
-    ids = chosen(products, selection);
-    part = 'targeted';
-  } else if (what === 'scenarios' && runtime) {
-    ids = listed(readFileSync(path.join(DEFAULT_ROOT, IOS27), 'utf8'));
-    part = `ios${major}`;
-  } else ids = all.filter((s) => jobOf(s, numbers(s), devices) === what).map((s) => s.id);
-  const shard = rest.indexOf('--shard');
-  if (shard >= 0) {
-    ids = chosen(products, ['--scenarios', writeList(part, `the job ${what}`, ids), ...rest.slice(shard, shard + 2)]);
-    if (part === 'scenarios') part = 'shard';
-    part = `${part}-${rest[shard + 1].split('/')[0]}`;
-    options = rest.toSpliced(shard, 2);
-  } else if (part === 'scenarios') part = 'shard-1';
+  const options = rest.filter((o) => o !== '--gallery');
   if (ids.length === 0) throw new UsageError('no scenario matches');
   if (options.includes('--list')) {
     for (const id of ids) console.log(id);
@@ -349,6 +345,14 @@ async function scenarios({ tools, products, what, major, runtime, selection, res
 
 /** The XCTests run once: with the whole self-test or with its first part. */
 const hasAppleTests = ({ rest }) => !rest.includes('--shard') || rest[rest.indexOf('--shard') + 1].startsWith('1/');
+
+/** The options that choose the self-test's scenarios: the caller's, or else what the simulator's runs use. */
+function selftestSelection({ selection }) {
+  if (selection.length > 0) return selection;
+  const vocabulary = loadVocabulary(DEFAULT_ROOT);
+  const own = selftestFor(readFeatures(path.join(DEFAULT_ROOT, SELFTEST)), readFeatures(path.join(DEFAULT_ROOT, FOLDER)), (text) => matchStep(vocabulary, text)[0]?.step.number);
+  return ['--scenarios', writeList('selftest', 'the self-test of the steps that the simulator\'s runs use', own.map((s) => s.id))];
+}
 
 /** ios/Apple's XCTests, in the simulator that the self-test uses. */
 async function appleTests(tools, products, { udid }) {
@@ -511,7 +515,7 @@ export async function simulate(argv, tools = TOOLS, start = START) {
     const products = unpack();
     switch (read.what) {
       case 'selftest':
-        return await drive({ ...read, products, isStub: true, before: hasAppleTests(read) ? (device) => appleTests(tools, products, device) : undefined }, ['selftest', ...read.selection, ...read.rest]);
+        return await drive({ ...read, products, isStub: true, before: hasAppleTests(read) ? (device) => appleTests(tools, products, device) : undefined }, ['selftest', ...selftestSelection(read), ...read.rest]);
       case 'timing':
         return await drive({ ...read, products }, ['timing', ...read.selection, ...read.rest]);
       case 'cases':

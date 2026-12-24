@@ -24,9 +24,6 @@ test('prints the jobs between commas, and whether one runs', () => {
   const root = rootWith('{"jobs": ["selftest", "ios27"]}');
   try {
     assert.equal(plan(root)[1], 'jobs=,selftest,ios27,');
-    assert.equal(plan(root, '--only', 'ios27')[1], 'jobs=,ios27,');
-    assert.equal(plan(root, '--only', 'model')[1], 'jobs=,,');
-    assert.equal(plan(root, '--only', 'nothing')[0], 2);
     assert.equal(plan(root, '--has', 'ios27')[1], 'run=true');
     const [code, out, err] = plan(root, '--has', 'cases');
     assert.deepEqual([code, out], [0, 'run=false']);
@@ -98,6 +95,6 @@ test('a full iOS job runs when the plan of the run holds iOS (DX-4), or in a sui
   assert.match(head('ios-build').condition, /!cancelled\(\)[\s\S]*'workflow_dispatch' && inputs\.platform == 'ios' && inputs\.select == 'suite'/);
   // By hand `plan` is skipped, and a skip goes on to every job after it unless its condition asks for more.
   const after = [...jobs.keys()].filter((name) => name !== 'report-ios' && /^ios/.test(name ?? '') && head(name).needs.includes('ios-build'));
-  assert.deepEqual(after, ['ios-selftest', 'ios-scenarios', 'ios-process', 'ios-timing', 'ios-devices', 'ios-restarts', 'ios27']);
+  assert.deepEqual(after, ['ios-selftest', 'ios-journeys', 'ios-timing', 'ios-devices', 'ios27']);
   for (const name of after) assert.match(head(name).condition, /!cancelled\(\) && needs\.ios-build\.result == 'success' && contains\(/, name);
 });

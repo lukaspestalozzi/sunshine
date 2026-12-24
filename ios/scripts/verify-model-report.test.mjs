@@ -15,8 +15,8 @@ after(() => rmSync(folder, { recursive: true, force: true }));
 const commit = 'a'.repeat(40);
 const modes = new Map([[1, { model: true }], [2, { model: true }], [219, { model: false }]]);
 const scenarios = [
-  { id: 'a: runs', capability: 'a', numbers: [1, 2] },
-  { id: 'a: needs', capability: 'a', numbers: [1, 219] },
+  { id: 'a: runs', capability: 'a', tags: ['ios'], numbers: [1, 2] },
+  { id: 'a: Journey: needs', capability: 'a', tags: ['ios', 'journey'], numbers: [1, 219] },
 ];
 const needs = 'not run: needs the simulator for step 219 (D6.6: a power loss)';
 const report = (...entries) => ({
@@ -25,29 +25,24 @@ const report = (...entries) => ({
 });
 const findings = (r) => check([r].flat(), scenarios, modes, commit).findings;
 
-test('complete: what the model can run has run, the rest says why not', () => {
-  const r = check([report(['runs', 'passed'], ['needs', 'skipped', needs])], scenarios, modes, commit);
-  assert.deepEqual([r.findings, r.failed, r.refused], [[], [], []]);
+test('complete: every scenario has run, but for a journey that the model cannot run', () => {
+  const r = check([report(['runs', 'passed'])], scenarios, modes, commit);
+  assert.deepEqual([r.findings, r.failed], [[], []]);
   assert.deepEqual(r.counts.get('a'), { passed: 1, failed: 0, notRun: 1 });
-  assert.deepEqual(findings([report(['runs', 'passed']), report(['needs', 'skipped', needs])]), []);
 });
 
-test('a step that is refused while it runs is complete, and is named', () => {
-  const r = check([report(['runs', 'skipped', 'not run: needs the simulator: a window'], ['needs', 'skipped', needs])], scenarios, modes, commit);
-  assert.deepEqual(r.findings, []);
-  assert.equal(r.refused.length, 1);
+test('a scenario that is no journey must run, whatever step it needs', () => {
+  assert.deepEqual(findings(report(['runs', 'skipped', needs])), [`skipped: a: runs: ${needs}`]);
 });
 
-test('finds what is missing, twice, unknown, without a reason, or of another run', () => {
-  const rest = ['needs', 'skipped', needs];
-  assert.deepEqual(findings(report(rest)), ['missing: a: runs']);
-  assert.deepEqual(findings([report(['runs', 'passed'], rest), report(['runs', 'passed'])]), ['twice: a: runs']);
-  assert.deepEqual(findings(report(['runs', 'passed'], rest, ['other', 'passed'])), ['unknown: a: other']);
-  assert.deepEqual(findings(report(['runs', 'skipped', 'later'], rest)), ['not run without a reason: a: runs: later']);
-  assert.deepEqual(findings(report(['runs', 'retried'], rest)), ['retried: a: runs']);
-  assert.deepEqual(findings(report(['runs', 'passed'], ['needs', 'passed'])), ['ran without the simulator: a: needs: step 219 needs it']);
-  assert.match(findings({ ...report(['runs', 'passed'], rest), commit: 'b'.repeat(40) })[0], /^commit/);
-  assert.match(findings({ ...report(['runs', 'passed'], rest), platform: 'web' })[0], /^platform/);
+test('finds what is missing, twice, unknown, not run as written, or of another run', () => {
+  assert.deepEqual(findings(report()), ['missing: a: runs']);
+  assert.deepEqual(findings([report(['runs', 'passed']), report(['runs', 'passed'])]), ['twice: a: runs']);
+  assert.deepEqual(findings(report(['runs', 'passed'], ['other', 'passed'])), ['unknown: a: other']);
+  assert.deepEqual(findings(report(['runs', 'retried'])), ['retried: a: runs: no message']);
+  assert.deepEqual(findings(report(['runs', 'passed'], ['Journey: needs', 'passed'])), ['ran without the simulator: a: Journey: needs: step 219 needs it']);
+  assert.match(findings({ ...report(['runs', 'passed']), commit: 'b'.repeat(40) })[0], /^commit/);
+  assert.match(findings({ ...report(['runs', 'passed']), platform: 'web' })[0], /^platform/);
 });
 
 test('two files must not both have a step', () => {

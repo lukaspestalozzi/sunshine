@@ -180,6 +180,25 @@ struct ReportTests {
     #expect(answer.contains(#""problems":[]"#), "\(answer)")
   }
 
+  @Test("a journey that the model cannot run is not in its report, but in the simulator's")
+  @MainActor func journeyNotRun() throws {
+    let path = NSTemporaryDirectory() + "sunshine-report-\(UUID().uuidString).json"
+    defer { try? FileManager.default.removeItem(atPath: path) }
+    let journey = try Rig.scenario("Given x", name: "Journey: b", tags: "@ios @journey")
+    let other = try Rig.scenario("Given x", name: "c")
+    func names(_ device: DeviceKind) throws -> [String] {
+      let writer = ReportWriter(path: path, part: "p", commit: String(repeating: "a", count: 40))
+      for scenario in [journey, other] {
+        try writer.add(
+          ScenarioResult(scenario: scenario, outcome: .notRun("x"), durationMs: 1, notes: []), device: device, seed: 3)
+      }
+      let text = String(decoding: FileManager.default.contents(atPath: path) ?? Data(), as: UTF8.self)
+      return text.matches(of: /"name":"([^"]*)"/).map { String($0.1) }
+    }
+    #expect(try names(.model) == ["c"])
+    #expect(try names(.simulator(runtime: "iOS 27.0", type: "iPhone 17")) == ["Journey: b", "c"])
+  }
+
   /// Only the check that fails is shown to fail; the checks that pass before it are not.
   @Test("a step has a failing scenario only where it is the one that fails, or leads to it")
   @MainActor func gapsOfTheSelftest() throws {

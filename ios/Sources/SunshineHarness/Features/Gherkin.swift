@@ -29,6 +29,8 @@ public struct Scenario: Sendable, Hashable {
   public var rules: [String] { tags.filter { $0.wholeMatch(of: /[A-Z][A-Z0-9]*-\d+/) != nil } }
   public var isCase: Bool { tags.contains("case") }
   public var isTiming: Bool { tags.contains("timing") }
+  /// A journey (STEPS 2.3): its result counts from the simulator (4.8).
+  public var isJourney: Bool { tags.contains("journey") }
   /// The scenario in one word for file names and messages.
   public var id: String { "\(capability): \(name)" }
 }

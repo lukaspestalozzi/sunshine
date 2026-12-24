@@ -319,7 +319,7 @@ public enum StepLimits {
   /// After a step that makes a whole `Sun & shade` day compute at the reference view (STEPS 5.5).
   public static let wholeDay = 300_000
   public static let scenario = 360_000
-  /// With a restart of the device: over 12 min on a slow one of GitHub's Intel Macs, when XCTest gave up its
+  /// A journey, or a scenario with a restart of the device: over 12 min on a slow one of GitHub's Intel Macs, when XCTest gave up its
   /// first try to reach the restarted simulator (round 10).
   public static let longScenario = 1_200_000
   /// A timing step, which may compute 16 whole days: on GitHub's Intel Macs 3 min once, over 5 min another
