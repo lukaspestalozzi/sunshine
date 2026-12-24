@@ -842,7 +842,9 @@ Offline, inside a complete region, the app MUST work as it does online (REG-4).
 - WHEN the user taps `#overlay-option-sun-shade`
 - THEN the overlay shows sun in the whole visible area
 - WHEN the user taps `#overlay-option-off`
-- AND the user pinches the map to zoom out by 3 levels
+- AND the user pinches the map to zoom out by 1 level
+- AND the user pinches the map to zoom out by 1 level
+- AND the user pinches the map to zoom out by 1 level
 - THEN the map shows no pixel of the colour #E1E6EB
 - WHEN the user searches for `46.6863, 7.8632`
 - AND the user taps `#search-result-1`

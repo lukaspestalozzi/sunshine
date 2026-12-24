@@ -320,6 +320,7 @@ Apps: on a device without working internet the map screen MUST show `You are off
   | from        | any time |
   | to          | any time |
 - WHEN the device is connected to a network without internet access
+- AND the user pans the map to 47.0000° N, 8.2275° E
 - THEN `#offline-notice` shows `You are offline. Map tiles may be missing.`
 - WHEN the device goes online
 - AND 5 s pass
@@ -333,10 +334,10 @@ Apps: on a device without working internet the map screen MUST show `You are off
 - AND the next request to `tiles.mapterhorn.com` is answered with HTTP 429 and the header `Retry-After: 30`
 - AND the user pans the map to Lauterbrunnen
 - AND the user pans the map to Grindelwald
-- AND the clock reaches 46.9 s
+- AND the clock reaches 47.9 s
 - THEN `#details-altitude` shows `Altitude …`
-- AND no requests to `tiles.mapterhorn.com` have been sent between 18 s and 46.9 s
-- WHEN the clock reaches 50 s
+- AND no requests to `tiles.mapterhorn.com` have been sent between 19 s and 47.9 s
+- WHEN the clock reaches 51 s
 - THEN `#details-altitude` shows `Altitude 500 m`
 - WHEN the device's storage is full
 - AND the user pans the map to Bristen

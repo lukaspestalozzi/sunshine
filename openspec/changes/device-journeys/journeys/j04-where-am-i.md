@@ -45,6 +45,7 @@ When access is refused for good, a tap MUST show `Location access is off for Sun
 - AND the user chooses `My location` for `Start at`
 - THEN the location permission dialog is not shown
 - WHEN the app is closed
+- AND 2 s pass
 - AND the app is launched
 - THEN the map centre is Lauterbrunnen
 - AND `#position-dot` is not shown
