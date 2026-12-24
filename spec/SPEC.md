@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.14. A distilled rewrite of draft 0.11, revised after the first alpha test and for the iOS generation: what Sunshine does, the limits it works within, and how AI agents build it.
+Draft 0.15. A distilled rewrite of draft 0.11, revised after the first alpha test, for the iOS generation and for what CI runs when: what Sunshine does, the limits it works within, and how AI agents build it.
 
 ## 0 About this spec
 
@@ -434,11 +434,12 @@ These guardrails keep the work on Sunshine fast for agents and for the product o
 | One scenario, run locally, app start included | SHOULD ≤ 30 s |
 | A build after a change to one file, locally | SHOULD ≤ 1 min |
 | A clean build of one platform on CI | SHOULD ≤ 10 min |
-| Full CI of a pull request, all platforms, wall clock | SHOULD ≤ 20 min |
+| Full CI of a pull request, for the platforms it touches (DX-4), wall clock | SHOULD ≤ 20 min |
+| iOS: the same with the simulator's jobs on GitHub's macOS runners | SHOULD ≤ 60 min, the verdict of the jobs on Linux ≤ 10 min |
 
 A change that makes CI slower than its budget makes an effort to improve it again.
 
-**DX-4 What CI runs when.** A push to a branch without a pull request runs only the fast jobs of DX-3. A pull request and `main` run everything: the full scenario suites, split into parallel shards of similar duration, and the timing tests in their own serial job (BUDGET-2).
+**DX-4 What CI runs when.** A push to a branch without a pull request runs only the fast jobs of DX-3. A pull request also runs, for each platform it touches, the scenario suite, split into parallel shards of similar duration, and the timing tests in their own serial job (BUDGET-2). It touches a platform when it changes a file of that platform's folder, and every platform when it changes the spec, the scenarios, `openspec/STEPS.md`, a shared tool or CI itself. On the apps, a pull request's run on the device (the emulator, the simulator) holds the device scenarios, which `openspec/STEPS.md` defines, and the run without a device gives the result of every other scenario; the harness's self-test runs on the device only when the pull request changes what it tests. `main` runs everything after each merge: every platform, every scenario on its device, and every self-test.
 
 **DX-5 Readable failures.** A failing scenario names the failing step; a failing case names the value with its expected value, actual value and tolerance. A failing test of the user interface keeps a screenshot and a trace, which CI keeps as artifacts with the test report.
 

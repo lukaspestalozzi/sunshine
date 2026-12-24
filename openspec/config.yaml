@@ -65,8 +65,9 @@ context: |
     order (GEN-9). Today: OpenSpec strict validation. Each check or job that is added goes into
     both in the same commit.
   - Feedback budgets of DX-3: ./scripts/verify-local.sh --quick at most 1 min; the fast CI jobs
-    at most 5 min. A push without a pull request runs only the fast jobs; a pull request and
-    main run everything (DX-4).
+    at most 5 min. A push without a pull request runs only the fast jobs; a pull request also
+    runs the full jobs of the platforms it touches, on the apps with the device scenarios on the
+    device; main runs everything after each merge (DX-4, openspec/STEPS.md 4.8).
   - No linter is chosen yet; each platform's first change chooses its own.
   - Calculations are tested by the cases of spec/cases/ (QA-4) within the case's tolerance and no
     other; a scenario compares a value within its rule's tolerance (openspec/STEPS.md 3.8).
