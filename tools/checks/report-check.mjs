@@ -21,10 +21,10 @@
 // --only cases   checks the report of the case runner alone (the fast CI job of DX-3): every case
 //                of the platform, and of the scenarios exactly the case scenarios.
 // --in-process <file>
-//                the report of the platform's run without a device (Android: the JVM), for a pull
-//                request (DX-4, STEPS.md 4.8). --report is then the device's report. A scenario's
-//                result may come from the in-process report alone only when the scenario is no
-//                device scenario, no timing scenario and no case scenario; a scenario in both must
+//                the report of the platform's run without a device (Android: the JVM), where only
+//                journeys run on the device (STEPS.md 4.8). --report is then the device's report. A
+//                scenario's result may come from the in-process report alone only when the scenario
+//                is no journey, no timing scenario and no case scenario; a scenario in both must
 //                have one result (the finding `runs-differ`). Every other finding applies to both
 //                reports; a case counts from --report alone.
 // --commit <id>  the commit the report must be of. Default: HEAD of the repository.
@@ -73,7 +73,6 @@ export function checkReport({ report, platform, expected, commit = null, only = 
 
   // --- scenarios ----------------------------------------------------------------------------
   const isTiming = (s) => s.generatedTags.includes('@timing');
-  const isDevice = (s) => (s.device ?? []).includes(platform);
   const inProcessReported = new Map((inProcess?.scenarios ?? []).map((s) => [scenarioKey(s), s]));
   for (const s of wanted) {
     const key = scenarioKey(s);
@@ -87,8 +86,8 @@ export function checkReport({ report, platform, expected, commit = null, only = 
       add('missing-scenario', scenarioLabel(s), 'the report does not hold this scenario');
       continue;
     }
-    // which run counts (STEPS.md 4.8, DX-4): the in-process run only for what no device decides
-    const onDevice = s.kind === 'case' ? 'a case scenario' : isTiming(s) ? 'a timing scenario' : isDevice(s) ? 'a device scenario (STEPS.md 4.8)' : null;
+    // which run counts (STEPS.md 4.8): the in-process run only for what the device does not run
+    const onDevice = s.kind === 'case' ? 'a case scenario' : isTiming(s) ? 'a timing scenario' : s.journey ? 'a journey' : null;
     if (onDevice) add('missing-scenario', scenarioLabel(s), `${onDevice}: the device's report does not hold it${other ? ", and the in-process run's result does not count for it" : ''}`);
     else if (!other) add('missing-scenario', scenarioLabel(s), 'neither report holds this scenario');
   }
@@ -136,9 +135,6 @@ export function checkReport({ report, platform, expected, commit = null, only = 
   }
 
   // --- the red tests ------------------------------------------------------------------------
-  // A failed scenario that is no device scenario, in a report of the device alone: no pull request
-  // ran it on the device (STEPS.md 4.8), so `main` is where it shows. Marked `plain` for the summary.
-  const hasDevice = expected.scenarios.some(isDevice);
   const failures = [];
   for (const [r, where] of [[report, ''], [inProcess, ' (in-process)']]) {
     if (r === null) continue;
@@ -148,15 +144,13 @@ export function checkReport({ report, platform, expected, commit = null, only = 
       if (s.failedStep) lines.push(`step ${s.failedStep.index}: ${s.failedStep.text}`, ...s.failedStep.message.split('\n'));
       if (s.message) lines.push(...s.message.split('\n'));
       for (const a of s.artifacts ?? []) lines.push(`kept: ${a}`);
-      const spec = wantedByKey.get(scenarioKey(s));
-      const plain = inProcess === null && only === null && hasDevice && spec !== undefined && spec.kind === 'behaviour' && !isTiming(spec) && !isDevice(spec);
-      failures.push({ entry: `scenario ${scenarioLabel(s)}${where}`, lines, plain });
+      failures.push({ entry: `scenario ${scenarioLabel(s)}${where}`, lines });
     }
     for (const c of r.cases) {
       if (c.result !== 'failed') continue;
       const lines = (c.values ?? []).map((v) => `${v.field}: expected ${show(v.expected)}, actual ${show(v.actual)}, tolerance ${show(v.tolerance)}`);
       if (c.message) lines.push(...c.message.split('\n'));
-      failures.push({ entry: `case ${c.name}${where}`, lines, plain: false });
+      failures.push({ entry: `case ${c.name}${where}`, lines });
     }
   }
   const onlyInProcess = inProcess === null ? 0 : inProcess.scenarios.filter((s) => !reported.has(scenarioKey(s))).length;
@@ -185,7 +179,6 @@ function verdictLine(verdict) {
 }
 
 const SUMMARY_ROWS = 200;
-const PLAIN_HEADING = 'Failed on the device, and no device scenarios: a pull request did not run them on the device (STEPS.md 4.8):';
 
 /** The verdict as Markdown for a CI job summary. Names stand in code spans (STEPS.md 2.7). */
 export function summaryMarkdown(platform, verdict, { only = null } = {}) {
@@ -202,11 +195,6 @@ export function summaryMarkdown(platform, verdict, { only = null } = {}) {
   if (verdict.failures.length) {
     out.push('Failed tests:', '');
     listed(verdict.failures, (f) => `- ${code(f.entry)}${f.lines.length ? `: ${code(f.lines.join(' / ').slice(0, 500))}` : ''}`);
-  }
-  const plain = verdict.failures.filter((f) => f.plain);
-  if (plain.length) {
-    out.push(PLAIN_HEADING, '');
-    listed(plain, (f) => `- ${code(f.entry)}`);
   }
   return `${out.join('\n')}\n`;
 }
@@ -246,8 +234,6 @@ export function verdictLines(platform, verdict, { only = null, file = 'report' }
     out.push(`report-check: [failed] ${f.entry}`);
     for (const l of f.lines) out.push(`    ${l}`);
   }
-  const plain = verdict.failures.filter((f) => f.plain).length;
-  if (plain) out.push(`report-check: ${count(plain, 'failed scenario')} of these ${plain === 1 ? 'is no device scenario' : 'are no device scenarios'}: a pull request did not run ${plain === 1 ? 'it' : 'them'} on the device (STEPS.md 4.8)`);
   out.push(`report-check: ${platform}${only ? ` (${only} only)` : ''}: ${verdictLine(verdict)}`);
   return out;
 }

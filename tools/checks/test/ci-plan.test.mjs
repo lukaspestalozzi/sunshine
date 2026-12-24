@@ -16,21 +16,21 @@ test('a path below a platform folder touches that platform', () => {
   assert.equal(touches('web/src/core/sun.ts'), 'web');
   assert.equal(touches('android/core/src/main/kotlin/sunshine/core/Sun.kt'), 'android');
   assert.equal(touches('ios/Sources/SunshineCore/Sun.swift'), 'ios');
-  assert.deepEqual(plan(['web/package.json']), { ...NONE, web: true, tier: 'pull-request', 'android-device-selftest': false });
-  assert.deepEqual(plan(['ios/Package.swift', 'web/README.md']), { ...NONE, web: true, ios: true, tier: 'pull-request', 'android-device-selftest': false });
+  assert.deepEqual(plan(['web/package.json']), { ...NONE, web: true, 'android-device-selftest': false });
+  assert.deepEqual(plan(['ios/Package.swift', 'web/README.md']), { ...NONE, web: true, ios: true, 'android-device-selftest': false });
 });
 
 test('documents, changes in progress, the agents\' files and the root\'s documents touch nothing', () => {
   for (const file of ['docs/roadmap.md', 'docs/generation/progress.md', 'openspec/changes/test-tiers/design.md', 'openspec/changes/archive/2026-12-22-x/tasks.md', '.claude/settings.json', '.agents/skills/openspec/SKILL.md', 'CLAUDE.md', 'README.md', 'LICENSE', 'NOTICE']) {
     assert.equal(touches(file), 'none', file);
   }
-  assert.deepEqual(plan(['docs/roadmap.md', 'CLAUDE.md', 'openspec/changes/x/proposal.md']), { ...NONE, tier: 'pull-request', 'android-device-selftest': false });
+  assert.deepEqual(plan(['docs/roadmap.md', 'CLAUDE.md', 'openspec/changes/x/proposal.md']), { ...NONE, 'android-device-selftest': false });
 });
 
 test('the shared inputs touch every platform', () => {
   for (const file of ['spec/SPEC.md', 'spec/cases/ref-1/case.toml', 'spec/extra-cases/gen-web-1/case.toml', 'openspec/specs/map-view/spec.md', 'openspec/STEPS.md', 'openspec/config.yaml', 'tools/spec/list.mjs', 'tools/checks/report-check.mjs', 'scripts/verify-local.sh', '.github/workflows/ci.yml', '.github/actions/setup-tools/action.yml', 'package.json', 'pnpm-lock.yaml', '.node-version']) {
     assert.equal(touches(file), 'all', file);
-    assert.deepEqual(plan([file]), { ...ALL, tier: 'pull-request', 'android-device-selftest': true }, file);
+    assert.deepEqual(plan([file]), { ...ALL, 'android-device-selftest': true }, file);
   }
 });
 
@@ -38,28 +38,28 @@ test('a path that no row names touches every platform', () => {
   for (const file of ['unknown/file.txt', 'Makefile', '.gitignore', 'webby/x', 'web', 'docs.md/x', 'notes.txt', 'sub/README.md', 'openspec/README.md', 'openspec/changes.md', '.claudeignore', 'license']) {
     assert.equal(touches(file), 'all', file);
   }
-  assert.deepEqual(plan(['docs/roadmap.md', 'new-folder/x']), { ...ALL, tier: 'pull-request', 'android-device-selftest': true });
+  assert.deepEqual(plan(['docs/roadmap.md', 'new-folder/x']), { ...ALL, 'android-device-selftest': true });
 });
 
 test('a pull request that changes nothing runs no full job', () => {
-  assert.deepEqual(plan([]), { ...NONE, tier: 'pull-request', 'android-device-selftest': false });
+  assert.deepEqual(plan([]), { ...NONE, 'android-device-selftest': false });
 });
 
 test('a push to main runs everything, whatever it changes', () => {
   const main = { event: 'push', ref: 'refs/heads/main' };
-  assert.deepEqual(plan(['docs/roadmap.md'], main), { ...ALL, tier: 'main', 'android-device-selftest': true });
-  assert.deepEqual(plan([], main), { ...ALL, tier: 'main', 'android-device-selftest': true });
+  assert.deepEqual(plan(['docs/roadmap.md'], main), { ...ALL, 'android-device-selftest': true });
+  assert.deepEqual(plan([], main), { ...ALL, 'android-device-selftest': true });
 });
 
 test('another run holds no full job: a push to another branch, a run by hand, a tag named main', () => {
   for (const run of [{ event: 'push', ref: 'refs/heads/claude/work' }, { event: 'workflow_dispatch', ref: 'refs/heads/main' }, { event: 'push', ref: 'refs/tags/main' }, { event: 'push', ref: 'refs/heads/main/x' }]) {
-    assert.deepEqual(plan(['web/x', 'spec/SPEC.md'], run), { ...NONE, tier: 'none', 'android-device-selftest': false }, JSON.stringify(run));
+    assert.deepEqual(plan(['web/x', 'spec/SPEC.md'], run), { ...NONE, 'android-device-selftest': false }, JSON.stringify(run));
   }
 });
 
 test('the emulator\'s self-test: not for the app\'s own sources', () => {
   for (const file of ['android/applib/src/main/kotlin/sunshine/app/ui/MapScreen.kt', 'android/applib/src/main/res/values/strings.xml', 'android/applib/src/test/kotlin/sunshine/app/ui/MapScreenTest.kt', 'android/core/src/main/kotlin/sunshine/core/Sun.kt', 'android/core/src/test/kotlin/sunshine/core/SunTest.kt', 'android/app/src/main/AndroidManifest.xml', 'android/app/src/main/res/xml/backup.xml']) {
-    assert.deepEqual(plan([file]), { ...NONE, android: true, tier: 'pull-request', 'android-device-selftest': false }, file);
+    assert.deepEqual(plan([file]), { ...NONE, android: true, 'android-device-selftest': false }, file);
   }
 });
 
@@ -84,7 +84,7 @@ test('the emulator\'s self-test: for the harness, the driver, the agent, the hoo
     'android/README.md',
     'android/new-module/src/main/kotlin/X.kt',
   ]) {
-    assert.deepEqual(plan([file]), { ...NONE, android: true, tier: 'pull-request', 'android-device-selftest': true }, file);
+    assert.deepEqual(plan([file]), { ...NONE, android: true, 'android-device-selftest': true }, file);
   }
   // one such path among the app's own is enough
   assert.equal(plan(['android/core/src/main/kotlin/A.kt', 'android/harness/x'])['android-device-selftest'], true);
@@ -110,19 +110,19 @@ test('the command prints the outputs of a pull request from the files it changes
   git(root, 'checkout', '-q', 'work');
   const r = run(root, '--event', 'pull_request', '--ref', 'refs/pull/7/merge', '--base', 'base');
   assert.equal(r.status, 0, r.out);
-  assert.equal(r.stdout, 'web=true\nandroid=false\nios=false\ntier=pull-request\nandroid-device-selftest=false\n');
+  assert.equal(r.stdout, 'web=true\nandroid=false\nios=false\nandroid-device-selftest=false\n');
   assert.match(r.stderr, /^ci-plan: 2 changed files; web: web\/a\.ts$/m);
 });
 
 test('the command: a removed file and a moved file count where they were and where they are', () => {
   let root = changed(FILES, (r) => remove(r, 'android/core/src/main/A.kt'));
-  assert.deepEqual(outputs(run(root, '--event', 'pull_request', '--ref', 'x', '--base', 'base')), { web: 'false', android: 'true', ios: 'false', tier: 'pull-request', 'android-device-selftest': 'false' });
+  assert.deepEqual(outputs(run(root, '--event', 'pull_request', '--ref', 'x', '--base', 'base')), { web: 'false', android: 'true', ios: 'false', 'android-device-selftest': 'false' });
   root = changed(FILES, (r) => {
     remove(r, 'docs/a.md');
     put(r, 'tools/a.md', 'a\n');
   });
   const r = run(root, '--event', 'pull_request', '--ref', 'x', '--base', 'base');
-  assert.deepEqual(outputs(r), { web: 'true', android: 'true', ios: 'true', tier: 'pull-request', 'android-device-selftest': 'true' });
+  assert.deepEqual(outputs(r), { web: 'true', android: 'true', ios: 'true', 'android-device-selftest': 'true' });
   assert.match(r.stderr, /^ci-plan: 2 changed files; every platform: tools\/a\.md; the emulator's self-test: tools\/a\.md$/m);
 });
 
@@ -130,12 +130,12 @@ test('the command: a push to main needs no base, another event runs no full job'
   const root = changed(FILES, (r) => put(r, 'docs/b.md', 'new\n'));
   let r = run(root, '--event', 'push', '--ref', 'refs/heads/main');
   assert.equal(r.status, 0, r.out);
-  assert.equal(r.stdout, 'web=true\nandroid=true\nios=true\ntier=main\nandroid-device-selftest=true\n');
+  assert.equal(r.stdout, 'web=true\nandroid=true\nios=true\nandroid-device-selftest=true\n');
   r = run(root, '--event', 'push', '--ref', 'refs/heads/work');
   assert.equal(r.status, 0, r.out);
-  assert.equal(r.stdout, 'web=false\nandroid=false\nios=false\ntier=none\nandroid-device-selftest=false\n');
+  assert.equal(r.stdout, 'web=false\nandroid=false\nios=false\nandroid-device-selftest=false\n');
   r = run(root, '--event', 'workflow_dispatch', '--ref', 'refs/heads/main');
-  assert.equal(r.stdout, 'web=false\nandroid=false\nios=false\ntier=none\nandroid-device-selftest=false\n');
+  assert.equal(r.stdout, 'web=false\nandroid=false\nios=false\nandroid-device-selftest=false\n');
 });
 
 test('the command cannot run: no event, no ref, a pull request without a base, an unknown base, an unknown option', () => {

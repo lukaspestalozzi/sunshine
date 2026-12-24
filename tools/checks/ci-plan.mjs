@@ -1,13 +1,12 @@
 #!/usr/bin/env node
-// The plan of a CI run (DX-4): which platforms' full jobs the run holds, which tier the Android
-// emulator runs, and whether the emulator's self-test runs. Trust-critical (QA-8): a path that
+// The plan of a CI run (DX-4): which platforms' full jobs the run holds, and whether the emulator's
+// self-test runs. Trust-critical (QA-8): a path that
 // this file sorts wrongly is a test that a pull request does not run.
 //
 //   node tools/checks/ci-plan.mjs --event <name> --ref <ref> [--base <ref>] [--root <repository>]
 //
 // It prints the outputs of the job `plan` of .github/workflows/ci.yml, one `name=value` a line:
 //   web, android, ios          true when the platform's full jobs run
-//   tier                       pull-request, main, or none when the run holds no full job
 //   android-device-selftest    true when the self-test of the harness runs on the emulator
 //
 // A push to `main` runs everything, whatever it changes. A pull request (--base is required: the
@@ -66,16 +65,16 @@ export function asksForDeviceSelftest(file) {
 
 /** The outputs of a run. event, ref: as GitHub names them; paths: the files a pull request changes. */
 export function planOf({ event, ref, paths = [] }) {
-  const out = (on, tier, selftest) => ({ web: on.has('web'), android: on.has('android'), ios: on.has('ios'), tier, 'android-device-selftest': selftest });
-  if (event === 'push' && ref === 'refs/heads/main') return out(new Set(PLATFORMS), 'main', true);
-  if (event !== 'pull_request') return out(new Set(), 'none', false);
+  const out = (on, selftest) => ({ web: on.has('web'), android: on.has('android'), ios: on.has('ios'), 'android-device-selftest': selftest });
+  if (event === 'push' && ref === 'refs/heads/main') return out(new Set(PLATFORMS), true);
+  if (event !== 'pull_request') return out(new Set(), false);
   const on = new Set();
   for (const file of paths) {
     const touched = touches(file);
     if (touched === 'all') for (const platform of PLATFORMS) on.add(platform);
     else if (touched !== 'none') on.add(touched);
   }
-  return out(on, 'pull-request', paths.some(asksForDeviceSelftest));
+  return out(on, paths.some(asksForDeviceSelftest));
 }
 
 /** The files that HEAD changes against its merge bases with the base, sorted. */
