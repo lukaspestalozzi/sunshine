@@ -841,10 +841,10 @@ The work MUST stop when the overlay is switched off or the date, the resolution 
   | setting          | value     |
   | Shade resolution | Fast      |
   | First-run hint   | dismissed |
-- AND every elevation tile is not answered
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the strip step at 12:00 is sun
-- WHEN the user taps `#overlay-option-sun-shade`
+- WHEN every elevation tile is not answered
+- AND the user taps `#overlay-option-sun-shade`
 - THEN `#overlay-notice` shows `Computing sun and shade …`
 - WHEN every elevation tile is answered normally again
 - AND every elevation tile of zoom 14 is answered with HTTP 500

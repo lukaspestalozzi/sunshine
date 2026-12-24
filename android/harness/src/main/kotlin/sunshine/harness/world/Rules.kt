@@ -11,6 +11,7 @@ import java.time.format.DateTimeParseException
 import java.util.Locale
 import sunshine.harness.geo.TileKeyH
 import sunshine.harness.run.Defect
+import sunshine.harness.run.JsonObject
 import sunshine.harness.run.RequestsSpec
 
 /**
@@ -111,8 +112,27 @@ class Rules(private val world: World) {
     /** Every rule given so far, in order. */
     fun all(): List<Rule> = synchronized(this) { rules.toList() }
 
-    /** True while no step has changed the servers' behaviour (4.2), nothing has been held and mobile data are off. */
-    fun untouched(): Boolean = !mobileData && synchronized(this) { rules.isEmpty() && changes.isEmpty() && everHeld.isEmpty() }
+    /**
+     * What the next phase of a scenario needs after a restart of the device
+     * ([sunshine.harness.run.Carry]): the rules of a status, a hold or step 14 for tiles, in their
+     * order, and the servers that have held a request. Throws [IllegalStateException] naming the
+     * first of what is not carried: mobile data, a changed tile, any other rule.
+     */
+    fun carry(): Map<String, Any?> = synchronized(this) {
+        check(!mobileData) { "mobile data" }
+        check(changes.isEmpty()) { "a tile changed on the server" }
+        linkedMapOf(
+            "rules" to rules.map { linkedMapOf("requests" to requestsJson(it.requests), "effect" to effectJson(it.effect)) },
+            "held" to everHeld.sorted()
+        )
+    }
+
+    /** The next phase takes up the rules that [carry] gave. */
+    fun resume(carried: JsonObject) = synchronized(this) {
+        check(rules.isEmpty()) { "the rules are taken up before the first rule" }
+        for (r in carried.objects("rules")) rules.add(Rule(nextOrder++, requestsOf(r.obj("requests")), effectOf(r.raw("effect"))))
+        carried.list("held").mapTo(everHeld) { it as String }
+    }
 
     /**
      * Gives a rule. Throws [IllegalArgumentException], naming why, where the rule cannot apply to
@@ -403,6 +423,31 @@ class Rules(private val world: World) {
     }
 
     companion object {
+        private fun requestsJson(requests: RequestsSpec): Map<String, Any?> = when (requests) {
+            is RequestsSpec.EveryTile -> linkedMapOf("server" to requests.server, "zooms" to requests.zooms?.sorted())
+            is RequestsSpec.Tile -> linkedMapOf("server" to requests.server, "tile" to requests.key.toString())
+            else -> throw IllegalStateException("a rule for ${describe(requests)}")
+        }
+
+        private fun requestsOf(json: JsonObject): RequestsSpec {
+            val tile = json.stringOrNull("tile")?.split('/')?.map { it.toInt() }
+                ?: return RequestsSpec.EveryTile(json.string("server"), json.listOrNull("zooms")?.map { (it as Long).toInt() }?.toSet())
+            return RequestsSpec.Tile(json.string("server"), TileKeyH(tile[0], tile[1], tile[2]))
+        }
+
+        private fun effectJson(effect: Effect): Any = when {
+            effect is Effect.Normal -> "normal"
+            effect is Effect.Hold -> "hold"
+            effect is Effect.Status && effect.header == null -> effect.code
+            else -> throw IllegalStateException("a rule of ${effect.javaClass.simpleName}")
+        }
+
+        private fun effectOf(json: Any?): Effect = when (json) {
+            "normal" -> Effect.Normal
+            "hold" -> Effect.Hold
+            else -> Effect.Status((json as Long).toInt(), null)
+        }
+
         /** The address of a tile (SRC-1). */
         fun tileUrl(server: String, key: TileKeyH): String =
             "https://$server/${key.z}/${key.x}/${key.y}.${if (server == Servers.MAP) "png" else "webp"}"

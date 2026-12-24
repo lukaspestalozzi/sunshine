@@ -9,18 +9,19 @@ import sunshine.harness.world.World
  * driver's next phase needs to go on with the scenario after the boot, as JSON, and how it takes
  * it up.
  *
- * It carries S and the world's clock, the request log, the network as the servers see it, what the
- * scenario stored, a stated plain (step 20), the self-test's stub as the world keeps it, the device
- * part's own ([sunshine.harness.device.Device.carry]), the steps that ran and the run's phases.
+ * It carries S and the world's clock, the request log, the network as the servers see it, the
+ * servers' rules of a status, a hold or step 14 for tiles, what the scenario stored, a stated plain
+ * (step 20), the self-test's stub as the world keeps it, the device part's own
+ * ([sunshine.harness.device.Device.carry]), the steps that ran and the run's phases.
  * What the app reported through the hook belongs to the process that reported it: a new process
  * reports anew. No saved state of the app's activity is carried: after a restart the platform holds
- * none (STEPS.md step 60). Every other part of the world that holds something at that moment (a
- * rule of the servers, a held request, a stated terrain other than a plain, a stated horizon, a
+ * none (STEPS.md step 60). Every other part of the world that holds something at that moment (any
+ * other rule of the servers, a held request, a stated terrain other than a plain, a stated horizon, a
  * storage condition) is not carried, nor is what a step set on the device ([ON_THE_DEVICE]), which
  * the end of the phase sets back: the step fails and names it.
  */
 object Carry {
-    const val FORMAT = 2L
+    const val FORMAT = 3L
 
     /**
      * The steps whose state the device part sets back at a phase's end and the next phase does not
@@ -43,12 +44,13 @@ object Carry {
                     throw StepFailed("$name holds ${e.message ?: e.toString()}, which ${cannot()}")
                 }
         }
-        if (!world.rules.untouched() || world.servers.override != null) throw StepFailed("the servers' rules ${cannot()}")
+        if (world.servers.override != null) throw StepFailed("the self-test's servers ${cannot()}")
         if (world.servers.heldRequests().isNotEmpty()) throw StepFailed("a held request ${cannot()}")
         if (!world.horizons.isEmpty()) throw StepFailed("a stated horizon or sun ${cannot()}")
         run.ranSteps.filter { it in ON_THE_DEVICE }.sorted().let { steps ->
             if (steps.isNotEmpty()) throw StepFailed("what step ${steps.joinToString(" and step ")} set on the device ${cannot()}")
         }
+        part("the servers") { world.rules.carry() }
         part("the terrain") { terrain(world.terrain) }
         part("the clock") { world.clock.carry() }
         part("the request log") { world.log.carry(world.clock.s.nowMs()) }
@@ -87,6 +89,7 @@ object Carry {
         val parts = checkpoint.obj("world")
         world.network = World.Network.valueOf(checkpoint.string("network"))
         parts.raw("the terrain")?.let { world.terrain = SyntheticTerrain.plain((it as Number).toDouble()) }
+        world.rules.resume(parts.obj("the servers"))
         world.clock.resume(parts.obj("the clock"))
         world.log.resume(parts.obj("the request log"))
         world.storage.resume(parts.obj("the storage"))

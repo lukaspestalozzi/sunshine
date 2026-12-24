@@ -55,3 +55,7 @@ S: launch 1 s, search 2 s, result 3 s, 13 s at the restart, 193 s, launch 194 s,
 ## Added after the review of the carried checks
 
 - `#download-info` shows `Added to the list below.` after the dialog's answer, and the line of sizes after the page is opened again: both from `The button is enabled again when the page is opened again on Android` (offline-regions), which this journey replaces. The source is at map zoom 17 and the journey at 14; the line's values are placeholders in both.
+
+## After the first run on the emulator
+
+- The driver could not take the servers' rules across a restart of the device, so the journey stopped at step 60. The checkpoint (`Carry.kt`, `Rules.carry`) now holds the rules of a status, a hold and step 14 for tiles; any other rule still ends the scenario with a message that names it.
