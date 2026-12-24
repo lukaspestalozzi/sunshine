@@ -54,7 +54,7 @@ platform-ios: The date picker has Cancel and OK
 platform-ios: The clock picker has Cancel and OK and is 24-hour on a device set to the 12-hour clock
 platform-ios: The time tape is adjustable with VoiceOver and names its actions
 principles: A plain is in sun everywhere at midday, from map and elevation tiles alone
-privacy: Saved places are left out of the device's backup and the settings are in it
+privacy: Journey: What the device's backup holds
 screens-and-navigation: The Settings page replaces the map and fills the window
 screens-and-navigation: The date and the clock open as dialogs over the map screen
 selected-location: The altitude of the crosshair on a plain at 500 m
