@@ -25,8 +25,6 @@ actor SimulatorProcess: AppProcess {
   private var misses = 0
   /// The same for the starts from the icon, which take their own way to the app.
   private var iconMisses = 0
-  /// Whether a process has loaded what the system loads once after a boot: the keyboard and the pickers.
-  private var isWarm = false
   /// Whether the process that runs was started from the icon.
   private var isFromIcon = false
   /// When the app came to the front last.
@@ -107,9 +105,9 @@ actor SimulatorProcess: AppProcess {
     // The start of Hands installs the app again, which would end a process that already runs.
     try await hands.send(HandsCommand("ping"))
     var arguments = ["--port", "\(listener.port)"]
-    // No scenario waits for it then: the first keyboard took over a minute on a busy Mac (round 8).
-    if !isWarm { arguments.append("--warm-up") }
-    arguments.append("--discard-restoration")
+    // No scenario waits for it then: a process's first keyboard took over a minute on a busy Mac (round 8),
+    // and 40 s in a later process of the same boot, after which iOS took the focus from the field.
+    arguments += ["--warm-up", "--discard-restoration"]
     if settings.isStub { arguments.append("--stub") }
     let launch = [settings.bundle] + arguments + deviceArguments
     do {
@@ -125,7 +123,6 @@ actor SimulatorProcess: AppProcess {
       throw SideError(.broken, "the harness app did not connect within \(Int(limit)) s")
     }
     misses = 0
-    isWarm = true
     isFromIcon = false
     cameToFront()
   }
@@ -231,7 +228,6 @@ actor SimulatorProcess: AppProcess {
     isStateKept = false
     try await simctl.run("shutdown", seconds: 180)
     hands.forget()
-    isWarm = false
     try await simctl.run("bootstatus", ["-b"], seconds: 900)
     next = .fromIcon
     // The device is of use again once Hands is back, which belongs to this step and not to the next one.

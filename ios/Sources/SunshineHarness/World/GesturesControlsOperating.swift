@@ -93,8 +93,9 @@ extension Snapshot {
     return 0
   }
 
-  /// A place on a line across a list where a finger holds nothing that moves by itself.
-  func freeX(y: Double, in area: ScreenRect) -> Double {
+  /// A place on a line across a list where a finger holds nothing that moves by itself; nil: a slider takes
+  /// the whole line.
+  func freeX(y: Double, in area: ScreenRect) -> Double? {
     let holding: Set = ["slider", "adjustable control", "text field"]
     let isFree = { (x: Double) in
       !elements.indices.contains { i in
@@ -102,7 +103,20 @@ extension Snapshot {
         return holding.contains(e.role) && isShown(i) && (e.touchFrame ?? e.frame).contains(ScreenPoint(x: x, y: y))
       }
     }
-    return [0.5, 0.25, 0.75, 0.9].map { area.x + area.width * $0 }.first(where: isFree) ?? area.centre.x
+    return [0.5, 0.25, 0.75, 0.9].map { area.x + area.width * $0 }.first(where: isFree)
+  }
+
+  /// Where a finger comes down on a list to move it by `part` pt, up where that is more than 0: so that it
+  /// comes as far from the list's middle on both sides, or beside a slider that has the whole line there.
+  func start(of part: Double, in area: ScreenRect) -> ScreenPoint {
+    let middle = area.centre.y + part / 2
+    let room = max(area.height - abs(part), 0) / 2
+    for aside in [0.0, 24, 48, 72, 96] where aside <= room {
+      for y in [middle - aside, middle + aside] {
+        if let x = freeX(y: y, in: area) { return ScreenPoint(x: x, y: y) }
+      }
+    }
+    return ScreenPoint(x: area.centre.x, y: middle)
   }
 }
 
@@ -245,9 +259,8 @@ extension World {
       if abs(left) <= longest { corrections += 1 }
       guard corrections <= Self.rounds else { break }
       let part = min(abs(left) + lost, longest) * (left < 0 ? -1 : 1)
-      let y = area.centre.y + part / 2
-      let x = snapshot.freeX(y: y, in: area)
-      let (from, to) = (ScreenPoint(x: x, y: y), ScreenPoint(x: x, y: y - part))
+      let from = snapshot.start(of: part, in: area)
+      let to = ScreenPoint(x: from.x, y: from.y - part)
       try await device.touch.path([Finger.drag(from: from, to: to, speed: speed, rest: Finger.listRestMs)])
       try await settle()
       let before = snapshot
