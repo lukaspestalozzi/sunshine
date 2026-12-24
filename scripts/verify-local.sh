@@ -34,6 +34,10 @@
 #  22. node android/scripts/run.mjs cases     - the Android cases on the JVM (CI job `android-cases`)
 #  23. node tools/checks/report-check.mjs --platform android --only cases - their part (CI job `android-cases`)
 #   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
+#   - node tools/checks/ci-plan.mjs --event pull_request - which platforms' full jobs the pull
+#                                               request runs on CI, printed (CI job `plan`, DX-4);
+#                                               this script still runs every step below, whatever
+#                                               the plan says
 #   - pnpm --dir web test:selftest            - the self-test of the scenario harness (CI job `web-scenarios`)
 #   - pnpm --dir web test:scenarios           - every scenario, as one shard (CI job `web-scenarios`);
 #                                               about 40 min on 4 cores. Outside CI, a run whose only
@@ -179,6 +183,7 @@ fi
 # and the two jobs that need the pull request's base. They run when BASE_REF names that base.
 # The listing goes to the job summary on CI; here only its exit code counts.
 PR_STEPS=(
+    'node tools/checks/ci-plan.mjs --event pull_request --ref HEAD --base "$BASE_REF"'
     "pnpm --dir web test:selftest"
     'rm -f web/reports/shard-1.json; pnpm --dir web test:scenarios; rc=$?; if [ "$rc" -eq 1 ] && [ -z "${CI:-}" ] && node -e "$ENGINES_ONLY" web/reports/shard-1.json; then rc=0; fi; exit "$rc"'
     "node tools/spec/scenario-check.mjs --platform web --dir web/tests/.features"
