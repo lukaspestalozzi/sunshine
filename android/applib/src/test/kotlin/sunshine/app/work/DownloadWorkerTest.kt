@@ -271,6 +271,9 @@ class DownloadWorkerTest {
         }
         worker.foregroundRuns = { false }
         val result = worker.startWork()
+        idle()
+        // A second start would not reach the platform: WorkManager would only post the notification.
+        Robolectric.buildActivity(ComponentActivity::class.java).setup()
         pass(120)
         assertNotNull(record(region.id).completedMs)
         assertTrue(result.isDone)
