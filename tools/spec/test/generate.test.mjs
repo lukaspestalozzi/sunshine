@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { HERE, VALID, makeRoot, replaceOnce, runTool } from './helpers.mjs';
+import { listing } from '../lib/generate-core.mjs';
 
 const expected = (platform) => readFileSync(path.join(HERE, 'fixtures', 'expected', platform, 'fixture.feature'), 'utf8');
 const tmp = () => mkdtempSync(path.join(os.tmpdir(), 'spectools-out-'));
@@ -190,6 +191,45 @@ test('manual-checks.mjs writes docs/manual-checks.md and --check fails when it d
   assert.match(readFileSync(file, 'utf8'), /The specs hold no manual check\./);
 });
 
+test('a device scenario uses a device step, or is the first scenario of a rule without one (STEPS.md 4.8)', () => {
+  const step = (number, deviceOn = []) => ({ keyword: 'GIVEN', text: `step ${number}`, table: [], match: { number, deviceOn } });
+  const scenario = (name, id, steps, more = {}) => ({
+    name, requirement: { id, name: `${id} Rule` }, kind: 'behaviour', platforms: ['android', 'web'], generatedTags: [`@${id}`], caseName: null, line: 1, steps, ...more,
+  });
+  const specs = [
+    {
+      capability: 'a', file: 'a.md',
+      scenarios: [
+        scenario('plain, first of its rule', 'ONE-1', [step(51)]),
+        scenario('plain, second of its rule', 'ONE-1', [step(51)]),
+        scenario('plain, beside a device scenario', 'TWO-1', [step(51)]),
+        scenario('with a device step', 'TWO-1', [step(51), step(44, ['android'])]),
+        scenario('timing, with a device step', 'SIX-1', [step(44, ['android'])], { generatedTags: ['@SIX-1', '@timing'] }),
+        scenario('plain, after a timing scenario', 'SIX-1', [step(51)]),
+        scenario('a case', 'THREE-1', [step(199)], { kind: 'case', caseName: 'ref-1', generatedTags: ['@THREE-1', '@case'] }),
+        scenario('a manual check', 'FOUR-1', [{ keyword: 'GIVEN', text: 'x', table: [], match: null }], { kind: 'manual', generatedTags: [] }),
+        scenario('another platform, first of its rule', 'FIVE-1', [step(51)], { platforms: ['web'] }),
+        scenario('this platform, second of its rule', 'FIVE-1', [step(51)]),
+        scenario('a device step of this platform on another platform', 'SEVEN-1', [step(44, ['android'])], { platforms: ['web'] }),
+      ],
+    },
+  ];
+  const device = Object.fromEntries(listing(specs).map((s) => [s.name, s.device]));
+  assert.deepEqual(device, {
+    'plain, first of its rule': ['android'],
+    'plain, second of its rule': [],
+    'plain, beside a device scenario': [],
+    'with a device step': ['android'],
+    'timing, with a device step': [],
+    'plain, after a timing scenario': ['android'],
+    'a case': [],
+    'a manual check': [],
+    'another platform, first of its rule': [],
+    'this platform, second of its rule': ['android'],
+    'a device step of this platform on another platform': [],
+  });
+});
+
 test('list.mjs lists every scenario, and filters by platform, rule id, kind, capability and name', () => {
   const root = makeRoot({ specs: { fixture: VALID } });
   const list = (...args) => {
@@ -217,9 +257,12 @@ test('list.mjs lists every scenario, and filters by platform, rule id, kind, cap
       { keyword: 'AND', text: 'the app is launched', step: 51, table: [] },
       { keyword: 'THEN', text: 'the compact layout is shown', step: 128, table: [] },
     ],
+    device: ['android'],
     file: 'openspec/specs/fixture/spec.md',
     line: 28,
   });
+  // a device step (211, 44, 128); REG-2 has no scenario with one, so its first scenario is one (STEPS.md 4.8)
+  assert.deepEqual(all.map((s) => s.device), [[], [], ['android'], [], [], ['android'], [], []]);
   assert.deepEqual(all.map((s) => s.kind), ['behaviour', 'behaviour', 'behaviour', 'case', 'behaviour', 'behaviour', 'manual', 'behaviour']);
   assert.equal(all[3].case, 'ref-1');
   assert.deepEqual(all[6].generatedTags, []);
