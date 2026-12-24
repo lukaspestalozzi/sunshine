@@ -162,7 +162,8 @@ struct SimulatorSystem: DeviceSystem {
     }
     if changes.with({ $0.windowIsSmall }) {
       let size = try await side.device().screen
-      try await dragCorner(to: size.width, size.height)
+      // A window a little smaller keeps that size when the device turns.
+      try await dragCorner(to: size.width, size.height, within: 0)
       changes.with { $0.windowIsSmall = false }
     }
     try await readOrigin()
@@ -176,11 +177,11 @@ struct SimulatorSystem: DeviceSystem {
     try await readOrigin()
   }
 
-  /// As the user does it: the window's corner is dragged until the size is within 10 %.
-  private func dragCorner(to width: Double, _ height: Double) async throws {
+  /// As the user does it: the window's corner is dragged until the size is within that share.
+  private func dragCorner(to width: Double, _ height: Double, within share: Double = 0.1) async throws {
     for _ in 0..<5 {
       let now = try await side.device()
-      if Self.isNear(now.window, width, height) { return try await readOrigin() }
+      if Self.isNear(now.window, width, height, within: share) { return try await readOrigin() }
       var drag = HandsCommand("drag")
       drag.place = "board"
       // On the corner's handle: the corner is round, and 3 pt from its edges is beside the window.

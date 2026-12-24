@@ -1210,16 +1210,26 @@ struct SimulatorTests {
   @Test("the iPad's window is dragged by its corner in portrait and is the seam's in landscape")
   func iPadWindows() async throws {
     let phone = try FakePhone(type: "iPad (A16)", width: 820, height: 1180)
+    let toTheEdge = Mutex(0)
     try phone.handsConnects { command in
       phone.told.withLock {
         if command.command == "rotate" {
+          // Only a window that fills the screen turns with it.
+          if $0.window == $0.screen {
+            $0.window = ScreenRect(x: 0, y: 0, width: $0.screen.height, height: $0.screen.width)
+          }
           $0.screen = ScreenRect(x: 0, y: 0, width: $0.screen.height, height: $0.screen.width)
-          $0.window = $0.screen
         }
         // The system puts a narrower window into the middle.
         if command.command == "drag", command.place == "board" {
           let width = (command.toX ?? 0) + 15 - $0.window.x
           let isFull = (command.toX ?? 0) + 15 >= $0.screen.width
+          if isFull { toTheEdge.withLock { $0 += 1 } }
+          // The first one misses the edge, as on a busy Mac on 24 December 2026.
+          if isFull, toTheEdge.withLock({ $0 == 1 }) {
+            $0.window = ScreenRect(x: 23, y: 0, width: 775, height: $0.screen.height)
+            return
+          }
           $0.window = isFull ? $0.screen : ScreenRect(x: 222.5, y: 0, width: width - 35, height: $0.screen.height)
         }
       }
