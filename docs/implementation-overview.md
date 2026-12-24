@@ -138,16 +138,14 @@ states and icon names are rendered only under the hook's switch; the test ids ar
    services (ANDROID-3).
 9. Tests: JUnit 4 unit tests; our own Gherkin runner, which runs the scenarios of
    `openspec/specs/` on the JVM under Robolectric 4.18.1 and on emulators, one instrumentation
-   a scenario (on `main` the emulator's run is the test report, QA-3; in a pull request the
-   emulator runs the device scenarios and the JVM run gives the other results,
-   `openspec/STEPS.md` 4.8); the cases on both; ktlint 1.8.0
+   a scenario (the emulator runs the journeys and the timing scenarios, and the JVM run gives
+   the other results, `openspec/STEPS.md` 4.8, QA-3); the cases on both; ktlint 1.8.0
    and the boundary check; Android Lint and Licensee.
-10. CI on GitHub Actions: the fast jobs on every push; on `main` also two JVM
-    shards, 13 emulator shards, the self-test in 5 parts, the timing job, the other profiles,
-    the device cases and the report; a pull request that touches Android runs the two JVM
-    shards, the device scenarios in 10 emulator shards, the timing job, the other profiles, the
-    device cases and the report over both runs, and the emulator's self-test only when the
-    harness changes (DX-4, change `test-tiers`); the job `android-targeted` runs one rule,
+10. CI on GitHub Actions: the fast jobs on every push; on `main` and in a pull request that
+    touches Android also four JVM shards, the journeys in about 5 emulator shards and one job for
+    each other system image, the timing job with the device cases, and the report over both runs;
+    the emulator's self-test on `main` and when a pull request changes the harness (DX-4, change
+    `device-journeys`); the job `android-targeted` runs one rule,
     scenario, capability or case, or what failed, by hand (DX-2, `android/README.md`).
 
 ### The module map

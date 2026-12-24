@@ -199,12 +199,13 @@ Both files change existing lines, which the lock (QA-5) reports by design.
 
 | Job | Before | After |
 | --- | --- | --- |
-| `android-emulator` (shards) | 10 in a pull request, 13 on `main`, single scenarios | about 4 shards of the journeys on the default image, dealt by measured duration |
+| `android-emulator` (shards) | 10 in a pull request, 13 on `main`, single scenarios | about 5 shards of the journeys on the default image, dealt by measured duration |
 | `android-restarts` | 7 scenarios, 11 min | gone: j07 runs in a shard, with one restart and one power loss |
-| `android-devices` (other profiles) | 9 scenarios on 4 images | 2 jobs of 2 images each, j10's four journeys |
+| `android-devices` (other profiles) | 9 scenarios on 4 images | one job for each image, j10's four journeys: four short jobs without a loop over images, whose report parts need no appending |
 | `android-timing` | timing, cases, the delivered app's start | unchanged |
 | `android-jvm` | 2 shards of 11 to 12 min | 4 shards of about 7 min |
-| `android-emulator-selftest` | 5 parts, 609 scenarios | 1 part: the self-test scenarios of the steps that a journey uses (D7) |
+| `android-emulator-selftest` | 5 parts, 609 scenarios | 3 parts, 381 scenarios: those of the steps that the device's runs use (D7) |
+| `android-shards-queued`, `android-selftest-queued` | order the 20-runner queue | gone: the device jobs no longer fill it |
 | `plan` | `tier`, `android-device-selftest` | `tier` goes |
 | `report-android` | two commands by tier | one: the device's report and the JVM's parts, on every run |
 
@@ -226,8 +227,8 @@ image. The JVM's self-test keeps every step.
 ### D8 Removing what no journey uses
 
 After three green runs of the journeys on `main`, a second pull request removes the emulator's
-definitions of steps that no journey uses, the shard planning for single scenarios, the tiers'
-code and tests, and `shardS`. The driver, the agent build, the emulator's start script and the
+definitions of steps that no journey uses. (The tiers, the restarts set and their tests go in the
+first pull request already: the new selection replaces them line by line.) The driver, the agent build, the emulator's start script and the
 definitions that journeys use stay. It is a pull request of its own because it is hard to take
 back: git keeps the code, but code that no run exercises stops working.
 
@@ -237,11 +238,10 @@ Nothing of the iPhone is touched before pull request 60 is merged. Then, in this
 
 - The simulator runs the journeys tagged `@ios`, the timing scenarios and the cases, in 2 or 3
   jobs, and the picture gallery joins j09.
-- The iPhone's model cannot run steps 54, 60, 209 and 219 today, so 67 scenarios run only on the
-  simulator (`ios-process`, `ios-restarts`). Android runs the same steps on the JVM against a
-  model, apart from step 60 and 219. Recommended: the model gains the end of the process (steps
-  54 and 209) as Android's JVM has it, so that 63 scenarios move to Linux; the 4 scenarios of
-  step 60 go as Android's do (D4), and step 219's as well. This is the open question below.
+- The iPhone's model cannot run 185 of the 994 `@ios` behaviour scenarios today, not the 67 that
+  this design first assumed: 125 use one of the 21 steps that `ios/harness/steps/*.json` marks
+  `model: false` (54, 135, 146, 46 and others), about 60 more fail on a detail of a step (a
+  drawn box, a dialog's text, dark mode). What happens to them is the open question below.
 - Whether one iPhone journey restarts the simulator and cuts the power, as j07 does on Android,
   is the second open question. A restart of the simulator costs 5 to 7 min.
 - A journey for iOS 26 beside iOS 27 joins j10 under `APPLE-1`, and an iOS copy of j09 at the
@@ -282,9 +282,8 @@ Rollback before step 3: revert the implementation's pull request; `test-tiers` w
 
 ## Open Questions
 
-1. The iPhone's 63 scenarios of steps 54 and 209 (D9): a model on Linux as recommended, or
-   removal as for the emulator-only scenarios. Asked when pull request 60 is merged and its
-   harness can be read.
+1. The iPhone's 185 scenarios that its model cannot run (D9): how many move to Linux by extending
+   the model, and whether the rest stays on the simulator or goes.
 2. An iPhone journey with a device restart and a power loss (D9): one such journey, at 5 to 7 min
    of a simulator's restart, or none. Recommended: one, since the restart and the power loss are
    what the model can only imitate.

@@ -179,26 +179,20 @@ The findings of exit code 1, as printed in brackets:
 scenarios exactly the case scenarios. `--summary <file>` appends the verdict as Markdown to the
 file. The check has no option that accepts a finding.
 
-`--in-process <file>` checks the two runs of a pull request on an app (DX-4, `openspec/STEPS.md`
-4.8). `--report` is then the report of the run on the device, and `<file>` the report of the run
-without one (Android: the JVM's merged parts).
+`--in-process <file>` checks the two runs of an app (`openspec/STEPS.md` 4.8). `--report` is then
+the report of the run on the device, and `<file>` the report of the run without one (Android: the
+JVM's merged parts).
 
-- A scenario must be in the device's report. Only a scenario that is no device scenario, no
-  timing scenario and no case scenario may be in the in-process report alone. A device scenario
-  that only the in-process report holds is `missing-scenario`: the in-process result does not
-  count for it. Which scenarios are device scenarios says `device` in the listing of
-  `node tools/spec/list.mjs`.
+- The device's report must hold every journey, timing scenario and case scenario. One of them that
+  only the in-process report holds is `missing-scenario`: the in-process result does not count for
+  it. Every other scenario may be in the in-process report alone. Which scenarios are journeys says
+  `journey` in the listing of `node tools/spec/list.mjs`.
 - A scenario in both reports has one result, else it is `runs-differ`. The in-process report may
-  hold device scenarios; they are compared and are not extra.
+  hold journeys; they are compared and are not extra.
 - Every other finding applies to the entries of both reports; those of the in-process report are
   marked `(in-process)`. A case counts from `--report` alone.
 - A failed test of either report makes the verdict red. The verdict says how many scenarios'
   results come from each report.
-
-Without `--in-process`, on a platform that has device scenarios, the check also names the failed
-scenarios that are no device scenarios on their own, in its output and in the summary: no pull
-request ran them on the device, so they show what the device steps miss. The exit code is the
-same.
 
 ## 6 What each platform's generation does
 
@@ -249,12 +243,11 @@ same.
 4. **The local check (GEN-9).** The platform's steps in `scripts/verify-local.sh` run the same
    commands in the same order: the tests that write the parts, the merge, the report check. An
    exit code other than 0 fails the step.
-5. **Android.** Which run counts says `openspec/STEPS.md` 4.8 (change `test-tiers`). On `main`
-   the emulator runs every scenario, and its merged report is the platform's: the job
-   `report-android` checks it as point 3 says. In a pull request the emulator runs the device
-   scenarios, the timing scenarios and the cases, and the JVM run gives the result of every other
-   scenario: `report-android` merges the emulator's parts and the cases into the device's report
-   and the JVM's parts into the in-process report, and runs the report check with `--in-process`.
+5. **Android.** Which run counts says `openspec/STEPS.md` 4.8 (change `device-journeys`). The
+   emulator runs the journeys, the timing scenarios and the cases, and the JVM run gives the result
+   of every other scenario: `report-android` merges the emulator's parts and the cases into the
+   device's report and the JVM's parts into the in-process report, and runs the report check with
+   `--in-process`.
    The JVM run leaves the `@emulator` scenarios out, so its report alone is never complete; its
    own job checks it with `android/scripts/verify-jvm-report.mjs`. Every scenario on the emulator
    runs from the driver, outside the app's process (change `emulator-driver`). A failed test

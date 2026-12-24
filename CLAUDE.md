@@ -156,9 +156,9 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
 - Strict validation alone: `pnpm exec openspec validate --all --strict --no-interactive`.
 - CI runs on every push and pull request. Its file names how to add a job; every job's command
   is also a step of the verify script. A pull request runs the full jobs only of the platforms
-  it touches (the job `plan`, `tools/checks/ci-plan.mjs`), and on the emulator Android's device
-  scenarios (`openspec/STEPS.md` 4.8), whose other results the JVM run gives; the emulator's
-  self-test runs when its inputs change. `main` runs everything after each merge (DX-4). By
+  it touches (the job `plan`, `tools/checks/ci-plan.mjs`). On the emulator run only Android's
+  journeys and timing scenarios (`openspec/STEPS.md` 4.8), and the JVM run gives the other results;
+  the emulator's self-test runs when its inputs change. `main` runs everything after each merge (DX-4). By
   hand, its jobs `web-targeted`, `android-targeted` and `ios-targeted` run one rule, scenario,
   capability or case, or what failed in an earlier run, on GitHub (DX-2, `web/README.md`,
   `android/README.md`, `ios/README.md`).
