@@ -187,6 +187,14 @@ const FAILURES = [
   ['two windows before the first launch', ['device-tag'], '- AND the window is 360 × 640 pt', '- AND the window is 360 × 640 pt\n- AND the window is 820 × 1180 pt'],
   ['the Android version named after the launch', ['device-tag'], '- GIVEN the device runs Android 10\n- AND the window is 360 × 640 pt\n- AND the app is launched', '- GIVEN the window is 360 × 640 pt\n- AND the app is launched\n- AND the device runs Android 10'],
   ['the browser named after the launch', ['device-tag'], SITE_STEPS, '- GIVEN the app is launched\n- AND the browser is `WebKit`'],
+  // journeys (2.3) and the steps that need the emulator (4.8)
+  ['a journey named in another letter case', ['journey', 'scenario-heading'], '#### Scenario: Journey: A narrow', '#### Scenario: journey: A narrow'],
+  ['a journey with a space before its colon', ['journey', 'scenario-heading'], '#### Scenario: Journey: A narrow', '#### Scenario: Journey : A narrow'],
+  ['a journey for the website', ['journey'], '#### Scenario: The details are expanded when they are stored so', '#### Scenario: Journey: The details are expanded'],
+  ["a journey in a requirement with the website in its scope", ['journey'], 'Android: the map MUST be shown in a narrow window.', 'The map MUST be shown in a narrow window.'],
+  ['a journey that is a case scenario', ['journey'], '#### Scenario: The sun position at Interlaken', '#### Scenario: Journey: The sun position at Interlaken'],
+  ['a journey with a step of 6.16', ['journey'], '#### Scenario: The altitude is ready', '#### Scenario: Journey: The altitude is ready'],
+  ['a step that needs the emulator outside a journey', ['journey'], '#### Scenario: Journey: A narrow', '#### Scenario: A narrow'],
   // manual checks keep the format (2.6)
   ['a manual check without a tag line', ['tag-line'], '#### Scenario: Manual check: the Offline maps page opens within 100 ms\n@android\n', '#### Scenario: Manual check: the Offline maps page opens within 100 ms\n'],
   ['a manual check with a keyword in lower case', ['step-keyword'], '- GIVEN the reference phone of BUDGET-1', '- Given the reference phone of BUDGET-1'],
@@ -200,9 +208,9 @@ test('the valid fixture has no finding', () => {
   assert.deepEqual(lint(VALID).findings, []);
 });
 
-test('the fixture reads as 5 requirements and 8 scenarios of the three kinds', () => {
+test('the fixture reads as 6 requirements and 8 scenarios of the three kinds', () => {
   const spec = lint(VALID);
-  assert.equal(spec.requirements.length, 5);
+  assert.equal(spec.requirements.length, 6);
   assert.deepEqual(spec.scenarios.map((s) => s.kind), ['behaviour', 'behaviour', 'behaviour', 'case', 'behaviour', 'behaviour', 'manual', 'behaviour']);
   assert.deepEqual(spec.scenarios[0].steps.map((s) => s.match.number), [52, 67, 142, 141]);
   assert.deepEqual(spec.scenarios[6].steps.map((s) => s.match), [null, null, null]);
@@ -326,12 +334,12 @@ test('a capability folder without spec.md is a finding', () => {
 });
 
 test('the lint of 1500 scenarios takes under 5 s', () => {
-  const block = VALID.slice(VALID.indexOf('#### Scenario: A double tap'), VALID.indexOf('### Requirement: SKY-1'));
-  const head = VALID.slice(0, VALID.indexOf('#### Scenario: A double tap'));
+  const block = VALID.slice(VALID.indexOf('### Requirement: VIEW-6 Map'), VALID.indexOf('### Requirement: SKY-1'));
+  const head = VALID.slice(0, VALID.indexOf('### Requirement: VIEW-6 Map'));
   const specs = {};
   for (let f = 0; f < 10; f++) {
     let text = head;
-    for (let k = 0; k < 50; k++) text += block.replace(/#### Scenario: (.+)/g, `#### Scenario: $1 ${k}`).replace(/zoom 12/g, `zoom ${5 + (k % 12)}.${f}${k}`);
+    for (let k = 0; k < 50; k++) text += block.replace(/^(#### Scenario|### Requirement): (.+)/gm, `$1: $2 ${k}`).replace(/zoom 12/g, `zoom ${5 + (k % 12)}.${f}${k}`);
     specs[`cap${f}`] = text.trimEnd().replace('# fixture Specification', `# cap${f} Specification`).concat('\n');
   }
   const root = makeRoot({ specs });

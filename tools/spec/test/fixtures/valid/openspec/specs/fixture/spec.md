@@ -25,7 +25,10 @@ Rotation and tilt gestures MUST NOT do anything.
 - AND the app is launched
 - THEN `#details-altitude` shows `Altitude 500 m`
 
-#### Scenario: A narrow window on the Android emulator shows the compact layout
+### Requirement: VIEW-6 Map – journey on Android
+Android: the map MUST be shown in a narrow window.
+
+#### Scenario: Journey: A narrow window on the Android emulator shows the compact layout
 @android
 - GIVEN the device runs Android 10
 - AND the window is 360 × 640 pt

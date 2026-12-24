@@ -70,7 +70,7 @@ function readTagLine(line) {
 
 /**
  * Lints one parsed spec against the vocabulary. Adds to spec.findings, and to each scenario:
- * kind ('behaviour' | 'case' | 'manual'), platforms, caseName, steps[].match (the step of
+ * kind ('behaviour' | 'case' | 'manual'), journey, platforms, caseName, steps[].match (the step of
  * section 6, or null) and steps[].captures.
  */
 export function lintParsed(spec, vocabulary, { cases }) {
@@ -102,6 +102,8 @@ export function lintParsed(spec, vocabulary, { cases }) {
     if (sc.name.endsWith('.')) add(sc.line, 'scenario-heading', 'the name ends with a period (2.3)', ctx);
     const manual = sc.name.startsWith('Manual check: ');
     if (!manual && /^manual\s*check/i.test(sc.name)) add(sc.line, 'scenario-heading', 'a manual check is named `Manual check: <name>`, written exactly so (2.6)', ctx);
+    sc.journey = sc.name.startsWith('Journey: ');
+    if (!sc.journey && /^journey\s*:/i.test(sc.name)) add(sc.line, 'scenario-heading', 'a journey is named `Journey: <name>`, written exactly so (2.3)', ctx);
 
     const tags = readTagLine(sc.tagLine);
     sc.platforms = tags.platforms;
@@ -204,6 +206,16 @@ export function lintParsed(spec, vocabulary, { cases }) {
     // the tags that the generator adds (2.7), and what they need
     const gen = generatedTags(sc);
     sc.generatedTags = gen.tags;
+
+    // journeys (2.3), and which run holds a step that needs the emulator (4.8)
+    if (sc.journey) {
+      if (sc.platforms.includes('web')) add(sc.tagLineNumber ?? sc.line, 'journey', 'a journey is never tagged `@web`: the browser runs every scenario of the website (2.3)', ctx);
+      if (r && (!r.scope.platforms || r.scope.platforms.includes('web'))) add(sc.line, 'journey', "a journey stands in a requirement without the website in its scope: a rule of the apps, or a text that starts with `Apps:`, `Android:` or `iOS:` (2.3)", ctx);
+      if (sc.kind === 'case' || gen.tags.includes('@timing')) add(sc.line, 'journey', 'a journey is no case scenario and uses no step of 6.16 (2.3)', ctx);
+    } else if (!manual && sc.platforms.includes('android') && gen.tags.includes('@emulator') && !gen.tags.includes('@timing')) {
+      const s = sc.steps.find((x) => x.match && x.match.needsEmulator);
+      add(s.line, 'journey', `step ${s.match.number} needs the emulator, which runs only journeys and timing scenarios (4.8): no run would hold this scenario`, ctx);
+    }
     if (!manual) for (const p of gen.problems) add(p.line, 'device-tag', p.message, ctx);
   }
   spec.findings.sort((a, b) => a.line - b.line);
@@ -295,7 +307,7 @@ function explainNoMatch(step, vocabulary, add, ctx) {
 
 /**
  * The tags that the generator adds to a scenario (2.7), after its platform tags:
- * `@<ID>`, `@case`, `@timing`, the device tags, `@emulator`.
+ * `@<ID>`, `@case`, `@timing`, `@journey`, the device tags, `@emulator`.
  */
 export function generatedTags(sc) {
   const tags = [];
@@ -304,6 +316,7 @@ export function generatedTags(sc) {
   if (sc.kind === 'case') tags.push('@case');
   const matched = sc.steps.filter((s) => s.match);
   if (matched.some((s) => s.match.timing)) tags.push('@timing');
+  if (sc.journey) tags.push('@journey');
   const firstLaunch = sc.steps.findIndex((s) => s.match && LAUNCH_STEPS.includes(s.match.number));
   const beforeLaunch = (s) => firstLaunch < 0 || sc.steps.indexOf(s) < firstLaunch;
   const one = (family, found) => {

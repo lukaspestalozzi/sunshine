@@ -28,8 +28,8 @@ const failsWith = (text, pattern) => {
 test('the real STEPS.md: 251 steps, 28 types, 20 enumerations, 142 test ids', () => {
   const json = vocabularyJson(vocabulary);
   assert.deepEqual(json.counts, { steps: 251, types: 28, enumerations: 20, testIds: 142, namedPositions: 12 });
-  assert.equal(json.version, '1.7');
-  assert.equal(json.specDraft, '0.15');
+  assert.equal(json.version, '1.8');
+  assert.equal(json.specDraft, '0.16');
   assert.equal(json.retiredNumbers.length, 13);
   assert.equal(Math.max(...json.steps.map((s) => s.number)), 264);
   assert.equal(json.works.length, 8);
@@ -44,7 +44,7 @@ test('a step carries its number, pattern, section, platforms, clock, table and t
       number: 18, pattern: '{requests} is/are answered with these places:', section: '6.2', sectionTitle: 'Network and servers',
       table: 'meaning', on: ['android', 'ios', 'web'], s: '0', settle: 'never', advancesClock: false, parameters: ['requests'],
       dataTable: { required: ['osm', 'lat', 'lon'], optional: ['key', 'value', 'type', 'name', 'street', 'housenumber', 'city', 'county', 'state', 'countrycode', 'extent'], atLeastOne: false },
-      timing: false, needsEmulator: false, deviceOn: [], deviceTag: null, toleranceForms: null, description: undefined,
+      timing: false, needsEmulator: false, deviceTag: null, toleranceForms: null, description: undefined,
     },
   );
   assert.equal(step(36).dataTable.sameAsStep, 18);
@@ -149,29 +149,6 @@ test('fails: a test id that is not in kebab case', () => failsWith(STEPS.replace
 test('fails: a test id with an unknown placeholder', () => failsWith(STEPS.replace('| `region-<n>-name` |', '| `region-<name>-name` |'), /10\.2: cannot read the test id/));
 test('fails: a test id listed twice', () => failsWith(STEPS.replace('| `now-button` |', '| `map` |'), /10\.2: the test id map is listed twice/));
 test('fails: a test id with an unknown On cell', () => failsWith(STEPS.replace('| `now-button` | `Now` | INFO-4 | all |', '| `now-button` | `Now` | INFO-4 | ios |'), /test id now-button: the On cell "ios"/));
-test('the device steps of Android are those that 4.8 names: 83 steps in 7 groups', () => {
-  const json = vocabularyJson(vocabulary);
-  const device = json.steps.filter((s) => s.deviceOn.includes('android')).map((s) => s.number).sort((a, b) => a - b);
-  assert.deepEqual(device, [
-    25, 26, 27, 28, 29, 30, 31, 38, 42, 43, 44, 45, 46, 48, 49, 54, 55, 56, 57, 58, 59, 60, 61, 81, 87, 101, 119,
-    124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 143, 144, 145, 146,
-    181, 182, 183, 184, 185, 186, 187, 188, 190, 203, 209, 211, 212, 213, 219, 226, 227, 228, 229, 230, 232, 233,
-    235, 238, 239, 240, 244, 245, 250, 252, 253, 254, 256, 259, 263,
-  ]);
-  assert.deepEqual(json.deviceSteps, { android: device });
-  // every step that needs the emulator is a device step; the launch, a tap and the network are none
-  for (const s of json.steps) if (s.needsEmulator) assert.ok(s.deviceOn.includes('android'), `step ${s.number}`);
-  for (const n of [5, 51, 52, 79, 100, 102, 111]) assert.deepEqual(json.steps.find((s) => s.number === n).deviceOn, [], `step ${n}`);
-  // step 193 is of 6.15 and not available on Android
-  assert.deepEqual(json.steps.find((s) => s.number === 193).deviceOn, []);
-});
-
-test('fails: the sentence of the device steps is gone', () => failsWith(STEPS.replace('The device steps are:', 'Device steps:'), /4\.8: the sentence "The device steps are/));
-test('fails: a device step that section 6 does not have', () => failsWith(STEPS.replace('(38, 42 and 43)', '(38, 42 and 999)'), /4\.8 names step 999 as a device step/));
-test('fails: a device step that is not available on Android', () => failsWith(STEPS.replace('(38, 42 and 43)', '(38, 42 and 216)'), /step 216 as a device step, but it is not available on Android/));
-test('fails: a range of device steps without its ends', () => failsWith(STEPS.replace('143 to 146', '143 to 999'), /143 to 999 are no range/));
-test('fails: every step of a section that has none on Android', () => failsWith(STEPS.replace('every step of 6.15', 'every step of 6.99'), /every step of 6\.99/));
-test('fails: the device steps leave the steps that need the emulator out', () => failsWith(STEPS.replace('The device steps are: the steps that need the emulator;', 'The device steps are:'), /do not name "the steps that need the emulator"/));
 test('fails: the sentence of the emulator steps is gone', () => failsWith(STEPS.replace('These steps run on the emulator only:', 'These steps need the emulator:'), /4\.8: the sentence/));
 test('fails: an emulator step that section 6 does not have', () => failsWith(STEPS.replace('only: 30, 181,', 'only: 30, 999,'), /4\.8 names step 999/));
 test('fails: a changed device tag row', () => failsWith(STEPS.replace('| `@no-play-services` |', '| `@no-gms` |'), /2\.7: the device tag row changed/));
