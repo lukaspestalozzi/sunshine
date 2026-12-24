@@ -45,9 +45,38 @@ export function featureFiles(specs, platform) {
   return out;
 }
 
+/**
+ * The device scenarios of STEPS.md 4.8: a Map of scenario -> the platforms on whose device it must
+ * run in a pull request. Among a platform's scenarios that are neither case nor timing scenarios
+ * (they have their own jobs) nor manual checks: each that uses a device step of the platform, and
+ * the first, in its capability's file, of a rule none of whose scenarios uses one.
+ */
+function deviceScenarios(specs) {
+  const out = new Map();
+  const platforms = new Set();
+  for (const spec of specs) for (const sc of spec.scenarios) for (const s of sc.steps) for (const p of s.match?.deviceOn ?? []) platforms.add(p);
+  for (const platform of platforms) {
+    const rules = new Map();
+    for (const spec of specs) {
+      for (const sc of spec.scenarios) {
+        if (sc.kind !== 'behaviour' || sc.generatedTags.includes('@timing') || !sc.platforms.includes(platform)) continue;
+        const key = `${spec.capability}\n${sc.requirement ? sc.requirement.id : ''}`;
+        if (!rules.has(key)) rules.set(key, []);
+        rules.get(key).push(sc);
+      }
+    }
+    for (const scenarios of rules.values()) {
+      const using = scenarios.filter((sc) => sc.steps.some((s) => s.match?.deviceOn?.includes(platform)));
+      for (const sc of using.length ? using : [scenarios[0]]) out.set(sc, [...(out.get(sc) ?? []), platform].sort());
+    }
+  }
+  return out;
+}
+
 /** The machine-readable listing of every scenario (tools/spec/list.mjs). */
 export function listing(specs) {
   const out = [];
+  const device = deviceScenarios(specs);
   for (const spec of specs) {
     for (const sc of spec.scenarios) {
       out.push({
@@ -63,6 +92,7 @@ export function listing(specs) {
         case: sc.caseName,
         stepNumbers: sc.steps.map((s) => (s.match ? s.match.number : null)),
         steps: sc.steps.map((s) => ({ keyword: s.keyword, text: s.text, step: s.match ? s.match.number : null, table: s.table.map((r) => r.cells) })),
+        device: device.get(sc) ?? [],
         file: spec.file,
         line: sc.line,
       });

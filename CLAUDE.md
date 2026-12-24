@@ -131,9 +131,13 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
   runs only through `run.mjs` (`android/README.md`), one build at a time in a worktree. This machine has no emulator (no KVM): never try to install or start one.
 - Strict validation alone: `pnpm exec openspec validate --all --strict --no-interactive`.
 - CI runs on every push and pull request. Its file names how to add a job; every job's command
-  is also a step of the verify script. By hand, its jobs `web-targeted` and `android-targeted`
-  run one rule, scenario, capability or case, or what failed in an earlier run, on GitHub (DX-2,
-  `web/README.md`, `android/README.md`).
+  is also a step of the verify script. A pull request runs the full jobs only of the platforms
+  it touches (the job `plan`, `tools/checks/ci-plan.mjs`), and on the emulator Android's device
+  scenarios (`openspec/STEPS.md` 4.8), whose other results the JVM run gives; the emulator's
+  self-test runs when its inputs change. `main` runs everything after each merge (DX-4). By
+  hand, its jobs `web-targeted` and `android-targeted` run one rule, scenario, capability or
+  case, or what failed in an earlier run, on GitHub (DX-2, `web/README.md`,
+  `android/README.md`).
 - The OpenSpec CLI is pinned to 2.4.1 in `package.json` and `pnpm-lock.yaml`
   (`@fission-ai/openspec@2.4.1`). To change it: change both with pnpm, run
   `pnpm exec openspec update` with the global configuration below, and commit what it writes;

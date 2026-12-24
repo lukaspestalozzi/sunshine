@@ -11,8 +11,13 @@
 #   a targeted run:
 #     if: github.event_name != 'workflow_dispatch'
 # - A full job (the scenario suites in shards, the timing tests in their own serial job) runs
-#   only for pull requests and `main` (DX-4): add
-#     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+#   only for pull requests and `main`, and in a pull request only when the pull request touches
+#   its platform (DX-4). The job `plan` says so (tools/checks/ci-plan.mjs holds the table of the
+#   paths): add `plan` to the job's `needs` and
+#     if: needs.plan.outputs.<web|android|ios> == 'true'
+#   A full job that also runs after a failed job (a report job) puts `!cancelled() &&` before it.
+#   No full job repeats the events: `plan` runs only for them, and a job that needs a skipped
+#   job is skipped. A new platform adds its output to `plan` and its folder to ci-plan.mjs.
 # - A targeted run (DX-2) is a `workflow_dispatch` of this workflow: only `web-targeted` runs,
 #   and `android-targeted` with the input `platform` set to android. Its inputs reach a script
 #   through the environment, never inside the script's text.
@@ -99,6 +104,48 @@ jobs:
       - name: Check the list of trust-critical files (QA-8)
         run: node tools/checks/trust.mjs --check
 
+  # DX-4: what this run holds. For a pull request, the platforms that its changed files touch
+  # (tools/checks/ci-plan.mjs: a platform's own folder touches that platform, documents touch
+  # none, the shared inputs and every path that the table does not name touch all); for `main`,
+  # everything. `tier` is what the Android emulator runs (openspec/STEPS.md 4.8): in a pull
+  # request the device scenarios, on `main` every scenario. `android-device-selftest` says
+  # whether the self-test of the harness runs on the emulator: on `main`, and in a pull request
+  # that changes the harness, the driver, the scripts, the build or a shared input. Every full
+  # job needs this job; when it fails, none of them runs and the run is red.
+  plan:
+    name: Plan of the run (DX-4)
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.plan.outputs.web }}
+      android: ${{ steps.plan.outputs.android }}
+      ios: ${{ steps.plan.outputs.ios }}
+      tier: ${{ steps.plan.outputs.tier }}
+      android-device-selftest: ${{ steps.plan.outputs.android-device-selftest }}
+    steps:
+      - name: Check out, with the history that the merge base needs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up the pinned tools
+        uses: ./.github/actions/setup-tools
+      - name: Sort the changed files by the platforms they touch
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            node tools/checks/ci-plan.mjs --event "$EVENT" --ref "$REF" --base "origin/$BASE_REF" > plan.txt
+          else
+            node tools/checks/ci-plan.mjs --event "$EVENT" --ref "$REF" > plan.txt
+          fi
+          cat plan.txt
+          cat plan.txt >> "$GITHUB_OUTPUT"
+          { echo '```'; cat plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   # The website's fast job (DX-3, DX-4): lint with the boundary check, the type check, the unit
   # tests and the build. The built files are the artifact to try a change with (DX-6).
   web-checks:
@@ -161,7 +208,8 @@ jobs:
   # report and uploads it also when its scenarios fail (QA-3, docs/test-report.md section 6).
   web-scenarios:
     name: "Web: scenarios, shard ${{ matrix.shard }} of 6"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [plan]
+    if: needs.plan.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -215,7 +263,8 @@ jobs:
   # their own (BUDGET-2, DX-4).
   web-timing:
     name: "Web: timing (BUDGET-2)"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [plan]
+    if: needs.plan.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -253,8 +302,8 @@ jobs:
   # tests passes it and fails "Every test passed".
   report-web:
     name: Web test report (QA-3)
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [web-cases, web-scenarios, web-timing]
+    if: ${{ !cancelled() && needs.plan.outputs.web == 'true' }}
+    needs: [plan, web-cases, web-scenarios, web-timing]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -528,7 +577,8 @@ jobs:
   # them on their own.
   android-jvm:
     name: "Android: JVM scenarios, shard ${{ matrix.shard }} of 2"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [plan]
+    if: needs.plan.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -572,8 +622,8 @@ jobs:
   # also when a shard failed, so that a missing part shows as missing scenarios.
   android-jvm-report:
     name: "Android: the JVM scenarios are complete and passed"
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-jvm]
+    if: ${{ !cancelled() && needs.plan.outputs.android == 'true' }}
+    needs: [plan, android-jvm]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -598,7 +648,8 @@ jobs:
   # ends soonest within that limit (D7, changed for DX-3); a job beyond it waits for a runner.
   android-emulator-plan:
     name: "Android: plan of the emulator's jobs"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [plan]
+    if: needs.plan.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -615,7 +666,9 @@ jobs:
         uses: ./.github/actions/setup-tools
       - name: Plan the shards and the profiles
         id: plan
-        run: node android/scripts/emulator-run.mjs --plan >> "$GITHUB_OUTPUT"
+        env:
+          TIER: ${{ needs.plan.outputs.tier }}
+        run: node android/scripts/emulator-run.mjs --plan --tier "$TIER" >> "$GITHUB_OUTPUT"
 
   # The scenarios of the profile `default` in shards (D7: about 12 min of scenarios each), every
   # scenario from the driver (change emulator-driver: the app's agent build in its own process, the
@@ -627,8 +680,8 @@ jobs:
   # from a udev rule; the system image is cached by its pinned revision.
   android-emulator:
     name: "Android: emulator, shard ${{ matrix.shard }} of ${{ needs.android-emulator-plan.outputs.count }}"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    needs: [android-build, android-emulator-plan]
+    if: needs.plan.outputs.android == 'true'
+    needs: [plan, android-build, android-emulator-plan]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -638,6 +691,7 @@ jobs:
     env:
       SHARD: ${{ matrix.shard }}
       SHARDS: ${{ needs.android-emulator-plan.outputs.count }}
+      TIER: ${{ needs.plan.outputs.tier }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -684,7 +738,7 @@ jobs:
         id: emulator
         run: bash android/scripts/emulator.sh default
       - name: Run the scenarios of the shard
-        run: node android/scripts/emulator-run.mjs --shard "$SHARD/$SHARDS"
+        run: node android/scripts/emulator-run.mjs --shard "$SHARD/$SHARDS" --tier "$TIER"
       - name: Stop the emulator
         if: always()
         run: bash android/scripts/emulator.sh stop
@@ -715,8 +769,8 @@ jobs:
   # self-test's parts.
   android-shards-queued:
     name: "Android: the emulator's shards are queued first"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    needs: [android-build, android-emulator-plan]
+    if: needs.plan.outputs.android == 'true'
+    needs: [plan, android-build, android-emulator-plan]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -725,8 +779,8 @@ jobs:
 
   android-selftest-queued:
     name: "Android: the emulator's self-test is queued second"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    needs: [android-build, android-emulator-plan, android-shards-queued]
+    if: needs.plan.outputs.android == 'true'
+    needs: [plan, android-build, android-emulator-plan, android-shards-queued]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -746,14 +800,14 @@ jobs:
   # It waits for `android-selftest-queued` (DX-3).
   android-restarts:
     name: "Android: the restarts set on the driver, ${{ matrix.part }}"
-    if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-build, android-selftest-queued]
+    if: ${{ !cancelled() && needs.android-build.result == 'success' && needs.plan.outputs.android == 'true' }}
+    needs: [plan, android-build, android-selftest-queued]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        part: [set, selftest]
+        part: ${{ fromJSON(needs.plan.outputs.android-device-selftest == 'true' && '["set", "selftest"]' || '["set"]') }}
     env:
       PART: ${{ matrix.part }}
     steps:
@@ -840,8 +894,8 @@ jobs:
   # `android-shards-queued` (DX-3).
   android-emulator-selftest:
     name: "Android: self-test on the emulator, part ${{ matrix.part }} of ${{ needs.android-emulator-plan.outputs.selftest-count }}"
-    if: ${{ !cancelled() && needs.android-build.result == 'success' && needs.android-emulator-plan.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-build, android-emulator-plan, android-shards-queued]
+    if: ${{ !cancelled() && needs.android-build.result == 'success' && needs.android-emulator-plan.result == 'success' && needs.plan.outputs.android-device-selftest == 'true' }}
+    needs: [plan, android-build, android-emulator-plan, android-shards-queued]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -920,8 +974,8 @@ jobs:
   # included. The result is this job's summary, with each failing step listed.
   android-emulator-selftest-complete:
     name: "Android: self-test on the emulator, complete (selftest --complete)"
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-emulator-selftest, android-restarts]
+    if: ${{ !cancelled() && needs.plan.outputs.android-device-selftest == 'true' }}
+    needs: [plan, android-emulator-selftest, android-restarts]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -957,8 +1011,8 @@ jobs:
   # It waits for `android-selftest-queued` (DX-3).
   android-timing:
     name: "Android: timing and cases on the emulator (BUDGET-2)"
-    if: ${{ !cancelled() && needs.android-build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-build, android-selftest-queued]
+    if: ${{ !cancelled() && needs.android-build.result == 'success' && needs.plan.outputs.android == 'true' }}
+    needs: [plan, android-build, android-selftest-queued]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     concurrency:
@@ -1060,8 +1114,8 @@ jobs:
   # It waits for `android-selftest-queued` (DX-3).
   android-devices:
     name: "Android: the other profiles (part ${{ needs.android-emulator-plan.outputs.devices-part }})"
-    if: ${{ !cancelled() && needs.android-build.result == 'success' && needs.android-emulator-plan.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-build, android-emulator-plan, android-selftest-queued]
+    if: ${{ !cancelled() && needs.android-build.result == 'success' && needs.android-emulator-plan.result == 'success' && needs.plan.outputs.android == 'true' }}
+    needs: [plan, android-build, android-emulator-plan, android-selftest-queued]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -1154,10 +1208,15 @@ jobs:
   # shards, its other profiles and its timing scenarios, merged and checked: the Android test
   # report (STEPS.md 4.8, docs/test-report.md 6.5). It runs also when a job before it failed, so
   # that a missing part shows as missing scenarios.
+  # On `main` the emulator ran every scenario, and that report is checked alone. In a pull request
+  # the emulator ran the device scenarios and the timing scenarios (the tier of `plan`), so the
+  # check reads two runs: the emulator's report, and the JVM's parts of `android-jvm` as the
+  # in-process report, which gives the result of a scenario only where it is no device scenario
+  # (`report-check.mjs --in-process`; a scenario in both with two results is a finding).
   report-android:
     name: Android test report (QA-3)
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-    needs: [android-cases, android-emulator, android-restarts, android-devices, android-timing]
+    if: ${{ !cancelled() && needs.plan.outputs.android == 'true' }}
+    needs: [plan, android-cases, android-jvm, android-emulator, android-restarts, android-devices, android-timing]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -1173,12 +1232,29 @@ jobs:
           merge-multiple: true
       - name: Merge the parts
         run: node tools/checks/merge-reports.mjs --out android-test-report.json parts/*.json
+      - name: Download the JVM's parts (a pull request)
+        if: needs.plan.outputs.tier == 'pull-request'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: android-jvm-part-shard-*
+          path: jvm-parts
+          merge-multiple: true
+      - name: Merge the JVM's parts into the in-process report (a pull request)
+        if: needs.plan.outputs.tier == 'pull-request'
+        run: node tools/checks/merge-reports.mjs --out android-in-process-report.json jvm-parts/jvm-shard-*.json
       - name: The report is complete (QA-3)
         id: report
+        env:
+          TIER: ${{ needs.plan.outputs.tier }}
         run: |
           code=0
-          node tools/checks/report-check.mjs --platform android --report android-test-report.json \
-            --summary "$GITHUB_STEP_SUMMARY" || code=$?
+          if [ "$TIER" = pull-request ]; then
+            node tools/checks/report-check.mjs --platform android --report android-test-report.json \
+              --in-process android-in-process-report.json --summary "$GITHUB_STEP_SUMMARY" || code=$?
+          else
+            node tools/checks/report-check.mjs --platform android --report android-test-report.json \
+              --summary "$GITHUB_STEP_SUMMARY" || code=$?
+          fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
       - name: Every test passed (QA-2)
@@ -1188,7 +1264,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-test-report
-          path: android-test-report.json
+          path: |
+            android-test-report.json
+            android-in-process-report.json
           if-no-files-found: ignore
 
   # DX-2 for Android: a targeted run, started by hand with the input `platform` set to android

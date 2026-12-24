@@ -236,6 +236,7 @@ export function parseStepsDoc(text, { tileSets, where = 'openspec/STEPS.md' } = 
           dataTable: null,
           timing: h.number === '6.16',
           needsEmulator: false,
+          deviceOn: [],
           deviceTag: null,
           line: row.line,
           nodes,
@@ -443,6 +444,44 @@ export function parseStepsDoc(text, { tileSets, where = 'openspec/STEPS.md' } = 
       }
     }
   }
+  // The device steps of 4.8: the steps whose result on the JVM rests on a model or on a platform
+  // that is not there. Written as groups of numbers, ranges (`25 to 29`), whole sections (`every
+  // step of 6.11`: those available on Android) and `the steps that need the emulator`.
+  const deviceSteps = { android: [] };
+  if (sec48) {
+    const body = lines.slice(sec48.start, sec48.end).join(' ').replace(/\s+/g, ' ');
+    const m = /The device steps are: (.+?)\. A scenario is a device scenario/.exec(body);
+    if (!m) fail(0, '4.8: the sentence "The device steps are: … . A scenario is a device scenario" not found');
+    else {
+      const found = new Set();
+      const take = (n, what) => {
+        const st = byNumber.get(n);
+        if (!st) fail(0, `4.8 names step ${n} as a device step, which section 6 does not have`);
+        else if (!st.on.includes('android')) fail(st.line, `4.8 names step ${n} as a device step${what}, but it is not available on Android`);
+        else found.add(n);
+      };
+      let text = m[1];
+      if (!text.includes('the steps that need the emulator')) fail(0, '4.8: the device steps do not name "the steps that need the emulator"');
+      for (const n of emulatorSteps) if (byNumber.get(n)?.needsEmulator) found.add(n);
+      text = text.replace(/every step of (\d+\.\d+)/g, (_, number) => {
+        const ofSection = steps.filter((st) => st.section === number && st.on.includes('android'));
+        if (ofSection.length === 0) fail(0, `4.8 names every step of ${number} as device steps, and section 6 has no step of ${number} on Android`);
+        for (const st of ofSection) found.add(st.number);
+        return '';
+      });
+      text = text.replace(/(\d+) to (\d+)/g, (_, from, to) => {
+        if (!byNumber.has(+from) || !byNumber.has(+to) || +from >= +to) fail(0, `4.8: the device steps ${from} to ${to} are no range of steps of section 6`);
+        else for (let n = +from; n <= +to; n++) if (byNumber.has(n)) take(n, ` (${from} to ${to})`);
+        return '';
+      });
+      for (const x of text.matchAll(/\d+(?:\.\d+)?/g)) {
+        if (x[0].includes('.')) fail(0, `4.8: the device steps name ${x[0]}, which is no step number`);
+        else take(+x[0], '');
+      }
+      deviceSteps.android = [...found].sort((a, b) => a - b);
+      for (const n of deviceSteps.android) byNumber.get(n).deviceOn = ['android'];
+    }
+  }
   const setTag = (n, tag) => {
     const st = byNumber.get(n);
     if (st) st.deviceTag = tag;
@@ -574,6 +613,7 @@ export function parseStepsDoc(text, { tileSets, where = 'openspec/STEPS.md' } = 
     works,
     retired,
     emulatorSteps,
+    deviceSteps,
     testIds,
     readableStates,
     readers: made.types,
@@ -717,6 +757,7 @@ export function vocabularyJson(v) {
       dataTable: s.dataTable,
       timing: s.timing,
       needsEmulator: s.needsEmulator,
+      deviceOn: s.deviceOn,
       deviceTag: s.deviceTag,
       toleranceForms: TOLERANCE_KINDS[s.number] ?? null,
       description: s.description,
@@ -739,6 +780,7 @@ export function vocabularyJson(v) {
     works: v.works,
     retiredNumbers: v.retired,
     emulatorSteps: v.emulatorSteps,
+    deviceSteps: v.deviceSteps,
     testIds: v.testIds.map((t) => ({ id: t.id, pattern: t.regex.source, screen: t.screen, element: t.element, rule: t.rule, on: t.on })),
     readableStates: v.readableStates,
   };
