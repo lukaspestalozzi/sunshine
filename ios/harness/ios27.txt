@@ -1,0 +1,70 @@
+# The scenarios of the job ios27 (design D7.1): on the newest iOS, while every scenario runs on
+# iOS 26.5, the lowest version of APPLE-1. One to three of every capability, and those of platform-ios
+# that run on an iPhone 17: one simulator fits into the job's time.
+# `node ios/scripts/run.mjs sim scenarios --runtime 27` runs them.
+common-states: The headline, the altitude, the badge, the tape and the sun line show loading
+common-states: A search without results says No places found
+data-sources: Map tiles are requested from OpenTopoMap in the fixed form
+data-sources: The links of the map's attribution line open their addresses
+earth-and-coordinates: A fractional map zoom is kept
+earth-and-coordinates: Drags towards the pole do not move the centre past the limit
+look-and-accessibility: Surfaces are Paper and icons are Ink
+look-and-accessibility: The appearance stays light when the device's dark mode is on
+map-screen: The map draws tiles that it requests from OpenTopoMap
+map-screen: A drag to the left pans the map by the dragged distance
+map-screen: A pinch zooms the map in and out
+my-location: The location button is idle at launch
+my-location: A fresh position makes the waiting button ready
+network-etiquette: Map, elevation and search requests carry the iOS User-Agent
+network-etiquette: A link that the user opens is opened outside the app
+offline-regions: The page without a region holds the button, its line, the empty text and the storage used
+offline-regions: Leaving the page does not stop a download
+performance: The map and the time tape follow the user while every tile request is pending
+place-search: The search pill opens Search with an empty, focused field
+place-search: The on-screen keyboard is shown when Search opens
+platform-ios: The installed app declares iOS 26 as its lowest version
+platform-ios: The app runs on an iPhone in portrait and in landscape
+platform-ios: The installed app has the name and the bundle identifier of the spec
+platform-ios: A tap on the location button asks for access while in use with the purpose text
+platform-ios: Access allowed with Precise Location off shows the approximate notice
+platform-ios: Precise Location switched off in the Settings app is approximate access
+platform-ios: Access allowed once holds while the session lasts
+platform-ios: After the session a tap asks for access again
+platform-ios: Settings in the notice of refused access opens the app's page
+platform-ios: Settings in the notice of switched-off location opens the app's page
+platform-ios: A region download goes on in the background while the platform allows
+platform-ios: A download that the platform stopped reads Paused and resumes when the app returns
+platform-ios: A download that the platform stopped resumes at the next launch
+platform-ios: A resumed download does not fetch a stored tile again
+platform-ios: A download shows no notification of the app and asks for no permission to notify
+platform-ios: Storage is low below 500 MiB free
+platform-ios: A failed write for lack of space makes storage low until 500 MiB are free again
+platform-ios: A finished day is not computed again on return
+platform-ios: A day that could not finish before the app was left is finished on return
+platform-ios: Each page's back arrow goes back
+platform-ios: The swipe from the left edge goes back on each page
+platform-ios: A relaunch after the system ended the app restores its state
+platform-ios: A start after the user closed the app is a launch
+platform-ios: A purge of the caches removes no tile, saved place, answer or setting
+platform-ios: A purge of the caches keeps an offline region
+platform-ios: The map screen holds at the largest Dynamic Type size
+platform-ios: The Settings page holds at the largest Dynamic Type size
+platform-ios: The map screen holds at the smallest Dynamic Type size
+platform-ios: The date picker has Cancel and OK
+platform-ios: The clock picker has Cancel and OK and is 24-hour on a device set to the 12-hour clock
+platform-ios: The time tape is adjustable with VoiceOver and names its actions
+principles: A plain is in sun everywhere at midday, from map and elevation tiles alone
+privacy: Saved places are left out of the device's backup and the settings are in it
+screens-and-navigation: The Settings page replaces the map and fills the window
+screens-and-navigation: The date and the clock open as dialogs over the map screen
+selected-location: The altitude of the crosshair on a plain at 500 m
+settings: A fresh install shows the default value of each entry
+settings: The switches, the slider and the button carry their labels
+storage: On iOS a download waits below 500 MiB of free storage and resumes above it
+sun-and-shade-overlay: The toggle offers Off and Sun & shade and a launch starts with Off
+sun-and-shade-overlay: At map zoom 11 the overlay covers the whole map view
+sun-and-sunshine: The sun position is computed without network
+terrain: Elevation tiles are requested from Mapterhorn at zooms 10 to 14 only
+time: Times are shown and entered as wall-clock time of the device's zone
+time-and-sun-information: The panel shows its parts from top to bottom
+time-and-sun-information: The collapsed panel fits without scrolling with a headline of two periods

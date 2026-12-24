@@ -15,3 +15,10 @@ android/.kotlin/
 android/**/build/
 android/reports/
 android/local.properties
+
+# The iPhone app: what SwiftPM, a build or a test run writes, and the project that XcodeGen makes
+# from ios/project.yml (ios/README.md)
+ios/.build/
+ios/build/
+ios/reports/
+ios/Sunshine.xcodeproj/

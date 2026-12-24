@@ -16,7 +16,19 @@ next in the running generation is in `docs/generation/progress.md`.
 | 4 | `android-app` | none new: it implements the capabilities of `openspec/specs/` | The Android app (sections 1 to 5 and 6.1), with the offline regions, generated after the website without reading its code (GEN-7): build, case runner, step definitions on the JVM and the emulator (GEN-19), test report, CI jobs and the APK as a CI artifact (ANDROID-1, DX-6), until GEN-15 holds. | Taken in the change's `design.md` (D1 to D10): Kotlin and Jetpack Compose, a map renderer of its own, WorkManager, Robolectric on the JVM, the emulator in CI. | implemented (0.1.0) in `android/`, 8 waves, 41 packages; release checked by package 41 and a fresh review (task 8.2), its findings fixed or reported (`docs/generation/android-report.md`); W, the harness's wait between two answers (AR) and the archive are left |
 | 4a | `steps-position-accuracy`, `emulator-probe`, `emulator-dialog-providers`, `emulator-compass`, `emulator-overhead`, `emulator-keyboard-dialog`, `emulator-driver` | none (tests) | The Android emulator tests the platform itself: a driver outside the app's process runs every scenario, and the known limits are gone (the product owner's decisions of 2026-12-18 to 2026-12-21; STEPS.md 1.5 and 1.6). | Taken in each change's `design.md`. | done (pull requests 50 to 56); archived 2026-12-22 |
 | 4b | `test-tiers` | none (tests) | What CI runs when: a pull request runs only the platforms it touches, the emulator runs Android's device scenarios in a pull request and every scenario on `main`, and the emulator's self-test runs when its inputs change (the product owner's decisions of 2026-12-24; spec draft 0.15, STEPS.md 1.7). Follow-ups: `test-speed-repairs`, `ios-test-tiers`. | Taken in the change's `design.md`. | in progress (pull request 62) |
-| 5 | `ios-implementation` | not named yet | The iOS app (sections 1 to 5 and 6.2), with the offline regions, generated last (GEN-7), in a cloud session with GitHub's macOS runners (decided 2026-12-22, `docs/generation/ios-preparation.md`; GEN-19); a simulator build until signing is decided (DX-6). | The app's stack (GEN-2); the bundle identifier if `com.sunshine.app` is taken (APPLE-1). | prepared, waits for the go |
+| 5 | `ios-app` | none new: it implements the capabilities of `openspec/specs/` | The iOS app (sections 1 to 5 and 6.2), with the offline regions, generated last (GEN-7), in a cloud session with GitHub's macOS runners (decided 2026-12-22, `docs/generation/ios-preparation.md`; GEN-19); a simulator build until signing is decided (DX-6). | Taken in the change's `design.md` (D1 to D10): Swift 6 and SwiftUI, a map renderer of its own, a portable package tested on Linux, the simulator in CI. Open: another bundle identifier if `com.sunshine.app` is taken (APPLE-1). | in progress since 2026-12-22: the app is built (0.1.0) in `ios/`, 7 waves, 43 packages, tested on the simulator and reviewed (`docs/generation/ios-report.md`); the product owner's review and the archive are left |
+
+What follows after `ios-app`. None of it has a change yet; each waits for something outside the
+repository:
+
+- **All scenarios on iOS 27.** The simulator's scenarios run on iOS 26.5, APPLE-1's lowest version, and
+  about 65 of them on iOS 27 in the job `ios27`, because GitHub's runners with Xcode 27 mostly did not
+  start in December 2026. When they do, the main run can move to iOS 27 and the small job to the lowest
+  version (design D7 of `ios-app`).
+- **An iPhone for the manual checks.** 39 checks of QA-7 are open, and the background download has
+  never run on a device (`ios/README.md`, "The manual checks (QA-7)").
+- **An Apple Developer account.** Signing, TestFlight and the App Store need it, and it shows whether
+  `com.sunshine.app` is free (APPLE-1). The project builds without signing until then.
 
 v1 is not decided. The product owner decides signing, the icon, the channel and version 1.0.0
 before a public release (ANDROID-1, APPLE-1); until then a generation delivers the version

@@ -1,0 +1,61 @@
+{
+  "works": [
+    {
+      "name": "libwebp",
+      "version": "1.6.0",
+      "licence": "BSD-3-Clause",
+      "address": "https://github.com/webmproject/libwebp",
+      "vendor": "libwebp",
+      "texts": ["Vendor/libwebp/COPYING", "Vendor/libwebp/PATENTS"]
+    },
+    {
+      "name": "Atkinson Hyperlegible Next",
+      "version": "2.001",
+      "licence": "OFL-1.1",
+      "address": "https://github.com/googlefonts/atkinson-hyperlegible-next",
+      "texts": ["licences/atkinson-hyperlegible-next-OFL.txt"],
+      "files": {
+        "App/Resources/Fonts/AtkinsonHyperlegibleNext.ttf": "5a455d1cfa099b601ab70751bb9673e8fe1854dc4500c80e1a220d0d75e31745"
+      }
+    },
+    {
+      "name": "Atkinson Hyperlegible Mono",
+      "version": "2.001",
+      "licence": "OFL-1.1",
+      "address": "https://github.com/googlefonts/atkinson-hyperlegible-next-mono",
+      "texts": ["licences/atkinson-hyperlegible-mono-OFL.txt"],
+      "files": {
+        "App/Resources/Fonts/AtkinsonHyperlegibleMono.ttf": "5ce8b1698d1ded7dff2178c1a3ad159470085a58ea239e8b2cb88f4fb4a6f646"
+      }
+    },
+    {
+      "name": "Noto Sans (the marks ′ and ″)",
+      "version": "2.015",
+      "licence": "OFL-1.1",
+      "address": "https://github.com/notofonts/latin-greek-cyrillic",
+      "texts": ["licences/noto-sans-OFL.txt"],
+      "files": {
+        "App/Resources/Fonts/NotoSansMarks.ttf": "737c9970dabb1e80eb1ec287be08aed0aef489bb56256fb622359e5cd4f14ad5"
+      }
+    },
+    {
+      "name": "Material Symbols Rounded",
+      "version": "2026-12-22",
+      "licence": "Apache-2.0",
+      "address": "https://github.com/google/material-design-icons",
+      "texts": ["licences/material-symbols-LICENSE.txt"],
+      "files": {
+        "App/Assets.xcassets/Symbols/arrow_back.imageset/arrow_back.svg": "be78da134efe1b16497536a3a377c30ac9a12b10e855ba12b7c5659f561a5762",
+        "App/Assets.xcassets/Symbols/close.imageset/close.svg": "ee2d53255d5760da91017590f40fd1d254fd41cde83615ed97b9ea275d5daefd",
+        "App/Assets.xcassets/Symbols/delete.imageset/delete.svg": "1e1c0593d0a669ba1635b9909ba41b1dc52bc95215fd66f57e7e9cb0ab08d346",
+        "App/Assets.xcassets/Symbols/expand_less.imageset/expand_less.svg": "a090c48a4fd6890eefb69e8a06aa7ee2570870befaa3c2ddd02255eded3d3cce",
+        "App/Assets.xcassets/Symbols/expand_more.imageset/expand_more.svg": "25c3a0e56941baa4580fc2d0f86c574da56705ca339a6da243dde7d80106686e",
+        "App/Assets.xcassets/Symbols/info.imageset/info.svg": "aae9707cc16aa0a47dee58cdb815dd06b7b3dc08790d12d5083e58b6b1319d08",
+        "App/Assets.xcassets/Symbols/location_searching.imageset/location_searching.svg": "726256e8d170ce78089d95f54a42e8b8decdfc4d2aa144833e892574897b5beb",
+        "App/Assets.xcassets/Symbols/my_location.imageset/my_location.svg": "fcbe28575f768377b10833351319f32a82a264442206faba980f106d024236fb",
+        "App/Assets.xcassets/Symbols/search.imageset/search.svg": "b8b04ee0b1c62d3f1263c96408b060ee0bfee75a68567783c5fd9b35692115f9",
+        "App/Assets.xcassets/Symbols/settings.imageset/settings.svg": "303060db54aa2cf1835534b7ca3f5290890d91a4cc1d0519429f6e8f008ae537"
+      }
+    }
+  ]
+}

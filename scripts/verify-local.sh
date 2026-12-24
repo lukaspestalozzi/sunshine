@@ -33,6 +33,19 @@
 #  21. node android/scripts/run.mjs lint      - Android Lint, Licensee, the notices (CI job `android-lint`)
 #  22. node android/scripts/run.mjs cases     - the Android cases on the JVM (CI job `android-cases`)
 #  23. node tools/checks/report-check.mjs --platform android --only cases - their part (CI job `android-cases`)
+#  24. node ios/scripts/run.mjs setup         - Swift as ios/.swift-version pins it, SQLite's header,
+#                                               the vendored sources (every iOS CI job)
+#  25. node ios/scripts/run.mjs style         - the iOS boundary check, swift format, the licence
+#                                               notices (CI job `ios-checks`)
+#  26. node --test ios/scripts/               - the tests of the iOS scripts (CI job `ios-checks`)
+#  27. node ios/scripts/run.mjs build         - the portable package of the iPhone app (CI job `ios-checks`)
+#  28. node ios/scripts/run.mjs unit          - the unit tests of all its modules (CI jobs
+#                                               `ios-unit-core`, `ios-unit-app` and
+#                                               `ios-unit-harness`, by module)
+#  29. node ios/scripts/run.mjs cases         - the iOS cases and their report check (CI job
+#                                               `ios-cases`), when ios/harness/ci.json has the job
+#  30. node ios/scripts/run.mjs selftest --complete - the self-test of the iOS harness on the model device
+#                                               (CI job `ios-model-selftest`)
 #   and, as CI does for a pull request only, when BASE_REF names the pull request's base:
 #   - node tools/checks/ci-plan.mjs --event pull_request - which platforms' full jobs the pull
 #                                               request runs on CI, printed (CI job `plan`, DX-4);
@@ -80,6 +93,21 @@
 #                                               ANR, the map screen (same job, after the cases)
 #   - node tools/checks/merge-reports.mjs and report-check.mjs - the Android test report (CI job
 #                                               `report-android`): complete, every test passed
+#   - node ios/scripts/run.mjs scenarios      - every iOS scenario that the model device can run, and
+#                                               the check of its report (CI jobs `ios-model`,
+#                                               `ios-model-report`), when ios/harness/ci.json has it
+#   and, on a Mac with the app's Xcode, the simulator's steps, which make the iOS test report; on
+#   another machine the script names them in a [NOTE] and does not fail on them. Those of a job that
+#   ios/harness/ci.json does not have say so and pass (ios/scripts/ci-plan.mjs):
+#   - node ios/scripts/run.mjs app            - the app, the harness app, Hands (CI job `ios-build`)
+#   - node ios/scripts/run.mjs sim selftest, scenarios, process, timing, cases, devices, restarts,
+#     gallery                                   (CI jobs `ios-selftest`, `ios-scenarios`,
+#                                               `ios-process`, `ios-timing`, `ios-devices`,
+#                                               `ios-restarts`)
+#   - node tools/checks/merge-reports.mjs and report-check.mjs - the iOS test report (CI job
+#                                               `report-ios`). The job `ios27` needs another Xcode, and
+#                                               the delivered app's start (`sim start`, CI job
+#                                               `ios-restarts`) a machine without the map servers: CI only
 #   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
 #   - node tools/checks/trust.mjs --changed   - the listing of QA-8 (CI job `review-list`)
 #
@@ -89,8 +117,9 @@
 #                                      # all steps, as CI runs them for a pull request into main:
 #                                      # to reproduce CI's pull request run locally (GEN-9)
 #   ./scripts/verify-local.sh --quick  # the quick local check (DX-3: at most 1 min); the website's
-#                                      # dependencies (step 8) and the Android toolchain (step 15)
-#                                      # must be installed once before it
+#                                      # dependencies (step 8), the Android toolchain (step 15)
+#                                      # and the Swift toolchain (step 24) must be installed once
+#                                      # before it
 #
 # BASE_REF must be the base branch as the remote has it now (git fetch origin main): the lock and
 # the listing compare HEAD with its merge base with that commit.
@@ -102,7 +131,9 @@
 # installs. The website's tools are installed by step 8 from web/pnpm-lock.yaml. The Android steps
 # need JDK 21 and the Android SDK (ANDROID_HOME, else /opt/android-sdk); step 15 checks both and
 # installs the SDK platform when it is missing (android/README.md). The emulator's steps need KVM
-# and the SDK's emulator, which android/scripts/emulator.sh installs (android/README.md).
+# and the SDK's emulator, which android/scripts/emulator.sh installs (android/README.md). The iOS
+# steps need libsqlite3-dev and Swift; step 24 checks both and installs the pinned Swift when the
+# PATH has another (ios/README.md).
 #
 # Adding a step: one line in STEPS below (and in QUICK_STEPS if it belongs to the quick check),
 # or in PR_STEPS for a job that CI runs for pull requests only, in the same commit as its CI job.
@@ -151,6 +182,13 @@ STEPS=(
     "node android/scripts/run.mjs lint"
     "node android/scripts/run.mjs cases"
     "node tools/checks/report-check.mjs --platform android --report android/reports/cases.json --only cases"
+    "node ios/scripts/run.mjs setup"
+    "node ios/scripts/run.mjs style"
+    "node --test ios/scripts/"
+    "node ios/scripts/run.mjs build"
+    "node ios/scripts/run.mjs unit"
+    "node ios/scripts/ci-plan.mjs --has cases --run 'node ios/scripts/run.mjs cases'"
+    "node ios/scripts/run.mjs selftest --complete"
 )
 # The emulator's steps (design D6.3, D7), every one from the driver (change emulator-driver), in the
 # order of CI's jobs android-emulator, android-restarts (the restarts set), android-emulator-selftest
@@ -179,6 +217,23 @@ if [ -r "$KVM_DEVICE" ] && [ -w "$KVM_DEVICE" ]; then
 else
     NO_KVM=1
 fi
+# The steps of the iPhone app on the simulator (design D7.1 of the change ios-app): on a Mac only.
+SIMULATOR_STEPS=(
+    "node ios/scripts/run.mjs app"
+    "node ios/scripts/ci-plan.mjs --has selftest --run 'node ios/scripts/run.mjs sim selftest'"
+    "node ios/scripts/ci-plan.mjs --has scenarios --run 'node ios/scripts/run.mjs sim scenarios'"
+    "node ios/scripts/ci-plan.mjs --has process --run 'node ios/scripts/run.mjs sim process'"
+    "node ios/scripts/ci-plan.mjs --has timing --run 'node ios/scripts/run.mjs sim timing && node ios/scripts/run.mjs sim cases'"
+    "node ios/scripts/ci-plan.mjs --has devices --run 'rm -f ios/reports/devices*.json; node ios/scripts/run.mjs sim devices'"
+    "node ios/scripts/ci-plan.mjs --has restarts --run 'node ios/scripts/run.mjs sim restarts'"
+    "node ios/scripts/ci-plan.mjs --has devices --run 'node ios/scripts/run.mjs sim gallery'"
+    "node ios/scripts/ci-plan.mjs --has scenarios --run 'node tools/checks/merge-reports.mjs --out ios/reports/ios-test-report.json ios/reports/cases.json ios/reports/shard-1.json ios/reports/process.json ios/reports/timing.json ios/reports/devices*.json ios/reports/restarts.json && node tools/checks/report-check.mjs --platform ios --report ios/reports/ios-test-report.json'"
+)
+NO_XCODE=()
+if [ "$(uname -s)" != Darwin ]; then
+    NO_XCODE=("${SIMULATOR_STEPS[@]}")
+    SIMULATOR_STEPS=()
+fi
 # The steps of the jobs that CI runs for a pull request only: the scenario suites, the report,
 # and the two jobs that need the pull request's base. They run when BASE_REF names that base.
 # The listing goes to the job summary on CI; here only its exit code counts.
@@ -194,6 +249,8 @@ PR_STEPS=(
     "rm -f android/reports/jvm.json android/reports/jvm-shard-*.json; node android/scripts/run.mjs scenarios"
     "node android/scripts/verify-jvm-report.mjs"
     ${EMULATOR_STEPS[@]+"${EMULATOR_STEPS[@]}"}
+    "node ios/scripts/ci-plan.mjs --has model --run 'node ios/scripts/run.mjs scenarios && node ios/scripts/verify-model-report.mjs ios/reports/model.json'"
+    ${SIMULATOR_STEPS[@]+"${SIMULATOR_STEPS[@]}"}
     'node tools/checks/lock.mjs --base "$BASE_REF"'
     'node tools/checks/trust.mjs --changed --base "$BASE_REF" > /dev/null'
 )
@@ -210,6 +267,8 @@ QUICK_STEPS=(
     "pnpm --dir web typecheck"
     "node --test android/scripts/"
     "node android/scripts/run.mjs style"
+    "node --test ios/scripts/"
+    "node ios/scripts/run.mjs style"
 )
 
 PR_STEPS_LEFT_OUT=0
@@ -296,6 +355,10 @@ echo
 if [ "$NO_KVM" -eq 1 ] && [ "${1:-}" != "--quick" ]; then
     echo "${YELLOW}[NOTE]${NC} no KVM: the emulator run, which is the Android test report, runs in CI only"
 fi
+if [ "${#NO_XCODE[@]}" -gt 0 ] && [ "${1:-}" != "--quick" ]; then
+    echo "${YELLOW}[NOTE]${NC} no Mac: these steps of the iPhone app, which make its test report, run in CI only:"
+    printf '         %s\n' "${NO_XCODE[@]}"
+fi
 if [ "$failed" -gt 0 ]; then
     echo "${RED}[FAIL]${NC} $failed of ${#STEPS[@]} steps failed"
     exit 1
@@ -303,6 +366,6 @@ fi
 echo "${GREEN}[PASS]${NC} All ${#STEPS[@]} steps passed"
 if [ "$PR_STEPS_LEFT_OUT" -gt 0 ]; then
     echo "${YELLOW}[NOTE]${NC} The $PR_STEPS_LEFT_OUT steps that CI runs for a pull request only (the website's scenarios," \
-        "its timing scenarios and its test report, the Android self-test and JVM scenarios, the lock of QA-5, the listing of QA-8) did not run: no BASE_REF. CI runs them on the draft pull request; to run them here:" \
+        "its timing scenarios and its test report, the Android self-test and JVM scenarios, the iOS scenarios on the model, the lock of QA-5, the listing of QA-8) did not run: no BASE_REF. CI runs them on the draft pull request; to run them here:" \
         "BASE_REF=origin/main $0 (GEN-9)."
 fi

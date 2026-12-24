@@ -12,8 +12,8 @@ the same commit.
 | [`spec/testdata/SETS.md`](../spec/testdata/SETS.md) | The tile sets of the test data. |
 | [`spec/notes.md`](../spec/notes.md) | Notes from earlier runs; they bind nothing. |
 | [`openspec/STEPS.md`](../openspec/STEPS.md) | The step vocabulary and the scenario format (QA-1). |
-| [`implementation-overview.md`](implementation-overview.md) | The parts of each implementation and where they are, the stack, module map and seam of the website and of the Android app, and the decisions a user could notice, with Android's column and Android's own (GEN-3). |
-| [`manual-checks.md`](manual-checks.md) | The manual checks that the product owner runs on a device (QA-7). Generated from the specs. How to run the website's: [`../web/README.md`](../web/README.md), "The manual checks"; Android's: [`../android/README.md`](../android/README.md), "The manual checks (QA-7)". |
+| [`implementation-overview.md`](implementation-overview.md) | The parts of each implementation and where they are, the stack, module map and seam of the website, the Android app and the iOS app, and the decisions a user could notice: the website's with a column for each app, then each app's own (GEN-3). |
+| [`manual-checks.md`](manual-checks.md) | The manual checks that the product owner runs on a device (QA-7). Generated from the specs. How to run the website's: [`../web/README.md`](../web/README.md), "The manual checks"; Android's: [`../android/README.md`](../android/README.md), "The manual checks (QA-7)"; iOS's: [`../ios/README.md`](../ios/README.md), "The manual checks (QA-7)". |
 | [`test-report.md`](test-report.md) | The test report: how to read it, its format, the merge of partial reports, the report check, and what each platform does to produce and check its report (QA-3). |
 | [`trust-critical-files.md`](trust-critical-files.md) | The files that the product owner reviews, and how the list is kept (QA-8). |
 
@@ -29,6 +29,7 @@ the same commit.
 | [`../web/README.md`](../web/README.md) | The website: how to install, build, run and test it (DX-1), its targeted runs locally and on CI (DX-2), its published site on GitHub Pages (DX-6), how to run its manual checks (QA-7: build, devices, debug timings, timing records), its scenario harness, its seam, its boundary check and its fake platform for unit tests. |
 | [`../web/tests/cases/README.md`](../web/tests/cases/README.md) | The website's case runner (QA-4): its command, what fails a case, how a case kind is written. |
 | [`../android/README.md`](../android/README.md) | The Android app: how to install, build, run and test it (DX-1), its commands (`android/scripts/run.mjs`), the emulator's run, the APK of CI (DX-6), what CI runs and its targeted runs (DX-2), how to run its manual checks and the checks CI cannot make (QA-7), and what is where. |
+| [`../ios/README.md`](../ios/README.md) | The iPhone app: how to install, build, run and test it on Linux and on a Mac (DX-1), its commands (`ios/scripts/run.mjs`), how to open the simulator build of CI (DX-6), what CI runs and its targeted runs (DX-2), what the simulator cannot show (GEN-19), how to run its manual checks (QA-7), its pins, what is where, and how to write code and unit tests against its seam. |
 
 ## The generation
 
@@ -43,12 +44,6 @@ the same commit.
 | [`generation/android-emulator-rounds.md`](generation/android-emulator-rounds.md) | The harness's self-test on the emulator, round by round: its problems grouped by cause, the fix and the result expected in the next round. |
 | [`generation/web-report.md`](generation/web-report.md) | The website's generation report (GEN-16): the state against GEN-15, time and usage, the phase 1 answers, the gaps and contradictions for the product owner, stability, and what the product owner must still do. |
 | [`generation/android-report.md`](generation/android-report.md) | The Android app's generation report (GEN-16): the state against GEN-15 as CI showed it, time and usage, the phase 1 answers, the conflict W and the gaps, the models of the JVM run, the checks CI cannot make, stability and the timing tests, DX-3, and what the product owner must still do. |
-
-## Still to be written
-
-Each generation writes these as its work needs them (GEN-10): how to build, install, run and test
-the iOS app (the website's is `web/README.md`, Android's `android/README.md`), its parts in
-`implementation-overview.md`, and the generation's report under `generation/`
-(`generation/<platform>-report.md`; the website's and Android's are written). Each platform's generation adds its paths to
-`trust-critical-files.md` and, where its report differs in more than its paths, its part to
-`test-report.md`.
+| [`generation/ios-report.md`](generation/ios-report.md) | The iPhone app's generation report (GEN-16): the state against GEN-15, time, the phase 1 answers, the spikes, the gaps G1 to G16 and the readings, what was not run and what the simulator models, the reviews' findings, stability, and what the product owner must still do. |
+| [`generation/ios-spikes.md`](generation/ios-spikes.md) | The six measurements on GitHub's macOS runners that decide the iPhone app's simulator harness: rules, decisions with the run's id, how to repeat them. |
+| [`generation/ios-simulator-rounds.md`](generation/ios-simulator-rounds.md) | The iPhone app's build and the harness's self-test on GitHub's macOS runners, round by round: run, commit, counts, causes and fixes, and what the next round should look at first. |
