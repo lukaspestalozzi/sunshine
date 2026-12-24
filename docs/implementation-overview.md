@@ -142,7 +142,7 @@ states and icon names are rendered only under the hook's switch; the test ids ar
    the other results, `openspec/STEPS.md` 4.8, QA-3); the cases on both; ktlint 1.8.0
    and the boundary check; Android Lint and Licensee.
 10. CI on GitHub Actions: the fast jobs on every push; on `main` and in a pull request that
-    touches Android also four JVM shards, the journeys in about 5 emulator shards and one job for
+    touches Android also four JVM shards, the journeys in 3 emulator shards and one job for
     each other system image, the timing job with the device cases, and the report over both runs;
     the emulator's self-test on `main` and when a pull request changes the harness (DX-4, change
     `device-journeys`); the job `android-targeted` runs one rule,

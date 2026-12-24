@@ -199,7 +199,7 @@ Both files change existing lines, which the lock (QA-5) reports by design.
 
 | Job | Before | After |
 | --- | --- | --- |
-| `android-emulator` (shards) | 10 in a pull request, 13 on `main`, single scenarios | about 5 shards of the journeys on the default image, dealt by measured duration |
+| `android-emulator` (shards) | 10 in a pull request, 13 on `main`, single scenarios | 3 shards of the journeys on the default image, dealt by measured duration (5 by the first estimates) |
 | `android-restarts` | 7 scenarios, 11 min | gone: j07 runs in a shard, with one restart and one power loss |
 | `android-devices` (other profiles) | 9 scenarios on 4 images | one job for each image, j10's four journeys: four short jobs without a loop over images, whose report parts need no appending |
 | `android-timing` | timing, cases, the delivered app's start | unchanged |
