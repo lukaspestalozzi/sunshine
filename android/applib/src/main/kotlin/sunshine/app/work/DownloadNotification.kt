@@ -58,6 +58,11 @@ class DownloadNotification(private val context: Context) {
     fun foregroundInfo(percent: Int): ForegroundInfo =
         ForegroundInfo(ID, notification(percent), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 
+    /** Removes the notification where no foreground job holds it: the platform keeps a running job's. */
+    fun takeBack() {
+        context.getSystemService(NotificationManager::class.java)?.cancel(ID)
+    }
+
     /** A tap opens `Offline maps` in the app's task (D8 8). */
     private fun openOfflineMaps(): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)

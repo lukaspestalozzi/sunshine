@@ -59,3 +59,4 @@ S: launch 1 s, search 2 s, result 3 s, 13 s at the restart, 193 s, launch 194 s,
 ## After the first run on the emulator
 
 - The driver could not take the servers' rules across a restart of the device, so the journey stopped at step 60. The checkpoint (`Carry.kt`, `Rules.carry`) now holds the rules of a status, a hold and step 14 for tiles; any other rule still ends the scenario with a message that names it.
+- The second run found a fault of the app. Android 15 and newer refuse a data-sync foreground job in a work that the boot started. WorkManager only logs that and posts the notification as an ordinary one, so it stayed at 71 % while the region reached 99 %. ANDROID-3 asks for no notification then. `DownloadWorker` now takes it back at the next progress, and starts the foreground job when the app is opened.
