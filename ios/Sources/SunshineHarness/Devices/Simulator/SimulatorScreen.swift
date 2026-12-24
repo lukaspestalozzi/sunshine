@@ -87,6 +87,7 @@ struct SimulatorScreen: Screen {
 
   /// The tree with the app's own element, the window, first. An element of size 0 is not shown.
   static func snapshots(_ elements: [HandsElement], origin: ScreenPoint = .init(x: 0, y: 0)) -> [ElementSnapshot] {
+    let elements = withKeyboardTurned(elements)
     var all = elements.map { e in
       var s = ElementSnapshot()
       s.id = e.type == "application" ? "" : e.identifier
@@ -121,6 +122,22 @@ struct SimulatorScreen: Screen {
     }
     for (i, e) in elements.enumerated()
     where ["button", "switch", "link", "text"].contains(e.type) && !e.label.isEmpty { readAlone(i, &all) }
+    return all
+  }
+
+  /// The keyboard is a window of the system's, and XCTest gives its places on the upright screen also when the
+  /// device is turned (iOS 26.5): it then stands at the side, higher than wide, over what is at the top.
+  /// `Hands` turns the device to one side only.
+  private static func withKeyboardTurned(_ elements: [HandsElement]) -> [HandsElement] {
+    guard let app = elements.first, app.frame.count == 4 else { return elements }
+    var all = elements
+    var turned: Set<Int> = []
+    for (i, e) in elements.enumerated() where e.frame.count == 4 {
+      let isKeyboard = e.type == "keyboard" || e.identifier == "SystemInputAssistantView"
+      guard turned.contains(e.parent) || isKeyboard && e.frame[3] > e.frame[2] else { continue }
+      turned.insert(i)
+      all[i].frame = [e.frame[1], app.frame[3] - e.frame[0] - e.frame[2], e.frame[3], e.frame[2]]
+    }
     return all
   }
 

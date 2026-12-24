@@ -505,6 +505,33 @@ struct SimulatorTests {
       all[4].text == "Map" && all[4].id == "title" && all[4].frame == ScreenRect(x: 1, y: 2, width: 30, height: 40))
   }
 
+  @Test("on a turned device the keyboard stands at the bottom, where it is, and covers what it covers")
+  func turnedKeyboard() throws {
+    func e(_ type: String, _ id: String, _ frame: [Double], in parent: Int) -> HandsElement {
+      HandsElement(
+        type: type, identifier: id, label: "", value: "", placeholder: "", frame: frame, enabled: true,
+        selected: false, focus: false, parent: parent)
+    }
+    // As XCTest gave them on the small iPhone in landscape.
+    let all = SimulatorScreen.snapshots([
+      e("application", "", [0, 0, 667, 375], in: -1), e("field", "search-field", [80, 17, 579, 22.5], in: 0),
+      e("button", "low", [80, 180, 60, 40], in: 0), e("other", "SystemInputAssistantView", [162, 0, 44, 667], in: 0),
+      e("keyboard", "", [0, 0, 162, 667], in: 0), e("button", "q", [120, 70, 40, 50], in: 4),
+    ])
+    #expect(all[3].frame == ScreenRect(x: 0, y: 169, width: 667, height: 44))
+    #expect(all[4].frame == ScreenRect(x: 0, y: 213, width: 667, height: 162))
+    #expect(all[5].frame == ScreenRect(x: 70, y: 215, width: 50, height: 40))
+    #expect(Snapshot(all).hiddenPart(of: 1, placed: nil) == nil)
+    #expect(Snapshot(all).hiddenPart(of: 2, placed: nil) == "#SystemInputAssistantView lies over it")
+    // An upright keyboard stays where XCTest has it.
+    let upright = SimulatorScreen.snapshots([
+      e("application", "", [0, 0, 375, 667], in: -1), e("keyboard", "", [0, 451, 375, 216], in: 0),
+      e("button", "q", [3, 460, 32, 42], in: 1),
+    ])
+    #expect(upright[1].frame == ScreenRect(x: 0, y: 451, width: 375, height: 216))
+    #expect(upright[2].frame == ScreenRect(x: 3, y: 460, width: 32, height: 42))
+  }
+
   @Test("what an element is drawn of does not stand on the screen a second time")
   func drawnOf() throws {
     func e(_ type: String, _ id: String, _ label: String, in parent: Int) -> HandsElement {
