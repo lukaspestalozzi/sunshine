@@ -2,14 +2,14 @@ import Foundation
 import Synchronization
 
 public enum LinkError: Error, Hashable, Sendable, CustomStringConvertible {
-  /// The other end has gone: its process has ended.
+  /// The other end has closed the connection, as the end of its process does.
   case closed
   case timeout
   case broken(String)
 
   public var description: String {
     switch self {
-    case .closed: "the link is closed: the other process has ended"
+    case .closed: "the link is closed by its other end"
     case .timeout: "nothing came through the link within its limit"
     case .broken(let what): "the link: \(what)"
     }
@@ -98,7 +98,8 @@ public final class StreamSocket: Sendable {
       } else if n < 0, errno == EINTR {
         continue
       } else {
-        throw LinkError.closed
+        // The system's name for a connection that the other end has closed.
+        throw errno == EPIPE ? LinkError.closed : Self.failure("send")
       }
     }
   }
@@ -115,7 +116,7 @@ public final class StreamSocket: Sendable {
       } else if n < 0, errno == EINTR {
         continue
       } else {
-        throw LinkError.closed
+        throw n == 0 ? LinkError.closed : Self.failure("recv")
       }
     }
     return data

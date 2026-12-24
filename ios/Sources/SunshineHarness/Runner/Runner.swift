@@ -136,7 +136,7 @@ public final class Runner {
         screenshot = await saveScreenshot(of: scenario.id, in: options.artifacts)
         // An app that did not come to rest would hold up the next scenario's teardown.
         if world.isAtLimit { await discardProcess() }
-        return failed(i, Self.message(error))
+        return failed(i, Self.message(error, isAlive: error is LinkError ? await device.process.isAlive : nil))
       }
     }
     if let folder = options.pictures { _ = await saveScreenshot(of: scenario.name, in: folder) }
@@ -146,9 +146,11 @@ public final class Runner {
   /// The steps that restart the device: 60 and 219.
   nonisolated static let restarts: Set<Int> = [60, 219]
 
-  private static func message(_ error: any Error) -> String {
+  /// `isAlive`: whether the app's process is still there after a fault of its link.
+  nonisolated static func message(_ error: any Error, isAlive: Bool?) -> String {
     switch error {
-    case LinkError.closed: "the app ended unexpectedly"
+    case let error as LinkError where isAlive == false: "the app ended unexpectedly (\(error))"
+    case let error as LinkError: "the driver lost the app\(isAlive == true ? ", which still runs" : ""): \(error)"
     case let error as SideError: error.description
     default: "\(error)"
     }

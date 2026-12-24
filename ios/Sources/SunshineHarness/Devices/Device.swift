@@ -330,10 +330,13 @@ public protocol AppProcess: Sendable {
   /// Why the process that has started did not get back the state that the system had taken of the app
   /// before; nil where it has it, or where nothing says that the system must have kept it.
   func missingState() async throws -> String?
+  /// Whether the system still has the process, also where its link is gone; nil where nobody can say.
+  var isAlive: Bool? { get async }
 }
 
 extension AppProcess {
   func missingState() async throws -> String? { nil }
+  var isAlive: Bool? { get async { await isRunning } }
 }
 
 public enum EndKind: String, Sendable, CaseIterable {

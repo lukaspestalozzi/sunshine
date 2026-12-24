@@ -113,6 +113,19 @@ struct LinkTests {
     await #expect(throws: LinkError.closed) { try await side.nextDue() }
   }
 
+  @Test("a connection that breaks says how, and does not pass for the end of the process")
+  func reset() throws {
+    let near: StreamSocket
+    do {
+      // The far end goes with a message that it has not read: the system then resets the connection.
+      let (one, far) = try StreamSocket.pair()
+      try one.write(Data([1]))
+      near = one
+      _ = far
+    }
+    #expect(throws: LinkError.broken("recv: Connection reset by peer")) { try near.read(1) }
+  }
+
   @Test("a port of this machine connects both ends", .timeLimit(.minutes(1)))
   func port() async throws {
     let listening = try ListeningSocket()

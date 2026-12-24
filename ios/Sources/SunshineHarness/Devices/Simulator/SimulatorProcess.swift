@@ -70,6 +70,9 @@ actor SimulatorProcess: AppProcess {
 
   var isRunning: Bool { link.isOpen }
 
+  /// A simulator's app is a process of the Mac: signal 0 only asks for it.
+  var isAlive: Bool? { number.map { kill($0, 0) == 0 } }
+
   func cameToFront() {
     priority?.cancel()
     inFrontSince = Date()
