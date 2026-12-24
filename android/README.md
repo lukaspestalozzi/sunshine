@@ -217,6 +217,12 @@ UI), `android-unit` (the unit tests of `core`, applib's other packages and the s
   scenario, the JVM's parts give the other results, and a scenario with two different results is
   a finding.
 
+How long they take (24 December 2026): a shard of the JVM 6 to 10 min, a shard of journeys 7 min, another
+system image 2 to 4 min, the timing scenarios with the cases 9 min, a part of the self-test on the emulator
+12 to 17 min. Android takes about 93 runner-minutes, and 42 more with the self-test on the emulator. The
+report came 20 min after the start of a run that also held the website and the iPhone, whose jobs share the
+20 runners; up to 8 of these minutes were waiting for a runner.
+
 A pull request touches Android when it changes a file under `android/`, or a shared input such as
 the spec, a scenario, `openspec/STEPS.md`, the shared tools or the workflow (the job `plan`,
 `tools/checks/ci-plan.mjs`). The self-test on the emulator runs on `main`, and in a pull request

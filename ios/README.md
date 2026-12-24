@@ -150,10 +150,11 @@ platform=ios`): what a pull request runs there, started by hand.
 A macOS job can wait 15 min and be dropped without a runner. `node ios/scripts/ci-rerun.mjs <run>`
 starts such jobs again, and refuses when a job really failed.
 
-How long the macOS jobs take (round 12, 23 December 2026, Intel runners): `ios-build` 24 min, a part of the
-scenarios 35 to 61 min, a part of the self-test or of the process 34 to 53 min, the timing with the cases
-36 min, the restarts or the other windows with their pictures about 50 min, `ios27` 23 min. With five macOS
-jobs at once the whole run takes about 2 h 45 min.
+How long the macOS jobs take (24 December 2026, Intel runners): `ios-build` 17 to 19 min, the journeys with the
+gallery 51 to 56 min, the other windows with their pictures 34 min, the timing with the cases and the app's
+start 45 min, a part of the self-test 33 to 48 min, `ios27` 46 min on its Apple chip. A simulator's first boot
+is 4 to 8 min of each. A run that got its Macs at once had the results of every job but `ios27` 75 min after
+its start.
 
 One rule, scenario, capability or case, or views of the gallery (`-f select=gallery -f value=dialog`; DX-2):
 `gh workflow run ci.yml --ref <branch> -f platform=ios -f select=rule -f value=VIEW-1`; with
