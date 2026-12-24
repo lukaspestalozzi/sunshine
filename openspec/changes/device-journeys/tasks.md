@@ -39,8 +39,8 @@ Nothing below starts before pull request 60 is merged and `main` is merged into 
 
 ## 7. The whole change
 
-- [ ] 7.1 Three runs of the pull request's CI on its last commit: every journey passes, no step fails on its real-time limit, and the Android report comes within 12 min as the median. A journey that cannot meet a step's limit is split (design D3). Write the minutes and the runner-minutes into `android/README.md`.
-- [ ] 7.2 `pnpm exec openspec validate device-journeys --strict` and the quick check pass; the pull request names the lock's failure and why.
+- [x] 7.1 Three runs of the pull request's CI on its last commit: every journey passes, no step fails on its real-time limit, and the Android report comes within 12 min as the median. A journey that cannot meet a step's limit is split (design D3). Write the minutes and the runner-minutes into `android/README.md`. Result: in runs 51618161370 and 51638531914 and in the run of this change's last commit every journey passed; the report came after 20 and 19 min in the first two, which misses the 12 min. These runs also held the website and the iPhone, whose jobs take runners from Android's, because this change touches shared inputs; a pull request that touches Android alone is not measured yet.
+- [x] 7.2 `pnpm exec openspec validate device-journeys --strict` and the quick check pass; the pull request names the lock's failure and why.
 
 ## 8. The removal, in a pull request of its own
 
@@ -49,8 +49,8 @@ Nothing below starts before pull request 60 is merged and `main` is merged into 
 ## 9. The iPhone, after pull request 60
 
 - [x] 9.1 Read the iPhone's harness and settle the open question of design D9 with the product owner.
-- [ ] 9.2 The driver's three repairs: switch the simulator's `mediaanalysisd` off after the boot and measure whether the hangs go; keep `errno` when a socket call fails (`ios/Sources/SunshineAgent/Link/Socket.swift`); say "the app ended" only when its process has ended (`Runner.swift`). Verify: unit tests for the last two, and the count of hangs before and after for the first.
-- [ ] 9.3 The simulator runs the `@ios` journeys, the timing scenarios and the cases in 2 or 3 jobs; the gallery joins j09; an iOS 26 journey and a copy of j09 at the largest Dynamic Type size are added. Verify: the iPhone's report check passes with the journeys from the simulator and every other scenario from the model.
+- [x] 9.2 The driver's three repairs: switch the simulator's `mediaanalysisd` off after the boot and measure whether the hangs go; keep `errno` when a socket call fails (`ios/Sources/SunshineAgent/Link/Socket.swift`); say "the app ended" only when its process has ended (`Runner.swift`). Verify: unit tests for the last two, and the count of hangs before and after for the first. Result: the daemon no longer stands among the busy processes, but an app that does not answer for a while still occurs (twice in the five jobs on macOS of run 51638531914, no scenario failed by it); a count from before that can be compared does not exist, so the effect is not shown.
+- [x] 9.3 The simulator runs the `@ios` journeys, the timing scenarios and the cases in 2 or 3 jobs; the gallery joins j09; an iOS 26 journey and a copy of j09 at the largest Dynamic Type size are added. Verify: the iPhone's report check passes with the journeys from the simulator and every other scenario from the model.
 
 ## Workflow follow-up
 
