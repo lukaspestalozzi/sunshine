@@ -5,7 +5,7 @@
 //
 //   node android/scripts/emulator-run.mjs [--profile <p>] [--shard n/m] [--timing]
 //        [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed]
-//        [--part <name>] [--append] [--serial <s>] [--compiled] [--dry-run]
+//        [--part <name>] [--serial <s>] [--compiled] [--dry-run]
 //   node android/scripts/emulator-run.mjs --selftest [--complete] [--feature <f>] [--shard n/m]
 //        [--summary <file>]
 //   node android/scripts/emulator-run.mjs --selftest-union [--complete] [--summary <file>]
@@ -50,9 +50,8 @@
 // emulator runs them in CI or not (DX-2).
 //
 // The parts: shard-<n>, timing, device-<profile>, targeted (a selection), emulator (none of these),
-// emulator-selftest (emulator-selftest-<n> for a part of it), device-cases; --part names it,
-// --append adds to it (the job android-devices writes the four profiles into `shard-<shards + 1>`).
-// Only shard-*, timing and cases make the platform's report (report-android).
+// emulator-selftest (emulator-selftest-<n> for a part of it), device-cases; --part names it.
+// Only shard-*, device-<profile>, timing and cases make the platform's report (report-android).
 //
 // --selftest runs the self-test on the device, for the steps that the device's runs use: the
 // scenarios of android/build/selftest.json whose steps all are steps of a journey, a timing scenario
@@ -147,7 +146,7 @@ export class UsageError extends Error {}
 // Options and configuration
 
 const VALUE = new Set(['profile', 'shard', 'rule', 'name', 'capability', 'part', 'serial', 'feature', 'case', 'root', 'config', 'device-root', 'limit-s', 'summary']);
-const FLAG = new Set(['timing', 'failed', 'append', 'compiled', 'dry-run', 'selftest', 'selftest-union', 'complete', 'cases', 'plan']);
+const FLAG = new Set(['timing', 'failed', 'compiled', 'dry-run', 'selftest', 'selftest-union', 'complete', 'cases', 'plan']);
 
 /** The options of the command line; throws UsageError. */
 export function parseArgs(argv) {
@@ -186,10 +185,9 @@ export function parseArgs(argv) {
   if (o.case !== undefined && !o.cases) throw new UsageError('--case goes with --cases');
   if ((o.selftest || o.selftestUnion || o.cases || o.plan) && selection(o)) throw new UsageError('--rule, --name, --capability and --failed select scenarios, not with --selftest, --selftest-union, --cases or --plan');
   if ((o.selftestUnion || o.cases || o.plan) && o.shard) throw new UsageError('--shard goes with the scenarios or --selftest (a part of the self-test)');
-  if (o.selftestUnion && (o.part || o.append)) throw new UsageError('--selftest-union reads the parts of the self-test: no --part or --append');
+  if (o.selftestUnion && o.part) throw new UsageError('--selftest-union reads the parts of the self-test: no --part');
   if (o.selftest && o.shard && o.part) throw new UsageError('a part of the self-test is named by its shard: no --part with --selftest --shard');
   if (o.selftest && o.shard && o.complete) throw new UsageError('the completeness needs every part of the self-test: --selftest-union --complete, not --complete with --shard');
-  if (o.append && !o.part) throw new UsageError('--append needs --part');
   return o;
 }
 
@@ -364,9 +362,8 @@ export function plan(scenarios, config, { weights = {} } = {}) {
   }
   const shardSeconds = secondsOf(inShards, weights);
   const count = Math.min(config.shards, Math.max(1, Math.ceil(shardSeconds / config.shardS)));
-  const devicesPart = `shard-${count + 1}`;
   const deviceProfiles = Object.keys(config.profiles).filter((p) => profiles.has(p));
-  return { count, shards: Array.from({ length: count }, (_, i) => i + 1), devicesPart, deviceProfiles, jobs, inProcess, shardSeconds, problems };
+  return { count, shards: Array.from({ length: count }, (_, i) => i + 1), deviceProfiles, jobs, inProcess, shardSeconds, problems };
 }
 
 /** The tile sets that the scenarios' steps name (`{sets}`, STEPS.md 3.2). */
@@ -692,21 +689,14 @@ function writeJson(file, value) {
   renameSync(temporary, file);
 }
 
-/** A part written after each scenario; with `append` it goes on from the part of the same commit. */
+/** A part written after each scenario. */
 export class Part {
-  constructor(file, name, commit, { append = false } = {}) {
+  constructor(file, name, commit) {
     this.file = file;
     this.name = name;
     this.commit = commit;
     this.scenarios = new Map();
     this.cases = new Map();
-    if (append && existsSync(file)) {
-      const before = JSON.parse(readFileSync(file, 'utf8'));
-      if (before.commit !== commit) throw new Error(`${file} holds the commit ${before.commit}, this run tests ${commit}: it is not appended to`);
-      if (JSON.stringify(before.parts) !== JSON.stringify([name])) throw new Error(`${file} is the part ${JSON.stringify(before.parts)}, not ${name}`);
-      for (const s of before.scenarios) this.scenarios.set(`${s.capability}: ${s.name}`, s);
-      for (const c of before.cases) this.cases.set(c.name, c);
-    }
   }
 
   add(entry) {
@@ -1387,12 +1377,12 @@ async function runEach(ctx, { name, commit, scenarios, suite, files, onResult, j
   const logFile = path.join(emuDir, `${name}.log`);
   if (!adb.dryRun) {
     mkdirSync(emuDir, { recursive: true });
-    if (!o.append) writeFileSync(logFile, '');
+    writeFileSync(logFile, '');
   }
-  const part = adb.dryRun ? null : new Part(path.join(root, 'android/reports', `${name}.json`), name, commit, { append: o.append });
+  const part = adb.dryRun ? null : new Part(path.join(root, 'android/reports', `${name}.json`), name, commit);
   part?.write();
   const timingsFile = path.join(emuDir, `${name}.timings.json`);
-  const timings = o.append && existsSync(timingsFile) ? JSON.parse(readFileSync(timingsFile, 'utf8')) : {};
+  const timings = {};
   const results = [];
   const startedAt = Date.now();
   const run = { ...ctx, profile, logFile, limitS: o.limitS ?? config.scenarioLimitS };
@@ -1750,7 +1740,7 @@ async function casesRun(o, ctx) {
   if (parsed.failed && !eventsOf(parsed).length) throw new DeviceError(`the instrumentation did not start: INSTRUMENTATION_FAILED: ${parsed.failed}`);
   const logcat = (await adb.run(['logcat', '-d', '-v', 'threadtime'], { timeoutMs: 60_000 })).out;
   writeFileSync(path.join(emuDir, `${name}.logcat.txt`), logcat);
-  const part = new Part(path.join(root, 'android/reports', `${name}.json`), name, commit, { append: o.append });
+  const part = new Part(path.join(root, 'android/reports', `${name}.json`), name, commit);
   let open = null;
   for (const e of eventsOf(parsed)) {
     if (e.error) throw new DeviceError(e.error);
@@ -1787,12 +1777,11 @@ async function planRun(o, ctx) {
   const st = selftestPlan(selftest, config, weights);
   log(`count=${p.count}`);
   log(`shards=${JSON.stringify(p.shards)}`);
-  log(`devices-part=${p.devicesPart}`);
-  log(`device-profiles=${p.deviceProfiles.join(' ')}`);
+  log(`device-profiles=${JSON.stringify(p.deviceProfiles)}`);
   log(`selftest-count=${st.count}`);
   log(`selftest-parts=${JSON.stringify(st.parts)}`);
   process.stderr.write(
-    `plan: ${p.jobs.shards} journeys in ${p.count} shards on default (about ${Math.ceil(p.shardSeconds / 60)} min of scenarios, at most ${config.shardS} s a shard), ${p.jobs.devices} on ${p.deviceProfiles.join(', ') || 'no other profile'} (part ${p.devicesPart}), ${p.jobs.timing} timing scenarios, ${p.jobs.cases} case scenarios with the cases; ${p.inProcess} scenarios with the JVM run alone (STEPS.md 4.8)\n` +
+    `plan: ${p.jobs.shards} journeys in ${p.count} shards on default (about ${Math.ceil(p.shardSeconds / 60)} min of scenarios, at most ${config.shardS} s a shard), ${p.jobs.devices} on ${p.deviceProfiles.join(', ') || 'no other profile'}, ${p.jobs.timing} timing scenarios, ${p.jobs.cases} case scenarios with the cases; ${p.inProcess} scenarios with the JVM run alone (STEPS.md 4.8)\n` +
       `plan: the self-test's ${selftest.length} scenarios for the steps that these runs use, about ${Math.ceil(st.seconds / 60)} min, in ${st.count} parts of at most ${config.selftest.partS} s\n`,
   );
   if (p.problems.length) {

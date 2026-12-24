@@ -152,7 +152,6 @@ describe('the options', () => {
     assert.throws(() => parseArgs(['--complete']), /--selftest/);
     assert.throws(() => parseArgs(['--case', 'ref-1']), /--cases/);
     assert.throws(() => parseArgs(['--cases', '--rule', 'TERR-5']), UsageError);
-    assert.throws(() => parseArgs(['--append']), /--part/);
     assert.throws(() => parseArgs(['--rule', 'terr5']), /rule id/);
     assert.throws(() => parseArgs(['--shard', '3/2']), UsageError);
     assert.throws(() => parseArgs(['--part', 'Shard 1']), UsageError);
@@ -190,7 +189,7 @@ describe('the options', () => {
     assert.equal(partName(parseArgs(['--selftest'])), 'emulator-selftest');
     assert.equal(partName(parseArgs(['--selftest', '--shard', '3/8'])), 'emulator-selftest-3');
     assert.equal(partName(parseArgs(['--cases'])), 'device-cases');
-    assert.equal(partName(parseArgs(['--profile', 'android-10', '--part', 'shard-11', '--append'])), 'shard-11');
+    assert.equal(partName(parseArgs(['--rule', 'MAP-1', '--part', 'shard-11'])), 'shard-11');
     assert.equal(partName(parseArgs([])), 'emulator');
   });
 });
@@ -298,7 +297,6 @@ describe('the selection', () => {
     const jvm = scenario('map-screen', 'On the JVM alone', { journey: false });
     const p = plan([...SCENARIOS, jvm], config);
     assert.deepEqual(p.shards, [1]);
-    assert.equal(p.devicesPart, 'shard-2');
     assert.deepEqual(p.deviceProfiles, ['android-10', 'no-play']);
     assert.deepEqual(p.jobs, { shards: 4, timing: 1, devices: 2, cases: 1 });
     assert.equal(p.inProcess, 1);
@@ -317,7 +315,6 @@ describe('the selection', () => {
     let p = plan(many, sized, { weights });
     assert.equal(p.count, 4);
     assert.deepEqual(p.shards, [1, 2, 3, 4]);
-    assert.equal(p.devicesPart, 'shard-5');
     assert.deepEqual(p.jobs, { shards: 100, timing: 0, devices: 0, cases: 0 });
     assert.equal(p.inProcess, 300);
     assert.equal(p.shardSeconds, 1000);
@@ -825,20 +822,6 @@ describe('the part', () => {
     );
     assert.throws(() => part.add({ capability: 'b', name: 'x', result: 'failed' }), /runs once/);
   });
-
-  it('appends only to a part of the same commit', () => {
-    const dir = temp();
-    const file = path.join(dir, 'shard-11.json');
-    const first = new Part(file, 'shard-11', COMMIT);
-    first.add({ capability: 'a', name: 'one', result: 'passed', durationMs: 1 });
-    first.write();
-    const second = new Part(file, 'shard-11', COMMIT, { append: true });
-    second.add({ capability: 'a', name: 'two', result: 'passed', durationMs: 1 });
-    second.write();
-    assert.equal(JSON.parse(readFileSync(file, 'utf8')).scenarios.length, 2);
-    assert.throws(() => new Part(file, 'shard-11', 'b'.repeat(40), { append: true }), /another|holds the commit/);
-    assert.equal(new Part(file, 'shard-11', 'b'.repeat(40)).scenarios.size, 0);
-  });
 });
 
 /** A repository as the run needs it: the compiled files, the APKs, the test data, the self-test's files. */
@@ -1157,7 +1140,7 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.ok(!noPlay.calls.some((c) => c[0] === 'install'));
   });
 
-  it('writes the profiles of the job android-devices into one part with --append', async () => {
+  it('writes each profile of the job android-devices into a part of its own', async () => {
     const root = repository();
     const ten = SCENARIOS[5];
     const noPlay = SCENARIOS[6];
@@ -1165,15 +1148,13 @@ describe('a run against a fake adb', { concurrency: true }, () => {
       writeFileSync(path.join(root, name), recorded('instrument-passed.txt', s));
       return path.join(root, name);
     };
-    const a = await runWithFakeAdb(root, ['--profile', 'android-10', '--part', 'shard-11', '--append'], [...bootedRules({ sdk: '29' }), { match: instrumentOf(ten), stdoutFile: file('ten.txt', ten) }]);
+    const a = await runWithFakeAdb(root, ['--profile', 'android-10'], [...bootedRules({ sdk: '29' }), { match: instrumentOf(ten), stdoutFile: file('ten.txt', ten) }]);
     assert.equal(a.code, 0, a.out + a.err);
-    const b = await runWithFakeAdb(root, ['--profile', 'no-play', '--part', 'shard-11', '--append'], [...bootedRules({ gms: false }), { match: instrumentOf(noPlay), stdoutFile: file('np.txt', noPlay) }]);
+    const b = await runWithFakeAdb(root, ['--profile', 'no-play'], [...bootedRules({ gms: false }), { match: instrumentOf(noPlay), stdoutFile: file('np.txt', noPlay) }]);
     assert.equal(b.code, 0, b.out + b.err);
-    const part = JSON.parse(readFileSync(path.join(root, 'android/reports/shard-11.json'), 'utf8'));
-    assert.deepEqual(
-      part.scenarios.map((s) => `${s.name}: ${s.result}`),
-      ['Android 10 works: passed', 'Without Play services: passed'],
-    );
+    const results = (name) => JSON.parse(readFileSync(path.join(root, `android/reports/${name}.json`), 'utf8')).scenarios.map((s) => `${s.name}: ${s.result}`);
+    assert.deepEqual(results('device-android-10'), ['Android 10 works: passed']);
+    assert.deepEqual(results('device-no-play'), ['Without Play services: passed']);
     assert.match(a.out, /note: 6 scenarios run on other profiles, 1 case scenarios with --cases/);
     const targeted = await runWithFakeAdb(root, ['--rule', 'PLAT-1', '--dry-run'], []);
     assert.match(targeted.out, /note: platform: Android 10 works runs on the profile android-10 \(--profile android-10\)/);
@@ -1370,8 +1351,8 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     const root = repository({ scenarios: [...SCENARIOS, scenario('map-screen', 'On the JVM alone', { journey: false })] });
     const r = await runWithFakeAdb(root, ['--plan'], []);
     assert.equal(r.code, 0, r.err);
-    assert.equal(r.out, 'count=1\nshards=[1]\ndevices-part=shard-2\ndevice-profiles=android-10 no-play\nselftest-count=1\nselftest-parts=[1]\n');
-    assert.match(r.err, /plan: 4 journeys in 1 shards on default \(about 1 min of scenarios, at most 300 s a shard\), 2 on android-10, no-play \(part shard-2\), 1 timing scenarios, 1 case scenarios with the cases; 1 scenarios with the JVM run alone \(STEPS\.md 4\.8\)/);
+    assert.equal(r.out, 'count=1\nshards=[1]\ndevice-profiles=["android-10","no-play"]\nselftest-count=1\nselftest-parts=[1]\n');
+    assert.match(r.err, /plan: 4 journeys in 1 shards on default \(about 1 min of scenarios, at most 300 s a shard\), 2 on android-10, no-play, 1 timing scenarios, 1 case scenarios with the cases; 1 scenarios with the JVM run alone \(STEPS\.md 4\.8\)/);
     // 400 self-test scenarios of 2.5 s each (no weight is known) are 1000 s, two parts of 900 s
     const many = Array.from({ length: 400 }, (_, i) => scenario('selftest-x', `s${i}`));
     const big = await runWithFakeAdb(repository({ selftest: many }), ['--plan'], []);
