@@ -112,6 +112,19 @@ struct ChromeModelTests {
     #expect(chrome.layout.panelScrollsWhole)
   }
 
+  /// The keyboard of the search takes 336 pt from below while the chips are measured. Once it is gone they
+  /// have room again, and the row stays in place (INFO-3).
+  @Test func theChipsStayInPlaceAfterTheKeyboardHasGone() {
+    let graph = launch()
+    defer { shutDown(graph) }
+    let window = LayoutSize(width: 402, height: 874)
+    let chrome = graph.screen.map.chrome
+    graph.screen.windowChanged(window, insets: LayoutInsets(top: 62, bottom: 336))
+    chrome.measuredChips(48, line: 21)
+    graph.screen.windowChanged(window, insets: LayoutInsets(top: 62, bottom: 34))
+    #expect(!chrome.layout.panelScrollsWhole)
+  }
+
   /// The sizes that the simulator showed on an iPhone 17: at the first start the hint leaves 39 pt over the
   /// crosshair. The latest horizon's counts, a line of two rows, have to stand there (CFG-4, VIEW-11).
   @Test func theDebugBoxHasRoomUnderTheHint() throws {
