@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import { main, readRound, weightsOf } from '../weights.mjs';
+import { main, readJvmRound, readRound, weightsOf } from '../weights.mjs';
 
 const dirs = [];
 after(() => {
@@ -68,5 +68,17 @@ describe('weights.mjs', () => {
     assert.match(lines.join('\n'), /2 scenarios measured, 2 passed/);
     assert.equal(main(['--out', out, temp()], { log: () => {} }), 1);
     assert.equal(main(['--out', out], { log: () => {} }), 2);
+  });
+
+  it("reads the JVM's durations from its parts with --jvm, and nothing of the emulator's", () => {
+    const dir = round(temp(), { shard: { 'a: one': 7000 }, results: [['a', 'one', 'passed']] });
+    const entries = [{ capability: 'a', name: 'one', result: 'passed', durationMs: 700 }, { capability: 'a', name: 'two', result: 'failed', durationMs: 900 }];
+    write(path.join(dir, 'android-jvm-part-shard-2/jvm-shard-2.json'), { ...part('jvm-shard-2', []), scenarios: entries });
+    const r = readJvmRound(dir);
+    assert.deepEqual(Object.fromEntries(r.times), { 'a: one': 700, 'a: two': 900 });
+    assert.deepEqual([...r.passed], ['a: one']);
+    const out = path.join(temp(), 'weights-jvm.json');
+    assert.equal(main(['--jvm', '--out', out, dir], { log: () => {} }), 0);
+    assert.deepEqual(JSON.parse(readFileSync(out, 'utf8')), { 'a: one': 700, 'a: two': 900 });
   });
 });

@@ -1,18 +1,17 @@
 {
   "_comment": [
     "The emulator's profiles (design D6.3), read by emulator.sh and emulator-run.mjs; the one place for the number of shards of the job android-emulator.",
-    "shards and selftest size the emulator's jobs for DX-3 (design D7, changed for DX-3): GitHub runs at most 20 jobs of a run at once on the Free plan, so the shards and the self-test's parts together with the other jobs fit that limit (13 shards of about 12 min of scenarios and 5 parts of about 13 min; round 5 measured 153 min of scenarios and 51 min of self-test on default). The shards are balanced by android/harness/weights.json (node android/scripts/weights.mjs <rounds>).",
+    "shards, shardS and selftest size the emulator's jobs (change device-journeys, emulator-run.mjs --plan): the journeys run in as many shards as their seconds of android/harness/weights.json need at shardS seconds each, never more than shards, and the self-test in as many parts as its seconds need at selftest.partS each. GitHub runs at most 20 jobs at once on the Free plan. The weights come from measured runs (node android/scripts/weights.mjs <rounds>).",
     "revision: the image's revision (sdkmanager's Revision column), and emulator.revision the emulator's; null until the first CI run prints them (emulator.sh prints each as a notice). A non-null pin that differs from what sdkmanager installs fails emulator.sh.",
-    "shardS: the seconds of scenarios of one shard of a pull request (change test-tiers, emulator-run.mjs --plan --tier pull-request): a pull request's shards hold only the device scenarios of STEPS.md 4.8, in as many shards as their seconds of android/harness/weights.json need at shardS each, never more than shards. 480 s: the weights of 2026-12 give 74 min of device scenarios, so 10 shards of about 7.5 min of scenarios, each a job of about 10 min with the image, the boot and the install. The job of the restarts set takes about 12 min, so smaller shards would not bring the report sooner, and larger ones (720 s, the size of main's 13 shards) would bring it about 4 min later for the same runner minutes.",
+    "scenarioLimitS: the real time of a scenario's instrumentation (of each phase between restarts of the device), after which it is stopped: a journey has up to 100 steps and takes a few minutes.",
     "deviceTags: the device tags (STEPS.md 2.7) of the profile's scenarios, exactly; a scenario without one runs on default.",
-    "screen: the display in px at its density (dpi); 320 dpi is 2 px a pt, so default is 400 x 850 pt.",
-    "selftest: the parts of the self-test on default (the job android-emulator-selftest, emulator-run.mjs --plan): as many as its scenarios outside the restarts set (which run in the job android-restarts) need at scenarioS seconds each (pm clear, the resets and the instrumentation; on the driver 4605 s over 608 scenarios with 4 boots, about 7 s each, spike run 50708644664) to give each part at most partS seconds of scenarios (a job of at most about 17 min with the about 2.5 min of the image, the boot and the install). The parts' runs print the measured mean: put it here when it differs."
+    "screen: the display in px at its density (dpi); 320 dpi is 2 px a pt, so default is 400 x 850 pt."
   ],
-  "shards": 13,
-  "shardS": 480,
-  "scenarioLimitS": 300,
+  "shards": 6,
+  "shardS": 300,
+  "scenarioLimitS": 600,
   "casesLimitS": 900,
-  "selftest": { "scenarioS": 7, "partS": 900 },
+  "selftest": { "partS": 900 },
   "emulator": { "revision": null },
   "profiles": {
     "default": {

@@ -67,12 +67,14 @@ describe('the suites and the weights', () => {
     { id: 'emu', emulator: true, isCase: false, timing: false },
     { id: 'case', emulator: false, isCase: true, timing: false },
     { id: 'timing', emulator: false, isCase: false, timing: true },
+    { id: 'journey', journey: true, emulator: false, isCase: false, timing: false },
+    { id: 'emu journey', journey: true, emulator: true, isCase: false, timing: false },
   ];
 
   it('selects the scenarios of each suite', () => {
-    assert.deepEqual(suiteIds(scenarios, 'scenarios'), ['plain']);
+    assert.deepEqual(suiteIds(scenarios, 'scenarios'), ['plain', 'journey']);
     assert.deepEqual(suiteIds(scenarios, 'timing'), ['timing']);
-    assert.deepEqual(suiteIds(scenarios, 'emulator'), ['plain', 'emu', 'timing']);
+    assert.deepEqual(suiteIds(scenarios, 'emulator'), ['journey', 'emu journey']);
     assert.throws(() => suiteIds(scenarios, 'other'), /--suite/);
   });
 
@@ -98,7 +100,7 @@ describe('the suites and the weights', () => {
       assert.equal(r.status, 0, r.stderr);
       printed.push(...r.stdout.split('\n').filter(Boolean));
     }
-    assert.deepEqual([...printed].sort(), [...ids].sort());
+    assert.deepEqual([...printed].sort(), [...ids, 'journey'].sort());
     const usage = spawnSync(process.execPath, [SCRIPT, '--compiled', compiled], { encoding: 'utf8' });
     assert.equal(usage.status, 2);
     const missing = spawnSync(process.execPath, [SCRIPT, '--shard', '1/2', '--compiled', path.join(dir, 'none.json')], { encoding: 'utf8' });
