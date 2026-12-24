@@ -110,7 +110,7 @@ Apps: on narrow portrait windows the controls MUST stand in a column at the top 
 - AND the user taps `#setting-custom-resolution`
 - THEN `#custom-resolution-title` is fully visible
 - WHEN the user scrolls `#custom-resolution-page` until `#custom-sun-shade-step` is in view
-- THEN `#custom-sun-shade-step` is fully visible
+- THEN `#custom-sun-shade-step-value` is fully visible
 - WHEN the user taps `#custom-resolution-back`
 - AND the user taps `#settings-back`
 - AND the user taps `#coordinates-label`
@@ -165,7 +165,7 @@ Apps: on narrow portrait windows the controls MUST stand in a column at the top 
 - AND the user taps `#setting-custom-resolution`
 - THEN `#custom-resolution-title` is fully visible
 - WHEN the user scrolls `#custom-resolution-page` until `#custom-sun-shade-step` is in view
-- THEN `#custom-sun-shade-step` is fully visible
+- THEN `#custom-sun-shade-step-value` is fully visible
 - WHEN the user taps `#custom-resolution-back`
 - AND the user scrolls `#settings-page` until `#about-version` is in view
 - THEN `#about-version` is fully visible

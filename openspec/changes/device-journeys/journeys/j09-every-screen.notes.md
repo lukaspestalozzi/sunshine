@@ -56,3 +56,7 @@ Window, rotation, text size, `fully visible`, all layout and drawing checks, the
 
 ## Length
 46 to 59 steps, over the aim of 45: the common tour alone takes about 42. The Android scenario has 27.
+
+## Corrected at the first run
+
+- `#custom-sun-shade-step` is read by its value `#custom-sun-shade-step-value`: Material gives a slider accessibility bounds 10 pt wider than what it draws on each side, which the page's edge cuts (JVM, at 667 × 375 pt and at 200 % text; nothing drawn is cut).
