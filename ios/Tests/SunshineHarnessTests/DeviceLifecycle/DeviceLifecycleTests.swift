@@ -84,8 +84,8 @@ struct DeviceLifecycleStepsTests {
       }
       if await !device.isRunning { try await device.start() }
     }
-    // Step 210 stands in no scenario of the app (G12).
-    #expect(defined == Self.numbers.subtracting([210]))
+    // Step 210 stands in no scenario of the app (G12), and step 219 in none since the change device-journeys.
+    #expect(defined == Self.numbers.subtracting([210, 219]))
     #expect(seen.count > 40)
   }
 
