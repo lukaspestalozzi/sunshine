@@ -73,6 +73,11 @@ extension Snapshot {
       }
     }
     if !elements[i].isUncovered { return "another element covers it" }
+    if elements.indices.contains(where: { covers($0, i, placed: placed) }) {
+      for e in elements where e.role == "keyboard" || e.id.contains("System") || e.role == "window" || e.id == elements[i].id {
+        print("probe  \(e.role) #\(e.id) \(e.name) \(e.frame) children \(e.children.count)")
+      }
+    }
     return elements.indices.first { covers($0, i, placed: placed) }.map {
       "\(elements[$0].id.isEmpty ? "a \(elements[$0].role)" : "#\(elements[$0].id)") lies over it"
     }
