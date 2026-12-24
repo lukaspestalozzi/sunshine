@@ -1457,7 +1457,7 @@ jobs:
     needs: ios-build
     if: ${{ !cancelled() && needs.ios-build.result == 'success' && contains(needs.ios-build.outputs.jobs, ',journeys,') }}
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1466,7 +1466,7 @@ jobs:
         with:
           command: journeys --gallery
           part: journeys
-          minutes: '60'
+          minutes: '70'
       - name: Upload the gallery
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

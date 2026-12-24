@@ -151,10 +151,10 @@ A macOS job can wait 15 min and be dropped without a runner. `node ios/scripts/c
 starts such jobs again, and refuses when a job really failed.
 
 How long the macOS jobs take (24 December 2026, Intel runners): `ios-build` 17 to 19 min, the journeys with the
-gallery 51 to 56 min, the other windows with their pictures 34 min, the timing with the cases and the app's
-start 45 min, a part of the self-test 33 to 48 min, `ios27` 46 min on its Apple chip. A simulator's first boot
-is 4 to 8 min of each. A run that got its Macs at once had the results of every job but `ios27` 75 min after
-its start.
+gallery 48 to 66 min, the other windows with their pictures 32 to 34 min, the timing with the cases and the
+app's start 45 to 48 min, a part of the self-test 29 to 48 min, `ios27` 45 min on its Apple chip. A
+simulator's first boot is 4 to 8 min of each. A run that got its Macs at once had the results of every job but
+`ios27` 75 min after its start; for `ios27` GitHub had no Mac in 3 of 6 attempts.
 
 One rule, scenario, capability or case, or views of the gallery (`-f select=gallery -f value=dialog`; DX-2):
 `gh workflow run ci.yml --ref <branch> -f platform=ios -f select=rule -f value=VIEW-1`; with
