@@ -236,9 +236,19 @@ input such as the spec, a scenario, `openspec/STEPS.md`, the shared tools or the
 Which scenarios are device scenarios says `node tools/spec/list.mjs --platform android` (`device`);
 `features.mjs` copies it into `build/scenarios.json`. Shards and parts are balanced by `harness/weights.json`;
 after CI's durations change, download the `android-emulator-*` artifacts of a few runs and write
-the weights again with `node android/scripts/weights.mjs <run folder>…`. A full run takes about
-32 min with the driver, against about 25 min before it (the Android report, section 9;
-change `emulator-driver`, design-stages-4-5.md 5o.8).
+the weights again with `node android/scripts/weights.mjs <run folder>…`. A full run, as `main`
+runs it, takes about 32 min with the driver, against about 25 min before it (the Android report,
+section 9; change `emulator-driver`, design-stages-4-5.md 5o.8).
+
+The first run of the tier `pull-request` (run 51497329010, 2026-12-24, together with the
+website's jobs and the emulator's self-test, because that pull request changed shared inputs):
+the Android test report was checked 21.6 min after the run's start and the run ended after
+22.5 min, with 291 runner minutes for the website and Android together. The 10 shards took 10.1
+to 11.9 min each and ended after 15.6 min. The restarts set, the other profiles and the timing
+job started only after 10 to 13 min, behind the self-test's parts in the queue of 20 runners,
+and ended after 21.2 min. A pull request that changes only the app runs no self-test on the
+emulator and no website job, so these three jobs start with the shards; its report is expected
+after about 16 min. That figure is an estimate until such a pull request has run.
 
 **A targeted run on CI (DX-2)** runs one rule, one scenario by its exact name, one capability or
 one case, or the scenarios or cases that failed in an earlier run, on one emulator profile:
