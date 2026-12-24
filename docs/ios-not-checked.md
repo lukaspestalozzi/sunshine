@@ -7,7 +7,7 @@ device, on Linux. The model draws no pixels, lays no boxes out and has no iOS ar
 ten scenarios of a closed app needed the simulator for a second reason and were counted wrongly.)
 
 - 129 lose the tag `@ios` and stay as they are for the website and Android.
-- 18 were for the iPhone alone and are removed; the five journeys of `j12-iphone.md` carry most of their checks.
+- 18 were for the iPhone alone and are removed; five journeys of the iPhone alone carry most of their checks (`openspec/STEPS.md` 4.9).
 - By reason: 58 read colours, 64 the place, size or fit of elements, 25 the system (its language,
   clock, permission dialog, the installed app).
 

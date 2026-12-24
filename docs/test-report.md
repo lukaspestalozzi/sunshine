@@ -262,22 +262,23 @@ JVM's merged parts).
    | Part | Written by | Checked by |
    | --- | --- | --- |
    | `cases` | `node ios/scripts/run.mjs cases`, on Linux | `report-check.mjs --only cases` |
-   | `shard-<n>` | `node ios/scripts/run.mjs sim scenarios --shard <n>/<count>`, on the simulator | after the merge, `report-check.mjs`: this report is the platform's (QA-3) |
-   | `process-<n>`, `devices-<window>`, `restarts`, `timing` | `node ios/scripts/run.mjs sim process`, `sim devices`, `sim restarts`, `sim timing` | with the shards: they are parts of the same report |
-   | `ios27` | `sim scenarios --runtime 27`, the scenarios of `ios/harness/ios27.txt` on the newest iOS | `node ios/scripts/verify-ios27-report.mjs <part>`; not merged, because the report holds a scenario once |
+   | `journeys`, `devices-<window>`, `timing` | `node ios/scripts/run.mjs sim journeys`, `sim devices`, `sim timing`, on the simulator | after the merge with `cases`, `report-check.mjs --in-process`: this report is the platform's (QA-3) |
+   | `ios27` | `sim journeys --runtime 27`, the journeys of the iPhone 17 on the newest iOS | `node ios/scripts/verify-ios27-report.mjs <part>`; not merged, because the report holds a scenario once |
    | `cases-simulator` | `sim cases` | `report-check.mjs --only cases`, by the command itself; not merged |
-   | `model`, `model-shard-<n>` | `node ios/scripts/run.mjs scenarios`, on Linux without a simulator | `node ios/scripts/verify-model-report.mjs <parts>`; never merged into the platform's report |
+   | `model`, `model-shard-<n>` | `node ios/scripts/run.mjs scenarios`, on Linux without a simulator | `node ios/scripts/verify-model-report.mjs <parts>`; merged on their own, they are the in-process report (section 5) |
    | `targeted`, `targeted-…` | a run of one rule, scenario or capability, or of what failed | not checked (point 6) |
-   | `selftest` | `node ios/scripts/run.mjs selftest` on the model; `sim selftest` on the simulator, on CI in two parts (`--shard <n>/2`) | by itself: it fails unless every scenario of `ios/harness/selftest/` ends as its tag says; an expected failure is written as `passed`; not merged |
+   | `selftest` | `node ios/scripts/run.mjs selftest` on the model; `sim selftest` on the simulator, on CI in two parts (`--shard <n>/2`), with the scenarios of the steps that the simulator's runs use | by itself: it fails unless every scenario of `ios/harness/selftest/` ends as its tag says; an expected failure is written as `passed`; not merged |
 
    - A scenario that the device cannot run is `skipped` with the message `not run: <reason>`, and so
      never counts as passed. On the model the reason names the step and its row in
      `ios/harness/steps/*.json`, which says what the step needs of the simulator (design D6.6 of the
-     change `ios-app`). `verify-model-report.mjs` fails when a scenario is missing, ran although a
-     step of it needs the simulator, or was not run without such a reason; its exit codes are those of
-     section 5.
-   - The job `report-ios` merges `cases`, the shards, `process`, `devices`, `restarts` and `timing` into
-     `ios-test-report.json` and checks it, and checks `ios27` on its own. It fails while
+     change `ios-app`). A journey that the model cannot run is left out of its part.
+     `verify-model-report.mjs` fails when any other scenario is missing or was not run; its exit codes
+     are those of section 5.
+   - The job `report-ios` merges `cases`, `journeys`, `devices` and `timing` into
+     `ios-test-report.json` and checks it with the model's report beside it: the simulator gives the
+     result of the journeys and the timing scenarios, the model that of every other scenario
+     (`openspec/STEPS.md` 4.9). It checks `ios27` on its own. It fails while
      `ios/harness/ci.json` has a job switched off, and names the job (`ios/scripts/ci-plan.mjs --all`).
    - The simulator has iOS 26.5 on a `macos-26-intel` runner with Xcode 26.6 (`ios/.xcode-version`,
      `ios/harness/simulators.json`). The timing scenarios measure real time on that Mac; each takes
@@ -294,7 +295,7 @@ JVM's merged parts).
    - What a scenario left behind in the app's process, such as a timer or a request, is a line of
      `<part>.notes.txt` beside the report. It fails no scenario: the next one runs in a new process.
    - The files under `ios/reports/` are not committed. `node ios/scripts/weights.mjs <reports>`
-     writes the durations to `ios/harness/weights.json`, by which the shards are balanced;
+     writes the durations to `ios/harness/weights.json`, by which the model's shards are balanced;
      `node ios/scripts/shards.mjs --count <n> --program <sunshine-test>` proves that every scenario
      is in exactly one shard.
 

@@ -24,6 +24,7 @@ written them checked every value against its source scenario, and the correction
 | `j09-every-screen`, `j09-android-windows` | Layout on small, low, wide, split and free windows, the largest text, the screen reader |
 | `j10-old-and-bare-phones` | Android 10, 12 and 13, a phone without Google Play services, the installed app's facts |
 | `j11-backup` | What the device's backup holds |
+| `j12-iphone` | The iPhone alone: an iPad turned and halved, German and the 12-hour clock, the location questions, a restart and a power loss, the largest Dynamic Type size |
 
 j07 and j10 also carry the checks of the 30 Android scenarios that ran only on the emulator
 (design D4).

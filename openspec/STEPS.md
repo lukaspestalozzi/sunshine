@@ -1,6 +1,6 @@
 # Sunshine step vocabulary
 
-Version 1.8, for draft 0.16 of `spec/SPEC.md`.
+Version 1.9, for draft 0.16 of `spec/SPEC.md`.
 
 The one fixed vocabulary of the Gherkin steps that the scenarios in `openspec/specs/` use (QA-1),
 and the format in which those scenarios are written. Android, iOS and the website each implement, as
@@ -139,10 +139,15 @@ of the general rule's part that differs leaves that platform's tag out, and the 
 its own requirement and scenario. SITE-2 does so for the offline regions, SITE-5 for the approximate
 notice and the `Settings` action of POS-2, and APPLE-2 for the location settings of POS-2.
 
-A scenario otherwise carries fewer tags than its requirement's scope only when it uses a step that
-section 6 marks as unavailable on a platform. The requirement then still needs, for each platform of
-its scope, at least one scenario or manual check tagged with that platform. A scenario never carries
-a tag outside its requirement's scope.
+A scenario otherwise carries fewer tags than its requirement's scope in two cases only:
+
+- It uses a step that section 6 marks as unavailable on a platform. The requirement then still needs,
+  for each platform of its scope, at least one scenario or manual check tagged with that platform.
+- The model of the iPhone cannot show what it checks (4.9), and it is no journey: it leaves out `@ios`. Its
+  requirement may then have only a journey on iOS, or nothing. `docs/ios-not-checked.md` lists these
+  scenarios and requirements; whoever adds one adds it there.
+
+A scenario never carries a tag outside its requirement's scope.
 
 ### 2.5 Case scenarios
 
@@ -629,6 +634,23 @@ model beside the step that uses it.
   such a step, so that it can be run without a device; the report check fails when the two runs
   of a journey differ. A scenario whose result rests on a model passes on the JVM only as far as
   the model is right: the journeys cross the modelled parts of the platform on the emulator.
+
+### 4.9 iOS: the model and the simulator
+
+iOS scenarios run on a model of the device, on Linux, and on the simulator, on GitHub's macOS
+runners (GEN-19).
+
+- **What the model has not.** It draws no pixels, lays out no boxes and has no iOS around it. So it
+  cannot run a step that reads a drawn colour (135 to 137, 140, 146, 230 and 235), that depends on the
+  size of the text or the screen's scale (46 and 210), or that needs the system: its language, its
+  keyboard and its dialogs (49, 119 and 256), a restart of the device (60 and 219), or the installed app
+  and its files (42, 183, 204, 209, 259 and 263). Nor can it run a layout check (6.11) whose result
+  rests on where the views come to stand. The iOS definitions say so for each step.
+- **Which run counts.** The simulator runs the journeys (2.3), the timing scenarios (6.16) and the
+  cases, in a pull request and on `main` alike (DX-4). Its results count for the journeys and the
+  timing scenarios (QA-3); the model's run gives the result of every other scenario, and the cases
+  count from their run on Linux. So only a journey or a timing scenario needs the simulator. The
+  model also runs each journey that it can; the report check fails when the two runs of a journey differ.
 
 ## 5 Simulated time
 
@@ -1487,6 +1509,7 @@ number is one more than the highest number in section 6 and in this list (264 at
 | 1.6 | 2026-12-22 | Changed: 4.8 says how the emulator runs a scenario: in a driver outside the app's process, against the delivered app with an agent, so that the platform's own ends, restarts, updates and permission changes are what the steps observe; and the main models that remain (the network, a job's time and storage, the refusal of step 213, what the app opens, the ends of steps 58, 61 and 219). |
 | 1.7 | 2026-12-24 | For spec draft 0.15 (DX-4: what CI runs when). Added: 4.8 names Android's device steps and defines a device scenario. Changed: 4.8, which run counts: on `main` the emulator's results of every scenario, in a pull request the emulator's results of the device scenarios and the timing scenarios and the JVM's results of the others. |
 | 1.8 | 2026-12-24 | For spec draft 0.16 (QA-1, QA-3, DX-4: journeys). Added: 2.3 defines a journey, 2.7 its tag `@journey`, 7.2 what a journey is for. Changed: 4.8, which run counts: the emulator's results of the journeys and the timing scenarios, and the JVM's results of every other scenario, in a pull request and on `main` alike. Removed: 4.8's device steps and device scenarios. No step is added or removed. |
+| 1.9 | 2026-12-24 | For the journeys on the iPhone (spec draft 0.16, QA-1, QA-3). Added: 4.9, what the model of the iPhone cannot run, and which run counts on iOS. Changed: 2.4, a scenario that this model cannot run leaves out `@ios`, and its requirement may then have only a journey on iOS, or nothing. No step is added or removed. |
 
 ## 10 Test ids and readable states
 

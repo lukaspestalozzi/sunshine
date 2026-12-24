@@ -24,7 +24,7 @@ Constraints that shaped the design:
 - A requirement's name starts with the id of a rule of sections 1 to 6, and a scenario's tags
   follow its requirement's scope (`openspec/STEPS.md` 2.2, 2.4; the rule check).
 - Every requirement needs a scenario, a case or a manual check for each platform of its scope
-  (QA-1).
+  (QA-1); on the iPhone a journey, or nothing, may stand in for it (D9, `openspec/STEPS.md` 2.4).
 - Each scenario with a device tag runs on one image, chosen before its first step (2.7).
 - `android/scripts/apk.mjs` reads the permissions it expects from the table of step 184 in a
   scenario of ANDROID-2.
@@ -236,16 +236,26 @@ back: git keeps the code, but code that no run exercises stops working.
 
 Nothing of the iPhone is touched before pull request 60 is merged. Then, in this change:
 
-- The simulator runs the journeys tagged `@ios`, the timing scenarios and the cases, in 2 or 3
-  jobs, and the picture gallery joins j09.
-- The iPhone's model cannot run 185 of the 994 `@ios` behaviour scenarios today, not the 67 that
-  this design first assumed: 125 use one of the 21 steps that `ios/harness/steps/*.json` marks
-  `model: false` (54, 135, 146, 46 and others), about 60 more fail on a detail of a step (a
-  drawn box, a dialog's text, dark mode). What happens to them is the open question below.
-- Whether one iPhone journey restarts the simulator and cuts the power, as j07 does on Android,
-  is the second open question. A restart of the simulator costs 5 to 7 min.
-- A journey for iOS 26 beside iOS 27 joins j10 under `APPLE-1`, and an iOS copy of j09 at the
-  largest Dynamic Type size (310 %), which the shared journey at 200 % does not reach.
+- **Jobs.** `ios-journeys` (iPhone 17) and `ios-devices` (the windows 375 × 667 and 820 × 1180) run the
+  journeys, each with the gallery's pictures; `ios-timing` runs the timing scenarios, the cases and
+  the delivered app's start; `ios27` runs the journeys of the iPhone 17 on iOS 27; `ios-selftest` runs only
+  when what it tests changed, as on Android (D7), with 339 of 516 scenarios. The shards of single
+  scenarios, `ios-process`, `ios-restarts` and the list `ios27.txt` go.
+- **What the model cannot run.** 185 of the 994 `@ios` behaviour scenarios did not run on the model,
+  not the 67 that this design first assumed. 38 of them run there now, most of them because the model
+  does close the app (step 54). 147 do not: 58 read colours, 64 the
+  place or size of elements, 25 the system. The product owner, asked on 24 December 2026 where they
+  run, chose "Journeys only, drop them" over a job for them on the simulator. So they lose `@ios`, or
+  go where they were for the iPhone alone; `docs/ios-not-checked.md` lists them with what still looks
+  at each rule. (The question said 137: ten were counted wrongly.)
+- **Five journeys for the iPhone alone** (`journeys/j12-iphone.md`): the iPad turned and halved, German and
+  the 12-hour clock, the location questions, a download over a restart and a power loss, and every
+  screen at the largest Dynamic Type size (310 %), which the shared journey at 200 % does not reach.
+- **A journey that the model cannot run** is left out of the model's part, and the report check takes
+  its result from the simulator only (D2).
+- **Three repairs of the driver** (task 9.2). `mediaanalysisd` is switched off right after the boot
+  (`launchctl disable` in the simulator, which holds over its restart); a socket's error keeps its
+  `errno`; and "the app ended" is said only when its process has ended.
 
 ## Budgets and how they are checked
 
@@ -282,8 +292,5 @@ Rollback before step 3: revert the implementation's pull request; `test-tiers` w
 
 ## Open Questions
 
-1. The iPhone's 185 scenarios that its model cannot run (D9): how many move to Linux by extending
-   the model, and whether the rest stays on the simulator or goes.
-2. An iPhone journey with a device restart and a power loss (D9): one such journey, at 5 to 7 min
-   of a simulator's restart, or none. Recommended: one, since the restart and the power loss are
-   what the model can only imitate.
+None. The product owner settled the iPhone's scenarios that its model cannot run (D9). The iPhone has one
+journey with a restart and a power loss, as recommended, since the model can only imitate them.

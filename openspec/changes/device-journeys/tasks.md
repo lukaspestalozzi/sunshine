@@ -48,7 +48,7 @@ Nothing below starts before pull request 60 is merged and `main` is merged into 
 
 ## 9. The iPhone, after pull request 60
 
-- [ ] 9.1 Read the iPhone's harness and settle the open question of design D9 with the product owner.
+- [x] 9.1 Read the iPhone's harness and settle the open question of design D9 with the product owner.
 - [ ] 9.2 The driver's three repairs: switch the simulator's `mediaanalysisd` off after the boot and measure whether the hangs go; keep `errno` when a socket call fails (`ios/Sources/SunshineAgent/Link/Socket.swift`); say "the app ended" only when its process has ended (`Runner.swift`). Verify: unit tests for the last two, and the count of hangs before and after for the first.
 - [ ] 9.3 The simulator runs the `@ios` journeys, the timing scenarios and the cases in 2 or 3 jobs; the gallery joins j09; an iOS 26 journey and a copy of j09 at the largest Dynamic Type size are added. Verify: the iPhone's report check passes with the journeys from the simulator and every other scenario from the model.
 

@@ -3,7 +3,7 @@
 Five scenarios, `@ios`, in the existing requirements `APPLE-1 Devices and identity`, its `– identity`,
 `APPLE-2 Location`, `APPLE-3 Platform behaviour – Dynamic Type` and `NETW-2 Identification – iOS`. They
 take the place of the 18 iPhone scenarios that the model of the device cannot run
-(`dropped-ios.md`). Reviewed by a helper who had not written them.
+(`docs/ios-not-checked.md`). Reviewed by a helper who had not written them.
 
 ## Where the values come from
 

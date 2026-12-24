@@ -242,11 +242,12 @@ semantics properties (`node android/scripts/apk.mjs` checks it).
 8. A region download goes on in the background as a `BGContinuedProcessingTask`. Positions come
    from Core Location.
 9. Tests: unit tests in Swift Testing, on Linux; our own Gherkin runner, which runs the
-   scenarios of `openspec/specs/` on the simulator (the test report, QA-3) and, as a fast check
-   that is no evidence, on a model of the device on Linux; the cases on both.
+   scenarios of `openspec/specs/` on a model of the device on Linux, and the journeys and the timing
+   scenarios on the simulator (`openspec/STEPS.md` 4.9, QA-3); the cases on both.
 10. CI on GitHub Actions: six Linux jobs on every push. For `main` and for pull requests that
     touch iOS (the job `plan`, DX-4) also the scenarios on the model, the build on macOS and the
-    simulator's jobs, all of them each time. `ios-targeted` runs one rule, scenario, capability or
+    simulator's jobs: the journeys, the timing scenarios and, when the harness changed, its
+    self-test. `ios-targeted` runs one rule, scenario, capability or
     case, or what failed, by hand (DX-2, `ios/README.md`).
 
 ### The module map
