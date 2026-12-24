@@ -102,21 +102,21 @@ wrong.
 The bullet "Which run counts" is replaced, and a bullet "Device steps" is added before it with
 the table of D1 as a list. The new text:
 
-> - **Device steps.** On the JVM the result of these steps rests on a model or on a platform that
->   is not there, so only the emulator's result counts for a scenario that uses one: the steps
->   that need the emulator; of the steps that the JVM models, 25 to 29, 31 and 256, 38 and 43,
->   44 and 45, 54, 57, 58, 59, 61 and 254; the device's heading, its text size, settings and
->   language, the app's way to the background and back, its update and the clearing of its data
->   (steps 203, 46, 48, 49, 55, 56, 209 and 42); the system's back and its keyboard (81 and 119);
->   what the platform lays out and draws (step 101, every step of 6.11, and steps 143 to 146,
->   235, 238, 239 and 240); and what assistive technology gets (step 87 and every step of 6.15).
->   A scenario is a device scenario when it uses a device step, or when it is the first scenario
->   of a rule that has no scenario with one.
+> - **Device steps.** On the JVM the result of these steps rests on a model, or on a platform that
+>   is not there, so for a scenario that uses one only the emulator's result counts.
+>   The device steps are: the steps that need the emulator; the location that the platform gives or
+>   asks for (steps 25 to 29, 31, 203 and 256); the storage that the platform owns (38, 42 and 43);
+>   the device, the window and the app's life (44, 45, 46, 48, 49, 54 to 59, 61, 209 and 254); the
+>   system's back and its keyboard (81 and 119); what the platform lays out and draws (101,
+>   every step of 6.11, 143 to 146, 235, 238, 239 and 240); and what assistive technology gets (87
+>   and every step of 6.15). A scenario is a device scenario when it uses a device step, or when it
+>   is the first scenario, in its capability's file, of a rule none of whose scenarios uses one. A
+>   timing scenario and a case scenario are left out of both: they have their own jobs (2.7).
 > - **Which run counts.** On `main` the emulator runs every `@android` scenario, and its results
->   are the platform's test report (QA-3). In a pull request the emulator runs the device
->   scenarios and the timing scenarios, and the JVM run gives the result of every other scenario
->   (DX-4); the report check takes no device scenario's result from the JVM. A scenario whose
->   result rests on a model passes on the JVM only as far as the model is right.
+>   are the platform's test report (QA-3). In a pull request the emulator runs the device scenarios
+>   and the timing scenarios, and the JVM run gives the result of every other scenario (DX-4); the
+>   report check takes no device scenario's result from the JVM. A scenario whose result rests on a
+>   model passes on the JVM only as far as the model is right.
 
 The lock (QA-5) fails on the replaced bullet, as it does for every version of STEPS.md.
 
@@ -170,9 +170,16 @@ push to `main` every output is `true`. For any other event the full jobs' own co
 says no.
 
 The emulator's self-test is wanted (`android-device-selftest`) on `main`, and in a pull request
-when a changed path touches every platform or lies in `android/` outside the app's own sources
-(`android/core/src/`, `android/applib/src/main/`, `android/app/src/main/`). So a change to the
-harness, the driver, the agent, the scripts, a build file or a lockfile runs it.
+when a changed path touches every platform or lies in `android/` outside the app's own sources.
+The app's own sources are `android/core/src/`, `android/applib/src/` and `android/app/src/main/`,
+without the parts of the harness that lie among them as `docs/trust-critical-files.md` names
+them: the seam (`sunshine/app/platform/`), the hook (`sunshine/app/testhook/`) and `:app`'s
+Kotlin. So a change to the harness, the driver, the agent, the hook, the scripts, a build file
+or a lockfile runs it. The self-test on the JVM runs with every Android run as before.
+
+For any event other than a pull request and a push to `main`, every output is `false` and `tier`
+is `none`. The command prints nothing and exits with 2 when it cannot read the changes, so the
+job fails and no full job runs unnoticed.
 
 Alternatives: (a) `on.pull_request.paths` filters. Rejected: they filter the whole workflow, not
 a job. (b) An action such as `dorny/paths-filter`. Rejected: the table is trust-critical and
@@ -188,9 +195,13 @@ every existing option behaves as before). With `pull-request`:
 
 - `--shard n/m` and `--plan` take only the device scenarios of the default profile.
 - `--plan` prints as `count` the number of shards that the selected scenarios need at
-  `shardS` seconds of scenario time each, a new key of `emulator-images.json` (720, the 12
-  minutes that the 13 shards were sized for), and never more than `shards`. The weights give
-  about 85 minutes, so 7 or 8 shards.
+  `shardS` seconds of scenario time each, a new key of `emulator-images.json`, and never more
+  than `shards`. The 417 device scenarios of the default profile weigh 74 minutes. `shardS` is
+  480: 10 shards of about 7.5 minutes of scenarios, each a job of about 10 minutes with the
+  image, the boot and the install. The restarts set's job takes about 12 minutes (run
+  51141788022), so smaller shards would not bring the report sooner. Shards of 720 seconds, the
+  size of `main`'s 13, would be 7 jobs of about 14.5 minutes: the same runner minutes, and the
+  report about 4 minutes later.
 - The restarts set, the other profiles and the timing scenarios run as on `main`: all their
   scenarios use a step that needs the emulator, or are timing scenarios.
 - `--plan` fails when a device scenario is in no job, as it fails today for any scenario.
