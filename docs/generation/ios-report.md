@@ -2,21 +2,23 @@
 
 The iPhone and iPad app of Sunshine, version `0.1.0` (build 100), generated from spec draft 0.14 by
 the change `ios-app`. Generation branch `claude/project-thread-c05k33`, pull request
-[60](https://github.com/lukaspestalozzi/sunshine/pull/60), a draft so far, from `main` at `f90e60e`.
+[60](https://github.com/lukaspestalozzi/sunshine/pull/60), from `main` at `f90e60e`.
 The run used the shared requirements, scenarios, steps and checks and changed none of them. Its
 helpers may not read the code of the website or of the Android app (GEN-7).
 
-Written on 22 and 23 December 2026, before the last commit's own run in CI. That run is in the pull
-request's checks and its description.
+Written on 22 and 23 December 2026. On 24 December `main` with draft 0.15 (pull request 62, change
+`test-tiers`) was merged into the branch and the iOS jobs were connected to its job `plan`; the app did not
+change. The last commit's own run is in the pull request's checks.
 
 **In short**
 
 - The whole app is written, with every rule of sections 1 to 5 and 6.2 of the spec.
 - On Linux 1121 unit tests and 96 of 96 cases pass, and on the model of the device 784 scenarios, with none
   failed. The model leaves out 185 that need the simulator. All 25 timing scenarios pass there too.
-- The model is no evidence for the app on an iPhone. In CI's last complete run on the simulator (round 12)
+- The model is no evidence for the app on an iPhone. In CI's round 12 on the simulator
   964 of 969 scenarios passed, all 25 timing scenarios and all 96 cases. The five failures came from the
-  test tools or the simulator, not from the app. They are repaired, and all five passed in the next run.
+  test tools or the simulator, not from the app. They are repaired. In the last run before draft 0.15, on
+  `e1a516aa`, every scenario and case passed, and 66 of 66 scenarios on iOS 27.2.
 - No iPhone was used. All 39 manual checks are open. The code that asks iOS to go on with a download
   in the background has never run, because the simulator refuses it.
 - At Interlaken on 21 December 2025 the app on the simulator shows `Sunshine 10:09–14:51, 15:11–15:52`
@@ -26,14 +28,14 @@ request's checks and its description.
 
 | Point of GEN-15 | On Linux, in a fresh clone of `818baea8` | In CI, on the simulator |
 | --- | --- | --- |
-| Every scenario and case passes, apart from conflicts (QA-2) | 96 of 96 cases. iOS has 994 behaviour scenarios, 25 of them timing scenarios. On the model 784 of the 969 others pass, 0 fail, and 185 need the simulator; the 25 pass. No conflict with the spec is known. | Round 12 (`b10159b6`): 964 of 969, the timing 25 of 25, the cases 96 of 96. No failure of the app; the five are in section 7. |
-| Strict validation, scenario check, rule check, report check, lock | Strict validation, the scenario check and the rule check pass. The report check of the cases and of the model's run passes. | All pass; the report check finds the test report complete and red for the five. |
+| Every scenario and case passes, apart from conflicts (QA-2) | 96 of 96 cases. iOS has 994 behaviour scenarios, 25 of them timing scenarios. On the model 784 of the 969 others pass, 0 fail, and 185 need the simulator; the 25 pass. No conflict with the spec is known. | Round 12 (`b10159b6`): 964 of 969, the timing 25 of 25, the cases 96 of 96. No failure of the app; the five are in section 7. On `e1a516aa` all passed. |
+| Strict validation, scenario check, rule check, report check, lock | Strict validation, the scenario check and the rule check pass. The report check of the cases and of the model's run passes. | All pass; the report check finds the test report complete, in round 12 red for the five, on `e1a516aa` green. |
 | The tests are shown stable in CI's configuration | – | Round 12, and the 892 scenarios of the five parts once more with a new process for each (section 7). What came and went has its cause and a repair. |
 | The app shows the two sun periods of `ref-60` at Interlaken on 21 December 2025, on the pinned tiles | Passes on the model. | Passes, and the pictures show it (`ios-gallery-restarts`). |
 | A review with a fresh context, each finding fixed or reported | An early review (r1) of the app's code found six defects; all are fixed (section 6.3). | Eight reviews of the finished code; every finding is fixed or reported (section 6.4). |
 | CI has built the deliverable (a simulator build) | – | The job `ios-build` makes the artifact `ios-simulator-app`. CI also starts it without a network. |
 | The documents match the implementation | A helper compared every statement with the code (section 6.4). | – |
-| The pull request is ready for review, CI green apart from conflicts | – | It is marked ready only after the last commit's run. |
+| The pull request is ready for review, CI green apart from conflicts | – | Marked ready on 23 December after the run on `e1a516aa`, and again only after the run on the merge of draft 0.15. |
 | The generation report is written | This file. | – |
 
 ## 2 Time and usage
@@ -359,6 +361,7 @@ driver did not compile, then nearly all scenarios stopped before their first ste
 | 11, `d31c3a0b` | 969 of 969 | 821 | 148, of them 146 from one fault of the driver (`Allow Once`, above) | 25 of 25 |
 | 12, `b10159b6` | 969 of 969 | 964 | 5 | 25 of 25 |
 | A process for each scenario, `8a575cfb` | 892 of 892 | 891 | 1 | – |
+| The last run before draft 0.15, `e1a516aa` | 969 of 969 | 969 | 0 | 25 of 25 |
 
 Each round's failures with their causes and repairs are in `docs/generation/ios-simulator-rounds.md`.
 
@@ -388,7 +391,14 @@ Each round's failures with their causes and repairs are in `docs/generation/ios-
 | DX-3, a local build after one change in 1 min | Met for most changes, not for one in `SunshineCore`, on which every module depends: 97 s. After a change in `SunshinePresentation` 32 s (2 jobs, an idle machine with 4 cores). | – |
 | GEN-9, the local check runs what CI runs | On Linux without the macOS jobs (G9). | – |
 
+Draft 0.15 gives a pull request with the simulator's jobs 60 min (DX-3) and lets it run only the
+scenarios that need the device (DX-4). The iOS jobs already run only when a pull request touches iOS;
+the rest is the follow-up `ios-test-tiers` of `docs/roadmap.md`.
+
 ## 10 Suggestions for the spec and the first prompt (GEN-20)
+
+The product owner decided on 24 December 2026 to apply none of them; the spec stays as it is. DX-3's own
+time for iOS came independently with draft 0.15.
 
 - **OVL-7**: name the moving camera among the things that stop the whole day's computation, as VIEW-8
   implies.

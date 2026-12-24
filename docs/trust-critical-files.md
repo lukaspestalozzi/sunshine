@@ -37,7 +37,7 @@ is `shared`, `web`, `android` or `ios`. The kinds `Step definitions`, `Case runn
 | --- | --- | --- |
 | `.github/**` | The CI configuration: the workflow, the action that installs the pinned tools, and the action that runs iOS's simulator jobs | shared |
 | `scripts/**` | The local check script, `scripts/verify-local.sh` (GEN-9) | shared |
-| `tools/checks/**` | Checks: the test report's reader and merge, the report check, the lock, the check and the listing of this list, with their tests | shared |
+| `tools/checks/**` | Checks: the test report's reader and merge, the report check, the lock, the check and the listing of this list, and the plan of a CI run (`ci-plan.mjs`, which platforms' full jobs a pull request runs, DX-4), with their tests | shared |
 | `tools/spec/**` | Checks (lint, rule check, scenario check, manual checks) and what produces the runnable scenarios (generator, listing), with their tests | shared |
 | `openspec/STEPS.md` | The step vocabulary and the scenario format (QA-1) | shared |
 | `.claude/settings.json`, `.claude/hooks/**` | The agents' settings and session hook | shared |

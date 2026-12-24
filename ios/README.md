@@ -121,7 +121,8 @@ iPad): pictures of the app's views, which the jobs `ios-restarts` and `ios-devic
 ## CI
 
 On every push, on Linux: `ios-checks`, `ios-unit-core`, `ios-unit-app`, `ios-unit-harness`,
-`ios-cases` and `ios-model-selftest`. For a pull request and on `main` also `ios-model` (two parts) with
+`ios-cases` and `ios-model-selftest`. On `main`, and for a pull request that touches iOS (the job `plan`,
+`tools/checks/ci-plan.mjs`; DX-4), also `ios-model` (two parts) with
 `ios-model-report`, which checks them, and on macOS
 `ios-build`, which builds everything once, and the jobs that wait for it alone: `ios-selftest` (the
 harness's self-test on the simulator, in two parts), `ios-scenarios` (five parts), `ios-process` (two), `ios-timing`,
@@ -131,7 +132,7 @@ start`; its screens are the artifact `ios-app-start`). `report-ios` makes the te
 
 `harness/ci.json` says which of these run: a job is off until its scenarios can pass, and its log says
 so. To switch one on, add its name there: `cases`, `model`, `selftest`, `selftest-complete`, `scenarios`,
-`process`, `timing`, `devices`, `restarts`, `ios27`. `report-ios` fails for a pull request while one of them is off,
+`process`, `timing`, `devices`, `restarts`, `ios27`. `report-ios` fails while one of them is off,
 and names it: a job that is off has run nothing.
 
 One round of every macOS job, without the other platforms (`-f select=suite -f value=all -f

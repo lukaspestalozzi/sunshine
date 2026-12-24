@@ -72,6 +72,7 @@ const SCRIPT = fileURLToPath(new URL('../emulator-run.mjs', import.meta.url));
 const FAKE_ADB = fileURLToPath(new URL('./fixtures/fake-adb.mjs', import.meta.url));
 const RECORDED = fileURLToPath(new URL('./fixtures/emulator/', import.meta.url));
 const COMMIT = 'a'.repeat(40);
+const REPOSITORY = fileURLToPath(new URL('../../../', import.meta.url));
 const temps = [];
 const temp = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'emulator-run-'));
@@ -163,6 +164,22 @@ describe('the options', () => {
     assert.throws(() => parseArgs(['--selftest', '--rule', 'MAP-1']), UsageError);
   });
 
+  it('takes the tier of the run: main by default, a pull request\'s with the scenarios and the plan only', () => {
+    assert.equal(parseArgs([]).tier, 'main');
+    assert.equal(parseArgs(['--tier', 'main', '--shard', '1/2']).tier, 'main');
+    assert.equal(parseArgs(['--tier', 'pull-request', '--shard', '1/2']).tier, 'pull-request');
+    assert.equal(parseArgs(['--tier', 'pull-request', '--plan']).tier, 'pull-request');
+    assert.equal(parseArgs(['--tier', 'pull-request', '--timing']).tier, 'pull-request');
+    assert.equal(parseArgs(['--tier', 'pull-request', '--restarts']).tier, 'pull-request');
+    assert.equal(parseArgs(['--tier', 'pull-request', '--profile', 'android-10']).tier, 'pull-request');
+    assert.throws(() => parseArgs(['--tier', 'nightly']), /--tier is pull-request or main, found "nightly"/);
+    assert.throws(() => parseArgs(['--tier']), /needs a value/);
+    for (const other of [['--selftest'], ['--selftest-union'], ['--cases'], ['--rule', 'MAP-1'], ['--name', 'x'], ['--capability', 'x'], ['--failed'], ['--restarts', '--selftest']]) {
+      assert.throws(() => parseArgs(['--tier', 'pull-request', ...other]), /--tier pull-request goes with the scenarios' runs and --plan/, other.join(' '));
+      assert.equal(parseArgs(['--tier', 'main', ...other]).tier, 'main');
+    }
+  });
+
   it('takes a part of the self-test, and the union of the parts', () => {
     const part = parseArgs(['--selftest', '--shard', '2/8', '--summary', 's.md']);
     assert.deepEqual(part.shard, { n: 2, m: 8 });
@@ -199,6 +216,7 @@ describe('the profiles', () => {
     assert.equal(config.profiles['no-play'].image, 'system-images;android-37.0;default;x86_64');
     assert.equal(config.profiles['no-play'].playServices, false);
     assert.deepEqual(config.selftest, { scenarioS: 7, partS: 900 });
+    assert.equal(config.shardS, 480);
   });
 
   it('refuses a configuration that is not one', () => {
@@ -285,6 +303,115 @@ describe('the selection', () => {
     const odd = plan([...SCENARIOS, scenario('x', 'eleven', { tags: ['@android-11'] })], { ...config, shards: 4 });
     assert.equal(odd.devicesPart, 'shard-5');
     assert.match(odd.problems.join('\n'), /x: eleven: no profile/);
+  });
+
+  // The tier of a pull request (change test-tiers, STEPS.md 4.8): the shards hold the device
+  // scenarios, the JVM run gives the others; the other jobs run as on main.
+  const device = (list, names) => list.map((s) => ({ ...s, device: names.includes(s.name) }));
+  const TIERED = [
+    ...device(SCENARIOS, ['A pinch zooms', 'The dialog shows', 'Android 10 works', 'Without Play services']),
+    { ...restartScenario('The app is there after a restart'), device: true },
+  ];
+
+  it('runs in a pull request\'s shards only the device scenarios, and the other jobs as on main', () => {
+    const pr = (...args) => select(TIERED, parseArgs(['--tier', 'pull-request', ...args]), config);
+    assert.deepEqual(ids(pr()), ['A pinch zooms', 'The dialog shows']);
+    assert.deepEqual(ids(select(TIERED, parseArgs([]), config)), ['The map opens', 'A pinch zooms', 'A small window', 'The dialog shows']);
+    assert.deepEqual(ids(select(TIERED, parseArgs(['--tier', 'main']), config)), ['The map opens', 'A pinch zooms', 'A small window', 'The dialog shows']);
+    const all = [];
+    for (let n = 1; n <= 3; n++) all.push(...ids(pr('--shard', `${n}/3`)));
+    assert.deepEqual(all.sort(), ['A pinch zooms', 'The dialog shows']);
+    assert.deepEqual(ids(pr('--timing')), ['The overlay is fast']);
+    assert.deepEqual(ids(pr('--restarts')), ['The app is there after a restart']);
+    assert.deepEqual(ids(pr('--profile', 'android-10')), ['Android 10 works']);
+    assert.deepEqual(ids(pr('--profile', 'no-play')), ['Without Play services']);
+  });
+
+  it('refuses a pull request\'s tier over scenarios that do not say whether they are device scenarios', () => {
+    assert.throws(() => select(SCENARIOS, parseArgs(['--tier', 'pull-request']), config), /map-screen: The map opens: the compiled scenario does not say whether it is a device scenario \(`device`\): compile again/);
+    assert.throws(() => plan(SCENARIOS, config, { tier: 'pull-request' }), /does not say whether it is a device scenario/);
+    assert.deepEqual(plan(SCENARIOS, config, { tier: 'main' }).problems, []);
+  });
+
+  it('plans a pull request\'s shards from the seconds of its device scenarios, and never more than the shards of main', () => {
+    const many = Array.from({ length: 400 }, (_, i) => ({ ...scenario('cap', `s${i}`), device: i < 100 }));
+    const weights = Object.fromEntries(many.map((s) => [s.id, 10_000]));
+    const sized = { ...config, shards: 13, shardS: 300 };
+    // 100 device scenarios of 10 s are 1000 s: 4 shards of at most 300 s
+    let p = plan(many, sized, { tier: 'pull-request', weights });
+    assert.equal(p.count, 4);
+    assert.deepEqual(p.shards, [1, 2, 3, 4]);
+    assert.equal(p.devicesPart, 'shard-5');
+    assert.deepEqual(p.jobs, { shards: 100, timing: 0, restarts: 0, devices: 0, cases: 0 });
+    assert.equal(p.inProcess, 300);
+    assert.equal(p.shardSeconds, 1000);
+    assert.deepEqual(p.problems, []);
+    // exactly full shards need no further one; one second more does
+    assert.equal(plan(many.slice(0, 90), sized, { tier: 'pull-request', weights }).count, 3);
+    assert.equal(plan(many.slice(0, 91), sized, { tier: 'pull-request', weights }).count, 4);
+    // never more than main's shards, and one shard also for no device scenario at all
+    assert.equal(plan(many, { ...sized, shards: 3 }, { tier: 'pull-request', weights }).count, 3);
+    p = plan(many.slice(100), sized, { tier: 'pull-request', weights });
+    assert.equal(p.count, 1);
+    assert.equal(p.inProcess, 300);
+    // a scenario without a weight counts as the mean of the known ones, as the shards count it
+    assert.equal(plan(many, sized, { tier: 'pull-request', weights: { [many[0].id]: 30_000 } }).count, 10);
+    // main: the number of shards of the configuration, whatever the weights are
+    p = plan(many, sized, { tier: 'main', weights });
+    assert.equal(p.count, 13);
+    assert.equal(p.jobs.shards, 400);
+    assert.equal(p.inProcess, 0);
+    assert.equal(plan(many, sized).count, 13);
+  });
+
+  it('plans a pull request: every device scenario is in one job, the others are the in-process run\'s', () => {
+    const p = plan(TIERED, config, { tier: 'pull-request' });
+    assert.deepEqual(p.jobs, { shards: 2, timing: 1, restarts: 1, devices: 2, cases: 1 });
+    assert.equal(p.inProcess, 2);
+    assert.deepEqual(p.deviceProfiles, ['android-10', 'no-play']);
+    assert.deepEqual(p.problems, []);
+    // a device scenario that no job would hold is a problem, as any scenario is on main
+    const odd = plan([...TIERED, { ...scenario('x', 'eleven', { tags: ['@android-11'] }), device: true }], config, { tier: 'pull-request' });
+    assert.match(odd.problems.join('\n'), /x: eleven: no profile/);
+  });
+
+  it('holds in a pull request\'s jobs every device scenario of the specs, in 10 shards by the weights of today', async () => {
+    const android = temp();
+    mkdirSync(path.join(android, 'harness/src/main/assets/selftest'), { recursive: true });
+    const { compileAll } = await import('../features.mjs');
+    await compileAll({ root: REPOSITORY, android, log: () => {} });
+    const compiled = JSON.parse(readFileSync(path.join(android, 'build/scenarios.json'), 'utf8')).scenarios;
+    const weights = JSON.parse(readFileSync(path.join(REPOSITORY, 'android/harness/weights.json'), 'utf8'));
+    const p = plan(compiled, config, { tier: 'pull-request', weights });
+    assert.deepEqual(p.problems, []);
+    assert.equal(p.count, 10, `${p.count} shards for ${p.shardSeconds} s`);
+    const held = new Set();
+    const runs = [
+      ...p.shards.map((n) => ['--shard', `${n}/${p.count}`]),
+      ['--timing'],
+      ['--restarts'],
+      ...p.deviceProfiles.map((profile) => ['--profile', profile]),
+    ];
+    for (const args of runs) {
+      for (const s of select(compiled, parseArgs(['--tier', 'pull-request', ...args]), config, { weights }).chosen) {
+        assert.ok(!held.has(s.id), `${s.id} runs in two jobs`);
+        held.add(s.id);
+      }
+    }
+    const wanted = compiled.filter((s) => s.device || s.timing);
+    assert.equal(compiled.filter((s) => s.device).length, 433);
+    for (const s of wanted) assert.ok(held.has(s.id), `${s.id} runs in no job of a pull request`);
+    // the shards hold nothing but device scenarios; the other jobs may hold more, as on main
+    for (const n of p.shards) {
+      for (const s of select(compiled, parseArgs(['--tier', 'pull-request', '--shard', `${n}/${p.count}`]), config, { weights }).chosen) assert.ok(s.device, s.id);
+    }
+    assert.equal(p.jobs.shards + p.jobs.timing + p.jobs.restarts + p.jobs.devices, held.size);
+    assert.equal(p.inProcess, compiled.filter((s) => !s.isCase).length - held.size);
+    // main holds every scenario, in the shards of the configuration
+    const main = plan(compiled, config, { weights });
+    assert.equal(main.count, config.shards);
+    assert.equal(main.inProcess, 0);
+    assert.equal(main.jobs.shards, p.jobs.shards + p.inProcess);
   });
 
   it('runs the lifecycle set in the shards, and the restarts set alone (change emulator-driver, the switch)', () => {
@@ -1355,6 +1482,21 @@ describe('a run against a fake adb', { concurrency: true }, () => {
     assert.match(big.out, /selftest-count=4\nselftest-parts=\[1,2,3,4\]\n$/);
     assert.match(big.err, /the self-test's 400 scenarios outside the restarts set at 7 s each, about 47 min, in 4 parts of at most 900 s \(about 100 scenarios each\), and its 2 scenarios of the restarts set in the part emulator-selftest-restarts/);
     assert.deepEqual(r.calls, []);
+  });
+
+  it('prints the plan of a pull request: the shards that its device scenarios need', async () => {
+    const tiered = SCENARIOS.map((s) => ({ ...s, device: s.name === 'A pinch zooms' || s.emulator }));
+    const r = await runWithFakeAdb(repository({ scenarios: tiered }), ['--plan', '--tier', 'pull-request'], []);
+    assert.equal(r.code, 0, r.err);
+    assert.equal(r.out, 'count=1\nshards=[1]\ndevices-part=shard-2\ndevice-profiles=android-10 no-play\nselftest-count=1\nselftest-parts=[1]\n');
+    assert.match(r.err, /plan: a pull request: 2 device scenarios in 1 shards on default \(about 1 min of scenarios, at most 480 s a shard\), 2 scenarios that are no device scenarios with the JVM run alone \(STEPS\.md 4\.8\)/);
+    const main = await runWithFakeAdb(repository({ scenarios: tiered }), ['--plan', '--tier', 'main'], []);
+    assert.match(main.out, /^count=13\n/);
+    assert.doesNotMatch(main.err, /a pull request/);
+    const none = await runWithFakeAdb(repository(), ['--plan', '--tier', 'pull-request'], []);
+    assert.equal(none.code, 1, none.err);
+    assert.equal(none.out, '');
+    assert.match(none.err, /does not say whether it is a device scenario/);
   });
 });
 

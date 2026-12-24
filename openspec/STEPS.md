@@ -1,6 +1,6 @@
 # Sunshine step vocabulary
 
-Version 1.6, for draft 0.13 of `spec/SPEC.md`.
+Version 1.7, for draft 0.15 of `spec/SPEC.md`.
 
 The one fixed vocabulary of the Gherkin steps that the scenarios in `openspec/specs/` use (QA-1),
 and the format in which those scenarios are written. Android, iOS and the website each implement, as
@@ -613,9 +613,21 @@ model beside the step that uses it.
   - Step 60 restarts the device through the platform's own shutdown. Step 219 restarts it without
     one after the write that it cuts, whose lost bytes the simulated storage takes away. The world
     and S are kept outside the device and go on after the boot.
-- **Which run counts.** The emulator run in CI runs every `@android` scenario, and its results are
-  the platform's test report (QA-3). The JVM run is the fast local loop: a scenario whose result
-  rests on a model passes there only as far as the model is right.
+- **Device steps.** On the JVM the result of these steps rests on a model, or on a platform that
+  is not there, so for a scenario that uses one only the emulator's result counts.
+  The device steps are: the steps that need the emulator; the location that the platform gives or
+  asks for (steps 25 to 29, 31, 203 and 256); the storage that the platform owns (38, 42 and 43);
+  the device, the window and the app's life (44, 45, 46, 48, 49, 54 to 59, 61, 209 and 254); the
+  system's back and its keyboard (81 and 119); what the platform lays out and draws (101,
+  every step of 6.11, 143 to 146, 235, 238, 239 and 240); and what assistive technology gets (87
+  and every step of 6.15). A scenario is a device scenario when it uses a device step, or when it
+  is the first scenario, in its capability's file, of a rule none of whose scenarios uses one. A
+  timing scenario and a case scenario are left out of both: they have their own jobs (2.7).
+- **Which run counts.** On `main` the emulator runs every `@android` scenario, and its results
+  are the platform's test report (QA-3). In a pull request the emulator runs the device scenarios
+  and the timing scenarios, and the JVM run gives the result of every other scenario (DX-4); the
+  report check takes no device scenario's result from the JVM. A scenario whose result rests on a
+  model passes on the JVM only as far as the model is right.
 
 ## 5 Simulated time
 
@@ -1467,6 +1479,7 @@ number is one more than the highest number in section 6 and in this list (264 at
 | 1.4 | 2026-12-18 | For spec draft 0.13 (the first alpha test). Added: step 264 (the recent entries, FIND-8) and the test ids `search-recent-heading` and `search-recent-<n>` with its parts. Changed: the test id `overlay-legend` is the legend in the attribution card (VIEW-13, OVL-5), no longer in the status card. |
 | 1.5 | 2026-12-18 | Removed: the value `without an accuracy` of `{accuracy}` (step 27). No platform reports a position without an accuracy: Android drops one from every provider (`Location.isComplete`), iOS takes a negative accuracy as an invalid position and the web always gives one. |
 | 1.6 | 2026-12-22 | Changed: 4.8 says how the emulator runs a scenario: in a driver outside the app's process, against the delivered app with an agent, so that the platform's own ends, restarts, updates and permission changes are what the steps observe; and the main models that remain (the network, a job's time and storage, the refusal of step 213, what the app opens, the ends of steps 58, 61 and 219). |
+| 1.7 | 2026-12-24 | For spec draft 0.15 (DX-4: what CI runs when). Added: 4.8 names Android's device steps and defines a device scenario. Changed: 4.8, which run counts: on `main` the emulator's results of every scenario, in a pull request the emulator's results of the device scenarios and the timing scenarios and the JVM's results of the others. |
 
 ## 10 Test ids and readable states
 

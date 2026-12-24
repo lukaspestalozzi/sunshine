@@ -58,7 +58,7 @@ test('the report of a pull request asks for every job, whatever is switched on',
   const job = /\n {2}report-ios:\n([\s\S]*?)\n {2}[\w-]+:\n/.exec(workflow)[1];
   assert.match(job, /run: node ios\/scripts\/ci-plan\.mjs --all/);
   const condition = /\n {4}if: (.*)/.exec(job)[1];
-  assert.match(condition, /github\.event_name == 'pull_request'/);
+  assert.match(condition, /needs\.plan\.outputs\.ios == 'true'/);
   assert.doesNotMatch(condition, /outputs\.jobs/);
   assert.deepEqual(missing(readPlan()), []);
 });
@@ -80,4 +80,24 @@ test('the workflow asks for every job of the list, and for no other', () => {
     ...[...workflow.matchAll(/ci-plan\.mjs --has ([\w-]+)/g)].map((m) => m[1]),
   ];
   assert.deepEqual([...new Set(asked)].sort(), [...JOBS].sort());
+});
+
+test('a full iOS job runs when the plan of the run holds iOS (DX-4), or in a suite by hand', () => {
+  const workflow = readFileSync(path.join(DEFAULT_ROOT, '.github/workflows/ci.yml'), 'utf8');
+  const jobs = new Map(workflow.split(/\n(?= {2}[\w-]+:\n)/).map((text) => [/^ {2}([\w-]+):/.exec(text)?.[1], text]));
+  const head = (name) => {
+    const text = jobs.get(name);
+    return { needs: /\n {4}needs: \[?([^\]\n]*)/.exec(text)?.[1].split(', ') ?? [], condition: /\n {4}if: ([\s\S]*?)\n {4}[\w-]+:/.exec(text)[1] };
+  };
+  for (const name of ['ios-model', 'ios-model-report', 'ios-build', 'report-ios']) {
+    const { needs, condition } = head(name);
+    assert.ok(needs.includes('plan'), name);
+    assert.match(condition, /needs\.plan\.outputs\.ios == 'true'/, name);
+    assert.doesNotMatch(condition, /'pull_request'|refs\/heads\/main/, name);
+  }
+  assert.match(head('ios-build').condition, /!cancelled\(\)[\s\S]*'workflow_dispatch' && inputs\.platform == 'ios' && inputs\.select == 'suite'/);
+  // By hand `plan` is skipped, and a skip goes on to every job after it unless its condition asks for more.
+  const after = [...jobs.keys()].filter((name) => name !== 'report-ios' && /^ios/.test(name ?? '') && head(name).needs.includes('ios-build'));
+  assert.deepEqual(after, ['ios-selftest', 'ios-scenarios', 'ios-process', 'ios-timing', 'ios-devices', 'ios-restarts', 'ios27']);
+  for (const name of after) assert.match(head(name).condition, /!cancelled\(\) && needs\.ios-build\.result == 'success' && contains\(/, name);
 });

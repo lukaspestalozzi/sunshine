@@ -542,6 +542,17 @@ Stopped at 11:15 on 23 December for one repair of the driver. Until then the web
 process scenarios, the timing tests, the cases and the self-test 2/2 had passed, and one job was red: the
 picture "smallest phone sun and shade" asked for an elevation tile outside the pinned sets. The phone lay on its
 side. The last of the smallest iPhone's scenarios had turned it, and the gallery is a run of its own on the same
-simulator, which took it for upright. The order of the scenarios is random, so earlier rounds did not show it. A
+simulator, which took it for upright. The order of the scenarios is random, so the picture had been right before. Round 12's four
+pictures of the largest iPhone lay on their side for the same reason, and nobody had noticed. A
 run now gives the simulator back as it found it: upright, with the usual text size, settings and access
 (`putBack` in `ios/Sources/SunshineHarness/Devices/Simulator/SimulatorSystem.swift`).
+
+## The last run before draft 0.15: 51318963869 on `e1a516aa`
+
+Everything passed, on 23 December: all 1179 scenarios (994 behaviour scenarios on iOS 26.5, 25 of them timing
+scenarios, and 185 case scenarios) and all 96 cases, both parts of the self-test, 66 of 66 scenarios on
+iOS 27.2, the 47 pictures, and the website's and Android's jobs.
+
+Four jobs had to be started again, none because of a test: one shard of the website hung while it installed the
+browsers; on one Mac `simctl` did not answer for 300 s; one Mac hung after its self-test had passed; and
+`ios27` got no Mac with Xcode 27 six times.

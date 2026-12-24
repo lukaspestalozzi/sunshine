@@ -43,7 +43,8 @@ decisions a user could notice, for all three platforms, are in the last section.
 9. Tests: `node --test` for unit tests, our own case runner (QA-4), Playwright Test 1.63 with our
    own thin Gherkin runner for the scenarios of `openspec/specs/` (QA-1); Biome for lint and format.
 10. CI on GitHub Actions: fast jobs on every push, six duration-weighted scenario shards and a
-    serial timing job for pull requests and `main`, the job `web-pages` that publishes `main`, and
+    serial timing job for `main` and for pull requests that touch the website (the job `plan`,
+    DX-4), the job `web-pages` that publishes `main`, and
     the job `web-targeted` that runs one rule, scenario, capability or case by hand (DX-2).
 
 ### The module map
@@ -137,12 +138,17 @@ states and icon names are rendered only under the hook's switch; the test ids ar
    services (ANDROID-3).
 9. Tests: JUnit 4 unit tests; our own Gherkin runner, which runs the scenarios of
    `openspec/specs/` on the JVM under Robolectric 4.18.1 and on emulators, one instrumentation
-   a scenario (the emulator's run is the test report, QA-3); the cases on both; ktlint 1.8.0
+   a scenario (on `main` the emulator's run is the test report, QA-3; in a pull request the
+   emulator runs the device scenarios and the JVM run gives the other results,
+   `openspec/STEPS.md` 4.8); the cases on both; ktlint 1.8.0
    and the boundary check; Android Lint and Licensee.
-10. CI on GitHub Actions: the fast jobs on every push; for pull requests and `main` also two JVM
-    shards, 13 emulator shards, the self-test in 4 parts, the timing job, the other profiles,
-    the device cases and the report; the job `android-targeted` runs one rule, scenario,
-    capability or case, or what failed, by hand (DX-2, `android/README.md`).
+10. CI on GitHub Actions: the fast jobs on every push; on `main` also two JVM
+    shards, 13 emulator shards, the self-test in 5 parts, the timing job, the other profiles,
+    the device cases and the report; a pull request that touches Android runs the two JVM
+    shards, the device scenarios in 10 emulator shards, the timing job, the other profiles, the
+    device cases and the report over both runs, and the emulator's self-test only when the
+    harness changes (DX-4, change `test-tiers`); the job `android-targeted` runs one rule,
+    scenario, capability or case, or what failed, by hand (DX-2, `android/README.md`).
 
 ### The module map
 
@@ -240,9 +246,10 @@ semantics properties (`node android/scripts/apk.mjs` checks it).
 9. Tests: unit tests in Swift Testing, on Linux; our own Gherkin runner, which runs the
    scenarios of `openspec/specs/` on the simulator (the test report, QA-3) and, as a fast check
    that is no evidence, on a model of the device on Linux; the cases on both.
-10. CI on GitHub Actions: six Linux jobs on every push. For pull requests and `main` also the
-    scenarios on the model, the build on macOS and the simulator's jobs. `ios-targeted` runs one
-    rule, scenario, capability or case, or what failed, by hand (DX-2, `ios/README.md`).
+10. CI on GitHub Actions: six Linux jobs on every push. For `main` and for pull requests that
+    touch iOS (the job `plan`, DX-4) also the scenarios on the model, the build on macOS and the
+    simulator's jobs, all of them each time. `ios-targeted` runs one rule, scenario, capability or
+    case, or what failed, by hand (DX-2, `ios/README.md`).
 
 ### The module map
 

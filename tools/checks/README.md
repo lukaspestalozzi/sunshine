@@ -15,9 +15,10 @@ environment variable that accepts a finding.
 
 | Command | What it does | Exit codes |
 | --- | --- | --- |
-| `node tools/checks/report-check.mjs --platform <android\|ios\|web> --report <file> [--only cases] [--commit <id>] [--summary <file>]` | The report check of QA-3: compares a platform's test report with its scenarios in `openspec/specs/` (manual checks excluded) and its cases in `spec/cases/` and `spec/extra-cases/`. | 0 complete, all passed; 3 complete, but tests failed; 1 incomplete; 2 could not run |
+| `node tools/checks/report-check.mjs --platform <android\|ios\|web> --report <file> [--in-process <file>] [--only cases] [--commit <id>] [--summary <file>]` | The report check of QA-3: compares a platform's test report with its scenarios in `openspec/specs/` (manual checks excluded) and its cases in `spec/cases/` and `spec/extra-cases/`. | 0 complete, all passed; 3 complete, but tests failed; 1 incomplete; 2 could not run |
 | `node tools/checks/merge-reports.mjs --out <file> <part.json>…` | Merges the partial reports of shards, the timing job and the case runner into the platform's report. | 0 written; 1 the parts do not merge, nothing written; 2 usage |
 | `node tools/checks/lock.mjs --base <ref>` | The lock of QA-5: fails when HEAD changes a locked expectation against its merge base with the base branch. | 0 nothing locked changed; 1 findings; 2 could not run |
+| `node tools/checks/ci-plan.mjs --event <name> --ref <ref> [--base <ref>]` | The plan of a CI run (DX-4): prints, for the job `plan`, which platforms' full jobs the run holds (`web`, `android`, `ios`), the emulator's `tier` and whether the emulator's self-test runs. | 0 printed; 2 could not run, nothing printed |
 | `node tools/checks/trust.mjs --check` | Checks `docs/trust-critical-files.md` against the files of the repository (QA-8). | 0; 1 findings; 2 could not run |
 | `node tools/checks/trust.mjs --list` | Prints every file that the list names. | 0; 2 |
 | `node tools/checks/trust.mjs --changed --base <ref> [--max-bytes <n>]` | Prints, as Markdown for a CI job summary, the trust-critical files and the scenarios that HEAD changes against its merge base with the base. | 0 printed; 2 could not run |
@@ -42,6 +43,33 @@ and what each platform's generation does to produce and check its report. In sho
   "incomplete" (1). The check never turns a red test green (QA-2).
 - What a platform must report comes from `tools/spec/list.mjs` (the scenarios tagged with the
   platform, without manual checks) and from the case folders (`lib/expected.mjs`).
+- With `--in-process <file>` the check reads two runs of a pull request (DX-4, `openspec/STEPS.md`
+  4.8): `--report` is the device's report, and the in-process report gives the result of a
+  scenario only where it is no device scenario (`device` in the listing), no timing scenario and
+  no case scenario. A scenario in both reports with two results is the finding `runs-differ`.
+- Without it, on a platform that has device scenarios, the failed scenarios that are none are
+  also named on their own: no pull request ran them on the device.
+
+## The plan of a run (`ci-plan.mjs`)
+
+A push to `main` runs everything. A pull request runs the full jobs of the platforms that its
+changed files touch; the files are those that differ between HEAD and its merge base with
+`--base`, read as the lock reads them. Each file is sorted by the first row that holds it:
+
+| Path | Touches |
+| --- | --- |
+| `web/`, `android/`, `ios/` | that platform |
+| `docs/`, `openspec/changes/`, `.claude/`, `.agents/`, and in the root `*.md`, `LICENSE`, `NOTICE` | nothing |
+| every other path | every platform |
+
+A path that the table does not name runs everything, so the table can only err towards more
+tests. The fast jobs run on every push whatever the plan says. `tier` is `pull-request` or
+`main` (`openspec/STEPS.md` 4.8), and `none` for a run that holds no full job. The emulator's
+self-test (`android-device-selftest`) runs on `main`, and in a pull request when a changed file
+touches every platform or lies in `android/` outside the app's own sources: `android/core/src/`,
+`android/applib/src/` and `android/app/src/main/`, without the seam, the hook and `:app`'s
+Kotlin, which belong to the harness. A new platform adds its folder to `PLATFORMS` in the
+command and its output to the job `plan`.
 
 ## The lock (`lock.mjs`)
 

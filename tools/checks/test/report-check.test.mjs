@@ -346,3 +346,104 @@ test('the real repository: a report of every scenario and case of a platform is 
     assert.match(r.stdout, /INCOMPLETE: 1 finding$/m);
   }
 });
+
+// --- two runs: the device's report and the in-process report (--in-process, STEPS.md 4.8) ----------
+
+/** Android's fixture in two reports: the device holds `device`, the in-process run `inProcess`. */
+function twoRuns({ device = [F.emulator, F.caseScenario, F.timing, F.offline], inProcess = [F.doubleTap, F.details, F.offline], change } = {}) {
+  const report = fixtureReport('android');
+  report.parts = ['shard-1'];
+  report.scenarios = report.scenarios.filter((s) => device.includes(s.name));
+  const other = fixtureReport('android', { cases: [] });
+  other.parts = ['jvm-shard-1'];
+  other.scenarios = other.scenarios.filter((s) => inProcess.includes(s.name));
+  change?.(report, other);
+  return check(root, report, { platform: 'android', extra: ['--in-process', typeof other === 'string' ? reportFile(other, 'jvm.json') : reportFile(other, 'jvm.json')] });
+}
+
+test('two runs: the device scenarios, the timing and the case scenarios on the device, the others in-process: exit 0', () => {
+  const r = twoRuns();
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.stdout, /report-check: android: COMPLETE: all 7 tests passed \(6 scenarios, 1 case; 4 scenarios from the device's report, 2 from the in-process report\)$/m);
+});
+
+test('two runs: a device scenario that only the in-process report holds is missing', () => {
+  const r = twoRuns({ device: [F.emulator, F.caseScenario, F.timing] });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.stdout, /^report-check: \[missing-scenario\] fixture: The Offline maps entry opens its page: a device scenario \(STEPS\.md 4\.8\): the device's report does not hold it, and the in-process run's result does not count for it$/m);
+  assert.match(r.stdout, /INCOMPLETE: 1 finding$/m);
+});
+
+test('two runs: a timing scenario and a case scenario count from the device\'s report alone', () => {
+  const r = twoRuns({ device: [F.emulator, F.offline], inProcess: [F.doubleTap, F.details, F.timing, F.caseScenario] });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.stdout, /\[missing-scenario\] fixture: The altitude is ready in under 0\.1 ms with its tiles held: a timing scenario: the device's report does not hold it/);
+  assert.match(r.stdout, /\[missing-scenario\] fixture: The sun position at Interlaken at noon on 21 December: a case scenario: the device's report does not hold it/);
+});
+
+test('two runs: a scenario that neither report holds is missing', () => {
+  const r = twoRuns({ inProcess: [F.doubleTap, F.offline] });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.stdout, /^report-check: \[missing-scenario\] fixture: The details are expanded when they are stored so: neither report holds this scenario$/m);
+});
+
+test('two runs: the same scenario with two results: runs-differ', () => {
+  const r = twoRuns({ change: (device, other) => { Object.assign(scenario(other, F.offline), { result: 'failed', failedStep: { index: 4, text: '`#offline-page` is shown', message: 'not shown' } }); } });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.stdout, /^report-check: \[runs-differ\] fixture: The Offline maps entry opens its page: passed in the device's report, failed in the in-process report$/m);
+  assert.match(r.stdout, /^report-check: \[failed\] scenario fixture: The Offline maps entry opens its page \(in-process\)$/m);
+});
+
+test('two runs: a failed scenario of the in-process report makes the verdict red', () => {
+  const r = twoRuns({ change: (device, other) => { Object.assign(scenario(other, F.doubleTap), { result: 'failed', failedStep }); } });
+  assert.equal(r.status, 3, r.out);
+  assert.match(r.stdout, /^report-check: \[failed\] scenario fixture: A double tap zooms in by one level about the tapped point \(in-process\)$/m);
+  assert.match(r.stdout, /COMPLETE, RED: 1 of 7 tests failed/);
+});
+
+test('two runs: an extra, a skipped and a wrongly named failing step in the in-process report are findings', () => {
+  const r = twoRuns({
+    change: (device, other) => {
+      other.scenarios.push({ capability: F.capability, name: F.website, result: 'passed', durationMs: 1 });
+      scenario(other, F.details).result = 'skipped';
+      Object.assign(scenario(other, F.doubleTap), { result: 'failed', failedStep: { index: 9, text: 'x', message: 'y' } });
+    },
+  });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.stdout, /\[extra-scenario\] fixture: The website's settings hold no Offline maps entry \(in-process\): no scenario of android/);
+  assert.match(r.stdout, /\[skipped-scenario\] fixture: The details are expanded when they are stored so \(in-process\)/);
+  assert.match(r.stdout, /\[failed-step\] fixture: A double tap zooms in by one level about the tapped point \(in-process\)/);
+});
+
+test('two runs: the in-process report must be of the platform and of the commit', () => {
+  const r = twoRuns({ change: (device, other) => { other.platform = 'web'; other.commit = 'b'.repeat(40); } });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.stdout, /\[platform\] the in-process report is of web, not of android/);
+  assert.match(r.stdout, /\[commit\] the in-process report is of the commit b{40}/);
+});
+
+test('two runs: an in-process report that cannot be read is invalid; --in-process does not go with --only cases', () => {
+  const report = fixtureReport('android');
+  let r = check(root, report, { platform: 'android', extra: ['--in-process', path.join(tmpDir(), 'none.json')] });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.stdout, /\[invalid\] .*none\.json cannot be read/);
+  r = check(root, report, { platform: 'android', extra: ['--only', 'cases', '--in-process', reportFile(report, 'jvm.json')] });
+  assert.equal(r.status, 2, r.out);
+});
+
+test('one run: a failed scenario that is no device scenario is named as one that no pull request ran on the device', () => {
+  const file = path.join(tmpDir(), 'summary.md');
+  const red = (report) => {
+    Object.assign(scenario(report, F.doubleTap), { result: 'failed', failedStep });
+    Object.assign(scenario(report, F.offline), { result: 'failed', failedStep: { index: 4, text: '`#offline-page` is shown', message: 'not shown' } });
+  };
+  let r = verdict(red, { platform: 'android', extra: ['--summary', file] });
+  assert.equal(r.status, 3, r.out);
+  assert.match(r.stdout, /^report-check: 1 failed scenario of these is no device scenario: a pull request did not run it on the device \(STEPS\.md 4\.8\)$/m);
+  const summary = readFileSync(file, 'utf8');
+  assert.match(summary, /Failed on the device, and no device scenarios: a pull request did not run them on the device \(STEPS\.md 4\.8\):\n\n- `scenario fixture: A double tap zooms in by one level about the tapped point`\n\n$/);
+  // the website has no device scenarios: nothing is named
+  r = verdict((report) => { Object.assign(scenario(report, F.doubleTap), { result: 'failed', failedStep }); });
+  assert.equal(r.status, 3, r.out);
+  assert.doesNotMatch(r.stdout, /no device scenario/);
+});

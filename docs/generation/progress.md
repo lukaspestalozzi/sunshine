@@ -117,12 +117,12 @@ and Android's.
 - The audit (run 51272575410 on `8a575cfb`, a new process for each scenario): 891 of 892, round 12's five
   failures among them; the one that failed did not begin, because XCTest did not reach the simulator.
 - The documents and the report are written, and `verify-local.sh` passed (23 December, 09:26 UTC).
-- In progress: the pull request's normal run on the last commit, which is the one that says so here or a later
-  one. The run on `3ec5f230` was stopped for the repair of the dialogs, the one on `ccc015a2` for one of the
-  driver (`docs/generation/ios-simulator-rounds.md`, at the end). When the last one is green, the pull
-  request is marked ready for review; the change stays open for the product owner, who also archives it.
-- `/home/user/bin/watch-ci.mjs` (container only) starts CI jobs again that got no runner; its log is
-  `/tmp/watch-ci.log`.
+- The pull request's normal run on `e1a516aa` (51318963869) passed whole on 23 December, and the pull request
+  was marked ready for review (`docs/generation/ios-simulator-rounds.md`, at the end).
+- 24 December: `main` moved to draft 0.15 (pull request 62). It is merged into the branch, and the iOS jobs run
+  when its job `plan` says so. The product owner applies none of the report's suggestions (section 10).
+- In progress: the pull request's run on the merged commit. When it is green, the pull request is ready for
+  review again; the change stays open for the product owner, who also archives it.
 - Machine state outside the repository: Swift 6.4.4 in `/opt/swift-6.4.4` (from swift.org, linked
   as `/usr/local/bin/swift`), Node 22.23.5 in `/opt/node-22.23.5` (linked in `/root/.local/bin`).
 
