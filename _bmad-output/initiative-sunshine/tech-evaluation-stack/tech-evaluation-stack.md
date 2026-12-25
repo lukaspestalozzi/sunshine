@@ -129,7 +129,7 @@ The frame gaps are measured on each app's main thread. In the native app the map
 
 By the table above, the missed limit points to S2. The limit was meant to stand for what Q feels, and Q felt nothing, so the two rows contradict each other and Q decides.
 
-What is known about the pause: in Chromium on the cloud server, only the first pinch after the start reached 100 ms (167 ms with the processor slowed down three times). Later pinches and pans stayed at 83 ms or less. It also came with the shade switched off (67 ms), and in one run it went away when the map had been zoomed once beforehand. [ASSUMPTION: Q's 142 ms is the same pause. The phone's top line shows only the longest gap, not when it happened.]
+What is known about the pause: in Chromium on the cloud server, among the finger gestures only the first pinch after the start reached 100 ms (167 ms with the processor slowed down three times). Later pinches and pans stayed at 83 ms or less. A zoom that the map animates by itself, as after a double tap, started with a gap of 117 to 283 ms every time on the slowed-down processor, with or without the shade. The first pinch's pause also came with the shade switched off (67 ms), and in one run it went away when the map had been zoomed once beforehand. The cause is not found. [ASSUMPTION: Q's 142 ms is one of these two pauses. The phone's top line shows only the longest gap, not when it happened.]
 
 What the trial cannot show: the iPhone.
 
