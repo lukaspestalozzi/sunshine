@@ -2,7 +2,7 @@
 title: "The stack of Sunshine"
 template: tech-evaluation
 version: 1.0.0
-status: draft
+status: final
 created: "2026-12-25"
 updated: "2026-12-25"
 sources:
@@ -15,9 +15,10 @@ sources:
 
 ## Executive summary
 
-- **Recommended: S1, one web app for all three, if a trial on Q's phone confirms it.** The website is the app; Android and iPhone get it in a small native shell.
+- **Decided by Q on 25 December 2026: S1, one web app for all three.** The website is the app; Android and iPhone get it in a small native shell.
+- **Condition:** the pauses of the map stay within 100 ms on Q's phone by the end of E01. Otherwise the phone apps switch to S2.
 - **Runner-up: S2, one shared phone app and a separate website.** Both reach 86 of 100 points. S2 has the better phone apps, S1 asks less of Q and gives one app instead of two.
-- **What decides:** whether the map feels right on the phone in a web view. Q compares the same screen built both ways for five minutes.
+- **What decides:** whether the map feels right on the phone in a web view. Q compared the same screen built both ways and felt no difference.
 - **What does not decide:** the speed of the calculations. All languages are fast enough. Cost does not decide either, everything is free.
 
 ## Decision scope and disqualifiers
@@ -127,18 +128,20 @@ The frame gaps are measured on each app's main thread. In the native app the map
 | Longest time between two frames | 142 ms | 17 ms | **no**, limit 100 ms |
 | Average frames per second | 113 | 120 | no limit set |
 
-By the table above, the missed limit points to S2. The limit was meant to stand for what Q feels, and Q felt nothing, so the two rows contradict each other and Q decides.
+By the table above, the missed limit points to S2. The limit was meant to stand for what Q feels, and Q felt nothing, so the two rows contradict each other. Q decided, see [Decision](#decision).
 
 What is known about the pause: in Chromium on the cloud server, among the finger gestures only the first pinch after the start reached 100 ms (167 ms with the processor slowed down three times). Later pinches and pans stayed at 83 ms or less. A zoom that the map animates by itself, as after a double tap, started with a gap of 117 to 283 ms every time on the slowed-down processor, with or without the shade. The first pinch's pause also came with the shade switched off (67 ms), and in one run it went away when the map had been zoomed once beforehand. The cause is not found. [ASSUMPTION: Q's 142 ms is one of these two pauses. The phone's top line shows only the longest gap, not when it happened.]
 
 What the trial cannot show: the iPhone.
 
-## Recommendation
+## Decision
 
-<!-- open: Q decides -->
+**S1, one web app for all three. Q decided this on 25 December 2026, after the trial.** Q tries every story by opening a link, on the phone or the computer, and approves one app instead of two or three. The website is a real website. The code is one language, and almost all of it can be checked in the cloud. If the phone apps disappoint, only their shell is replaced.
 
-**S1, if the trial confirms it.** Q tries every story by opening a link, on the phone or the computer, and approves one app instead of two or three. The website is a real website. The code is one language, and almost all of it can be checked in the cloud. If the phone apps disappoint, only their shell is replaced.
+**The condition.** In the trial the web version paused once for 142 ms, above the limit of 100 ms. E01 finds the cause and repairs it. E01 passes when no two frames on Q's phone are more than 100 ms apart while the map is panned, pinched or zoomed by a double tap. If that can't be reached, the phone apps switch to S2 before E02 starts.
 
 What Q accepts with S1: the phone apps depend on the quality of the system's web view, and the downloads in the background are written once in Kotlin and once in Swift.
 
-Confidence is medium before the trial. S1 and S2 are level in the matrix, and the score for the phone apps decides: with a 4 there S1 leads by 5 points, with a 2 it trails by 5.
+Confidence is medium to high. Q's comparison supports a high score for the phone apps, and with a 4 there S1 leads by 5 points. Open are the cause of the pause and the iPhone, which nobody has tried.
+
+The two trial apps are removed from the branch. Their source is in the commit 1976c92, under `trials/stack/`.

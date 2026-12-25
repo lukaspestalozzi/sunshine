@@ -151,7 +151,8 @@ E01 comes first, because everything else stands on it. Settings and debug come s
 - Owns CAP-1. A user opens Sunshine, moves the map, and reads the coordinates and the height under the crosshair.
 - Spec: 3.1, 3.2, INFO-1, 2.1, TERR-1 to TERR-3, 2.6, 5, 6.
 - Check: all three platforms show the height of a known summit within the bounds of TERR-3.
-- Needs: the stack decision (OQ-1). It sets up the build, the tests and the delivery for all three platforms.
+- Check: on Q's phone, no two frames are more than 100 ms apart while the map is panned, pinched or zoomed by a double tap. If that can't be reached, the phone apps switch to the evaluation's S2 before E02 starts.
+- Needs: OQ-2 and OQ-3. It sets up the build, the tests and the delivery for all three platforms.
 
 ### E02: Settings and debug
 
@@ -204,13 +205,13 @@ Saved for this epic:
 
 | ID | Question | Settled by | Needed |
 | --- | --- | --- | --- |
-| OQ-1 | Which stack? The [evaluation](../tech-evaluation-stack/tech-evaluation-stack.md) recommends one web app for all three, if a trial on Q's phone confirms it. | Q | before E01 is planned |
+| OQ-1 | Which stack? **Decided on 25 December 2026:** one web app for all three, in a small native shell on the phones ([decision](../tech-evaluation-stack/tech-evaluation-stack.md#decision)). | Q | done |
 | OQ-2 | Where is the website published while the old one still has the address? | Q | before the first story of E01 is finished |
 | OQ-3 | How does the Android build reach Q's phone, and where are the iPhone pictures made? | Q, on the architect's proposal | before the first story of E01 is finished |
 
 | Risk | What is being done |
 | --- | --- |
-| The overlay is too slow on one of the platforms, above all in a phone's browser (BUDGET-7) | On a cloud server one moment takes 0.1 to 0.25 s in every language in question, half of BUDGET-4 or less. The trial on Q's phone (OQ-1) measures it there. |
+| The overlay is too slow on one of the platforms, above all in a phone's browser (BUDGET-7) | On a cloud server one moment takes 0.1 to 0.25 s in every language in question, half of BUDGET-4 or less. In the trial on Q's phone it took 0.29 s in the web version, with a limit of 0.5 s. |
 | Nobody uses the iPhone app on a real device | Q judges it by pictures and recordings. A person with an iPhone has to try it before a release. |
 | iPhone builds need a Mac, and the agents work on Linux | The architect plans builds on hosted Macs (OQ-3). [ASSUMPTION] |
 | A free server changes or blocks requests | INV-4 keeps the load low. The tests use the pinned tiles. |
