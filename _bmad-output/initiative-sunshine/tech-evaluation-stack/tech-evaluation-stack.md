@@ -106,13 +106,17 @@ S1 can turn into S2 later, and the website is not lost. The other way round, the
 
 One question separates S1 from S2: does the map feel right on a phone? Only a phone can answer it.
 
-**The trial.** The map screen of the approved design, built twice as a throwaway: once as a web page in a shell, once in Compose. Both show the area around Interlaken with the shade, the ridge and the sun that can be dragged, and both measure themselves. Q installs both on their Android phone and compares them for five minutes.
+**The trial.** The map screen of the approved design, built twice as a throwaway: once as a web page in a shell, once in Compose. Both show the area around Lauterbrunnen on 21 December with the shade, the ridge and the sun that can be dragged. Both use the same map library (MapLibre), the same terrain, the same calculation and the same number of threads, and both show their own measurements in the top line. Q installs both on their Android phone and compares them for five minutes. They are called Trial A and Trial B, and Q learns which is which after the comparison.
+
+Both were checked on a simulated phone on 25 December 2026: the panel, the ridge and the sun periods agree to the minute or one minute apart. A simulated phone says nothing about speed or feel.
 
 | It must hold | If not |
 | --- | --- |
 | Q would use the web version without missing the other one | S2 |
 | Shade of one moment at `Normal` within 500 ms | Try the shortcuts first, then S2 |
 | Never more than 100 ms between two frames while the map moves or the sun is dragged | S2 |
+
+The frame gaps are measured on each app's main thread. In the native app the map draws on a thread of its own, so a stutter of the map alone does not show in its number.
 
 What the trial cannot show: the iPhone.
 
