@@ -204,13 +204,13 @@ Saved for this epic:
 
 | ID | Question | Settled by | Needed |
 | --- | --- | --- | --- |
-| OQ-1 | Which stack? One multiplatform stack is allowed and not decided. The other ends are a shared calculation core with native screens, and three separate apps. | Q, on the architect's proposal | before E01 is planned |
+| OQ-1 | Which stack? The [evaluation](../tech-evaluation-stack/tech-evaluation-stack.md) recommends one web app for all three, if a trial on Q's phone confirms it. | Q | before E01 is planned |
 | OQ-2 | Where is the website published while the old one still has the address? | Q | before the first story of E01 is finished |
 | OQ-3 | How does the Android build reach Q's phone, and where are the iPhone pictures made? | Q, on the architect's proposal | before the first story of E01 is finished |
 
 | Risk | What is being done |
 | --- | --- |
-| The overlay is too slow on one of the platforms, above all in a phone's browser (BUDGET-7) | The architect measures it for each stack in question before Q decides (OQ-1). [ASSUMPTION] |
+| The overlay is too slow on one of the platforms, above all in a phone's browser (BUDGET-7) | On a cloud server one moment takes 0.1 to 0.25 s in every language in question, half of BUDGET-4 or less. The trial on Q's phone (OQ-1) measures it there. |
 | Nobody uses the iPhone app on a real device | Q judges it by pictures and recordings. A person with an iPhone has to try it before a release. |
 | iPhone builds need a Mac, and the agents work on Linux | The architect plans builds on hosted Macs (OQ-3). [ASSUMPTION] |
 | A free server changes or blocks requests | INV-4 keeps the load low. The tests use the pinned tiles. |
