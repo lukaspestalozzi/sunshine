@@ -118,6 +118,19 @@ Both were checked on a simulated phone on 25 December 2026: the panel, the ridge
 
 The frame gaps are measured on each app's main thread. In the native app the map draws on a thread of its own, so a stutter of the map alone does not show in its number.
 
+**Result on Q's Android phone, 25 December 2026.** Q: "I can't feel a difference." The numbers are the top lines in Q's two screenshots, one session with each app; the gestures were not identical.
+
+| | Web version (Trial A) | Native version (Trial B) | Does the web version pass? |
+| --- | --- | --- | --- |
+| Q's comparison | no difference felt | no difference felt | yes |
+| Shade of one moment, median | 287 ms | 228 ms | yes, limit 500 ms |
+| Longest time between two frames | 142 ms | 17 ms | **no**, limit 100 ms |
+| Average frames per second | 113 | 120 | no limit set |
+
+By the table above, the missed limit points to S2. The limit was meant to stand for what Q feels, and Q felt nothing, so the two rows contradict each other and Q decides.
+
+What is known about the pause: in Chromium on the cloud server, only the first pinch after the start reached 100 ms (167 ms with the processor slowed down three times). Later pinches and pans stayed at 83 ms or less. It also came with the shade switched off (67 ms), and in one run it went away when the map had been zoomed once beforehand. [ASSUMPTION: Q's 142 ms is the same pause. The phone's top line shows only the longest gap, not when it happened.]
+
 What the trial cannot show: the iPhone.
 
 ## Recommendation
