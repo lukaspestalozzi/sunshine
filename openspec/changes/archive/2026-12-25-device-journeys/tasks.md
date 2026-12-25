@@ -44,7 +44,7 @@ Nothing below starts before pull request 60 is merged and `main` is merged into 
 
 ## 8. The removal, in a pull request of its own
 
-- [ ] 8.1 After three green runs of the journeys on `main`: remove the emulator's definitions of steps that no journey uses (design D8). Verify: the journeys, the self-test and `node --test android/scripts/` pass, and the boundary check passes.
+- [x] 8.1 After three green runs of the journeys on `main`: remove the emulator's definitions of steps that no journey uses (design D8). Verify: the journeys, the self-test and `node --test android/scripts/` pass, and the boundary check passes. Result: done before the three runs, on the product owner's word of 25 December 2026. Gone are the emulator's definitions of steps 2, 28, 42, 43, 49, 203 and 210. The compass stays silent there (STEPS.md 4.1), and the force stop (254) stays because STEPS.md 4.8 names it.
 
 ## 9. The iPhone, after pull request 60
 

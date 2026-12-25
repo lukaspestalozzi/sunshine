@@ -131,7 +131,8 @@ On every push, on Linux: `ios-checks`, `ios-unit-core`, `ios-unit-app`, `ios-uni
 - `ios-timing`: the timing scenarios, the cases with the simulator's code, and the delivered app's start
   (`sim start`; its screens are the artifact `ios-app-start`).
 - `ios27`, which builds with Xcode 27 and runs the journeys of the iPhone 17 on the newest iOS. The
-  other jobs run on iOS 26.5.
+  other jobs run on iOS 26.5. When GitHub has no Mac for it, `report-ios` shows a warning and stays green;
+  a journey that fails there makes `report-ios` red.
 - `ios-selftest`, in two parts: the harness's self-test on the simulator, for the steps that these runs
   use, only when what it tests changed (`plan`'s output `ios-device-selftest`) or by hand.
 

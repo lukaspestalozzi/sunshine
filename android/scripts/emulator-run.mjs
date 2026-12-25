@@ -895,8 +895,9 @@ async function checkDevice(adb, name, profile, log) {
  */
 export function networkCommands() {
   // First in OUTPUT, before netd's own chains, which accept much of the traffic; loopback above the reject.
+  // -w: netd holds the tables' lock for a moment after a restart.
   const rules = ['iptables', 'ip6tables'].map(
-    (tool) => `${tool} -C OUTPUT -j REJECT 2>/dev/null || { ${tool} -I OUTPUT 1 -j REJECT && ${tool} -I OUTPUT 1 -o lo -j ACCEPT; }`,
+    (tool) => `${tool} -w -C OUTPUT -j REJECT 2>/dev/null || { ${tool} -w -I OUTPUT 1 -j REJECT && ${tool} -w -I OUTPUT 1 -o lo -j ACCEPT; }`,
   );
   return ['settings put global captive_portal_mode 0', 'settings put global private_dns_mode off', ...rules];
 }

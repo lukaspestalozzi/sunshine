@@ -60,6 +60,9 @@ function gh(args) {
   return r.stdout;
 }
 
+/** The jobs of a run's last attempt, page after page. With 100 a page GitHub now and then answers 502. */
+export const jobsOf = (repo, id) => JSON.parse(gh(['api', '--paginate', '--slurp', `repos/${repo}/actions/runs/${id}/jobs?per_page=30`])).flatMap((p) => p.jobs);
+
 async function main(argv) {
   const args = parseArgs(argv, { positional: true, values: ['repo'] });
   const [id] = args.positional;
@@ -67,9 +70,7 @@ async function main(argv) {
   const repo = args.repo ?? gh(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']).trim();
   const about = JSON.parse(gh(['api', `repos/${repo}/actions/runs/${id}`]));
   if (about.status !== 'completed') throw new UsageError(`the run ${id} is ${about.status}: wait for its end`);
-  // The jobs of the last attempt, page after page.
-  const pages = JSON.parse(gh(['api', '--paginate', '--slurp', `repos/${repo}/actions/runs/${id}/jobs?per_page=100`]));
-  const { lost, failed } = judge(pages.flatMap((p) => p.jobs));
+  const { lost, failed } = judge(jobsOf(repo, id));
   for (const name of failed) console.log(`failed: ${name}`);
   for (const name of lost) console.log(`no runner: ${name}`);
   if (failed.length > 0) {

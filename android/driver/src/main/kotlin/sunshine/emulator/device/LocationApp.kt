@@ -42,9 +42,6 @@ interface LocationApp {
     /** The app's requests of permissions. */
     val asks: Asks
 
-    /** Step 203: the device reports [degrees] from now on. */
-    fun heading(degrees: Double)
-
     /**
      * Step 26 after the launch: [change] is made where the user makes it, in the system settings
      * (design L4). Where it withdraws [withdrawn], which the app holds, the platform ends the app's

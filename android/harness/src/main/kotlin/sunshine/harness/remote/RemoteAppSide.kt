@@ -60,8 +60,6 @@ object SideMethods {
     const val PROGRESS_NOTIFICATION = "probe.progressNotification"
     const val NOTIFICATION_CHANNEL = "probe.notificationChannel"
     const val DECLARED_FOREGROUND_TYPES = "probe.declaredForegroundTypes"
-    const val LISTEN_ZONE = "probe.listenZone"
-    const val ZONE_HEARD = "probe.zoneHeard"
 
     /** The scheduler of the app's work in the agent's process (`Device.Jobs`): the agent's own, not the app side's. */
     const val JOBS_CONSTRAINTS = "jobs.constraints"
@@ -157,12 +155,6 @@ class RemoteAppSide(
     private val attached: () -> Boolean = { true },
     /** The app's files while no process of the app is attached (the driver's store, O6); null in the loopback. */
     offlineStore: Rpc.Endpoint? = null,
-    /**
-     * A motion of the platform that the driver's own process makes and the app's window waits for
-     * on real time (STEPS.md 5.2): the compass's next reading, which the driver injects; the agent's
-     * reading names the motions it sees itself (the keyboard).
-     */
-    driverMotion: () -> String? = { null },
     /** The attach number of the app's process that answers now (stage 4, L3); 0 in the loopback. */
     private val epoch: () -> Int = { 0 }
 ) : AppSide {
@@ -183,7 +175,7 @@ class RemoteAppSide(
     }
 
     override val ui: UiSource = RemoteUiSource(agent, attached, epoch)
-    override val time: AppTime = RemoteAppTime(agent, staysLocal?.time, seamCrosses, attached, driverMotion)
+    override val time: AppTime = RemoteAppTime(agent, staysLocal?.time, seamCrosses, attached)
     override val probe: AppProbe = RemoteAppProbe(agent, staysLocal?.probe, seamCrosses, creations, attached, workRuns)
     override val store: AppStore = RemoteAppStore(agent, offlineStore, attached)
 
@@ -234,9 +226,7 @@ class RemoteAppTime(
     private val staysLocal: AppTime?,
     private val seamCrosses: Boolean,
     /** Whether a process of the app is attached; without one the app has no T and nothing in progress. */
-    private val attached: () -> Boolean = { true },
-    /** The motion of the platform that the driver's process makes ([RemoteAppSide]'s `driverMotion`). */
-    private val driverMotion: () -> String? = { null }
+    private val attached: () -> Boolean = { true }
 ) : AppTime {
     override fun passT(ms: Long) {
         if (ms <= 0 || !attached()) return
@@ -266,7 +256,7 @@ class RemoteAppTime(
                 changes = getLong(SideMethods.CHANGES),
                 compose = getBoolean(SideMethods.COMPOSE),
                 looperIdle = getBoolean(SideMethods.LOOPER_IDLE),
-                platform = getString(SideMethods.PLATFORM) ?: driverMotion()
+                platform = getString(SideMethods.PLATFORM)
             )
         }
     }
@@ -431,13 +421,6 @@ class RemoteAppProbe(
         agent.call(SideMethods.NOTIFICATION_CHANNEL, Bundle().apply { putString(SideMethods.VALUE, id) }).getParcelable(SideMethods.VALUE)
 
     override fun declaredForegroundTypes(): String? = ask(SideMethods.DECLARED_FOREGROUND_TYPES).getString(SideMethods.VALUE)
-
-    override fun listenZone(id: String?) {
-        agent.call(SideMethods.LISTEN_ZONE, Bundle().apply { putString(SideMethods.VALUE, id) })
-    }
-
-    override fun zoneHeard(ms: Long): Boolean =
-        agent.call(SideMethods.ZONE_HEARD, Bundle().apply { putLong(SideMethods.MS, ms) }).getBoolean(SideMethods.VALUE)
 
     override fun applyHorizons(horizons: Horizons) {
         agent.call(SideMethods.APPLY_HORIZONS, Bundle().apply { HorizonsWire.write(this, horizons) })

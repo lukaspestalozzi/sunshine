@@ -110,12 +110,6 @@ interface AppProbe {
     /** Runs what the app's main thread has queued, up to now. */
     fun drainMain()
 
-    /** Listens in the app's process for the platform's broadcast of the time zone [id]; null stops listening. */
-    fun listenZone(id: String?)
-
-    /** Waits at most [ms] for the broadcast that [listenZone] listens for; then the main thread has run what it posted. */
-    fun zoneHeard(ms: Long): Boolean
-
     /** The app's shown notification with a progress bar, or null (`Device.Notices.progress`). */
     fun progressNotification(): Notification?
 

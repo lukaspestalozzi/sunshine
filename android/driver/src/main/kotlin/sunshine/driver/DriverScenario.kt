@@ -89,7 +89,6 @@ class DriverScenario {
                 },
                 attached = { device.process.running },
                 offlineStore = device.store,
-                driverMotion = device.compass::motion,
                 epoch = { device.process.number }
             )
         device.screen.probe = side.probe

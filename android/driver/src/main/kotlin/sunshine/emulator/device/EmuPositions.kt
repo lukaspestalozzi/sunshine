@@ -1,7 +1,6 @@
 package sunshine.emulator.device
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
@@ -37,7 +36,7 @@ import sunshine.harness.steps.PositionsPlatform
  *   until the platform has delivered it, and, while the app's request runs, until the app has
  *   taken it or [DELIVERY_MS] have passed (the platform's delivery to the app is a call of its own,
  *   which may come after the harness's: round 6). The platform takes no test position without
- *   an accuracy. The last known position (step 28) is set the same way, that long before S. The
+ *   an accuracy. The
  *   scenario's end removes the test providers and sets the app op back.
  * - **The switch** (step 25): `cmd location set-location-enabled` (Android 11 and newer),
  *   `settings put secure location_mode` (Android 10).
@@ -50,7 +49,6 @@ import sunshine.harness.steps.PositionsPlatform
  *   (`Request[@+1s0ms HIGH_ACCURACY, minUpdateInterval=…]` from Android 12, `Request[ACCURACY_FINE
  *   gps requested=+1s0ms fastest=…]` before); the permissions that the app asked for
  *   ([LocationApp.Asks]) and those its manifest declares (`PackageManager`).
- * - **The heading** (step 203): the sensor service's data injection mode ([EmuCompass]).
  */
 class EmuPositions(private val device: LocationApp) :
     Device.Positions,
@@ -213,22 +211,11 @@ class EmuPositions(private val device: LocationApp) :
         return stamp.elapsedNs
     }
 
-    override fun lastKnown(position: Position, ageMs: Long) {
-        if (testProviders.isEmpty()) {
-            throw StepFailed(
-                "the platform's test providers could not be added, so the emulator has no last known position"
-            )
-        }
-        val nowMs = device.world?.clock?.s?.nowMs() ?: System.currentTimeMillis()
-        val elapsed = stamps.lastKnown(nowMs, ageMs, SystemClock.elapsedRealtimeNanos())
-        for (name in testProviders) {
-            feeder.set(name, position.lat, position.lon, DEFAULT_ACCURACY_M.toFloat(), nowMs - ageMs, elapsed)
-        }
-    }
+    override fun lastKnown(position: Position, ageMs: Long) = jvmOnly(28)
 
     override fun none() = Unit
 
-    override fun heading(degrees: Double) = device.heading(degrees)
+    override fun heading(degrees: Double) = jvmOnly(203)
 
     override var access: AccessWord
         get() {
@@ -266,14 +253,6 @@ class EmuPositions(private val device: LocationApp) :
             }
             device.changeInSettings(withdrawn, "the location access ${value.words}", change)
         }
-
-    /** The app's data were cleared (step 42): its runtime permissions are not decided again, as `pm clear` resets them. */
-    fun reset() {
-        // POST_NOTIFICATIONS exists from API 33 on: below it the platform knows no such permission.
-        val all = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) LOCATION + NOTIFY else LOCATION
-        withdrawable(all, "clearing the app's data")
-        for (p in all) updateFlags(p, FLAG_USER_SET or FLAG_USER_FIXED or FLAG_ONE_TIME, 0)
-    }
 
     /**
      * The app's location permissions as the platform holds them now: granted or not, and their
@@ -369,17 +348,6 @@ class EmuPositions(private val device: LocationApp) :
         Log.i(TAG, "the platform took back the access granted only this time")
     }
 
-    /** Fails when one of [permissions] is granted: the platform would end the app's process to withdraw it. */
-    private fun withdrawable(permissions: Collection<String>, what: String) {
-        val held = permissions.filter { granted(it) }
-        if (held.isNotEmpty()) {
-            throw StepFailed(
-                "$what withdraws ${held.joinToString(", ")}, which the app holds: the platform ends the app's process when it revokes a " +
-                    "runtime permission, and with it the emulator's run, so the emulator cannot do it while the scenario runs"
-            )
-        }
-    }
-
     /** The platform's flags of [permission] for the app (`PackageManager.getPermissionFlags`, a system API, with the shell's permission). */
     private fun flags(permission: String): Int = asShell {
         val pm = device.context.packageManager
@@ -432,13 +400,11 @@ class EmuPositions(private val device: LocationApp) :
 
         /** The platform takes a grant "only this time" back 5 s after its app has no process (`OneTimePermissionUserManager`); the wait allows for 15 s. */
         private const val ONCE_MS = 15_000L
-        private const val DEFAULT_ACCURACY_M = 10.0
         private const val FUSED = "fused"
         private val PROVIDERS = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, FUSED)
 
         private const val FINE = Manifest.permission.ACCESS_FINE_LOCATION
         private const val COARSE = Manifest.permission.ACCESS_COARSE_LOCATION
-        private const val NOTIFY = "android.permission.POST_NOTIFICATIONS"
         private val LOCATION = listOf(FINE, COARSE)
 
         private const val GRANT = "android.permission.GRANT_RUNTIME_PERMISSIONS"

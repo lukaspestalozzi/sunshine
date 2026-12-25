@@ -76,7 +76,7 @@ class DriverDevice : Device {
     val location = DriverLocationApp(this)
     override val positions = EmuPositions(location)
 
-    /** The compass of step 203: injected from the driver (`DriverCompassApp`). */
+    /** The compass, which reports no heading (STEPS.md 4.1). */
     val compass = EmuCompass(DriverCompassApp(this), shell)
     override val jobs = DriverJobs(this)
     override val notices = EmuNotices(DriverNoticesApp(this), shell) { positions.notificationDialog }

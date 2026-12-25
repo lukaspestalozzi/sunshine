@@ -31,8 +31,6 @@ import sunshine.harness.side.local.LooperMainThread
  * and 3b.3): the main thread, the application and its activity, the on-screen keyboard's motion
  * on the app's windows, and the keys that only the platform's input can deliver, which the driver
  * injects as the shell (R7). The platform itself is driven from outside, by the driver's device.
- *
- * Not here: the compass's next reading (`platformMotion`), which comes with the driver's sensors.
  */
 class AgentDevice(
     application: HarnessApplication,
@@ -62,8 +60,7 @@ class AgentDevice(
 
     /**
      * The on-screen keyboard's motion on any window of the app, as the former in-process
-     * runner had it (every window counts fully), bounded by [KEYBOARD_MS]. The
-     * compass's next reading does not come to the agent (see the class's comment).
+     * runner had it (every window counts fully), bounded by [KEYBOARD_MS].
      */
     override fun platformMotion(): String? {
         if (process.activity == null) return null.also { motion = null }

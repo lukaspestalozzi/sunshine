@@ -1367,7 +1367,7 @@ describe('the driver\'s network (change emulator-driver 5g, N2)', () => {
     const c = networkCommands();
     assert.deepEqual(c.slice(0, 2), ['settings put global captive_portal_mode 0', 'settings put global private_dns_mode off']);
     for (const tool of ['iptables', 'ip6tables']) {
-      assert.ok(c.includes(`${tool} -C OUTPUT -j REJECT 2>/dev/null || { ${tool} -I OUTPUT 1 -j REJECT && ${tool} -I OUTPUT 1 -o lo -j ACCEPT; }`));
+      assert.ok(c.includes(`${tool} -w -C OUTPUT -j REJECT 2>/dev/null || { ${tool} -w -I OUTPUT 1 -j REJECT && ${tool} -w -I OUTPUT 1 -o lo -j ACCEPT; }`));
     }
     assert.equal(c.length, 4);
   });

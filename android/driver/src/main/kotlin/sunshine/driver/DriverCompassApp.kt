@@ -1,16 +1,14 @@
 package sunshine.driver
 
 import android.app.Instrumentation
-import android.hardware.SensorManager
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import sunshine.emulator.device.CompassApp
 import sunshine.harness.run.StepFailed
 
 /**
- * The app's process as the driver's compass reaches it (`EmuCompass`, step 203). The driver
- * injects through its own sensor manager, with the shell's permission that its own `UiAutomation`
- * lends. The sensor service's injection mode names [modePackage]: the service lets a connection
+ * The app's process as the driver's compass reaches it (`EmuCompass`). The sensor service's
+ * injection mode names [modePackage]: the service lets a connection
  * take part whose name contains the mode's (`SensorService::isAllowListedPackage`, a substring
  * match), and a connection's name is its listener's class, all of them below `sunshine`. The app's
  * listeners are not the driver's to read; the sensor service's record lists one connection per
@@ -21,13 +19,6 @@ class DriverCompassApp(private val device: DriverDevice) : CompassApp {
     override val modePackage: String = "sunshine"
 
     override val instrumentation: Instrumentation get() = InstrumentationRegistry.getInstrumentation()
-
-    override val sensors: SensorManager get() = instrumentation.context.getSystemService(SensorManager::class.java)
-
-    override fun listeners(): Set<Any> {
-        if (!device.process.running) return emptySet()
-        return held()
-    }
 
     private fun held(): Set<Any> = connections(
         device.shell.run("dumpsys", "sensorservice").out,

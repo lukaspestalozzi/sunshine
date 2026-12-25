@@ -1,24 +1,18 @@
 package sunshine.emulator.device
 
-import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
-import android.app.AlarmManager
 import android.app.Instrumentation
 import android.content.Context
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.os.Build
-import android.os.LocaleList
 import android.provider.Settings
 import android.view.Display
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.uiautomator.UiDevice
 import java.math.BigDecimal
 import java.time.ZoneId
-import java.util.Locale
-import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -35,8 +29,7 @@ import sunshine.harness.steps.DisplayDensity
  *   (as on the JVM a size resets the rotation); **the rotation** (step 45): the platform's fixed
  *   user rotation (`settings put system accelerometer_rotation 0`, `user_rotation` 0 or 1), which
  *   swaps width and height and turns the system bars, held by the window manager itself
- *   ([userRotation]); **the density** (step 210, before the
- *   launch): `wm density`, with the size in px set again so that the size in dp stays (SPEC 0.2).
+ *   ([userRotation]).
  * - **The text size** (step 46): `settings put system font_scale`; **dark mode**: `cmd uimode
  *   night yes|no`; **reduce motion**: the three animation scales of `Settings.Global` at 0 (1 when
  *   off), which the platform also hands to the app's animators; **the screen reader**: touch
@@ -46,12 +39,6 @@ import sunshine.harness.steps.DisplayDensity
  *   views directly and are not explored; **the 12-hour clock**: `settings put system time_12_24`
  *   (the platform's `ACTION_TIME_CHANGED` is a protected broadcast that the shell cannot send; the
  *   app reads the setting when it formats).
- * - **The language** (step 49): the platform's own locale list, set as the system's settings set
- *   it (`LocalePicker.updateLocales` with the shell's permission to change the configuration),
- *   else, on Android 13 and newer, as the app's own language (`cmd locale set-app-locales`).
- * - **The time zone** (step 2): the platform's zone (`AlarmManager.setTimeZone` with the shell's
- *   permission, else `cmd alarm set-timezone`), whose change the platform broadcasts to the app;
- *   the step waits until the broadcast has reached the process.
  * - **Split screen** (step 252) and **free windows** (step 253): the platform's own window
  *   management (below), which the emulator's image may not offer: then the step fails and says so.
  *
@@ -86,14 +73,8 @@ class EmuWindow(
     private class Before(
         val sizeOverride: String?,
         val densityOverride: Int?,
-        val locales: LocaleList,
-        val zone: String,
-        val autoZone: String?,
         val scales: Map<String, String?>,
         val twelve: String?,
-        var localeChanged: Boolean = false,
-        var appLocaleChanged: Boolean = false,
-        var zoneChanged: Boolean = false,
         var scalesChanged: Boolean = false,
         var twelveChanged: Boolean = false,
         var reader: Boolean = false,
@@ -120,9 +101,6 @@ class EmuWindow(
         before = Before(
             sizeOverride = override?.let { "${it.first}x${it.second}" },
             densityOverride = overrideDpi,
-            locales = Resources.getSystem().configuration.locales,
-            zone = TimeZone.getDefault().id.let { shell.run("getprop", "persist.sys.timezone").out.trim().ifEmpty { it } },
-            autoZone = Settings.Global.getString(app.contentResolver, Settings.Global.AUTO_TIME_ZONE),
             scales = ANIMATION_SCALES.associateWith { Settings.Global.getString(app.contentResolver, it) },
             twelve = Settings.System.getString(app.contentResolver, Settings.System.TIME_12_24)
         )
@@ -146,16 +124,6 @@ class EmuWindow(
             if (b.scalesChanged) for ((name, value) in b.scales) shell.run("settings", "put", "global", name, value ?: "1")
         }
         undo("the clock") { if (b.twelveChanged) shell.run("settings", "put", "system", "time_12_24", b.twelve ?: "24") }
-        undo("the language") {
-            if (b.localeChanged) setSystemLocales(b.locales)
-            if (b.appLocaleChanged) shell.run("cmd", "locale", "set-app-locales", host.packageName, "--locales", "")
-        }
-        undo("the time zone") {
-            if (b.zoneChanged) {
-                setZone(b.zone)
-                b.autoZone?.let { shell.run("settings", "put", "global", Settings.Global.AUTO_TIME_ZONE, it) }
-            }
-        }
         undo("the free windows") {
             b.freeform?.forEach { (name, value) ->
                 if (value == null) shell.run("settings", "delete", "global", name) else shell.run("settings", "put", "global", name, value)
@@ -322,14 +290,7 @@ class EmuWindow(
         }
     }
 
-    /** Step 210: the display's density, before the launch; the size in dp stays (SPEC 0.2). */
-    override fun density(dpi: Int) {
-        require(dpi > 0) { "a density of $dpi dpi" }
-        this.dpi = dpi
-        shell.run("wm", "density", "$dpi")
-        applySize()
-        awaitDisplay("the density of $dpi dpi")
-    }
+    override fun density(dpi: Int) = jvmOnly(210)
 
     override fun textScale(percent: Double) {
         require(percent > 0) { "a text size of $percent %" }
@@ -345,28 +306,7 @@ class EmuWindow(
         }
     }
 
-    override fun language(tag: String) {
-        val locale = Locale.forLanguageTag(tag)
-        require(locale.language.isNotEmpty()) { "no language $tag" }
-        val b = before ?: throw IllegalStateException("the scenario has not begun")
-        val wanted = LocaleList(locale)
-        val way =
-            try {
-                setSystemLocales(wanted)
-                b.localeChanged = true
-                null
-            } catch (e: Throwable) {
-                e
-            }
-        if (way != null) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                throw StepFailed("the device's language could not be set to $tag: $way")
-            }
-            shell.run("cmd", "locale", "set-app-locales", host.packageName, "--locales", tag)
-            b.appLocaleChanged = true
-        }
-        awaitConfiguration("the language $tag") { it.locales[0]?.toLanguageTag() == locale.toLanguageTag() }
-    }
+    override fun language(tag: String) = jvmOnly(49)
 
     override fun setting(setting: DeviceSetting, on: Boolean) {
         when (setting) {
@@ -377,15 +317,7 @@ class EmuWindow(
         }
     }
 
-    override fun zone(zone: ZoneId) {
-        val b = before ?: throw IllegalStateException("the scenario has not begun")
-        if (!b.zoneChanged) {
-            b.zoneChanged = true
-            shell.run("settings", "put", "global", Settings.Global.AUTO_TIME_ZONE, "0")
-        }
-        TimeZone.setDefault(TimeZone.getTimeZone(zone))
-        setZone(zone.id)
-    }
+    override fun zone(zone: ZoneId) = jvmOnly(2)
 
     // --- 252, 253: split screen and free windows -------------------------------------------------
 
@@ -678,54 +610,6 @@ class EmuWindow(
         shell.run("settings", "put", "system", "time_12_24", value)
         host.watch("the clock's setting") {
             while (Settings.System.getString(app.contentResolver, Settings.System.TIME_12_24) != value) Thread.sleep(POLL_MS)
-        }
-    }
-
-    /** The platform's locale list, as the system's settings set it (hidden `LocalePicker.updateLocales`, with the shell's permission). */
-    private fun setSystemLocales(locales: LocaleList) {
-        val automation = instrumentation.uiAutomation
-        // WRITE_SETTINGS too: from the driver's own package, API 31 refused `updatePersistentConfiguration` without it.
-        automation.adoptShellPermissionIdentity(Manifest.permission.CHANGE_CONFIGURATION, Manifest.permission.WRITE_SETTINGS)
-        try {
-            val picker = Class.forName("com.android.internal.app.LocalePicker")
-            picker.getMethod("updateLocales", LocaleList::class.java).invoke(null, locales)
-        } catch (e: java.lang.reflect.InvocationTargetException) {
-            throw e.cause ?: e
-        } finally {
-            automation.dropShellPermissionIdentity()
-        }
-    }
-
-    /** The platform's time zone, with the shell's permission; waits until its broadcast has reached the process. */
-    private fun setZone(id: String) {
-        val current = shell.run("getprop", "persist.sys.timezone").out.trim()
-        if (current == id) return
-        val heard = host.hearZone(id)
-        try {
-            val automation = instrumentation.uiAutomation
-            val direct =
-                try {
-                    automation.adoptShellPermissionIdentity(Manifest.permission.SET_TIME_ZONE)
-                    app.getSystemService(AlarmManager::class.java).setTimeZone(id)
-                    null
-                } catch (e: Throwable) {
-                    e
-                } finally {
-                    automation.dropShellPermissionIdentity()
-                }
-            if (direct != null) {
-                val out = shell.run("cmd", "alarm", "set-timezone", id)
-                if (shell.run("getprop", "persist.sys.timezone").out.trim() != id) {
-                    throw StepFailed(
-                        "the device's time zone could not be set to $id: $direct; `cmd alarm set-timezone` answered `${out.toString().trim()}`"
-                    )
-                }
-            }
-            if (!heard.await(SETTLE_MS)) {
-                throw StepFailed("the platform did not broadcast the time zone $id to the app within ${SETTLE_MS / 1000} s of real time")
-            }
-        } finally {
-            heard.close()
         }
     }
 

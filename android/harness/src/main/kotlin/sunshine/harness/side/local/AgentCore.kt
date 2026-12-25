@@ -148,10 +148,6 @@ class AgentCore(
                 files.forEachIndexed { i, f -> Rpc.putBytes(out, SideMethods.FONT + i, f.bytes) }
             }
 
-            SideMethods.LISTEN_ZONE -> probe.listenZone(args.getString(SideMethods.VALUE))
-
-            SideMethods.ZONE_HEARD -> out.putBoolean(SideMethods.VALUE, probe.zoneHeard(args.getLong(SideMethods.MS)))
-
             SideMethods.APPLY_HORIZONS -> HorizonsWire.read(args).let { Rpc.appCode { probe.applyHorizons(it) } }
 
             SideMethods.REBUILD_GRAPH -> HorizonsWire.read(args).let { Rpc.appCode { probe.rebuildGraph(it) } }
