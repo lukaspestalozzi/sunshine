@@ -10,7 +10,7 @@ The look and the accessibility of section 3.11 of `spec/SPEC.md` (LOOK-1 to LOOK
 The app MUST have a light appearance only. Its colours MUST carry meaning and MUST be used only for it: Paper #FFFFFF for every surface, Ink #14202B for text and icons, and Slate #4A5866 for secondary text.
 
 #### Scenario: Surfaces are Paper and icons are Ink
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - THEN the background of `#sun-panel` is #FFFFFF
 - AND the background of `#coordinates-label` is #FFFFFF
@@ -21,7 +21,7 @@ The app MUST have a light appearance only. Its colours MUST carry meaning and MU
 - THEN the background of `#settings-page` is #FFFFFF
 
 #### Scenario: Text is Ink
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - THEN the foreground of `#sunshine-headline` is #14202B
 - AND the foreground of `#coordinates-text` is #14202B
@@ -30,7 +30,7 @@ The app MUST have a light appearance only. Its colours MUST carry meaning and MU
 - THEN the foreground of `#settings-title` is #14202B
 
 #### Scenario: The appearance stays light when the device's dark mode is on
-@android @ios @web
+@android @web
 - GIVEN the device's dark mode is on
 - AND the app is launched
 - THEN the background of `#sun-panel` is #FFFFFF
@@ -43,7 +43,7 @@ The app MUST have a light appearance only. Its colours MUST carry meaning and MU
 Sun #FFC400 MUST mean sun, and also what is selected and the primary action, always with Ink text or an Ink edge. Shade #3A6496 MUST mean terrain shade, and Night #0E1B2C night. Each MUST be used only for its meaning.
 
 #### Scenario: The selected segment of the overlay toggle is Sun with Ink text
-@android @ios @web
+@android @web
 - GIVEN the app is launched showing Interlaken at map zoom 10
 - THEN the background of `#overlay-option-off` is #FFC400
 - AND the foreground of `#overlay-option-off` is #14202B
@@ -54,7 +54,7 @@ Sun #FFC400 MUST mean sun, and also what is selected and the primary action, alw
 - AND the background of `#overlay-option-off` is #FFFFFF
 
 #### Scenario: Sun is drawn in Sun on the tape and in the sun symbol
-@android @ios @web
+@android @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - THEN the state badge is sun
 - AND the strip step at 12:20 is sun
@@ -62,7 +62,7 @@ Sun #FFC400 MUST mean sun, and also what is selected and the primary action, alw
 - AND the pixel at the centre of `#sun-symbol` is #FFC400
 
 #### Scenario: Terrain shade is drawn in Shade on the map, on the tape and in the legend
-@android @ios @web
+@android @web
 - GIVEN the first-run hint has been dismissed
 - AND the terrain around Interlaken is:
   | part   | from | to   | azimuths   | height |
@@ -82,7 +82,7 @@ Sun #FFC400 MUST mean sun, and also what is selected and the primary action, alw
 - THEN the background of `#legend-shade-swatch` is #3A6496
 
 #### Scenario: Night is drawn in Night on the tape and in the sun symbol
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the state badge is night
@@ -94,14 +94,14 @@ Sun #FFC400 MUST mean sun, and also what is selected and the primary action, alw
 Fog #E1E6EB MUST mean no tile, not computed yet and the ground of the unknown hatching, and Hatch #66717D the stripes of the unknown hatching. Each MUST be used only for its meaning.
 
 #### Scenario: A map tile that is not available is Fog
-@android @ios @web
+@android @web
 - GIVEN the device is offline
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the pixel at 100 pt left of the crosshair is #E1E6EB
 - AND the pixel at 100 pt right of the crosshair is #E1E6EB
 
 #### Scenario: A step that is not computed yet is Fog on the tape and in the sun symbol
-@android @ios @web
+@android @web
 - GIVEN every elevation tile is not answered
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the strip step at 12:20 is not computed
@@ -110,7 +110,7 @@ Fog #E1E6EB MUST mean no tile, not computed yet and the ground of the unknown ha
 - AND the pixel at the centre of `#sun-symbol` is #E1E6EB
 
 #### Scenario: The swatch of unknown is Hatch stripes on Fog
-@android @ios @web
+@android @web
 - GIVEN the first-run hint has been dismissed
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN 6 s pass
@@ -121,7 +121,7 @@ Fog #E1E6EB MUST mean no tile, not computed yet and the ground of the unknown ha
 Here #D42A20 MUST mean the fresh position and destructive actions, and Stale #8A949E an old position. Each MUST be used only for its meaning.
 
 #### Scenario: The position dot is Here while fresh and Stale when old, and the map has neither colour without it
-@android @ios @web
+@android @web
 - GIVEN the app's location access is precise
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the map shows no pixel of the colour #D42A20
@@ -134,7 +134,7 @@ Here #D42A20 MUST mean the fresh position and destructive actions, and Stale #8A
 - AND the pixel at the map position 46.6863° N, 7.8803° E is #8A949E
 
 #### Scenario: The confirmation of a region's deletion is in Here
-@android @ios
+@android
 - GIVEN the device has stored the offline region of Interlaken at map zoom 17, complete, downloaded 1 day ago
 - AND the app is launched
 - WHEN the user taps `#settings-button`
@@ -252,7 +252,7 @@ Native controls and dialogs MUST keep the platform's own fonts and icons.
 One pattern of diagonal Hatch stripes on Fog MUST mean unknown everywhere: on the map, the tape and the legend. On the map it MUST be fixed to the terrain, continuous across cells and steps, and always distinguishable from shade.
 
 #### Scenario: Unknown cells of the map are diagonal Hatch stripes on Fog
-@android @ios @web
+@android @web
 - GIVEN every elevation tile is answered with HTTP 500
 - AND the stored settings are:
   | setting          | value |
@@ -264,14 +264,14 @@ One pattern of diagonal Hatch stripes on Fog MUST mean unknown everywhere: on th
 - AND the hatching around 100 pt right of the crosshair is #A3AAB1 on #EDF0F3
 
 #### Scenario: Unknown steps of the tape are diagonal Hatch stripes on Fog
-@android @ios @web
+@android @web
 - GIVEN every elevation tile is answered with HTTP 500
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the strip step at 12:00 is unknown
 - AND the hatching around 24 pt right of the time tape's needle is #66717D on #E1E6EB
 
 #### Scenario: The legend's row Unknown shows the same stripes
-@android @ios @web
+@android @web
 - GIVEN the first-run hint has been dismissed
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN 6 s pass
@@ -280,7 +280,7 @@ One pattern of diagonal Hatch stripes on Fog MUST mean unknown everywhere: on th
 - AND the hatching around the centre of `#legend-unknown-swatch` is #66717D on #E1E6EB
 
 #### Scenario: At the lowest opacity unknown is still striped and shade is still plain
-@android @ios @web
+@android @web
 - GIVEN every elevation tile is answered with HTTP 500
 - AND the stored settings are:
   | setting          | value |
@@ -388,7 +388,7 @@ Drags MUST follow the finger.
 Touch targets MUST be at least 48 × 48 pt; links inside text at least 24 × 24 pt.
 
 #### Scenario: The controls of the map screen are at least 48 × 48 pt to touch
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - THEN `#settings-button` is at least 48 × 48 pt to touch
 - AND `#location-button` is at least 48 × 48 pt to touch
@@ -402,7 +402,7 @@ Touch targets MUST be at least 48 × 48 pt; links inside text at least 24 × 24 
 - AND `#details-toggle` is at least 48 × 48 pt to touch
 
 #### Scenario: The controls of the pages are at least 48 × 48 pt to touch
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - WHEN the user taps `#settings-button`
 - THEN `#settings-back` is at least 48 × 48 pt to touch
@@ -416,7 +416,7 @@ Touch targets MUST be at least 48 × 48 pt; links inside text at least 24 × 24 
 - AND `#search-clear` is at least 48 × 48 pt to touch
 
 #### Scenario: The attribution button and the time tape are at least 48 × 48 pt to touch
-@android @ios @web
+@android @web
 - GIVEN the first-run hint has been dismissed
 - AND the app is launched
 - AND 6 s pass
@@ -425,7 +425,7 @@ Touch targets MUST be at least 48 × 48 pt; links inside text at least 24 × 24 
 - AND `#time-tape` is at least 48 × 48 pt to touch
 
 #### Scenario: The controls of the Offline maps page are at least 48 × 48 pt to touch
-@android @ios
+@android
 - GIVEN the device has stored the offline region of Interlaken at map zoom 17, complete, downloaded 1 day ago
 - AND the app is launched
 - WHEN the user taps `#settings-button`
@@ -436,7 +436,7 @@ Touch targets MUST be at least 48 × 48 pt; links inside text at least 24 × 24 
 - AND `#region-1-delete` is at least 48 × 48 pt to touch
 
 #### Scenario: The links of the attribution lines are at least 24 × 24 pt to touch
-@android @ios @web
+@android @web
 - GIVEN the first-run hint has been dismissed
 - AND the app is launched
 - THEN `#attribution` is shown
@@ -449,7 +449,7 @@ Touch targets MUST be at least 48 × 48 pt; links inside text at least 24 × 24 
 Text contrast MUST be at least 7:1, except the destructive red, placeholders and disabled labels, and white on Shade, which MUST be at least 5:1.
 
 #### Scenario: Text of the map screen has a contrast of at least 7:1
-@android @ios @web
+@android @web
 - GIVEN the stored settings are:
   | setting | value    |
   | Details | expanded |
@@ -467,7 +467,7 @@ Text contrast MUST be at least 7:1, except the destructive red, placeholders and
 - AND the contrast of the foreground of `#tape-progress` against its background is at least 7:1
 
 #### Scenario: Text of the Settings page has a contrast of at least 7:1
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - WHEN the user taps `#settings-button`
 - THEN the contrast of the foreground of `#settings-title` against its background is at least 7:1
@@ -478,7 +478,7 @@ Text contrast MUST be at least 7:1, except the destructive red, placeholders and
 - THEN the contrast of the foreground of `#about-version` against its background is at least 7:1
 
 #### Scenario: Text of the Search page has a contrast of at least 7:1
-@android @ios @web
+@android @web
 - GIVEN every search is answered with these places:
   | osm | lat      | lon     | key     | value | name  | city        | state | countrycode |
   | N1  | 46.57763 | 8.00547 | natural | peak  | Eiger | Grindelwald | Bern  | CH          |
@@ -491,14 +491,14 @@ Text contrast MUST be at least 7:1, except the destructive red, placeholders and
 - AND the contrast of the foreground of `#search-attribution` against its background is at least 7:1
 
 #### Scenario: The placeholder of the search field has a contrast of at least 5:1
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - WHEN the user taps `#coordinates-label`
 - THEN `#search-field` shows `Search places or coordinates`
 - AND the contrast of the foreground of `#search-field` against its background is at least 5:1
 
 #### Scenario: The badge has a contrast of at least 5:1 in shade and of at least 7:1 at night
-@android @ios @web
+@android @web
 - GIVEN the horizon at Interlaken is complete at 80° in every direction
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sun-state` shows `Shade`
@@ -508,7 +508,7 @@ Text contrast MUST be at least 7:1, except the destructive red, placeholders and
 - AND the contrast of the foreground of `#sun-state` against its background is at least 7:1
 
 #### Scenario: A disabled label and the destructive red have a contrast of at least 5:1
-@android @ios
+@android
 - GIVEN the device has stored the offline region of Interlaken at map zoom 17, complete, downloaded 1 day ago
 - AND the app is launched
 - WHEN the user taps `#settings-button`
@@ -624,7 +624,7 @@ Text MUST follow the system text size up to each platform's limit (section 6); l
 - AND no text on the screen is truncated or cut off
 
 #### Scenario: At a text size of 200 % the floating elements keep apart and clear of the crosshair
-@android @ios @web
+@android @web
 - GIVEN the text size is 200 %
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the floating elements are at least 0 pt apart and do not overlap
@@ -695,7 +695,7 @@ Every element that the shared tests touch or read MUST carry a stable test id, t
 - AND `#search-field` is shown
 
 #### Scenario: The ids are the same whatever the device's language, the state and the content
-@android @ios @web
+@android @web
 - GIVEN the device's language is `German (Switzerland)`
 - AND the stored settings are:
   | setting | value    |

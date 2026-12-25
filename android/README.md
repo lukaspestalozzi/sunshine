@@ -76,7 +76,7 @@ On a phone: install the APK with `adb install -r <apk>` or by opening the file o
 | Scenarios on the JVM | `node android/scripts/run.mjs scenarios [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--shard n/m] [--forks n] [--strict] [--side loopback] [--seam loopback] [--touch view]` | Robolectric; writes `android/reports/jvm.json`, with `--shard n/m` `jvm-shard-<n>.json`, and for each failed scenario `android/reports/artifacts/<scenario>/` (the failure, a screenshot, the semantics tree, the request log, the app's log). One scenario, the command from start to end: about 10 s with Gradle's daemon running, 21 s without (DX-3: 30 s). The suite is one test class, and Gradle gives a whole class to one JVM, so `--forks` changes nothing; CI splits the suite with `--shard n/m`. `--failed` runs the scenarios that failed in the parts that the last run left. `--strict` (also for `selftest`) fails a step that reads a semantics node again after an action, an input, a frame, an event of S or an advance: the remote side's rule, held on the JVM (change emulator-driver, S2-D2). `--side loopback` (also for `selftest`) has the harness read the app's user interface, time, graph and files through the agent's calls, each written through a `Parcel`, in one process (change emulator-driver, step 3a). `--seam loopback` (with `--side loopback`, also for `selftest`) has the app's clock, HTTP, test hook and storage conditions reach the world through calls as well: S is one queue in the harness, and each of the app's timers and each event of a request is a call of the agent (step 3a.4). `--touch view` (also for `selftest`) reads the windows' Compose roots from the app's views and sends touches as `MotionEvent`s to them, as the agent does without Compose's test API (step 3a.5). |
 | The JVM's parts | `node android/scripts/verify-jvm-report.mjs [--timing] [<part.json> …]` | Every JVM scenario (no `@emulator`, no case, no timing scenario) ran once and passed (design D6.2); the shared report check cannot judge the JVM's parts. |
 | Timing on the JVM | `node android/scripts/run.mjs timing` | The timing scenarios for the local loop; their numbers are not the report's. Writes `android/reports/jvm-timing.json`. |
-| Scenarios on the emulator | `node android/scripts/run.mjs emulator [--profile <p>] [--shard n/m] [--rule <ID>] [--name "<scenario>"] [--timing]` | The Android test report (QA-3); needs KVM. See [The emulator](#the-emulator) for every option. |
+| Journeys on the emulator | `node android/scripts/run.mjs emulator [--profile <p>] [--shard n/m] [--rule <ID>] [--name "<scenario>"] [--timing]` | The device's part of the Android test report (QA-3); needs KVM. See [The emulator](#the-emulator) for every option. |
 | Every CI check | `./scripts/verify-local.sh` | With `BASE_REF=origin/<base>` also what CI runs for a pull request (GEN-9). `--quick`: the quick check (DX-3). |
 
 No unit test and no JVM scenario reaches a server (QA-6), and a check holds it: every test JVM
@@ -97,13 +97,13 @@ file takes 2 to 15 s with Gradle's daemon running.
 
 ## The emulator
 
-On `main` the emulator's run is the Android test report (design D6.3, docs/test-report.md 6.5).
-In a pull request the emulator runs the device scenarios and the timing scenarios, and the JVM run
-gives the result of every other scenario (`openspec/STEPS.md` 4.8, change `test-tiers`; see
-[CI and targeted runs](#ci-and-targeted-runs)). It needs
+The emulator runs the journeys and the timing scenarios, and the JVM run gives the result of every
+other scenario (`openspec/STEPS.md` 4.8, change `device-journeys`; design D6.3,
+docs/test-report.md 6.5). A journey is a scenario whose name starts with `Journey: `: a user story
+that crosses several features in one launch (`openspec/STEPS.md` 2.3). The emulator needs
 KVM (`/dev/kvm`) and the SDK's command-line tools; CI runs it for pull requests and `main` (jobs
-`android-emulator`, `android-restarts`, `android-emulator-selftest`,
-`android-emulator-selftest-complete`, `android-devices`, `android-timing` (with the cases), `report-android`). Without KVM,
+`android-emulator`, `android-emulator-selftest`, `android-emulator-selftest-complete`,
+`android-devices`, `android-timing` (with the cases), `report-android`). Without KVM,
 `./scripts/verify-local.sh` says so in a `[NOTE]` and leaves it to CI.
 
 ```
@@ -111,16 +111,12 @@ android/scripts/emulator.sh <profile>          # installs the image, makes the A
                                                # headless, returns once it has booted, sets it up
 android/scripts/emulator.sh stop
 node android/scripts/emulator-run.mjs [--profile <p>] [--shard n/m] [--timing]
-     [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--part <name> [--append]]
-     [--tier pull-request|main]                # pull-request: the shards hold the device scenarios
-node android/scripts/emulator-run.mjs --restarts            # the restarts set (steps 60, 219)
-node android/scripts/emulator-run.mjs --selftest --restarts # the self-tests of steps 60 and 219
+     [--rule <ID>] [--name "<scenario>"] [--capability <c>] [--failed] [--part <name>]
 node android/scripts/emulator-run.mjs --selftest [--complete] [--feature <f>] [--summary <file>]
 node android/scripts/emulator-run.mjs --selftest --shard n/m      # part n of the self-test
 node android/scripts/emulator-run.mjs --selftest-union --complete # the union of the parts
 node android/scripts/emulator-run.mjs --cases [--case <name>]
-node android/scripts/emulator-run.mjs --plan [--tier pull-request|main]
-                                               # the shards, the profiles, the self-test's parts
+node android/scripts/emulator-run.mjs --plan       # the shards, the profiles, the self-test's parts
 node android/scripts/app-start.mjs [--apk <file>]  # the delivered app's own start, offline
 ```
 
@@ -131,11 +127,10 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   px at 320 dpi, 4 GB), `android-10`, `android-12`, `android-13` and `no-play` (AOSP, without
   Google Play services). A scenario runs on the profile whose device tags are exactly its own
   (`@android-10`, `@no-play-services`, …), on `default` without one; a `@window-<w>x<h>` scenario
-  gets that size by `wm size` at the profile's density. The file also holds the number of
-  shards of `android-emulator` on `main` (13), the seconds of scenarios of one shard of a pull
-  request (`shardS`, 480: 10 shards today), the real limit of a scenario (300 s) and of the cases (900 s),
-  the seconds that size the self-test's parts (`selftest`: 7 s a scenario, at most 900 s of
-  scenarios a part), and the images' and the emulator's revisions: null until the first CI run
+  gets that size by `wm size` at the profile's density. The file also holds the seconds of
+  journeys of one shard of `android-emulator` (`shardS`, 300) and the most shards (`shards`, 6),
+  the real limit of a scenario (600 s) and of the cases (900 s), the seconds of one part of the
+  self-test (`selftest`, 900), and the images' and the emulator's revisions: null until the first CI run
   prints them as notices; a pinned revision that differs fails `emulator.sh`.
 - **A run**: the scenarios are compiled (`features.mjs`; `--compiled` takes `build/` as it is),
   the device is checked against the profile (API level, Google Play services), the agent build
@@ -150,27 +145,26 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   an instrumentation status; the script joins the entries into the part. An instrumentation that
   ends without one is a failure at the step that ran last: "the process died: <the crash from the
   log>", or the real limit. Nothing is retried.
-- **The self-test** (design D6.2, D7): `--selftest` runs the self-test's scenarios on the
-  stub, each judged by its `@fails-at` tag: the log says `as expected` or `NOT AS EXPECTED` with
+- **The self-test** (design D6.2, D7): `--selftest` runs, on the stub, the self-test's scenarios
+  for the steps that a journey, a timing scenario or a case scenario uses (the JVM's self-test
+  holds every step), each judged by its `@fails-at` tag: the log says `as expected` or `NOT AS EXPECTED` with
   what differs (a `@fails-at` scenario that fails at its step with its sentence is as expected).
   Then the checks after the suite run on the device over the run's scenarios (the failing step's
   name in the part, the emulator's steps of STEPS.md 4.8 against the definitions marked
   emulator-only), and the run writes its record, `reports/emulator/<part>.record.json` (each
   scenario's verdict and the steps it ran, the device's checks, the steps that have a
-  definition). The whole self-test takes 45 to 80 min on one emulator, so CI runs it in parts
+  definition). It takes about 40 min on one emulator, so CI runs it in parts
   (`--shard n/m`, the job `android-emulator-selftest`; the plan sizes them from `selftest` of
   `emulator-images.json`), and `--selftest-union --complete` (the job
   `android-emulator-selftest-complete`, whose summary shows the result) checks once over the
   union of the parts' records: every self-test scenario ran in exactly one part and as expected,
-  no part's checks found anything, and every Android step of the vocabulary has a definition and
-  ran on the emulator, the emulator's steps included (`selftest --complete`). Locally
+  no part's checks found anything, and every step that the device's runs use has a definition and
+  ran on the emulator (`selftest --complete`). Locally
   `--selftest [--complete]` is the whole self-test followed by the same union over its one
   record. The self-test's runs push the tiles of the sets and the case folders (with their `dem`
   sets' tiles) that its scenarios name (steps 22 and 199).
-- **Parts** (`reports/`): `shard-<n>.json`, `timing.json`, `device-<profile>.json` (CI writes the
-  four other profiles into `shard-<shards + 1>.json`, today `shard-14.json`, with `--part
-  shard-14 --append`), `targeted.json` (a
-  selection), `emulator.json` (a whole profile without a shard), `emulator-selftest.json` (the
+- **Parts** (`reports/`): `shard-<n>.json`, `timing.json`, `device-<profile>.json`,
+  `targeted.json` (a selection), `emulator.json` (a whole profile without a shard), `emulator-selftest.json` (the
   whole self-test, or the union of its parts `emulator-selftest-<n>.json`; never in the report),
   `device-cases.json` (checked with `report-check.mjs --only cases`, not part of the report).
 - **What a failure leaves** (DX-5): `reports/artifacts/<scenario>/` with the device's files (the
@@ -209,46 +203,38 @@ Every push runs the fast jobs: `android-checks` (boundaries, ktlint, the unit te
 UI), `android-unit` (the unit tests of `core`, applib's other packages and the scripts),
 `android-unit-harness` (the unit tests of `harness` and `app`), `android-build`
 (the APKs and their checks; it uploads `sunshine-android-<version>.apk`), `android-lint` and
-`android-cases` (DX-4). `main` also runs the whole suites after every merge: the JVM's scenarios
-in two shards (`android-jvm`, whose first shard also runs the self-test on the JVM) and the check
-of their parts (`android-jvm-report`); the emulator's plan, its 13 shards, the restarts set in 2
-parts, the self-test in 5 parts and their union, the timing job, the other profiles and the cases on the emulator, with
-the delivered app's own start offline after them (`app-start.mjs`); then the merged test report
-(`report-android`).
+`android-cases` (DX-4). A pull request that touches Android and `main` also run the whole suites:
 
-A pull request runs these jobs only when it touches Android: a file under `android/`, or a shared
-input such as the spec, a scenario, `openspec/STEPS.md`, the shared tools or the workflow (the job
-`plan`, `tools/checks/ci-plan.mjs`). Then it runs the tier `pull-request` (change `test-tiers`):
+- The JVM's scenarios in four shards (`android-jvm`, whose first shard also runs the self-test on
+  the JVM) and the check of their parts (`android-jvm-report`).
+- The journeys on the emulator, in the shards that `emulator-run.mjs --plan` makes from
+  `harness/weights.json` (`android-emulator`), and one job for each other system image
+  (`android-devices`).
+- The timing scenarios, the cases and the delivered app's own start offline (`app-start.mjs`), one
+  after another on one emulator (`android-timing`).
+- The merged test report (`report-android`), which checks both runs together (`report-check.mjs
+  --in-process`): the emulator's report must hold every journey, timing scenario and case
+  scenario, the JVM's parts give the other results, and a scenario with two different results is
+  a finding.
 
-- The JVM runs every scenario it can, as on `main`.
-- The emulator's shards run only the device scenarios of `openspec/STEPS.md` 4.8: a scenario
-  that uses a device step, and the first scenario of every rule that has none. Today these are
-  417 of the 991 scenarios of the shards, in 10 shards (`emulator-run.mjs --plan --tier
-  pull-request`). The restarts set, the other profiles, the timing scenarios and the cases run
-  as on `main`.
-- `report-android` checks both runs together (`report-check.mjs --in-process`): the emulator's
-  report must hold every device scenario, timing scenario and case scenario, the JVM's parts
-  give the other results, and a scenario with two different results is a finding.
-- The self-test on the emulator runs only when the pull request changes what it tests: the
-  harness, the driver, the agent, the hook, the seam, the scripts, a build file, or a shared
-  input. The self-test on the JVM runs every time.
+How long they take (24 December 2026): a shard of the JVM 6 to 10 min, a shard of journeys 7 min, another
+system image 2 to 4 min, the timing scenarios with the cases 9 min, a part of the self-test on the emulator
+12 to 17 min. Android takes about 93 runner-minutes, and 42 more with the self-test on the emulator. The
+report came 20 min after the start of a run that also held the website and the iPhone, whose jobs share the
+20 runners; up to 8 of these minutes were waiting for a runner.
 
-Which scenarios are device scenarios says `node tools/spec/list.mjs --platform android` (`device`);
-`features.mjs` copies it into `build/scenarios.json`. Shards and parts are balanced by `harness/weights.json`;
-after CI's durations change, download the `android-emulator-*` artifacts of a few runs and write
-the weights again with `node android/scripts/weights.mjs <run folder>…`. A full run, as `main`
-runs it, takes about 32 min with the driver, against about 25 min before it (the Android report,
-section 9; change `emulator-driver`, design-stages-4-5.md 5o.8).
+A pull request touches Android when it changes a file under `android/`, or a shared input such as
+the spec, a scenario, `openspec/STEPS.md`, the shared tools or the workflow (the job `plan`,
+`tools/checks/ci-plan.mjs`). The self-test on the emulator runs on `main`, and in a pull request
+only when it changes what the self-test tests: the harness, the driver, the agent, the hook, the
+seam, the scripts, a build file, or a shared input. The self-test on the JVM runs every time.
 
-The first run of the tier `pull-request` (run 51497329010, 2026-12-24, together with the
-website's jobs and the emulator's self-test, because that pull request changed shared inputs):
-the Android test report was checked 21.6 min after the run's start and the run ended after
-22.5 min, with 291 runner minutes for the website and Android together. The 10 shards took 10.1
-to 11.9 min each and ended after 15.6 min. The restarts set, the other profiles and the timing
-job started only after 10 to 13 min, behind the self-test's parts in the queue of 20 runners,
-and ended after 21.2 min. A pull request that changes only the app runs no self-test on the
-emulator and no website job, so these three jobs start with the shards; its report is expected
-after about 16 min. That figure is an estimate until such a pull request has run.
+Which scenarios are journeys says `node tools/spec/list.mjs --platform android` (`journey`);
+`features.mjs` copies it into `build/scenarios.json`. Shards and parts are balanced by the
+measured durations in `harness/weights.json` (the emulator) and `harness/weights-jvm.json` (the
+JVM). After CI's durations change, download the `android-emulator-*` artifacts of a few runs and
+write the weights again with `node android/scripts/weights.mjs <run folder>…`, and those of the
+JVM from the `android-jvm-part-shard-*` artifacts with `--jvm`.
 
 **A targeted run on CI (DX-2)** runs one rule, one scenario by its exact name, one capability or
 one case, or the scenarios or cases that failed in an earlier run, on one emulator profile:
@@ -365,7 +351,7 @@ median of 3 runs (BUDGET-2).
 | `harness/src/main/kotlin/sunshine/harness/steps/` | The step definitions, one file per package: `<Name>.kt` declares `fun <name>Steps(r: Registry)`, which registers its steps by number; the registry finds the files by name. |
 | `harness/src/main/kotlin/sunshine/harness/report/` | The report writer (QA-3): one part per run, and the artifacts of a failed scenario. |
 | `harness/src/main/kotlin/sunshine/harness/stub/`, `harness/src/main/assets/selftest/` | The self-test's stub (an activity with every test id, driven by a stage in `selftest/stages/`) and its scenarios. |
-| `harness/weights.json` | The measured milliseconds per scenario on the emulator (`scripts/weights.mjs`, from CI's rounds) by which `shards.mjs` balances the shards of the emulator and of the JVM. |
+| `harness/weights.json` | The measured milliseconds per scenario on the emulator (`scripts/weights.mjs`, from CI's rounds) by which `emulator-run.mjs` balances the emulator's shards; `harness/weights-jvm.json` has those of the JVM for `shards.mjs`. |
 | `agent/` | The agent (change emulator-driver): the code that the app's `agent` build type adds to the delivered app. `AgentApplication` attaches to the driver before the app's graph exists and serves the driver's calls on the user interface, T, the graph and the files from the app's own process (`AgentDevice`, `TestClock`); `StoreProvider` serves the app's files from the process `:store` while the main process does not run; `AgentComponentFactory` makes the app's activity the self-test's stub while a stage is set. Test code: the release APK holds none of it. |
 | `driver/` | The driver (change emulator-driver): a self-instrumenting test APK that runs a scenario from outside the app's process: the world, S and the steps, the platform as the shell drives it (`DriverDevice`), the app through its agent (`DriverScenario`, `WorldProvider`), the app's files while it does not run (`DriverStore`). |
 | `driver/src/main/kotlin/sunshine/emulator/` | The driver's emulator devices that need no code of the app: the instrumentation's arguments and statuses (`OnDevice.kt`), the cases (`CasesOnDevice.kt`), and in `device/` the shell, the window, the positions, the compass, the dialogs, the notices and the installed app ([The emulator](#the-emulator)). |

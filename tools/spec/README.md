@@ -15,13 +15,13 @@ this folder).
 
 | Command | What it does | Exit codes |
 | --- | --- | --- |
-| `node tools/spec/vocabulary.mjs [--json]` | Reads `openspec/STEPS.md` and says what it holds. `--json` prints the whole vocabulary: every step (number, pattern, section, platforms, clock, data table, timing, emulator, `deviceOn`, device tag), the types, enumerations, test ids and readable states. A platform checks its step definitions against it for completeness. | 0 read; 2 STEPS.md cannot be read |
+| `node tools/spec/vocabulary.mjs [--json]` | Reads `openspec/STEPS.md` and says what it holds. `--json` prints the whole vocabulary: every step (number, pattern, section, platforms, clock, data table, timing, emulator, device tag), the types, enumerations, test ids and readable states. A platform checks its step definitions against it for completeness. | 0 read; 2 STEPS.md cannot be read |
 | `node tools/spec/lint.mjs [files…]` | The format and content check for writers. Default: every `openspec/specs/*/spec.md`. One line per finding: `file:line: [code] requirement "…", scenario "…": reason`. | 0 no finding; 1 findings; 2 cannot run |
 | `node tools/spec/rule-check.mjs` | The rule check of QA-1 (below). | 0; 1 findings; 2 |
 | `node tools/spec/generate.mjs --platform <android\|ios\|web> --out <dir>` | The generator of STEPS.md 2.7: writes the runnable copies. | 0 written; 1 lint findings, nothing written; 2 |
 | `node tools/spec/scenario-check.mjs --platform <p> --dir <dir>` | The scenario check of QA-1: fails when a copy in `<dir>` is missing, extra or different from what the generator writes now, and on every lint finding. | 0; 1; 2 |
 | `node tools/spec/manual-checks.mjs [--check]` | Writes `docs/manual-checks.md` (QA-7); `--check` fails when the file is missing or differs from the specs. | 0; 1 differs, or lint findings; 2 |
-| `node tools/spec/list.mjs [--platform <p>] [--rule <ID>] [--kind <behaviour\|case\|manual>] [--capability <c>] [--name <scenario>]` | Prints a JSON array of every scenario: capability, name, requirement, rule id, kind, platforms, the tags of its copy, its feature file, its case, its steps with their step numbers, and `device`: the platforms on whose device it runs in a pull request (STEPS.md 4.8). For the report check and the runners (DX-2). | 0; 1 lint findings, nothing listed; 2 |
+| `node tools/spec/list.mjs [--platform <p>] [--rule <ID>] [--kind <behaviour\|case\|manual>] [--capability <c>] [--name <scenario>]` | Prints a JSON array of every scenario: capability, name, requirement, rule id, kind, platforms, the tags of its copy, its feature file, its case, its steps with their step numbers, and `journey`: whether it is a journey (STEPS.md 2.3), which runs on the device. For the report check and the runners (DX-2). | 0; 1 lint findings, nothing listed; 2 |
 | `node --test tools/spec/test/` | The tests of these tools (about 10 s). | 0 pass |
 
 Exit code 2 always means that the command itself could not run (a wrong argument, or a
@@ -38,8 +38,8 @@ Exit code 2 always means that the command itself could not run (a wrong argument
   `lib/types.mjs`. The enumerations of 3.3 are read from the document (their values in backticks,
   and a remark `(iOS)`, `(web)`, `(apps)` or `(…; not on iOS)` as the platforms of a value), except
   `{count}`, `{insets}`, `{work}`, `{computation}` and `{region-state}`. The named positions (3.7),
-  the works (6.16), the test ids (10.2), the emulator steps and the device steps (4.8) and the
-  tile sets (`spec/testdata/SETS.md`) are read from the documents. At every load the document is compared
+  the works (6.16), the test ids (10.2), the emulator steps (4.8) and the tile
+  sets (`spec/testdata/SETS.md`) are read from the documents. At every load the document is compared
   with what is written by hand; a difference fails the load and says where.
 - "No step text matches two patterns" (3.1) is tested at every load: sample texts of each pattern,
   with each alternative, each optional part and several values of each parameter, must match their
@@ -86,7 +86,9 @@ step that does not match exactly one pattern, or whose parameters are not writte
 say; an unknown test id; a step or an enumeration value on a platform where it is not available; a
 tag outside the requirement's scope, as far as the scope follows from the id (REG, SITE, ANDROID,
 APPLE) or from a text that starts with `Apps:`, `Web:`, `Android:` or `iOS:`; a case scenario that
-is not exactly the three steps of 2.5 or names no existing case; two device tags of one kind.
+is not exactly the three steps of 2.5 or names no existing case; two device tags of one kind; a journey (2.3) for
+the website, in a requirement with the website in its scope or with a step of 6.16, and another
+Android scenario with a step that needs the emulator (4.8).
 
 A manual check (2.6) keeps the whole format; its steps need not match a pattern and are exempt
 from the platforms of the steps they match. A delta spec of an OpenSpec change (`## ADDED
@@ -156,7 +158,7 @@ When …
 - Scenarios stand in the order of the spec file, one blank line before each; manual checks are
   left out; no `Rule:` grouping.
 - The tag line: the scenario's platform tags as written, then `@<ID>`, `@case`, `@timing`,
-  `@android-<n>`, `@no-play-services`, `@browser-<engine>`, `@window-<w>x<h>` (step 44 before the
+  `@journey`, `@android-<n>`, `@no-play-services`, `@browser-<engine>`, `@window-<w>x<h>` (step 44 before the
   first step 51 or 52, or in a scenario without a launch), `@emulator`. The device tags are written
   in every platform's copy; a runner ignores those that mean nothing to it (2.7).
 - The output depends only on the spec files and `STEPS.md`.

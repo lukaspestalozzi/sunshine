@@ -66,6 +66,18 @@ struct RunnerTests {
     #expect(rig.process.agent?.app == nil)
   }
 
+  @Test("only an app whose process has gone has ended; a broken link says so")
+  func lostApp() {
+    let reset = LinkError.broken("recv: Connection reset by peer")
+    #expect(
+      Runner.message(LinkError.closed, isAlive: false)
+        == "the app ended unexpectedly (the link is closed by its other end)")
+    #expect(
+      Runner.message(reset, isAlive: true)
+        == "the driver lost the app, which still runs: the link: recv: Connection reset by peer")
+    #expect(Runner.message(reset, isAlive: nil) == "the driver lost the app: the link: recv: Connection reset by peer")
+  }
+
   @Test("a window that no device has is not run")
   func window() async throws {
     let result = await (try Rig()).runner.run(

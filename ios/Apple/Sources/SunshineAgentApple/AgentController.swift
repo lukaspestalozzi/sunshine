@@ -52,7 +52,7 @@ private enum HandedState {
   }
 }
 
-/// What the system loads once after a boot, before the first scenario needs it: the first keyboard held
+/// What a process loads once, before its first scenario needs it: the first keyboard held
 /// the app's main thread for 66 s on a busy Mac, in which XCTest waited for it, and the first wheels of a
 /// clock took up to 26 s (round 8). The driver waits longer for a start than for a step. The field asks for
 /// the keyboard of the app's own fields (`ElementField`): another one loads anew, once for 15 s, after which

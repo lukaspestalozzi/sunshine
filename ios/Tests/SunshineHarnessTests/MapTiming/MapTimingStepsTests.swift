@@ -31,8 +31,8 @@ struct MapTimingStepsTests {
     var seen: Set<String> = []
     let steps = features.flatMap(\.scenarios).flatMap(\.steps).filter { seen.insert($0.text).inserted }
     let calls = steps.compactMap { try? rig.runner.book.call($0) }.filter { Self.mine.contains($0.number) }
-    // No scenario on iOS uses 153 and 162.
-    #expect(Set(calls.map(\.number)).isSuperset(of: Self.mine.subtracting([153, 162])))
+    // No scenario on iOS uses 149, 153, 162 and 235.
+    #expect(Set(calls.map(\.number)).isSuperset(of: Self.mine.subtracting([149, 153, 162, 235])))
     // A strip of a whole day, so that every time of a scenario has its step.
     let noon = 1_766_314_800_000
     let day = (0..<288).map { "\(noon - 43_200_000 + $0 * 300_000) shade" }.joined(separator: ",")

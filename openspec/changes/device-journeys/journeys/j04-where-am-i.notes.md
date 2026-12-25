@@ -45,3 +45,7 @@ The location steps (25 to 29, 31, 256), the background, the return and the close
 
 - **The screen reader is switched on in a running app**, after the refusal for good. The check that the notice is still shown after 60 s holds only if the definitions can switch it on there and the app reads its state when it shows the notice, not only at its start. If the notice goes after its 8 s or more, look at this first.
 - **The accuracy circle of 2 km on Android.** With approximate access the platform coarsens the position and may report another accuracy than the 2 km given, beyond the default ±10 %. If so, the check can move to the precise position later in the journey, with the 300 m of `The fresh dot is red with a circle of the reported accuracy`.
+
+## Corrected at the first run
+
+- Lauterbrunnen lies outside the window while the map shows Grindelwald at zoom 12, so the dot is read after the tap that centres the map (JVM: `#position-dot` is not shown).

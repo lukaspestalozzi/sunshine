@@ -41,7 +41,7 @@ They MUST be removed only by the app's own rules or when the user deletes the ap
 - AND `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E`
 
 #### Scenario: Kept tiles and regions are still there after an update
-@android @ios
+@android
 - GIVEN the device has stored the map tile `13/4291/2384`, received 1 day ago
 - AND the device has stored the offline region of Interlaken at map zoom 17, complete, downloaded 1 day ago
 - AND the app is launched
@@ -57,7 +57,7 @@ They MUST be removed only by the app's own rules or when the user deletes the ap
   | size        | any whole number |
 
 #### Scenario: Saved places, answers and settings are still there after an update
-@android @ios
+@android
 - GIVEN the stored settings are:
   | setting     | value                     |
   | Coordinates | Degrees, minutes, seconds |
@@ -67,36 +67,6 @@ They MUST be removed only by the app's own rules or when the user deletes the ap
 - AND the app is launched
 - WHEN the app is closed
 - AND the app is updated to a newer version
-- AND the app is launched
-- THEN the app has saved exactly 1 place titled `Eiger`
-- AND the app has saved an answer to `eiger`
-- AND `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E`
-
-#### Scenario: Kept tiles and regions are still there after a device restart
-@android @ios
-- GIVEN the device has stored the map tile `13/4291/2384`, received 1 day ago
-- AND the device has stored the offline region of Interlaken at map zoom 17, complete, downloaded 1 day ago
-- AND the app is launched
-- WHEN the device restarts
-- AND the app is launched
-- THEN the device has stored the map tile `13/4291/2384`
-- WHEN the user taps `#settings-button`
-- AND the user taps `#settings-offline-maps`
-- THEN `#region-1-name` shows `46.6863° N, 7.8632° E`
-- AND `#region-1-status` shows `2025-12-20 · <size> MiB` where:
-  | placeholder | value            |
-  | size        | any whole number |
-
-#### Scenario: Saved places, answers and settings are still there after a device restart
-@android @ios
-- GIVEN the stored settings are:
-  | setting     | value                     |
-  | Coordinates | Degrees, minutes, seconds |
-- AND the app has saved the answer to `eiger` for the rounded crosshair 46.8, 8.2, received 1 day ago, with these places:
-  | osm       | lat      | lon     | name  |
-  | N31664302 | 46.57763 | 8.00547 | Eiger |
-- AND the app is launched
-- WHEN the device restarts
 - AND the app is launched
 - THEN the app has saved exactly 1 place titled `Eiger`
 - AND the app has saved an answer to `eiger`
@@ -135,7 +105,7 @@ They MUST be removed only by the app's own rules or when the user deletes the ap
 - AND `#coordinates-text` shows `46°49′05.5″ N, 8°13′39.0″ E`
 
 #### Scenario: Clearing the app's data removes tiles, regions, saved places and settings
-@android @ios
+@android
 - GIVEN the stored settings are:
   | setting     | value                     |
   | Coordinates | Degrees, minutes, seconds |
@@ -209,7 +179,7 @@ Apps: a tile MUST be stored completely or not at all; after an interruption, a p
 - AND the device has stored the elevation tile `12/2137/1445`
 
 #### Scenario: A map tile whose writing the end of the process interrupted is not stored and is fetched again
-@android @ios
+@android
 - GIVEN the app's process ends while it stores the map tile `13/4274/2891`
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the device has not stored the map tile `13/4274/2891`
@@ -217,20 +187,6 @@ Apps: a tile MUST be stored completely or not at all; after an interruption, a p
 - THEN exactly 2 requests for the map tile `13/4274/2891` have been sent
 - AND the pixel at (-8, -8) pt from the crosshair is #FFFFFF
 - AND the device has stored the map tile `13/4274/2891`
-
-#### Scenario: An elevation tile whose writing a power loss interrupted is not stored and is fetched again
-@android @ios
-- GIVEN the terrain is a plain at 1200 m
-- AND the stored settings are:
-  | setting | value    |
-  | Details | expanded |
-- AND the device loses power while the app stores the elevation tile `12/2137/1445`
-- AND the app is launched showing Interlaken at map zoom 12
-- THEN the device has not stored the elevation tile `12/2137/1445`
-- WHEN the app is launched showing Interlaken at map zoom 12
-- THEN exactly 2 requests for the elevation tile `12/2137/1445` have been sent
-- AND `#details-altitude` shows `Altitude 1200 m`
-- AND the device has stored the elevation tile `12/2137/1445`
 
 ### Requirement: KEEP-3 Low storage
 Apps: while the device's storage is low, region downloads MUST pause, and MUST resume by themselves when it is no longer low (REG-5).

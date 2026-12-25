@@ -11,7 +11,7 @@ The information panel MUST always be shown.
 Top to bottom it MUST hold: the date chip, the time chip and `Now`, a row; the state badge and the headline; the time tape; a footer with the `Details` toggle and the progress; and, when expanded, the details.
 
 #### Scenario: The panel shows its parts from top to bottom
-@android @ios @web
+@android @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - THEN `#sun-panel` is shown
 - AND `#date-button` lies left of `#selected-time`
@@ -25,7 +25,7 @@ Top to bottom it MUST hold: the date chip, the time chip and `Now`, a row; the s
 - AND `#details` is not shown
 
 #### Scenario: The expanded details stand below the footer
-@android @ios @web
+@android @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - WHEN the user taps `#details-toggle`
 - THEN `#details` is shown
@@ -42,7 +42,7 @@ Top to bottom it MUST hold: the date chip, the time chip and `Now`, a row; the s
 - AND `#time-tape` is shown
 
 #### Scenario: The panel is shown in the wide layout with the same order
-@android @ios @web
+@android @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - WHEN the device is rotated to landscape
 - THEN the wide layout is shown
@@ -55,7 +55,7 @@ The row of the date chip, the time chip and `Now` MUST stay in place while the r
 On a typical phone with the details collapsed, the panel MUST fit without scrolling, even with a headline of two lines.
 
 #### Scenario: The row of date, time and Now stays in place while the rest scrolls
-@android @ios @web
+@android @web
 - GIVEN the text size is 200 %
 - AND the stored settings are:
   | setting | value    |
@@ -73,7 +73,7 @@ On a typical phone with the details collapsed, the panel MUST fit without scroll
 - AND `#now-button` has the bounds noted as `now`
 
 #### Scenario: The collapsed panel fits without scrolling with a headline of two periods
-@android @ios @web
+@android @web
 - GIVEN the horizon at Interlaken is:
   | azimuths   | angle | upper |
   | 0°–359.75° | -1°   |       |
@@ -121,7 +121,7 @@ The date chip MUST show `<Weekday> <d> <Mon>`, with the full English weekday and
 - THEN `#date-button` shows `Saturday 21 Jun`
 
 #### Scenario: The date chip is English whatever the device's language
-@android @ios @web
+@android @web
 - GIVEN the device's language is `German (Switzerland)`
 - AND the app is launched
 - THEN `#date-button` shows `Sunday 21 Dec`
@@ -164,7 +164,7 @@ The time chip MUST show `HH:mm`, followed by the UTC offset (`UTC`, `UTC+1`, `UT
 - THEN `#selected-time` shows `08:05`
 
 #### Scenario: The time chip is 24-hour whatever the device's clock setting
-@android @ios @web
+@android @web
 - GIVEN the device's 12-hour clock is on
 - AND the current time is 2025-12-21 15:30
 - AND the app is launched
@@ -244,7 +244,7 @@ Tapping the date chip MUST open the platform's date picker, which offers at leas
 Tapping the time chip MUST open a 24-hour clock picker; `OK` MUST set that wall-clock time on the selected date, and `OK` on an unchanged time MUST keep the instant, also a second occurrence.
 
 #### Scenario: Tapping the time chip opens a 24-hour clock picker at the selected time
-@android @ios @web
+@android @web
 - GIVEN the device's 12-hour clock is on
 - AND the current time is 2025-12-21 15:30
 - AND the app is launched
@@ -370,7 +370,7 @@ The time tape MUST show the selected day as a strip that moves under a fixed nee
 Hour ticks every 60 real minutes from the day's start MUST carry the wall-clock hour, `0` to `23`; a day with a clock change lacks or repeats a label.
 
 #### Scenario: The strip moves under the needle, which stays where it is
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 11:55
 - AND the app is launched
 - AND the bounds of `#time-tape-needle` are noted as `needle`
@@ -883,7 +883,7 @@ Beside the headline, a badge of fixed width MUST show the sunshine state at the 
 - THEN `#sun-state` shows `Shade`
 
 #### Scenario: The badge follows the selected time and keeps its bounds from Sun to Night
-@android @ios @web
+@android @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - AND the bounds of `#sun-state` are noted as `badge`
 - WHEN the user selects the time 02:00
@@ -894,7 +894,7 @@ Beside the headline, a badge of fixed width MUST show the sunshine state at the 
 - AND `#sun-state` has the bounds noted as `badge`
 
 #### Scenario: The badge keeps its bounds from Unknown to Night
-@android @ios @web
+@android @web
 - GIVEN the horizon at Interlaken is:
   | azimuths   | angle | upper |
   | 0°–359.75° | -1°   | 80°   |
@@ -905,7 +905,7 @@ Beside the headline, a badge of fixed width MUST show the sunshine state at the 
 - AND `#sun-state` has the bounds noted as `badge`
 
 #### Scenario: The badge keeps its bounds from Shade to Night
-@android @ios @web
+@android @web
 - GIVEN the horizon at Interlaken is complete at 80° in every direction
 - AND the app is launched showing Interlaken at map zoom 12
 - AND the bounds of `#sun-state` are noted as `badge`
@@ -914,7 +914,7 @@ Beside the headline, a badge of fixed width MUST show the sunshine state at the 
 - AND `#sun-state` has the bounds noted as `badge`
 
 #### Scenario: The badge keeps its bounds from … to Sun
-@android @ios @web
+@android @web
 - GIVEN every elevation tile is not answered
 - AND the app is launched showing Interlaken at map zoom 12
 - AND the bounds of `#sun-state` are noted as `badge`
@@ -1127,7 +1127,7 @@ A change of date or time alone MUST never show `…`.
 The headline MUST wrap, never inside a period, and MUST never be cut off.
 
 #### Scenario: A headline of two periods is shown whole at twice the text size
-@android @ios @web
+@android @web
 - GIVEN the text size is 200 %
 - AND the horizon at Interlaken is:
   | azimuths   | angle | upper |
@@ -1454,7 +1454,7 @@ A line from the crosshair MUST point towards the sun's azimuth, north up, about 
 - AND the sun line points to the azimuth 127°
 
 #### Scenario: The sun line is drawn north up
-@android @ios @web
+@android @web
 - GIVEN the sun at the crosshair is at the azimuth 90° and the geometric elevation 20°
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sun-symbol` lies right of `#crosshair`
@@ -1469,14 +1469,14 @@ A line from the crosshair MUST point towards the sun's azimuth, north up, about 
 - THEN `#sun-symbol` lies above `#crosshair`
 
 #### Scenario: The sun line is about two ninths of the shorter side long in the compact layout
-@android @ios @web
+@android @web
 - GIVEN the sun at the crosshair is at the azimuth 90° and the geometric elevation 20°
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the compact layout is shown
 - AND the sun line is 89 pt long (±15 %)
 
 #### Scenario: The sun line is about two ninths of the shorter side long in the wide layout
-@android @ios @web
+@android @web
 - GIVEN the sun at the crosshair is at the azimuth 180° and the geometric elevation 20°
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the device is rotated to landscape
@@ -1484,7 +1484,7 @@ A line from the crosshair MUST point towards the sun's azimuth, north up, about 
 - AND the sun line is 89 pt long (±15 %)
 
 #### Scenario: The sun line stops before the panel and before the controls at the top
-@android @ios @web
+@android @web
 - GIVEN the text size is 200 %
 - AND the sun at the crosshair is at the azimuth 180° and the geometric elevation 20°
 - AND the stored settings are:
@@ -1548,7 +1548,7 @@ The disc MUST be filled Sun where the badge (INFO-7) reads `Sun`, empty for `Sha
 - AND the sun symbol's fill is sun
 
 #### Scenario: The sun symbol is empty with an Ink edge where the badge reads Shade
-@android @ios @web
+@android @web
 - GIVEN the horizon at Interlaken is complete at 80° in every direction
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN `#sun-state` shows `Shade`

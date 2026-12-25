@@ -32,7 +32,7 @@ With `Off` there MUST be no overlay, no status card and no work or tile request 
 - AND `#overlay-status-card` is not shown
 
 #### Scenario: Switching to Off removes the overlay
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -61,7 +61,7 @@ With `Off` there MUST be no overlay, no status card and no work or tile request 
 Below map zoom 11, `Sun & shade` MUST draw and compute nothing, and the status card MUST say `Zoom in to see sun and shade`.
 
 #### Scenario: Just below map zoom 11 nothing is drawn or computed and the status card asks to zoom in
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the app is launched showing Interlaken at map zoom 10.9
 - WHEN the user taps `#overlay-option-sun-shade`
@@ -78,7 +78,7 @@ Below map zoom 11, `Sun & shade` MUST draw and compute nothing, and the status c
 - AND no requests for the elevation tile `14/8549/5781` have been sent
 
 #### Scenario: Zooming out below map zoom 11 removes the overlay and zooming in brings it back
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -96,7 +96,7 @@ Below map zoom 11, `Sun & shade` MUST draw and compute nothing, and the status c
 At zoom 11 or more, the overlay MUST cover the whole map view, the parts behind controls included, with square cells no larger than the resolution's cell size (OVL-9).
 
 #### Scenario: At map zoom 11 the overlay covers the whole map view
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -282,7 +282,7 @@ Shade MUST be tinted Shade, sun MUST be left clear, and unknown MUST be hatched 
 Cell edges MUST be crisp.
 
 #### Scenario: Sun is left clear and shade is tinted Shade at the default opacity of 60 %
-@android @ios @web
+@android @web
 - GIVEN the stored settings are:
   | setting          | value |
   | Shade resolution | Fast  |
@@ -294,7 +294,7 @@ Cell edges MUST be crisp.
 - AND the pixel at 40 pt left of the crosshair is #89A2C0 (±2 per channel)
 
 #### Scenario: Shade is tinted at an overlay opacity of 20 %
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -306,7 +306,7 @@ Cell edges MUST be crisp.
 - AND the pixel at 40 pt left of the crosshair is #D8E0EA (±2 per channel)
 
 #### Scenario: Shade is tinted at an overlay opacity of 90 %
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -318,7 +318,7 @@ Cell edges MUST be crisp.
 - AND the pixel at 40 pt left of the crosshair is #4E74A1 (±2 per channel)
 
 #### Scenario: Unknown is hatched at the overlay opacity
-@android @ios @web
+@android @web
 - GIVEN every elevation tile of zoom 14 is answered with HTTP 500
 - AND the stored settings are:
   | setting          | value |
@@ -329,7 +329,7 @@ Cell edges MUST be crisp.
 - AND the hatching around 40 pt left of the crosshair is #A3AAB1 on #EDF0F3
 
 #### Scenario: The position dot is drawn above the overlay
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the app's location access is precise
 - AND the stored settings are:
@@ -378,7 +378,7 @@ Cell edges MUST be crisp.
 Changing the opacity MUST compute nothing again.
 
 #### Scenario: A new overlay opacity tints the shown overlay without a new computation
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -517,7 +517,7 @@ Until its replacement is ready, the previous overlay MUST stay, moving and scali
 `Computing sun and shade …` MUST show while part of the view lacks the overlay of the selected time at the current resolution.
 
 #### Scenario: Computing sun and shade … shows and the map stays clear until the first overlay is ready
-@android @ios @web
+@android @web
 - GIVEN the terrain around Interlaken is:
   | part   | from   | to  | azimuths | height |
   | ground |        |     |          | 500 m  |
@@ -556,7 +556,7 @@ Until its replacement is ready, the previous overlay MUST stay, moving and scali
 - AND the overlay shows sun in the whole visible area
 
 #### Scenario: The previous overlay moves with the map and the newly shown part stays clear
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -571,7 +571,7 @@ Until its replacement is ready, the previous overlay MUST stay, moving and scali
 - AND the pixel at 130 pt left of the crosshair is #FFFFFF
 
 #### Scenario: The previous overlay scales with the map and the part around it stays clear
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value |
@@ -825,6 +825,115 @@ Leaving the app MUST keep the computed steps, and the work MUST go on as far as 
 - THEN no strip step is not computed
 - AND `#tape-progress` shows `100 %`
 - AND no Sun & shade step has been computed twice
+
+### Requirement: OVL-7 The whole day – journey
+Apps: once the selected time is shown, the app MUST compute the other steps of the selected day in the background, and scrubbing to a ready step MUST show it at once, without a notice.
+The work MUST stop when the overlay is switched off or the date, the resolution or the resting area changes; computed steps MUST be kept.
+
+#### Scenario: Journey: A day of sun and shade
+@android @ios
+- GIVEN the terrain around Interlaken is:
+  | part   | from   | to     | azimuths | height |
+  | ground |        |        |          | 500 m  |
+  | band   | -400 m | -300 m |          | 1500 m |
+- AND the horizon at Interlaken is complete at 0° in every direction
+- AND the stored settings are:
+  | setting          | value     |
+  | Shade resolution | Fast      |
+  | First-run hint   | dismissed |
+- AND the app is launched showing Interlaken at map zoom 12
+- THEN the strip step at 12:00 is sun
+- WHEN every elevation tile is not answered
+- AND the user taps `#overlay-option-sun-shade`
+- THEN `#overlay-notice` shows `Computing sun and shade …`
+- WHEN every elevation tile is answered normally again
+- AND every elevation tile of zoom 14 is answered with HTTP 500
+- AND the held requests to `tiles.mapterhorn.com` are answered
+- THEN the overlay shows unknown in the whole visible area
+- AND the hatching around 40 pt left of the crosshair is #A3AAB1 on #EDF0F3
+- WHEN every elevation tile of zoom 14 is answered normally again
+- AND the device goes offline
+- AND the device goes online
+- AND 5 s pass
+- THEN the overlay shows shade around (-40, -60) pt from the crosshair
+- AND the pixel at (-40, -60) pt from the crosshair is #89A2C0 (±2 per channel)
+- AND the overlay shows sun around (-40, 100) pt from the crosshair
+- AND the strip step at 12:00 is shade
+- AND no strip step is not computed
+- WHEN 1 s passes
+- AND the user drags the time tape until the needle is at 02:00
+- THEN the overlay shows shade in the whole visible area
+- AND `#overlay-notice` is not shown
+- WHEN the user drags the time tape until the needle is at 12:00
+- THEN the overlay shows sun around (-40, 100) pt from the crosshair
+- AND no Sun & shade computations have started between 7 s and 9 s
+- WHEN the user drags the map 100 pt right
+- THEN the overlay shows shade around (-100, -60) pt from the crosshair
+- WHEN the user drags the map 100 pt up
+- THEN the strip step at 12:00 is sun
+- WHEN every elevation tile is not answered
+- AND the user drags the map from (-100, -50) pt from the crosshair to (100, 50) pt from the crosshair
+- THEN `#overlay-notice` shows `Computing sun and shade …`
+- AND the overlay shows shade around (60, -60) pt from the crosshair
+- AND the pixel at (-60, -60) pt from the crosshair is #FFFFFF
+- WHEN every elevation tile is answered normally again
+- AND the held requests to `tiles.mapterhorn.com` are answered
+- THEN `#overlay-notice` is not shown
+- AND the overlay shows shade around (0, -60) pt from the crosshair
+- WHEN the user pinches the map to zoom in by 1 level
+- THEN the overlay shows shade around (-40, -60) pt from the crosshair
+- AND the overlay shows sun around (-40, 100) pt from the crosshair
+- WHEN the user pinches the map to zoom out by 3 levels
+- THEN `#overlay-notice` shows `Zoom in to see sun and shade`
+- AND the map shows no pixel of the colour #89A2C0
+- WHEN the user taps `#settings-button`
+- AND the user chooses `Detailed` for `Shade resolution`
+- AND the user taps `#settings-back`
+- THEN the strip has 288 steps of 5 min
+- WHEN the user taps `#settings-button`
+- AND the user chooses `Custom` for `Shade resolution`
+- AND the user taps `#setting-custom-resolution`
+- AND the user moves the slider `#custom-sun-shade-cell` to `8 pt`
+- AND the user moves the slider `#custom-sun-shade-step` to `30 min`
+- AND the user taps `#custom-resolution-back`
+- AND the user taps `#settings-back`
+- AND the user pinches the map to zoom in by 2 levels
+- THEN the strip has 48 steps of 30 min
+- AND the overlay shows shade around (-40, -60) pt from the crosshair
+- WHEN 1 s passes
+- AND the user taps `#settings-button`
+- AND the user moves the slider `#setting-overlay-opacity` to `30 %`
+- AND the user taps `#settings-back`
+- THEN the pixel at (-40, -60) pt from the crosshair is #C4D1E0 (±2 per channel)
+- AND no Sun & shade computations have started between 16 s and 16 s
+- WHEN the user taps `#settings-button`
+- AND the user chooses `Fast` for `Shade resolution`
+- AND the user taps `#settings-back`
+- THEN the strip has 144 steps of 10 min
+- AND the overlay shows shade around (-40, -60) pt from the crosshair
+- WHEN the user selects the date 2025-12-22
+- AND the user selects the date 2025-12-23
+- AND 1 s passes
+- AND the user selects the date 2025-12-21
+- THEN the overlay shows shade around (-40, -60) pt from the crosshair
+- AND no strip step is not computed
+- AND no Sun & shade computations have started between 17 s and 17 s
+- WHEN the user taps `#settings-button`
+- AND the user turns `#debug-switch-timings` on
+- AND the user turns `#debug-switch-tiles` on
+- AND the user turns `#debug-switch-day-state` on
+- AND the user turns `#debug-switch-agreement` on
+- AND the user taps `#settings-back`
+- THEN `#debug-box` is shown
+- AND the debug box counts no unavailable tiles for the overlay
+- AND `#debug-box` cannot be scrolled
+- AND no floating element lies within 0 pt of the crosshair's box
+- WHEN the user taps `#overlay-option-off`
+- AND 1 s passes
+- AND the user drags the map 100 pt right
+- THEN the map shows no pixel of the colour #C4D1E0
+- AND `#overlay-status-card` is not shown
+- AND no Sun & shade computations have started between 18 s and 19 s
 
 ### Requirement: OVL-8 Kept days
 While the app runs, it MUST keep computed days, partial ones included, by area, date and resolution.

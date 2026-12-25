@@ -20,9 +20,9 @@
 // that is tested (`git rev-parse HEAD`, for the report part), a run id that is new at every
 // compile (the JVM's forks of one run write one part together), and for every scenario that the
 // JVM's suite `scenarios` runs its shard for each count of shards from 1 to MAX_SHARDS
-// (android/scripts/shards.mjs, by android/harness/weights.json).
-// Each scenario of scenarios.json also says whether it is a device scenario (`device`, STEPS.md
-// 4.8), copied from the shared listing `node tools/spec/list.mjs --platform android`.
+// (android/scripts/shards.mjs, by android/harness/weights-jvm.json).
+// Each scenario of scenarios.json also says whether it is a journey (`journey`, from its tag
+// `@journey`, STEPS.md 2.7), which the emulator runs (4.8).
 //
 // Exit codes: 0 compiled and written; 1 a step or a file does not compile (each problem on a
 // line, nothing written); 2 the command could not run.
@@ -226,13 +226,14 @@ export function compileStep(tools, vocabulary, text, platform = 'android') {
 
 const RULE_TAG = /^@([A-Z]+-[0-9]+)$/;
 
-/** What a scenario's tags say: its rule, and whether it is a case, timing or emulator scenario. */
+/** What a scenario's tags say: its rule, and whether it is a case, timing, journey or emulator scenario. */
 export function tagInfo(tags) {
   const rule = tags.map((t) => t.match(RULE_TAG)?.[1]).find(Boolean) ?? null;
   return {
     rule,
     isCase: tags.includes('@case'),
     timing: tags.includes('@timing'),
+    journey: tags.includes('@journey'),
     emulator: tags.includes('@emulator'),
   };
 }
@@ -344,24 +345,6 @@ export function addShards(scenarios, weights) {
   }
 }
 
-/**
- * Adds to each scenario whether it is a device scenario of Android (STEPS.md 4.8): `device`, as
- * the shared listing of tools/spec computes it for the same scenario. The emulator's run of a
- * pull request selects by it (emulator-run.mjs --tier), and the report check reads the same
- * property from the same listing. Throws CompileError for a scenario that the listing does not hold.
- */
-export function addDevice(scenarios, listing) {
-  const listed = new Map(listing.map((s) => [`${s.capability}: ${s.name}`, s]));
-  const problems = [];
-  for (const s of scenarios) {
-    const entry = listed.get(`${s.capability}: ${s.name}`);
-    if (!entry) problems.push(`${s.id}: the listing of tools/spec does not hold the scenario`);
-    else if (!Array.isArray(entry.device)) problems.push(`${s.id}: the listing of tools/spec does not say whether it is a device scenario`);
-    else s.device = entry.device.includes('android');
-  }
-  if (problems.length) throw new CompileError(problems);
-}
-
 /** The compiled file's object. */
 export function compiledFile({ source, vocabulary, scenarios, commit, runId }) {
   return {
@@ -428,10 +411,7 @@ export async function compileAll({ root = ROOT, android = path.join(root, 'andro
     problems.push(...e.problems);
   }
   if (problems.length) throw new CompileError(problems);
-  addShards(scenarios, readWeights(path.join(android, 'harness', 'weights.json')));
-  const listed = (await import(pathToFileURL(path.join(root, 'tools', 'spec', 'list.mjs')).href)).list(root, { platform: 'android' });
-  if (listed.findings.length) throw new CompileError([`tools/spec/list.mjs lists nothing: the specs have ${listed.findings.length} lint findings`]);
-  addDevice(scenarios, listed.scenarios);
+  addShards(scenarios, readWeights(path.join(android, 'harness', 'weights-jvm.json')));
   const commit = headCommit(root);
   const runId = randomUUID();
   writeJson(path.join(android, 'build', 'scenarios.json'), compiledFile({ source: 'features', vocabulary, scenarios, commit, runId }));

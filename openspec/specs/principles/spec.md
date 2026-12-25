@@ -223,7 +223,7 @@ There MUST be no tracking, no accounts and no analytics. The user's position MUS
 The three implementations MUST behave, read and look the same. Native controls, such as date pickers and permission dialogs, MUST follow each platform's conventions.
 
 #### Scenario: The first screen reads and looks the same on every platform
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - THEN `#first-run-hint-text` shows `Drag the map or tap a point to place the crosshair. Drag the timeline to change the time.`
 - AND `#first-run-hint-got-it` shows `Got it`
@@ -263,7 +263,7 @@ The three implementations MUST behave, read and look the same. Native controls, 
 All text MUST be English and the same on every device. Formats MUST ignore the device's locale.
 
 #### Scenario: A German device with a 12-hour clock shows English text and the same formats
-@android @ios @web
+@android @web
 - GIVEN the device's language is `German (Germany)`
 - AND the device's 12-hour clock is on
 - AND the current time is 2025-12-21 15:30
@@ -281,7 +281,7 @@ All text MUST be English and the same on every device. Formats MUST ignore the d
 - AND `#now-button` shows `Now`
 
 #### Scenario: Swiss coordinates keep their apostrophes on a German device
-@android @ios @web
+@android @web
 - GIVEN the device's language is `German (Germany)`
 - AND the stored settings are:
   | setting     | value           |
@@ -290,7 +290,7 @@ All text MUST be English and the same on every device. Formats MUST ignore the d
 - THEN `#coordinates-text` shows `2'632'479, 1'170'652`
 
 #### Scenario: A French device shows the Settings page in English with the same percent format
-@android @ios @web
+@android @web
 - GIVEN the device's language is `French (France)`
 - AND the app is launched
 - WHEN the user taps `#settings-button`

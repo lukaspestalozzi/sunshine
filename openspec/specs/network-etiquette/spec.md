@@ -72,25 +72,47 @@ Android: every request MUST carry the User-Agent `Sunshine/<version> (Android; c
 ### Requirement: NETW-2 Identification – iOS
 iOS: every request MUST carry the User-Agent `Sunshine/<version> (iOS; <bundle id>)`, replacing any that a library sets.
 
-#### Scenario: Map, elevation and search requests carry the iOS User-Agent
+#### Scenario: Journey: A download over a restart and a power loss of the iPhone
 @ios
-- GIVEN the app is launched showing Interlaken at map zoom 12
-- WHEN the user searches for `eiger`
-- THEN at least 1 request to `tile.opentopomap.org` has been sent
-- AND at least 1 request to `tiles.mapterhorn.com` has been sent
+- GIVEN the stored settings are:
+  | setting        | value           |
+  | Coordinates    | Swiss grid LV95 |
+  | Details        | expanded        |
+  | First-run hint | dismissed       |
+- AND the device has stored the offline region of Interlaken at map zoom 17, incomplete at 0 %
+- AND the app is launched showing Rjukan at map zoom 10
+- WHEN 15 s pass
+- AND the device restarts
+- AND 1 min passes
+- THEN no requests to `tile.opentopomap.org` have been sent between 17 s and 76 s
+- AND no requests to `tiles.mapterhorn.com` have been sent between 17 s and 76 s
+- WHEN the app is launched
+- THEN the map centre is Rjukan
+- AND the map zoom is 10
+- WHEN 5 min pass
+- AND the user searches for `eiger`
+- THEN at least 1 map tile request of zoom 15 to 17 has been sent
 - AND exactly 1 request to `photon.komoot.io` has been sent
 - AND every request to `tile.opentopomap.org` carried the header `User-Agent: Sunshine/<version> (iOS; <bundle id>)`
 - AND every request to `tiles.mapterhorn.com` carried the header `User-Agent: Sunshine/<version> (iOS; <bundle id>)`
 - AND every request to `photon.komoot.io` carried the header `User-Agent: Sunshine/<version> (iOS; <bundle id>)`
-
-#### Scenario: The requests of a region download carry the iOS User-Agent
-@ios
-- GIVEN the device has stored the offline region of Interlaken at map zoom 17, incomplete at 0 %
-- AND the app is launched showing Interlaken at map zoom 12
-- WHEN 2 min pass
-- THEN at least 1 map tile request of zoom 15 to 17 has been sent
-- AND every request to `tile.opentopomap.org` carried the header `User-Agent: Sunshine/<version> (iOS; <bundle id>)`
-- AND every request to `tiles.mapterhorn.com` carried the header `User-Agent: Sunshine/<version> (iOS; <bundle id>)`
+- WHEN the user taps `#search-back`
+- AND the device loses power while the app stores the elevation tile `12/2146/1444`
+- AND the user searches for `46.7694, 8.6918`
+- AND the user taps `#search-result-1`
+- THEN the device has not stored the elevation tile `12/2146/1444`
+- WHEN the app is launched
+- AND the user searches for `46.7694, 8.6918`
+- AND the user taps `#search-result-1`
+- THEN exactly 2 requests for the elevation tile `12/2146/1444` have been sent
+- AND `#details-altitude` shows `Altitude 500 m`
+- AND the device has stored the elevation tile `12/2146/1444`
+- WHEN the user taps `#settings-button`
+- THEN `#setting-coordinates` shows `Coordinates Swiss grid LV95`
+- WHEN the user taps `#settings-offline-maps`
+- THEN `#region-1-status` shows `2025-12-21 · <size> MiB` where:
+  | placeholder | value            |
+  | size        | any whole number |
 
 ### Requirement: NETW-2 Identification – website
 Web: the browser identifies the website by its `Referer` and `Origin` headers, which the website MUST NOT suppress; it MUST NOT add a custom header to a request.
@@ -203,7 +225,7 @@ Requests in progress MUST never exceed these limits, per server: map tiles for t
 A request over a limit waits until it may be sent; it has not failed, and a result that waits for it is not unknown. A waiting request that is no longer needed MUST be dropped unsent.
 
 #### Scenario: At most 20 map tile requests are in progress, and the waiting ones are sent later
-@android @ios @web
+@android @web
 - GIVEN the window is 820 × 1180 pt
 - AND every map tile is answered after 2 s
 - AND the app is launched showing Interlaken at map zoom 12.6
@@ -557,7 +579,7 @@ For a tile, only a 404 MUST mean "not published" (TERR-2); every other error sta
 - THEN `#details-altitude` shows `Altitude unknown`
 
 #### Scenario: A map tile answered with 403 stays blank
-@android @ios @web
+@android @web
 - GIVEN every map tile is answered with HTTP 403
 - AND the app is launched showing Interlaken at map zoom 12
 - THEN the pixel at (-12, -12) pt from the crosshair is #E1E6EB
@@ -597,7 +619,7 @@ For a tile, only a 404 MUST mean "not published" (TERR-2); every other error sta
 - AND `#sunshine-headline` shows `Sunshine unknown`
 
 #### Scenario: Tiles with an unreadable answer are failures
-@android @ios @web
+@android @web
 - GIVEN every elevation tile is answered with an unreadable body
 - AND every map tile is answered with an unreadable body
 - AND the stored settings are:
@@ -622,7 +644,7 @@ For a tile, only a 404 MUST mean "not published" (TERR-2); every other error sta
 - THEN `#search-notice` shows `Search unavailable · showing saved places`
 
 #### Scenario: On a failure the stored tiles are used whatever their age
-@android @ios
+@android
 - GIVEN the device has stored the elevation tile `12/2137/1445`, received 30 days ago
 - AND the device has stored the map tile `13/4274/2891`, received 30 days ago
 - AND every elevation tile is answered with HTTP 500
@@ -661,7 +683,7 @@ A map tile request MUST fail when no data, headers included, has arrived for 10 
 - AND the requests for the map tile `13/4274/2891` were sent at least 11 s apart, each gap longer than the one before
 
 #### Scenario: A map tile whose answer takes 9 s is shown without a second request
-@android @ios @web
+@android @web
 - GIVEN every map tile is answered after 9 s
 - AND the app is launched showing Interlaken at map zoom 12
 - WHEN the clock reaches 9.5 s after the first request for the map tile `13/4274/2891`
@@ -755,7 +777,7 @@ A search request MUST send the text, trimmed, with its whitespace collapsed and 
   | limit | 10     |
 
 #### Scenario: A search sends no language on a device set to German
-@android @ios @web
+@android @web
 - GIVEN the device's language is `German (Switzerland)`
 - AND the app is launched showing 46.6863° N, 7.8632° E at map zoom 12
 - WHEN the user searches for `eiger`

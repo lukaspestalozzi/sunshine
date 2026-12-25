@@ -29,7 +29,7 @@ The elevation MUST be requested as `https://tiles.mapterhorn.com/{z}/{x}/{y}.web
 The place search MUST be requested at `https://photon.komoot.io/api/` (GeoJSON).
 
 #### Scenario: Map tiles are requested from OpenTopoMap in the fixed form
-@android @ios @web
+@android @web
 - GIVEN the app is launched showing Interlaken at map zoom 12
 - THEN at least 1 map tile request has been sent
 - AND every request to `tile.opentopomap.org` has an address of the form `https://tile.opentopomap.org/<z>/<x>/<y>.png`
@@ -141,7 +141,7 @@ The second is `Elevation: © Mapterhorn and its sources`, where `Mapterhorn` lin
 Search results MUST end with `Search: Photon by komoot, © OpenStreetMap contributors`, where `Photon` links to https://photon.komoot.io/ and `OpenStreetMap` to https://www.openstreetmap.org/copyright.
 
 #### Scenario: The search results end with the search attribution
-@android @ios @web
+@android @web
 - GIVEN every search is answered with these places:
   | osm       | lat      | lon     | key     | value | name  | countrycode |
   | N31664302 | 46.57763 | 8.00547 | natural | peak  | Eiger | CH          |

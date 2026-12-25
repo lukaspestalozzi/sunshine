@@ -271,6 +271,9 @@ class DownloadWorkerTest {
         }
         worker.foregroundRuns = { false }
         val result = worker.startWork()
+        idle()
+        // A second start would not reach the platform: WorkManager would only post the notification.
+        Robolectric.buildActivity(ComponentActivity::class.java).setup()
         pass(120)
         assertNotNull(record(region.id).completedMs)
         assertTrue(result.isDone)
@@ -294,6 +297,37 @@ class DownloadWorkerTest {
         pass(120)
         assertNotNull(record(region.id).completedMs)
         assertEquals("an update would be posted as an ordinary notification (app op START_FOREGROUND ignored)", 1, asked)
+    }
+
+    @Test
+    fun afterARestartOfTheDeviceNoNotificationStaysAndTheForegroundJobStartsWhenTheAppIsOpened() {
+        startWithRegion()
+        val worker = worker()
+        val manager = app.getSystemService(NotificationManager::class.java)
+        var allowed = false
+        val shown = ArrayList<Int>()
+        // Android 15 refuses a data-sync job that started from the boot only inside WorkManager's service,
+        // which logs it and posts the notification as an ordinary one: the update succeeds.
+        worker.foreground = {
+            shown.add(it.notification.extras.getInt(Notification.EXTRA_PROGRESS))
+            manager.notify(DownloadNotification.ID, it.notification)
+            Answered(null)
+        }
+        worker.foregroundRuns = { allowed && shown.size > 1 }
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        worker.startWork()
+        idle()
+        assertEquals(listOf(0), shown)
+        worker.showProgress(71)
+        assertEquals("the ordinary notification is taken back", emptyList<Notification>(), shadowOf(manager).allNotifications)
+        worker.showProgress(99)
+        assertEquals(listOf(0), shown)
+
+        allowed = true
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        assertEquals("the app is in front: the job starts with the latest progress", listOf(0, 99), shown)
+        activity.pause().resume()
+        assertEquals("it runs: nothing to start again", listOf(0, 99), shown)
     }
 
     @Test

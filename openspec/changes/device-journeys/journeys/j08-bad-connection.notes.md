@@ -1,6 +1,6 @@
 # Notes: j08-bad-connection
 
-S: launch 1 s, network back 6 s, headline 11 s, second return 16 s, Interlaken 17 s, Lauterbrunnen 18 s, Grindelwald 19 s, then 46.9 s and 50 s. The 429 falls in the pan that starts at 17 s, so the pause ends between 47 s and 48 s.
+S: launch 1 s, network back 6 s, headline 11 s, the pan without internet 12 s, second return 17 s, Interlaken 18 s, Lauterbrunnen 19 s, Grindelwald 20 s, then 47.9 s and 51 s. The 429 falls in the pan that starts at 18 s, so the pause ends between 48 s and 49 s. The pan without internet is for the iPhone, which only learns from requests that fail that a network has no internet behind it.
 
 ## Where the set-ups and values come from
 

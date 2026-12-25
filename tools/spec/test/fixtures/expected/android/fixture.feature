@@ -16,8 +16,8 @@ Given the stored settings are:
 And the app is launched
 Then `#details-altitude` shows `Altitude 500 m`
 
-@android @VIEW-6 @android-10 @window-360x640 @emulator
-Scenario: A narrow window on the Android emulator shows the compact layout
+@android @VIEW-6 @journey @android-10 @window-360x640 @emulator
+Scenario: Journey: A narrow window on the Android emulator shows the compact layout
 Given the device runs Android 10
 And the window is 360 × 640 pt
 And the app is launched

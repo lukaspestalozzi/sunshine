@@ -30,6 +30,7 @@ the same commit.
 | [`../web/tests/cases/README.md`](../web/tests/cases/README.md) | The website's case runner (QA-4): its command, what fails a case, how a case kind is written. |
 | [`../android/README.md`](../android/README.md) | The Android app: how to install, build, run and test it (DX-1), its commands (`android/scripts/run.mjs`), the emulator's run, the APK of CI (DX-6), what CI runs and its targeted runs (DX-2), how to run its manual checks and the checks CI cannot make (QA-7), and what is where. |
 | [`../ios/README.md`](../ios/README.md) | The iPhone app: how to install, build, run and test it on Linux and on a Mac (DX-1), its commands (`ios/scripts/run.mjs`), how to open the simulator build of CI (DX-6), what CI runs and its targeted runs (DX-2), what the simulator cannot show (GEN-19), how to run its manual checks (QA-7), its pins, what is where, and how to write code and unit tests against its seam. |
+| [`ios-not-checked.md`](ios-not-checked.md) | What no scenario checks on the iPhone since only journeys run on the simulator: the requirements that keep only a journey or nothing, and the 147 scenarios. |
 
 ## The generation
 

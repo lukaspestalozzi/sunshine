@@ -11,7 +11,7 @@ The `Settings` page MUST hold these entries, in order: in the section `Display`,
 Each MUST show its current value.
 
 #### Scenario: The sections Display, Map and Calculation hold their entries in order
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - WHEN the user taps `#settings-button`
 - THEN `#settings-section-display` shows `Display`
@@ -26,7 +26,7 @@ Each MUST show its current value.
 - AND `#setting-shade-resolution` lies below `#settings-section-calculation`
 
 #### Scenario: The sections Storage, Debug and About hold their entries in order
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - WHEN the user taps `#settings-button`
 - THEN `#settings-section-storage` lies below `#setting-shade-resolution`
@@ -97,7 +97,7 @@ While `Custom` is selected for `Shade resolution`, the section `Calculation` MUS
 Its default MUST be the values of `Normal`.
 
 #### Scenario: Custom resolution is listed only while Custom is selected
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - AND the user taps `#settings-button`
 - THEN `#setting-custom-resolution` is not shown
@@ -136,7 +136,7 @@ Apps: the `Settings` page MUST also hold `Offline maps`, before the section `Dis
 `Browsed tiles limit` MUST show its current value.
 
 #### Scenario: The apps list Offline maps first and the browsed tiles entries in Storage
-@android @ios
+@android
 - GIVEN the app is launched
 - WHEN the user taps `#settings-button`
 - THEN `#settings-offline-maps` lies above `#settings-section-display`
@@ -324,7 +324,7 @@ Every change MUST take effect at once, without a restart: `Overlay opacity` at t
 - THEN `#coordinates-text` shows `46°41′10.7″ N, 7°51′47.5″ E`
 
 #### Scenario: A new overlay opacity is drawn once the slider is let go
-@android @ios @web
+@android @web
 - GIVEN the current time is 2025-12-21 02:00
 - AND the stored settings are:
   | setting          | value     |
@@ -559,7 +559,7 @@ Web: `Keep screen on` MUST hold a screen wake lock while the map screen is in fr
 About MUST show `Sunshine <version>`, `Licence: Apache-2.0` (linked to the licence text), the three attributions of SRC-2, each linked to its first address, `Icons: Material Symbols (Apache License 2.0)` and `Font: Atkinson Hyperlegible Next and Mono (SIL Open Font License 1.1)`, and an entry `Open-source licences` with the notices of the bundled libraries.
 
 #### Scenario: About shows the version, the licence, the attributions and the credits
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - WHEN the user taps `#settings-button`
 - THEN `#about-version` shows `Sunshine <version>`
@@ -572,7 +572,7 @@ About MUST show `Sunshine <version>`, `Licence: Apache-2.0` (linked to the licen
 - AND `#about-open-source-licences` shows `Open-source licences`
 
 #### Scenario: The About lines stand in the order in which the rule names them
-@android @ios @web
+@android @web
 - GIVEN the app is launched
 - WHEN the user taps `#settings-button`
 - THEN `#about-licence` lies below `#about-version`
@@ -638,7 +638,7 @@ The debug box MUST never scroll and never cover the crosshair.
 - THEN `#debug-box` is not shown
 
 #### Scenario: The debug box with every group does not scroll and leaves the crosshair clear
-@android @ios @web
+@android @web
 - GIVEN the stored settings are:
   | setting         | value     |
   | Timings         | on        |
@@ -652,7 +652,7 @@ The debug box MUST never scroll and never cover the crosshair.
 - AND no floating element lies within 0 pt of the crosshair's box
 
 #### Scenario: The debug box does not scroll or cover the crosshair in a low window
-@android @ios @web
+@android @web
 - GIVEN the stored settings are:
   | setting         | value     |
   | Timings         | on        |

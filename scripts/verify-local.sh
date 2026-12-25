@@ -66,7 +66,7 @@
 #                                               CI only may fail here, and are named in a [NOTE]
 #   - node android/scripts/run.mjs selftest   - the self-test of the Android harness (CI job `android-jvm`, shard 1)
 #   - node android/scripts/run.mjs scenarios  - every Android scenario on the JVM, as one part `jvm`
-#                                               (CI job `android-jvm` in two shards); one JVM, see
+#                                               (CI job `android-jvm` in four shards); one JVM, see
 #                                               android/README.md for its duration
 #   - node android/scripts/verify-jvm-report.mjs - every JVM scenario ran once and passed (CI job
 #                                               `android-jvm-report`)
@@ -75,39 +75,37 @@
 #   and does not fail on it: `[NOTE] no KVM: the emulator run, which is the Android test report,
 #   runs in CI only`:
 #   - android/scripts/emulator.sh default     - the emulator of the profile `default`
-#   every scenario, the self-test and the cases from the driver (change emulator-driver):
-#   - node android/scripts/emulator-run.mjs --shard 1/1 - its scenarios as one part
+#   the journeys, the self-test and the cases from the driver (change emulator-driver):
+#   - node android/scripts/emulator-run.mjs --shard 1/1 - its journeys as one part
 #                                               `shard-1` (CI job `android-emulator`, in shards)
-#   - node android/scripts/emulator-run.mjs --restarts - the restarts set, whose scenarios
-#                                               restart the device (CI job `android-restarts`)
-#   - node android/scripts/emulator-run.mjs --selftest --complete - the harness's whole
-#                                               self-test on it and its checks with `--complete`
-#                                               (CI jobs `android-emulator-selftest`, in parts,
-#                                               `android-restarts`, its restarts set's part, and
+#   - node android/scripts/emulator-run.mjs --selftest --complete - the harness's self-test on
+#                                               it, for the steps that the device's runs use, and
+#                                               its checks with `--complete` (CI jobs
+#                                               `android-emulator-selftest`, in parts, and
 #                                               `android-emulator-selftest-complete`, their union)
 #   - node android/scripts/emulator-run.mjs --timing - the timing scenarios (CI job `android-timing`)
-#   - the other profiles one after another, into the part `shard-2` (CI job `android-devices`)
+#   - the other profiles one after another, each into a part of its own (CI job `android-devices`)
 #   - node android/scripts/emulator-run.mjs --cases and its report check (CI job `android-timing`, after the timing scenarios)
 #   - node android/scripts/app-start.mjs      - the delivered APK alone, started offline by its
 #                                               launcher intent: its process lives, no crash or
 #                                               ANR, the map screen (same job, after the cases)
-#   - node tools/checks/merge-reports.mjs and report-check.mjs - the Android test report (CI job
+#   - node tools/checks/merge-reports.mjs and report-check.mjs - the Android test report with the
+#                                               JVM's part as the in-process report (CI job
 #                                               `report-android`): complete, every test passed
-#   - node ios/scripts/run.mjs scenarios      - every iOS scenario that the model device can run, and
-#                                               the check of its report (CI jobs `ios-model`,
+#   - node ios/scripts/run.mjs scenarios      - every iOS scenario on the model device, but the
+#                                               journeys that only the simulator can run, and the check of its report (CI jobs `ios-model`,
 #                                               `ios-model-report`), when ios/harness/ci.json has it
 #   and, on a Mac with the app's Xcode, the simulator's steps, which make the iOS test report; on
 #   another machine the script names them in a [NOTE] and does not fail on them. Those of a job that
 #   ios/harness/ci.json does not have say so and pass (ios/scripts/ci-plan.mjs):
 #   - node ios/scripts/run.mjs app            - the app, the harness app, Hands (CI job `ios-build`)
-#   - node ios/scripts/run.mjs sim selftest, scenarios, process, timing, cases, devices, restarts,
-#     gallery                                   (CI jobs `ios-selftest`, `ios-scenarios`,
-#                                               `ios-process`, `ios-timing`, `ios-devices`,
-#                                               `ios-restarts`)
+#   - node ios/scripts/run.mjs sim selftest, journeys, timing, cases, devices, gallery
+#                                               (CI jobs `ios-selftest`, `ios-journeys`, `ios-timing`,
+#                                               `ios-devices`)
 #   - node tools/checks/merge-reports.mjs and report-check.mjs - the iOS test report (CI job
 #                                               `report-ios`). The job `ios27` needs another Xcode, and
 #                                               the delivered app's start (`sim start`, CI job
-#                                               `ios-restarts`) a machine without the map servers: CI only
+#                                               `ios-timing`) a machine without the map servers: CI only
 #   - node tools/checks/lock.mjs --base       - the lock of QA-5 (CI job `lock`)
 #   - node tools/checks/trust.mjs --changed   - the listing of QA-8 (CI job `review-list`)
 #
@@ -191,28 +189,27 @@ STEPS=(
     "node ios/scripts/run.mjs selftest --complete"
 )
 # The emulator's steps (design D6.3, D7), every one from the driver (change emulator-driver), in the
-# order of CI's jobs android-emulator, android-restarts (the restarts set), android-emulator-selftest
-# with android-emulator-selftest-complete, android-timing (the timing scenarios, then the cases),
-# android-devices and report-android, where this machine has KVM. One
-# emulator at a time: the profile `default` runs all its scenarios as the one shard `shard-1` and
-# the whole self-test as one run, the other profiles (`emulator-run.mjs --plan`) write `shard-2`.
+# order of CI's jobs android-emulator, android-emulator-selftest with
+# android-emulator-selftest-complete, android-timing (the timing scenarios, then the cases),
+# android-devices and report-android, where this machine has KVM. One emulator at a time: the
+# profile `default` runs all its journeys as the one shard `shard-1` and the self-test as one run,
+# the other profiles (`emulator-run.mjs --plan`) write a part `device-<profile>` each.
 KVM_DEVICE="${KVM_DEVICE:-/dev/kvm}"
 EMULATOR_STEPS=()
 NO_KVM=0
 if [ -r "$KVM_DEVICE" ] && [ -w "$KVM_DEVICE" ]; then
     EMULATOR_STEPS=(
         "bash android/scripts/emulator.sh stop && bash android/scripts/emulator.sh default"
-        "rm -f android/reports/shard-*.json; node android/scripts/emulator-run.mjs --shard 1/1"
-        "node android/scripts/emulator-run.mjs --restarts --compiled"
+        "rm -f android/reports/shard-*.json android/reports/device-*.json; node android/scripts/emulator-run.mjs --shard 1/1"
         "node android/scripts/emulator-run.mjs --selftest --complete --compiled"
         "node android/scripts/emulator-run.mjs --timing --compiled"
         "node android/scripts/emulator-run.mjs --cases"
         "node tools/checks/report-check.mjs --platform android --report android/reports/device-cases.json --only cases"
         "node android/scripts/app-start.mjs"
-        'code=0; for p in $(node android/scripts/emulator-run.mjs --plan --compiled | sed -n "s/^device-profiles=//p"); do bash android/scripts/emulator.sh stop; if bash android/scripts/emulator.sh "$p"; then node android/scripts/emulator-run.mjs --compiled --profile "$p" --part shard-2 --append || code=1; else code=1; fi; done; bash android/scripts/emulator.sh stop; exit "$code"'
+        'code=0; for p in $(node android/scripts/emulator-run.mjs --plan --compiled | sed -n "s/^device-profiles=//p" | tr -d "[]\"" | tr , " "); do bash android/scripts/emulator.sh stop; if bash android/scripts/emulator.sh "$p"; then node android/scripts/emulator-run.mjs --compiled --profile "$p" || code=1; else code=1; fi; done; bash android/scripts/emulator.sh stop; exit "$code"'
         "bash android/scripts/emulator.sh stop"
-        "node tools/checks/merge-reports.mjs --out android/reports/android-test-report.json android/reports/cases.json android/reports/shard-1.json android/reports/restarts.json android/reports/shard-2.json android/reports/timing.json"
-        "node tools/checks/report-check.mjs --platform android --report android/reports/android-test-report.json"
+        "node tools/checks/merge-reports.mjs --out android/reports/android-test-report.json android/reports/cases.json android/reports/shard-1.json android/reports/timing.json android/reports/device-android-*.json android/reports/device-no-play.json"
+        "node tools/checks/report-check.mjs --platform android --report android/reports/android-test-report.json --in-process android/reports/jvm.json"
     )
 else
     NO_KVM=1
@@ -221,13 +218,11 @@ fi
 SIMULATOR_STEPS=(
     "node ios/scripts/run.mjs app"
     "node ios/scripts/ci-plan.mjs --has selftest --run 'node ios/scripts/run.mjs sim selftest'"
-    "node ios/scripts/ci-plan.mjs --has scenarios --run 'node ios/scripts/run.mjs sim scenarios'"
-    "node ios/scripts/ci-plan.mjs --has process --run 'node ios/scripts/run.mjs sim process'"
+    "node ios/scripts/ci-plan.mjs --has journeys --run 'node ios/scripts/run.mjs sim journeys'"
     "node ios/scripts/ci-plan.mjs --has timing --run 'node ios/scripts/run.mjs sim timing && node ios/scripts/run.mjs sim cases'"
     "node ios/scripts/ci-plan.mjs --has devices --run 'rm -f ios/reports/devices*.json; node ios/scripts/run.mjs sim devices'"
-    "node ios/scripts/ci-plan.mjs --has restarts --run 'node ios/scripts/run.mjs sim restarts'"
     "node ios/scripts/ci-plan.mjs --has devices --run 'node ios/scripts/run.mjs sim gallery'"
-    "node ios/scripts/ci-plan.mjs --has scenarios --run 'node tools/checks/merge-reports.mjs --out ios/reports/ios-test-report.json ios/reports/cases.json ios/reports/shard-1.json ios/reports/process.json ios/reports/timing.json ios/reports/devices*.json ios/reports/restarts.json && node tools/checks/report-check.mjs --platform ios --report ios/reports/ios-test-report.json'"
+    "node ios/scripts/ci-plan.mjs --has journeys --run 'node tools/checks/merge-reports.mjs --out ios/reports/ios-test-report.json ios/reports/cases.json ios/reports/journeys.json ios/reports/timing.json ios/reports/devices*.json && node tools/checks/report-check.mjs --platform ios --report ios/reports/ios-test-report.json --in-process ios/reports/model.json'"
 )
 NO_XCODE=()
 if [ "$(uname -s)" != Darwin ]; then

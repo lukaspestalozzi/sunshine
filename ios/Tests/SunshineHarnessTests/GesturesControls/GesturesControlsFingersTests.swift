@@ -143,7 +143,13 @@ struct GesturesControlsSnapshotTests {
     let area = ScreenRect(x: 0, y: 0, width: 400, height: 800)
     var all = [element("", "window", (0, 0, 400, 850)), element("a", "slider", (150, 300, 250, 44))]
     #expect(Snapshot(all).freeX(y: 320, in: area) == 100 && Snapshot(all).freeX(y: 100, in: area) == 200)
+    // At the largest text the slider of the overlay's opacity takes the whole line.
+    all[1].frame = ScreenRect(x: 0, y: 600, width: 400, height: 48)
+    #expect(Snapshot(all).freeX(y: 620, in: area) == nil)
+    let from = Snapshot(all).start(of: 440, in: area)
+    #expect(from == ScreenPoint(x: 200, y: 596))
+    #expect(Snapshot(all).start(of: 300, in: area) == ScreenPoint(x: 200, y: 550))
     all[1].isShown = false
-    #expect(Snapshot(all).freeX(y: 320, in: area) == 200)
+    #expect(Snapshot(all).freeX(y: 620, in: area) == 200)
   }
 }

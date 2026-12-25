@@ -42,6 +42,11 @@ import sunshine.app.platform.Cancellable
  *   and newer for an app in the background, or the app op `START_FOREGROUND`), the download goes on
  *   as ordinary work and no notification is shown or updated: WorkManager would post an update as
  *   an ordinary notification, so an update is only given while the app's foreground job runs.
+ *   A job refused inside WorkManager's service (Android 15 and newer, a data-sync job of a work that
+ *   the boot started) is only logged there, and leaves such an ordinary notification at its first
+ *   percentage: it is taken back at the next progress. When an activity of the app resumes, the
+ *   platform no longer refuses, so the job starts then. A refusal that the update reports is final:
+ *   WorkManager asks the platform once for a work, and later only posts the notification.
  * - **The permission to notify** (Android 13 and newer, D8 6) is asked by `Offline maps` at the
  *   tap on `Download visible area`; the download does not wait for the answer. A notification
  *   given while the app may not notify is not shown, so when an activity of the app resumes (the
@@ -84,10 +89,19 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : Listenabl
     private val rate = UpdateRate()
     private var held: Cancellable? = null
 
-    /** An activity of the app resumes: where the app may notify now and could not before, the progress is shown again. */
+    /**
+     * An activity of the app resumes: the foreground job starts where it does not run and was not [refused], and
+     * where the app may notify now and could not before, the progress is shown again.
+     */
     private val resumed = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityResumed(activity: Activity) {
-            if (lastPercent >= 0 && !shownAllowed && mayNotify()) showProgress(lastPercent)
+            if (lastPercent < 0) return
+            if (!foregroundRuns()) {
+                started = false
+                showProgress(lastPercent)
+            } else if (!shownAllowed && mayNotify()) {
+                showProgress(lastPercent)
+            }
         }
 
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
@@ -141,7 +155,11 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : Listenabl
     internal fun showProgress(percent: Int) {
         if (refused || isStopped || result.isDone) return
         lastPercent = percent
-        if (started && !foregroundRuns()) return
+        if (started && !foregroundRuns()) {
+            // Without effect on the notification of a foreground job that is only starting.
+            notification.takeBack()
+            return
+        }
         if (started && !rate.allows(realMs())) {
             holdBack()
             return

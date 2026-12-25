@@ -101,7 +101,7 @@ export const FIXTURE = {
   capability: 'fixture',
   doubleTap: 'A double tap zooms in by one level about the tapped point',
   details: 'The details are expanded when they are stored so',
-  emulator: 'A narrow window on the Android emulator shows the compact layout',
+  emulator: 'Journey: A narrow window on the Android emulator shows the compact layout',
   caseScenario: 'The sun position at Interlaken at noon on 21 December',
   timing: 'The altitude is ready in under 0.1 ms with its tiles held',
   offline: 'The Offline maps entry opens its page',

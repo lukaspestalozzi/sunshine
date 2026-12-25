@@ -25,12 +25,12 @@ actor SimulatorProcess: AppProcess {
   private var misses = 0
   /// The same for the starts from the icon, which take their own way to the app.
   private var iconMisses = 0
-  /// Whether a process has loaded what the system loads once after a boot: the keyboard and the pickers.
-  private var isWarm = false
   /// Whether the process that runs was started from the icon.
   private var isFromIcon = false
   /// When the app came to the front last.
   private var inFrontSince = Date.distantPast
+  /// Whether the app has left the front since then.
+  private var isBehind = false
   /// How long the app is in front at the least before its process may end there. iOS takes an end sooner after
   /// the start for a crash, and then gives no later process its scene's state, until the app is installed
   /// again: so it was after each of 9 ends within 12 s, and after none of 6 from 15 s on (rounds 8 to 10).
@@ -70,13 +70,18 @@ actor SimulatorProcess: AppProcess {
 
   var isRunning: Bool { link.isOpen }
 
+  /// A simulator's app is a process of the Mac: signal 0 only asks for it.
+  var isAlive: Bool? { number.map { kill($0, 0) == 0 } }
+
   func cameToFront() {
     priority?.cancel()
     inFrontSince = Date()
+    isBehind = false
   }
 
   /// The app is about to leave the front.
   func leavesFront() {
+    isBehind = true
     guard let number else { return }
     priority?.cancel()
     priority = Task { await BackgroundPriority().keep(number) }
@@ -104,9 +109,9 @@ actor SimulatorProcess: AppProcess {
     // The start of Hands installs the app again, which would end a process that already runs.
     try await hands.send(HandsCommand("ping"))
     var arguments = ["--port", "\(listener.port)"]
-    // No scenario waits for it then: the first keyboard took over a minute on a busy Mac (round 8).
-    if !isWarm { arguments.append("--warm-up") }
-    arguments.append("--discard-restoration")
+    // No scenario waits for it then: a process's first keyboard took over a minute on a busy Mac (round 8),
+    // and 40 s in a later process of the same boot, after which iOS took the focus from the field.
+    arguments += ["--warm-up", "--discard-restoration"]
     if settings.isStub { arguments.append("--stub") }
     let launch = [settings.bundle] + arguments + deviceArguments
     do {
@@ -122,7 +127,6 @@ actor SimulatorProcess: AppProcess {
       throw SideError(.broken, "the harness app did not connect within \(Int(limit)) s")
     }
     misses = 0
-    isWarm = true
     isFromIcon = false
     cameToFront()
   }
@@ -134,9 +138,10 @@ actor SimulatorProcess: AppProcess {
     // In the middle of a write the app answers nothing.
     if wasOpen, how == .killed || how == .endedInBackground { isStateKept = try await waitForStoredState() }
     if isStateKept { container = await dataFolder() }
-    let isBehind = if wasOpen, how == .discarded { await leaveFront() } else { isStateKept }
+    // In the background there is no crash to wait for, and iOS ends the app there itself after a while.
+    let hasLeft = if wasOpen, how == .discarded, !isBehind { await leaveFront() } else { isBehind || isStateKept }
     // A restart of the device makes iOS forget the crash.
-    if wasOpen, !isBehind, how != .powerLoss { try await waitOutCrash() }
+    if wasOpen, !hasLeft, how != .powerLoss { try await waitOutCrash() }
     if wasOpen { settingsAtEnd = nil }
     if wasOpen, how == .killed || how == .endedInBackground || how == .closedByUser {
       settingsAtEnd = await settingsNow()
@@ -228,7 +233,6 @@ actor SimulatorProcess: AppProcess {
     isStateKept = false
     try await simctl.run("shutdown", seconds: 180)
     hands.forget()
-    isWarm = false
     try await simctl.run("bootstatus", ["-b"], seconds: 900)
     next = .fromIcon
     // The device is of use again once Hands is back, which belongs to this step and not to the next one.

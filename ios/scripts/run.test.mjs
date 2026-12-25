@@ -39,7 +39,7 @@ describe('the command line', () => {
       else while (lines[i + 1].startsWith(`${indent}  `)) commands.push(lines[++i].trim());
     }
     const words = commands.map((c) => c.replace(/\$\{\{ matrix\.shard \}\}/g, '1').replace(/\$\{\{.*?'(--[\w-]+)'.*?\}\}/g, '$1').split(/ +/));
-    assert.deepEqual(new Set(words.map(([what]) => what)), new Set(['selftest', 'scenarios', 'process', 'timing', 'cases', 'devices', 'restarts', 'start']));
+    assert.deepEqual(new Set(words.map(([what]) => what)), new Set(['selftest', 'journeys', 'timing', 'cases', 'devices', 'start']));
     for (const argv of words) assert.equal(parseCommand(['sim', ...argv]).what, argv[0], argv.join(' '));
   });
   test('a usage error exits with 2', () => {

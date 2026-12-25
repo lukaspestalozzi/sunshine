@@ -30,10 +30,10 @@ When access is refused for good, a tap MUST show `Location access is off for Sun
 - AND the app returns to the foreground
 - THEN the position dot is old at Grindelwald (±0.04°)
 - WHEN the device reports the position Lauterbrunnen
-- THEN the position dot is fresh at Lauterbrunnen
-- AND the location button is ready
+- THEN the location button is ready
 - WHEN the user taps `#location-button`
 - THEN the map centre is Lauterbrunnen
+- AND the position dot is fresh at Lauterbrunnen
 - WHEN 2 s pass
 - AND the device reports the position 46.5935° N, 7.9262° E
 - THEN the pixel at the map position 46.5935° N, 7.9262° E is #D42A20
@@ -45,6 +45,7 @@ When access is refused for good, a tap MUST show `Location access is off for Sun
 - AND the user chooses `My location` for `Start at`
 - THEN the location permission dialog is not shown
 - WHEN the app is closed
+- AND 2 s pass
 - AND the app is launched
 - THEN the map centre is Lauterbrunnen
 - AND `#position-dot` is not shown

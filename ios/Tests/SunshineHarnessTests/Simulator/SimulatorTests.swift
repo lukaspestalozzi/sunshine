@@ -433,6 +433,22 @@ struct SimulatorTests {
     #expect(try phone.calls().filter { $0.hasPrefix("launch") }.count == 2)
   }
 
+  @Test("an app that a step has sent to the background is closed at once")
+  func endsBehind() async throws {
+    let phone = try FakePhone(crashSeconds: 100)
+    try phone.handsConnects { command in
+      if command.command == "home" { phone.isInFront.withLock { $0 = false } }
+      return HandsAnswer(ms: 1)
+    }
+    let app = try phone.appConnects()
+    try await phone.process.start()
+    try await phone.system.leaveApp()
+    let begin = ContinuousClock.now
+    try await phone.process.end(.closedByUser)
+    #expect(begin.duration(to: .now) < .seconds(50))
+    withExtendedLifetime(app) {}
+  }
+
   @Test("the app leaves the front by the Home button and comes back, each until the scene says so")
   func leaves() async throws {
     let phone = try FakePhone()
@@ -487,6 +503,33 @@ struct SimulatorTests {
     #expect(all[3].text == "Place" && all[3].value.isEmpty)
     #expect(
       all[4].text == "Map" && all[4].id == "title" && all[4].frame == ScreenRect(x: 1, y: 2, width: 30, height: 40))
+  }
+
+  @Test("on a turned device the keyboard stands at the bottom, where it is, and covers what it covers")
+  func turnedKeyboard() throws {
+    func e(_ type: String, _ id: String, _ frame: [Double], in parent: Int) -> HandsElement {
+      HandsElement(
+        type: type, identifier: id, label: "", value: "", placeholder: "", frame: frame, enabled: true,
+        selected: false, focus: false, parent: parent)
+    }
+    // As XCTest gave them on the small iPhone in landscape.
+    let all = SimulatorScreen.snapshots([
+      e("application", "", [0, 0, 667, 375], in: -1), e("field", "search-field", [80, 17, 579, 22.5], in: 0),
+      e("button", "low", [80, 180, 60, 40], in: 0), e("other", "SystemInputAssistantView", [162, 0, 44, 667], in: 0),
+      e("keyboard", "", [0, 0, 162, 667], in: 0), e("button", "q", [120, 70, 40, 50], in: 4),
+    ])
+    #expect(all[3].frame == ScreenRect(x: 0, y: 169, width: 667, height: 44))
+    #expect(all[4].frame == ScreenRect(x: 0, y: 213, width: 667, height: 162))
+    #expect(all[5].frame == ScreenRect(x: 70, y: 215, width: 50, height: 40))
+    #expect(Snapshot(all).hiddenPart(of: 1, placed: nil) == nil)
+    #expect(Snapshot(all).hiddenPart(of: 2, placed: nil) == "#SystemInputAssistantView lies over it")
+    // An upright keyboard stays where XCTest has it.
+    let upright = SimulatorScreen.snapshots([
+      e("application", "", [0, 0, 375, 667], in: -1), e("keyboard", "", [0, 451, 375, 216], in: 0),
+      e("button", "q", [3, 460, 32, 42], in: 1),
+    ])
+    #expect(upright[1].frame == ScreenRect(x: 0, y: 451, width: 375, height: 216))
+    #expect(upright[2].frame == ScreenRect(x: 3, y: 460, width: 32, height: 42))
   }
 
   @Test("what an element is drawn of does not stand on the screen a second time")
@@ -1167,16 +1210,26 @@ struct SimulatorTests {
   @Test("the iPad's window is dragged by its corner in portrait and is the seam's in landscape")
   func iPadWindows() async throws {
     let phone = try FakePhone(type: "iPad (A16)", width: 820, height: 1180)
+    let toTheEdge = Mutex(0)
     try phone.handsConnects { command in
       phone.told.withLock {
         if command.command == "rotate" {
+          // Only a window that fills the screen turns with it.
+          if $0.window == $0.screen {
+            $0.window = ScreenRect(x: 0, y: 0, width: $0.screen.height, height: $0.screen.width)
+          }
           $0.screen = ScreenRect(x: 0, y: 0, width: $0.screen.height, height: $0.screen.width)
-          $0.window = $0.screen
         }
         // The system puts a narrower window into the middle.
         if command.command == "drag", command.place == "board" {
           let width = (command.toX ?? 0) + 15 - $0.window.x
           let isFull = (command.toX ?? 0) + 15 >= $0.screen.width
+          if isFull { toTheEdge.withLock { $0 += 1 } }
+          // The first one misses the edge, as on a busy Mac on 24 December 2026.
+          if isFull, toTheEdge.withLock({ $0 == 1 }) {
+            $0.window = ScreenRect(x: 23, y: 0, width: 775, height: $0.screen.height)
+            return
+          }
           $0.window = isFull ? $0.screen : ScreenRect(x: 222.5, y: 0, width: width - 35, height: $0.screen.height)
         }
       }

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// The plan of a CI run (DX-4): which platforms' full jobs the run holds, which tier the Android
-// emulator runs, and whether the emulator's self-test runs. Trust-critical (QA-8): a path that
+// The plan of a CI run (DX-4): which platforms' full jobs the run holds, and whether the
+// harness's self-test runs on the emulator and on the simulator. Trust-critical (QA-8): a path that
 // this file sorts wrongly is a test that a pull request does not run.
 //
 //   node tools/checks/ci-plan.mjs --event <name> --ref <ref> [--base <ref>] [--root <repository>]
 //
 // It prints the outputs of the job `plan` of .github/workflows/ci.yml, one `name=value` a line:
 //   web, android, ios          true when the platform's full jobs run
-//   tier                       pull-request, main, or none when the run holds no full job
 //   android-device-selftest    true when the self-test of the harness runs on the emulator
+//   ios-device-selftest        true when it runs on the simulator
 //
 // A push to `main` runs everything, whatever it changes. A pull request (--base is required: the
 // base branch as the remote has it) runs the platforms that it touches. It is read as the lock
@@ -26,11 +26,17 @@
 // thought of: the table can only err towards more tests. What touches nothing is still checked by
 // the fast jobs, which every run holds.
 //
-// The emulator's self-test tests the harness on the device, not the app. In a pull request it runs
-// when a changed file touches every platform, or lies in android/ outside the app's own sources:
-// android/core/src/, android/applib/src/ and android/app/src/main/, without the parts of the
-// harness among them (the seam, the hook, and :app's Kotlin; docs/trust-critical-files.md). The
-// self-test on the JVM runs with every Android run.
+// The self-test on a device tests the harness there, not the app. In a pull request it runs when a
+// changed file touches every platform, or lies in the platform's folder outside the app's own
+// sources (docs/trust-critical-files.md):
+//
+//   android/   core/src/, applib/src/ and app/src/main/, without the parts of the harness among them
+//              (the seam, the hook, and :app's Kotlin)
+//   ios/       App/, and in Sources/ SunshineCore, SunshineData, SunshineEngine, SunshineState,
+//              SunshinePresentation and SunshineApp, with their unit tests. Not ios/Apple/: the
+//              simulator's self-test also runs its XCTests.
+//
+// The self-test without a device (on the JVM, on the model) runs with every run of its platform.
 //
 // Any other run (a push to another branch, a run by hand) holds no full job: every output is
 // false, as the full jobs' own condition says.
@@ -44,7 +50,11 @@ import { compareTrees, GitError, mergeBases, treeFiles } from './lib/git.mjs';
 export const PLATFORMS = ['web', 'android', 'ios'];
 const NOTHING = ['docs/', 'openspec/changes/', '.claude/', '.agents/'];
 const ROOT_NOTHING = /^(?:[^/]+\.md|LICENSE|NOTICE)$/;
-const APP_OWN = ['android/core/src/', 'android/applib/src/', 'android/app/src/main/'];
+const IOS_OWN = ['Core', 'Data', 'Engine', 'State', 'Presentation', 'App'].flatMap((m) => [`ios/Sources/Sunshine${m}/`, `ios/Tests/Sunshine${m}Tests/`]);
+const APP_OWN = {
+  android: ['android/core/src/', 'android/applib/src/', 'android/app/src/main/'],
+  ios: ['ios/App/', ...IOS_OWN],
+};
 const HARNESS_AMONG_THEM = ['android/applib/src/main/kotlin/sunshine/app/platform/', 'android/applib/src/main/kotlin/sunshine/app/testhook/', 'android/app/src/main/kotlin/'];
 
 const under = (file, folders) => folders.some((folder) => file.startsWith(folder));
@@ -56,26 +66,29 @@ export function touches(file) {
   return 'all';
 }
 
-/** True when a changed file asks for the self-test of the harness on the emulator. */
-export function asksForDeviceSelftest(file) {
+/** True when a changed file asks for the self-test of the harness on the device of `platform`. */
+export function asksForDeviceSelftest(file, platform) {
   const touched = touches(file);
   if (touched === 'all') return true;
-  if (touched !== 'android') return false;
-  return !under(file, APP_OWN) || under(file, HARNESS_AMONG_THEM);
+  if (touched !== platform) return false;
+  return !under(file, APP_OWN[platform]) || under(file, HARNESS_AMONG_THEM);
 }
 
 /** The outputs of a run. event, ref: as GitHub names them; paths: the files a pull request changes. */
 export function planOf({ event, ref, paths = [] }) {
-  const out = (on, tier, selftest) => ({ web: on.has('web'), android: on.has('android'), ios: on.has('ios'), tier, 'android-device-selftest': selftest });
-  if (event === 'push' && ref === 'refs/heads/main') return out(new Set(PLATFORMS), 'main', true);
-  if (event !== 'pull_request') return out(new Set(), 'none', false);
+  const out = (on, selftest) => ({
+    ...Object.fromEntries(PLATFORMS.map((p) => [p, on.has(p)])),
+    ...Object.fromEntries(Object.keys(APP_OWN).map((p) => [`${p}-device-selftest`, selftest(p)])),
+  });
+  if (event === 'push' && ref === 'refs/heads/main') return out(new Set(PLATFORMS), () => true);
+  if (event !== 'pull_request') return out(new Set(), () => false);
   const on = new Set();
   for (const file of paths) {
     const touched = touches(file);
     if (touched === 'all') for (const platform of PLATFORMS) on.add(platform);
     else if (touched !== 'none') on.add(touched);
   }
-  return out(on, 'pull-request', paths.some(asksForDeviceSelftest));
+  return out(on, (platform) => paths.some((file) => asksForDeviceSelftest(file, platform)));
 }
 
 /** The files that HEAD changes against its merge bases with the base, sorted. */
@@ -93,8 +106,10 @@ function reason(paths) {
   const parts = [];
   if (first('all') !== undefined) parts.push(`every platform: ${first('all')}`);
   else for (const platform of PLATFORMS) if (first(platform) !== undefined) parts.push(`${platform}: ${first(platform)}`);
-  const selftest = paths.find(asksForDeviceSelftest);
-  if (selftest !== undefined) parts.push(`the emulator's self-test: ${selftest}`);
+  for (const platform of Object.keys(APP_OWN)) {
+    const selftest = paths.find((file) => asksForDeviceSelftest(file, platform));
+    if (selftest !== undefined) parts.push(`${platform}'s self-test on the device: ${selftest}`);
+  }
   return `ci-plan: ${paths.length} changed file${paths.length === 1 ? '' : 's'}${parts.length ? `; ${parts.join('; ')}` : ''}`;
 }
 

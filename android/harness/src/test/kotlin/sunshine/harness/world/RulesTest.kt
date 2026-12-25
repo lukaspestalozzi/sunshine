@@ -21,6 +21,8 @@ import sunshine.app.platform.PlatformDecoder
 import sunshine.harness.app.HarnessApplication
 import sunshine.harness.geo.TileKeyH
 import sunshine.harness.run.Defect
+import sunshine.harness.run.Json
+import sunshine.harness.run.JsonObject
 import sunshine.harness.run.RequestsSpec
 import sunshine.harness.run.Scenario
 
@@ -366,5 +368,27 @@ class RulesTest {
             assertEquals(size, padded.size.toLong())
             assertTrue("$allocated bytes allocated", allocated < size + 1024 * 1024)
         }
+    }
+
+    @Test
+    fun theRulesComeBackAfterARestartInTheirOrderAndAnyOtherRuleIsNotCarried() {
+        val tile = RequestsSpec.Tile(Servers.MAP, TileKeyH(13, 4274, 2891))
+        rules.give(RequestsSpec.EveryTile(Servers.MAP, null), Rules.Effect.Hold)
+        assertEquals(Outcome.Held, plan(mapTile).outcome)
+        rules.normalAgain(RequestsSpec.EveryTile(Servers.MAP, null))
+        rules.give(RequestsSpec.EveryTile(Servers.ELEVATION, setOf(12, 14)), Rules.Effect.Hold)
+        rules.give(tile, Rules.Effect.Status(500, null))
+
+        val next = World(world.scenario)
+        next.rules.resume(JsonObject.of(Json.parse(Json.write(rules.carry())), "carried"))
+        assertEquals(rules.all().map { it.requests to it.effect }, next.rules.all().map { it.requests to it.effect })
+        assertTrue(next.rules.hasHeld(Servers.MAP))
+        assertFalse(next.rules.hasHeld(Servers.ELEVATION))
+        assertEquals(500, answer(next.rules.plan(send(mapTile), released = false)).status)
+        next.rules.normalAgain(tile)
+        assertEquals(200, answer(next.rules.plan(send(mapTile), released = false)).status)
+
+        rules.give(tile, Rules.Effect.Delay(100))
+        assertEquals("a rule of Delay", assertThrows(IllegalStateException::class.java) { rules.carry() }.message)
     }
 }

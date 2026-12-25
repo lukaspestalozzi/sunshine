@@ -34,7 +34,7 @@ Launch 1 s; the network's return 6 s; pause 7 s; tape drags 8 and 9 s; pans 10, 
 3. The strip at 12:00 is sun after the drag 100 pt up: the crosshair is then 1310 m south, beyond the ridge.
 4. The drag of (200, 100) pt under held tiles must need new tiles: a zoom 14 tile is 128 pt wide at map zoom 12, so at least one new column is needed, if the app loads no more than NETW-3 allows.
 5. No unavailable tiles for the overlay in the debug box: every tile is answered by then. No scenario checks this with the overlay on. The check is weak: a source that the `Tiles` group does not give counts as 0 (step 225), so an empty group passes too.
-6. The strip at 12:00 is sun right after the launch, while no elevation tile is answered. The nearest source is time-and-sun-information, `The sun's details are astronomical whatever the terrain`: there every elevation tile fails, here every one is held, and the stated horizon still gives a known headline. A stated horizon reads no terrain (4.3), so nothing is awaited. If the app waits for the ground height all the same, this first check fails.
+6. The strip at 12:00 is sun right after the launch, from the stated horizon. The elevation tiles are held only after this check: on a phone with two cores (the emulator) the app has one compute thread, which the load of the altitude's tile holds while the tile is not answered, so neither the strip nor the horizon is computed until then. Found in the first run on the emulator, and seen on the JVM with `-XX:ActiveProcessorCount=2`.
 
 ## Changed or left out
 

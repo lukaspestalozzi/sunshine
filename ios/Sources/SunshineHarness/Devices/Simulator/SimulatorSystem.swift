@@ -176,11 +176,13 @@ struct SimulatorSystem: DeviceSystem {
     try await readOrigin()
   }
 
-  /// As the user does it: the window's corner is dragged until the size is within 10 %.
+  /// As the user does it: the window's corner is dragged until the size is within 10 %. A window that
+  /// is to fill the screen must fill it: one a little smaller keeps its size when the device turns.
   private func dragCorner(to width: Double, _ height: Double) async throws {
     for _ in 0..<5 {
       let now = try await side.device()
-      if Self.isNear(now.window, width, height) { return try await readOrigin() }
+      let fills = now.screen.width == width && now.screen.height == height
+      if fills ? now.window == now.screen : Self.isNear(now.window, width, height) { return try await readOrigin() }
       var drag = HandsCommand("drag")
       drag.place = "board"
       // On the corner's handle: the corner is round, and 3 pt from its edges is beside the window.

@@ -76,7 +76,7 @@ function zip(entries) {
 
 describe('the permissions of ANDROID-2', () => {
   it('come from the scenario of the spec', () => {
-    const listing = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'tools/spec/list.mjs'), '--platform', 'android', '--rule', 'ANDROID-2'], { encoding: 'utf8', maxBuffer: 1 << 26 }));
+    const listing = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'tools/spec/list.mjs'), '--platform', 'android'], { encoding: 'utf8', maxBuffer: 1 << 26 }));
     assert.deepEqual(expectedPermissions(listing), ANDROID_2);
   });
 

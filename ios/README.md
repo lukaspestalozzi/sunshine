@@ -71,7 +71,7 @@ with 2 compile jobs and nothing else running:
 | `cases`, with the first release build of the test program | 3 min 27 s, of it 19 s for the 96 cases |
 | `selftest --complete` after it | 25 s |
 | `scenarios --rule VIEW-1` | 8 s |
-| `scenarios`, all that the model can run | 5 min 51 s, 784 scenarios |
+| `scenarios`, all that the model can run | 7 min, 817 scenarios (24 December 2026) |
 | `timing` | 2 min 35 s, 25 scenarios |
 
 ## Build, run and test on a Mac
@@ -90,8 +90,8 @@ node ios/scripts/run.mjs sim scenarios --rule VIEW-1
 | Command | What |
 | --- | --- |
 | `app` | Builds everything in Release, checks the delivered app (identity, keys, no symbol of the test build) and packs `build/products/`: `test-products.tar` for `sim`, and `Sunshine-simulator.zip`. |
-| `sim scenarios` (selectors as above, `--runtime 27`) | The scenarios that no other job has. With a selector: the chosen ones, each on the device of its window. With `--runtime 27` alone: those of `harness/ios27.txt`; it needs Xcode 27, named in `SUNSHINE_XCODE`, for `app` too. |
-| `sim process`, `sim devices`, `sim restarts` | The scenarios that end the app's process; those of the other windows; those that restart the device. The last two take `--gallery`: then the views of the gallery on the same devices too. |
+| `sim journeys`, `sim devices` | The journeys on the iPhone 17; those of the other windows. With `--gallery` then the views of the gallery on the same devices. `sim journeys --runtime 27` runs them on iOS 27; it needs Xcode 27, named in `SUNSHINE_XCODE`, for `app` too. |
+| `sim scenarios` (`--rule`, `--name`, `--capability`, `--failed-in <part>`) | The chosen scenarios, each on the device of its window. |
 | `sim timing`, `sim cases`, `sim gallery` | The timing scenarios; the cases with the simulator's code; pictures of the views of `harness/gallery.json` in `build/gallery/` (`--name dialog`: of those with `dialog` in their name). |
 | `sim start` | The delivered app that `app` built, without the harness: it starts twice, must live and show something, and leaves its screen in `build/start/`. A test calls no live server (QA-6), so it starts nothing while the Mac reaches the map servers: switch the network off first. CI's machine cuts itself off (`scripts/app-start.mjs`). |
 
@@ -115,8 +115,8 @@ It needs a Mac with Xcode and a simulator with iOS 26 or later, and nothing of t
 4. `xcrun simctl install booted Sunshine.app`, then `xcrun simctl launch booted com.sunshine.app`.
 
 This is the delivered app with the real servers, not the harness's app. Without a Mac, look at the
-artifacts `ios-gallery-restarts` (on the iPhone 17) and `ios-gallery-devices` (smallest and largest iPhone,
-iPad): pictures of the app's views, which the jobs `ios-restarts` and `ios-devices` make.
+artifacts `ios-gallery-journeys` (on the iPhone 17) and `ios-gallery-devices` (smallest and largest iPhone,
+iPad): pictures of the app's views, which the jobs `ios-journeys` and `ios-devices` make.
 
 ## CI
 
@@ -124,29 +124,37 @@ On every push, on Linux: `ios-checks`, `ios-unit-core`, `ios-unit-app`, `ios-uni
 `ios-cases` and `ios-model-selftest`. On `main`, and for a pull request that touches iOS (the job `plan`,
 `tools/checks/ci-plan.mjs`; DX-4), also `ios-model` (two parts) with
 `ios-model-report`, which checks them, and on macOS
-`ios-build`, which builds everything once, and the jobs that wait for it alone: `ios-selftest` (the
-harness's self-test on the simulator, in two parts), `ios-scenarios` (five parts), `ios-process` (two), `ios-timing`,
-`ios-devices`, `ios-restarts` and `ios27`. They run on iOS 26.5, but `ios27`, which builds with Xcode 27 and
-runs the scenarios of `harness/ios27.txt` on the newest iOS. `ios-restarts` also starts the delivered app (`sim
-start`; its screens are the artifact `ios-app-start`). `report-ios` makes the test report.
+`ios-build`, which builds everything once, and the jobs that wait for it alone:
+
+- `ios-journeys`, the journeys on the iPhone 17, and `ios-devices`, those of the other windows; both with
+  the gallery's pictures.
+- `ios-timing`: the timing scenarios, the cases with the simulator's code, and the delivered app's start
+  (`sim start`; its screens are the artifact `ios-app-start`).
+- `ios27`, which builds with Xcode 27 and runs the journeys of the iPhone 17 on the newest iOS. The
+  other jobs run on iOS 26.5.
+- `ios-selftest`, in two parts: the harness's self-test on the simulator, for the steps that these runs
+  use, only when what it tests changed (`plan`'s output `ios-device-selftest`) or by hand.
+
+`report-ios` makes the test report: the journeys and the timing scenarios count from the simulator, every
+other scenario from the model on Linux (`openspec/STEPS.md` 4.9). What no scenario checks on the iPhone is
+in `docs/ios-not-checked.md`.
 
 `harness/ci.json` says which of these run: a job is off until its scenarios can pass, and its log says
-so. To switch one on, add its name there: `cases`, `model`, `selftest`, `selftest-complete`, `scenarios`,
-`process`, `timing`, `devices`, `restarts`, `ios27`. `report-ios` fails while one of them is off,
+so. To switch one on, add its name there: `cases`, `model`, `selftest`, `journeys`, `devices`, `timing`,
+`ios27`. `report-ios` fails while one of them is off,
 and names it: a job that is off has run nothing.
 
 One round of every macOS job, without the other platforms (`-f select=suite -f value=all -f
-platform=ios`): what a pull request runs there, started by hand. With `value=fresh-process`
-only the scenarios run, each in a process of its own: the audit of isolation, which
-`scripts/compare-reports.mjs` compares with a usual run.
+platform=ios`): what a pull request runs there, started by hand.
 
 A macOS job can wait 15 min and be dropped without a runner. `node ios/scripts/ci-rerun.mjs <run>`
 starts such jobs again, and refuses when a job really failed.
 
-How long the macOS jobs take (round 12, 23 December 2026, Intel runners): `ios-build` 24 min, a part of the
-scenarios 35 to 61 min, a part of the self-test or of the process 34 to 53 min, the timing with the cases
-36 min, the restarts or the other windows with their pictures about 50 min, `ios27` 23 min. With five macOS
-jobs at once the whole run takes about 2 h 45 min.
+How long the macOS jobs take (24 December 2026, Intel runners): `ios-build` 17 to 19 min, the journeys with the
+gallery 48 to 66 min, the other windows with their pictures 32 to 34 min, the timing with the cases and the
+app's start 45 to 48 min, a part of the self-test 29 to 48 min, `ios27` 45 min on its Apple chip. A
+simulator's first boot is 4 to 8 min of each. A run that got its Macs at once had the results of every job but
+`ios27` 75 min after its start; for `ios27` GitHub had no Mac in 3 of 6 attempts.
 
 One rule, scenario, capability or case, or views of the gallery (`-f select=gallery -f value=dialog`; DX-2):
 `gh workflow run ci.yml --ref <branch> -f platform=ios -f select=rule -f value=VIEW-1`; with
@@ -172,7 +180,7 @@ reasons, is the table of design D6.6 (`openspec/changes/ios-app/design.md`); thi
 | Positions and heading (27, 28, 203) | Simulated. | Core Location's own positions, how often they come and how old the first one is. |
 | What the app asks of Core Location (32, 205) | Simulated: the seam notes the calls. | The calls of `Apple/`. |
 | Low storage, a removal that fails (38, 39, 41) | Simulated. | |
-| The app is launched (51, 52) | A new app inside the process that is there. | A start of the process, except in the scenarios of `sim process` and `sim restarts`. |
+| The app is launched (51, 52) | A new app inside the process that is there. | A start of the process, except in the journeys that end the process or restart the device. |
 | The app is closed (54) | The app starts with a flag that drops its saved state. | A user's swipe in the app switcher. A spike showed that iOS drops the state then, 5 of 5. |
 | Screen off and on (57) | The app goes to the background and returns. | |
 | Loss of power while storing (61, 219) | The process ends at a chosen instant. | Data that the device had not yet written to its flash. |
@@ -273,10 +281,10 @@ Beside these checks, look at five things that neither they nor a test show:
 | `App/` | The two app targets' own files: `main.swift` with the delegates, the assets, the privacy manifest. `HARNESS` is the only condition. |
 | `Apple/` | The package of what needs Apple's frameworks: `SunshineUI` (the views), `SunshineApple` (the scene and the real `Platform`), `SunshineAgentApple` (the agent's part in the harness app), and their XCTests. |
 | `Hands/` | The UI test that performs the driver's touches and reads the screen. Its head lists the commands. |
-| `harness/` | What the tests read: `steps/` (which steps need the simulator), `selftest/` (the harness's own scenarios), `weights.json` (durations, by which the shards are balanced), `simulators.json` (the device of each window), `ios27.txt` (the scenarios of the job `ios27`), `gallery.json` (the views of the pictures), `ci.json` (the switch above). |
+| `harness/` | What the tests read: `steps/` (which steps need the simulator), `selftest/` (the harness's own scenarios), `weights.json` (durations, by which the shards are balanced), `simulators.json` (the device of each window), `gallery.json` (the views of the pictures), `ci.json` (the switch above). |
 | `App/Resources/licences.json` | What `Open-source licences` shows. Written by `scripts/notices.mjs`. |
 | `licences/manifest.json` | Every work that is bundled in the app, with its licence texts. |
-| `scripts/` | `run.mjs` and what it starts: `check-boundaries.mjs`, `vendor-libwebp.mjs`, `notices.mjs`, `app.mjs`, `simulator.mjs`, `app-start.mjs`; for CI `ci-plan.mjs` (the switch), `ci-rerun.mjs`, `shards.mjs`, `weights.mjs`, `verify-model-report.mjs`, `verify-ios27-report.mjs`; `compare-reports.mjs` (the audit of isolation); `features.mjs`; and their tests (`node --test ios/scripts/`). |
+| `scripts/` | `run.mjs` and what it starts: `check-boundaries.mjs`, `vendor-libwebp.mjs`, `notices.mjs`, `app.mjs`, `simulator.mjs`, `app-start.mjs`; for CI `ci-plan.mjs` (the switch), `ci-rerun.mjs`, `shards.mjs`, `weights.mjs`, `verify-model-report.mjs`, `verify-ios27-report.mjs`; `features.mjs`; and their tests (`node --test ios/scripts/`). |
 | `.build/`, `build/`, `reports/`, `Sunshine.xcodeproj/` | Written by builds and runs; ignored by git. |
 
 ## What is pinned

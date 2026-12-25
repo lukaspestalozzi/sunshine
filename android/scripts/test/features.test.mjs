@@ -9,7 +9,7 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { addDevice, addShards, CompileError, compileAll, compileFeatures, compileStep, jvmSuite, lastFailed, MAX_SHARDS, parseFeature, structure, tableCells, tagInfo } from '../features.mjs';
+import { addShards, CompileError, compileAll, compileFeatures, compileStep, jvmSuite, lastFailed, MAX_SHARDS, parseFeature, structure, tableCells, tagInfo } from '../features.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 let tools;
@@ -163,7 +163,7 @@ describe('a feature file', () => {
 
 describe('the tags and the suites', () => {
   it('reads the rule and the kinds from the tags', () => {
-    assert.deepEqual(tagInfo(['@android', '@ios', '@VIEW-5', '@timing']), { rule: 'VIEW-5', isCase: false, timing: true, emulator: false });
+    assert.deepEqual(tagInfo(['@android', '@ios', '@VIEW-5', '@timing']), { rule: 'VIEW-5', isCase: false, timing: true, journey: false, emulator: false });
     assert.equal(jvmSuite({ emulator: true, isCase: false, timing: false }), null);
     assert.equal(jvmSuite({ emulator: false, isCase: true, timing: false }), 'cases');
     assert.equal(jvmSuite({ emulator: false, isCase: false, timing: true }), 'timing');
@@ -209,14 +209,12 @@ describe('the whole compile', () => {
       for (const st of s.steps) assert.ok(Number.isInteger(st.number), `${s.id}: ${st.text}`);
       if (jvmSuite(s) === 'scenarios') assert.equal(s.jvmShards.length, MAX_SHARDS);
     }
-    // the device scenarios of STEPS.md 4.8, as the shared listing computes them (change test-tiers)
-    const device = compiled.scenarios.filter((s) => s.device);
-    assert.equal(device.length, 433);
-    for (const s of compiled.scenarios) assert.equal(typeof s.device, 'boolean', s.id);
-    assert.ok(device.every((s) => !s.isCase && !s.timing));
-    assert.ok(compiled.scenarios.filter((s) => s.emulator && !s.timing && !s.isCase).every((s) => s.device));
+    // the journeys (STEPS.md 2.3), and every scenario that only the emulator can run is one (4.8)
+    const journeys = compiled.scenarios.filter((s) => s.journey);
+    assert.ok(journeys.length > 0);
+    assert.ok(journeys.every((s) => s.name.startsWith('Journey: ') && !s.isCase && !s.timing));
+    assert.ok(compiled.scenarios.filter((s) => s.emulator && !s.timing).every((s) => s.journey));
     const selftest = JSON.parse(readFileSync(path.join(android, 'build/selftest.json'), 'utf8'));
-    assert.ok(selftest.scenarios.every((s) => !('device' in s)));
     assert.equal(selftest.runId, compiled.runId);
     assert.deepEqual(
       selftest.scenarios[0].steps.map((s) => s.number),
@@ -225,32 +223,6 @@ describe('the whole compile', () => {
     const again = await compileAll({ root: ROOT, android, log: () => {} });
     assert.equal(again.scenarios, counts.scenarios);
     assert.notEqual(JSON.parse(readFileSync(path.join(android, 'build/scenarios.json'), 'utf8')).runId, compiled.runId);
-  });
-});
-
-describe('the device scenarios (STEPS.md 4.8)', () => {
-  const compiled = () => [
-    { id: 'map-view: A', capability: 'map-view', name: 'A' },
-    { id: 'map-view: B', capability: 'map-view', name: 'B' },
-  ];
-  it('copies from the shared listing whether Android\'s device run must hold the scenario', () => {
-    const scenarios = compiled();
-    addDevice(scenarios, [
-      { capability: 'map-view', name: 'A', device: ['android'] },
-      { capability: 'map-view', name: 'B', device: ['ios'] },
-      { capability: 'other', name: 'A', device: [] },
-    ]);
-    assert.deepEqual(
-      scenarios.map((s) => s.device),
-      [true, false],
-    );
-  });
-  it('fails for a compiled scenario that the listing does not hold, and for a listing without the property', () => {
-    assert.throws(() => addDevice(compiled(), [{ capability: 'map-view', name: 'A', device: [] }]), (e) => e instanceof CompileError && /map-view: B: the listing of tools\/spec does not hold the scenario/.test(e.message));
-    assert.throws(
-      () => addDevice(compiled(), [{ capability: 'map-view', name: 'A', device: [] }, { capability: 'map-view', name: 'B' }]),
-      (e) => e instanceof CompileError && /map-view: B: the listing of tools\/spec does not say whether it is a device scenario/.test(e.message),
-    );
   });
 });
 

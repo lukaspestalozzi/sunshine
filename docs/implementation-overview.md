@@ -138,16 +138,14 @@ states and icon names are rendered only under the hook's switch; the test ids ar
    services (ANDROID-3).
 9. Tests: JUnit 4 unit tests; our own Gherkin runner, which runs the scenarios of
    `openspec/specs/` on the JVM under Robolectric 4.18.1 and on emulators, one instrumentation
-   a scenario (on `main` the emulator's run is the test report, QA-3; in a pull request the
-   emulator runs the device scenarios and the JVM run gives the other results,
-   `openspec/STEPS.md` 4.8); the cases on both; ktlint 1.8.0
+   a scenario (the emulator runs the journeys and the timing scenarios, and the JVM run gives
+   the other results, `openspec/STEPS.md` 4.8, QA-3); the cases on both; ktlint 1.8.0
    and the boundary check; Android Lint and Licensee.
-10. CI on GitHub Actions: the fast jobs on every push; on `main` also two JVM
-    shards, 13 emulator shards, the self-test in 5 parts, the timing job, the other profiles,
-    the device cases and the report; a pull request that touches Android runs the two JVM
-    shards, the device scenarios in 10 emulator shards, the timing job, the other profiles, the
-    device cases and the report over both runs, and the emulator's self-test only when the
-    harness changes (DX-4, change `test-tiers`); the job `android-targeted` runs one rule,
+10. CI on GitHub Actions: the fast jobs on every push; on `main` and in a pull request that
+    touches Android also four JVM shards, the journeys in 3 emulator shards and one job for
+    each other system image, the timing job with the device cases, and the report over both runs;
+    the emulator's self-test on `main` and when a pull request changes the harness (DX-4, change
+    `device-journeys`); the job `android-targeted` runs one rule,
     scenario, capability or case, or what failed, by hand (DX-2, `android/README.md`).
 
 ### The module map
@@ -244,11 +242,12 @@ semantics properties (`node android/scripts/apk.mjs` checks it).
 8. A region download goes on in the background as a `BGContinuedProcessingTask`. Positions come
    from Core Location.
 9. Tests: unit tests in Swift Testing, on Linux; our own Gherkin runner, which runs the
-   scenarios of `openspec/specs/` on the simulator (the test report, QA-3) and, as a fast check
-   that is no evidence, on a model of the device on Linux; the cases on both.
+   scenarios of `openspec/specs/` on a model of the device on Linux, and the journeys and the timing
+   scenarios on the simulator (`openspec/STEPS.md` 4.9, QA-3); the cases on both.
 10. CI on GitHub Actions: six Linux jobs on every push. For `main` and for pull requests that
     touch iOS (the job `plan`, DX-4) also the scenarios on the model, the build on macOS and the
-    simulator's jobs, all of them each time. `ios-targeted` runs one rule, scenario, capability or
+    simulator's jobs: the journeys, the timing scenarios and, when the harness changed, its
+    self-test. `ios-targeted` runs one rule, scenario, capability or
     case, or what failed, by hand (DX-2, `ios/README.md`).
 
 ### The module map

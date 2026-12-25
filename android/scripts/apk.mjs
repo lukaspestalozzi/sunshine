@@ -4,7 +4,7 @@
 //
 // - aapt2 dump badging: the application id, the name, the version 0.1.0 (100), Android 10
 //   (minSdkVersion 29) and newer, targetSdkVersion 37;
-// - aapt2 dump permissions: exactly the permissions of the scenario of ANDROID-2 (step 184, read
+// - aapt2 dump permissions: exactly the permissions of ANDROID-2 (the table of step 184, read
 //   with tools/spec/list.mjs), a permission that the app defines for itself apart;
 // - the APK holds the app's classes and no class of the harness (sunshine.harness).
 //
@@ -65,10 +65,10 @@ export function aapt2Of(sdk) {
   return null;
 }
 
-/** The permissions of the scenario of ANDROID-2: the table of its step 184. */
+/** The permissions of ANDROID-2: the table of the specs' one step 184 (a journey reads it on the device). */
 export function expectedPermissions(listing) {
   const steps = listing.flatMap((scenario) => scenario.steps.filter((s) => s.step === 184 && Array.isArray(s.table)));
-  if (steps.length !== 1) throw new Error(`ANDROID-2 holds ${steps.length} steps 184 with a table; expected one`);
+  if (steps.length !== 1) throw new Error(`the specs hold ${steps.length} steps 184 with a table; expected one`);
   const [header, ...rows] = steps[0].table;
   if (header.length !== 1 || header[0] !== 'permission') throw new Error(`the table of step 184 has the header ${JSON.stringify(header)}`);
   return rows.map((r) => r[0]);
@@ -352,7 +352,7 @@ function main(argv) {
   }
   const badgingText = execFileSync(aapt2, ['dump', 'badging', apk], { encoding: 'utf8', maxBuffer: 1 << 26 });
   const permissionsText = execFileSync(aapt2, ['dump', 'permissions', apk], { encoding: 'utf8' });
-  const listing = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'tools/spec/list.mjs'), '--platform', 'android', '--rule', 'ANDROID-2'], { encoding: 'utf8', maxBuffer: 1 << 26 }));
+  const listing = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'tools/spec/list.mjs'), '--platform', 'android'], { encoding: 'utf8', maxBuffer: 1 << 26 }));
   const badging = parseBadging(badgingText);
   const permissions = parsePermissions(permissionsText);
   const findings = check({ badging, permissions, expected: expectedPermissions(listing), dex: dexOf(apk), versionCode, agent });

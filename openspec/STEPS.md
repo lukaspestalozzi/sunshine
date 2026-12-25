@@ -1,6 +1,6 @@
 # Sunshine step vocabulary
 
-Version 1.7, for draft 0.15 of `spec/SPEC.md`.
+Version 1.9, for draft 0.16 of `spec/SPEC.md`.
 
 The one fixed vocabulary of the Gherkin steps that the scenarios in `openspec/specs/` use (QA-1),
 and the format in which those scenarios are written. Android, iOS and the website each implement, as
@@ -94,7 +94,15 @@ Each capability is one file `openspec/specs/<capability>/spec.md`, in exactly th
 - **Heading.** `#### Scenario: <Name>`. The name says what the scenario shows, in sentence case,
   without a final period. Names are unique within a capability file: a scenario is identified by
   its capability and its name, and the test report, the checks and a run of one scenario (DX-2)
-  name it so. Only a manual check (2.6) starts with `Manual check:`.
+  name it so. Only a manual check (2.6) starts with `Manual check:`, and only a journey with
+  `Journey:`.
+- **Journeys.** A scenario whose name starts with `Journey: ` is a journey (QA-1): one run of the
+  apps through several features in succession, with as few launches as it can. It has the format of
+  every other scenario, with several actions and checks. It is tagged `@android @ios` or one of the
+  two, never `@web`, since the browser runs every scenario of the website. It stands under the rule
+  that it mainly proves, in a requirement without the website in its scope: an existing one, or one
+  of its own named `<ID> <Title> – journey` whose text starts with `Apps:`, `Android:` or `iOS:`
+  (2.2). It is no case scenario and uses no step of 6.16.
 - **Tag line.** The first line under the heading is the tag line: the platform tags of 2.4, in the
   order `@android @ios @web`, separated by one space, and nothing else. No other tag is written.
 - **Steps.** Then one bullet per step: `- `, a keyword in capitals, one space and the step text:
@@ -131,10 +139,15 @@ of the general rule's part that differs leaves that platform's tag out, and the 
 its own requirement and scenario. SITE-2 does so for the offline regions, SITE-5 for the approximate
 notice and the `Settings` action of POS-2, and APPLE-2 for the location settings of POS-2.
 
-A scenario otherwise carries fewer tags than its requirement's scope only when it uses a step that
-section 6 marks as unavailable on a platform. The requirement then still needs, for each platform of
-its scope, at least one scenario or manual check tagged with that platform. A scenario never carries
-a tag outside its requirement's scope.
+A scenario otherwise carries fewer tags than its requirement's scope in two cases only:
+
+- It uses a step that section 6 marks as unavailable on a platform. The requirement then still needs,
+  for each platform of its scope, at least one scenario or manual check tagged with that platform.
+- The model of the iPhone cannot show what it checks (4.9), and it is no journey: it leaves out `@ios`. Its
+  requirement may then have only a journey on iOS, or nothing. `docs/ios-not-checked.md` lists these
+  scenarios and requirements; whoever adds one adds it there.
+
+A scenario never carries a tag outside its requirement's scope.
 
 ### 2.5 Case scenarios
 
@@ -173,7 +186,8 @@ For each capability file it writes one Gherkin feature file and, for each scenar
 manual check, in the order of the file:
 
 - the tag line, with the tags it adds: `@<ID>` of the requirement (e.g. `@TERR-5`), `@case` for a
-  case scenario, `@timing` for a scenario that uses a step of 6.16, and the device tags below;
+  case scenario, `@timing` for a scenario that uses a step of 6.16, `@journey` for a journey, and
+  the device tags below;
 - `Scenario: <Name>`, exactly as written;
 - each step, with its keyword written `Given`, `When`, `Then` or `And` and its text exactly as
   written, followed by its data table lines without their indentation.
@@ -613,21 +627,30 @@ model beside the step that uses it.
   - Step 60 restarts the device through the platform's own shutdown. Step 219 restarts it without
     one after the write that it cuts, whose lost bytes the simulated storage takes away. The world
     and S are kept outside the device and go on after the boot.
-- **Device steps.** On the JVM the result of these steps rests on a model, or on a platform that
-  is not there, so for a scenario that uses one only the emulator's result counts.
-  The device steps are: the steps that need the emulator; the location that the platform gives or
-  asks for (steps 25 to 29, 31, 203 and 256); the storage that the platform owns (38, 42 and 43);
-  the device, the window and the app's life (44, 45, 46, 48, 49, 54 to 59, 61, 209 and 254); the
-  system's back and its keyboard (81 and 119); what the platform lays out and draws (101,
-  every step of 6.11, 143 to 146, 235, 238, 239 and 240); and what assistive technology gets (87
-  and every step of 6.15). A scenario is a device scenario when it uses a device step, or when it
-  is the first scenario, in its capability's file, of a rule none of whose scenarios uses one. A
-  timing scenario and a case scenario are left out of both: they have their own jobs (2.7).
-- **Which run counts.** On `main` the emulator runs every `@android` scenario, and its results
-  are the platform's test report (QA-3). In a pull request the emulator runs the device scenarios
-  and the timing scenarios, and the JVM run gives the result of every other scenario (DX-4); the
-  report check takes no device scenario's result from the JVM. A scenario whose result rests on a
-  model passes on the JVM only as far as the model is right.
+- **Which run counts.** The emulator runs the journeys (2.3), the timing scenarios (6.16) and the
+  cases, in a pull request and on `main` alike (DX-4). Its results count for the journeys and the
+  timing scenarios (QA-3); the JVM run gives the result of every other scenario. So only a journey
+  or a timing scenario uses a step that needs the emulator. The JVM also runs each journey without
+  such a step, so that it can be run without a device; the report check fails when the two runs
+  of a journey differ. A scenario whose result rests on a model passes on the JVM only as far as
+  the model is right: the journeys cross the modelled parts of the platform on the emulator.
+
+### 4.9 iOS: the model and the simulator
+
+iOS scenarios run on a model of the device, on Linux, and on the simulator, on GitHub's macOS
+runners (GEN-19).
+
+- **What the model has not.** It draws no pixels, lays out no boxes and has no iOS around it. So it
+  cannot run a step that reads a drawn colour (135 to 137, 140, 146, 230 and 235), that depends on the
+  size of the text or the screen's scale (46 and 210), or that needs the system: its language, its
+  keyboard and its dialogs (49, 119 and 256), a restart of the device (60 and 219), or the installed app
+  and its files (42, 183, 204, 209, 259 and 263). Nor can it run a layout check (6.11) whose result
+  rests on where the views come to stand. The iOS definitions say so for each step.
+- **Which run counts.** The simulator runs the journeys (2.3), the timing scenarios (6.16) and the
+  cases, in a pull request and on `main` alike (DX-4). Its results count for the journeys and the
+  timing scenarios (QA-3); the model's run gives the result of every other scenario, and the cases
+  count from their run on Linux. So only a journey or a timing scenario needs the simulator. The
+  model also runs each journey that it can; the report check fails when the two runs of a journey differ.
 
 ## 5 Simulated time
 
@@ -1171,6 +1194,11 @@ kept day.
   distance of FIND-4 lies from 200 m to 500 m: entries 150 m apart merge, entries 600 m apart do
   not. A text of which the spec gives only the meaning (SPEC 0.2) is checked by its presence, not
   by its wording.
+- A journey (2.3) crosses what only a device shows, once per kind: it is no second suite. Its
+  set-ups and expected values come from existing scenarios of the same rules, since a long run
+  hides the checks after its first failure. A tour of the screens in several shapes is one journey
+  per shape, because the window before the first launch chooses the device (2.7). Where only one
+  platform has a step that the path needs, each platform gets its own journey.
 
 ### 7.3 Choosing steps
 
@@ -1480,6 +1508,8 @@ number is one more than the highest number in section 6 and in this list (264 at
 | 1.5 | 2026-12-18 | Removed: the value `without an accuracy` of `{accuracy}` (step 27). No platform reports a position without an accuracy: Android drops one from every provider (`Location.isComplete`), iOS takes a negative accuracy as an invalid position and the web always gives one. |
 | 1.6 | 2026-12-22 | Changed: 4.8 says how the emulator runs a scenario: in a driver outside the app's process, against the delivered app with an agent, so that the platform's own ends, restarts, updates and permission changes are what the steps observe; and the main models that remain (the network, a job's time and storage, the refusal of step 213, what the app opens, the ends of steps 58, 61 and 219). |
 | 1.7 | 2026-12-24 | For spec draft 0.15 (DX-4: what CI runs when). Added: 4.8 names Android's device steps and defines a device scenario. Changed: 4.8, which run counts: on `main` the emulator's results of every scenario, in a pull request the emulator's results of the device scenarios and the timing scenarios and the JVM's results of the others. |
+| 1.8 | 2026-12-24 | For spec draft 0.16 (QA-1, QA-3, DX-4: journeys). Added: 2.3 defines a journey, 2.7 its tag `@journey`, 7.2 what a journey is for. Changed: 4.8, which run counts: the emulator's results of the journeys and the timing scenarios, and the JVM's results of every other scenario, in a pull request and on `main` alike. Removed: 4.8's device steps and device scenarios. No step is added or removed. |
+| 1.9 | 2026-12-24 | For the journeys on the iPhone (spec draft 0.16, QA-1, QA-3). Added: 4.9, what the model of the iPhone cannot run, and which run counts on iOS. Changed: 2.4, a scenario that this model cannot run leaves out `@ios`, and its requirement may then have only a journey on iOS, or nothing. No step is added or removed. |
 
 ## 10 Test ids and readable states
 

@@ -150,15 +150,17 @@ question). Useful CLI: `openspec list`, `openspec show <name>`,
   steps of the verify script and of the CI jobs `ios-checks`, `ios-unit-core`, `ios-unit-app`,
   `ios-unit-harness`, `ios-cases` and `ios-model-selftest`, `style` and `node --test ios/scripts/`
   also of the quick check. `scenarios` (`--rule`, `--name`, `--capability`) runs the scenarios on the
-  model of the device: a fast check, never evidence; the test report comes from the simulator. Builds
+  model of the device; its results count for every scenario but the journeys and the timing
+  scenarios, which the simulator runs in CI (`openspec/STEPS.md` 4.9). Builds
   use 2 jobs unless `SUNSHINE_JOBS` says otherwise. The commands `app`, `sim` and `run` need macOS with
   Xcode and exit with 3 here: never try to install either on Linux.
 - Strict validation alone: `pnpm exec openspec validate --all --strict --no-interactive`.
 - CI runs on every push and pull request. Its file names how to add a job; every job's command
   is also a step of the verify script. A pull request runs the full jobs only of the platforms
-  it touches (the job `plan`, `tools/checks/ci-plan.mjs`), and on the emulator Android's device
-  scenarios (`openspec/STEPS.md` 4.8), whose other results the JVM run gives; the emulator's
-  self-test runs when its inputs change. `main` runs everything after each merge (DX-4). By
+  it touches (the job `plan`, `tools/checks/ci-plan.mjs`). On the emulator run only Android's
+  journeys and timing scenarios (`openspec/STEPS.md` 4.8), and the JVM run gives the other results;
+  the simulator and the iPhone's model share the work alike (4.9). The self-tests on the emulator and
+  the simulator run when their inputs change. `main` runs everything after each merge (DX-4). By
   hand, its jobs `web-targeted`, `android-targeted` and `ios-targeted` run one rule, scenario,
   capability or case, or what failed in an earlier run, on GitHub (DX-2, `web/README.md`,
   `android/README.md`, `ios/README.md`).

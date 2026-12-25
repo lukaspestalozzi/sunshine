@@ -258,7 +258,7 @@ extension World {
       throw StepError("\(target) is outside the window")
     }
     let length = min(area.height * 0.4, 120)
-    let x = layout.snapshot.freeX(y: area.centre.y, in: area)
+    let x = layout.snapshot.freeX(y: area.centre.y, in: area) ?? area.centre.x
     var moved: String?
     for direction in [-1.0, 1.0] {
       let before = (try layout.list(target)?.offset, layout.parts(of: i))

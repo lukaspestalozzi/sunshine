@@ -24,7 +24,7 @@ Constraints that shaped the design:
 - A requirement's name starts with the id of a rule of sections 1 to 6, and a scenario's tags
   follow its requirement's scope (`openspec/STEPS.md` 2.2, 2.4; the rule check).
 - Every requirement needs a scenario, a case or a manual check for each platform of its scope
-  (QA-1).
+  (QA-1); on the iPhone a journey, or nothing, may stand in for it (D9, `openspec/STEPS.md` 2.4).
 - Each scenario with a device tag runs on one image, chosen before its first step (2.7).
 - `android/scripts/apk.mjs` reads the permissions it expects from the table of step 184 in a
   scenario of ANDROID-2.
@@ -199,12 +199,13 @@ Both files change existing lines, which the lock (QA-5) reports by design.
 
 | Job | Before | After |
 | --- | --- | --- |
-| `android-emulator` (shards) | 10 in a pull request, 13 on `main`, single scenarios | about 4 shards of the journeys on the default image, dealt by measured duration |
+| `android-emulator` (shards) | 10 in a pull request, 13 on `main`, single scenarios | 3 shards of the journeys on the default image, dealt by measured duration (5 by the first estimates) |
 | `android-restarts` | 7 scenarios, 11 min | gone: j07 runs in a shard, with one restart and one power loss |
-| `android-devices` (other profiles) | 9 scenarios on 4 images | 2 jobs of 2 images each, j10's four journeys |
+| `android-devices` (other profiles) | 9 scenarios on 4 images | one job for each image, j10's four journeys: four short jobs without a loop over images, whose report parts need no appending |
 | `android-timing` | timing, cases, the delivered app's start | unchanged |
 | `android-jvm` | 2 shards of 11 to 12 min | 4 shards of about 7 min |
-| `android-emulator-selftest` | 5 parts, 609 scenarios | 1 part: the self-test scenarios of the steps that a journey uses (D7) |
+| `android-emulator-selftest` | 5 parts, 609 scenarios | 3 parts, 381 scenarios: those of the steps that the device's runs use (D7) |
+| `android-shards-queued`, `android-selftest-queued` | order the 20-runner queue | gone: the device jobs no longer fill it |
 | `plan` | `tier`, `android-device-selftest` | `tier` goes |
 | `report-android` | two commands by tier | one: the device's report and the JVM's parts, on every run |
 
@@ -226,8 +227,8 @@ image. The JVM's self-test keeps every step.
 ### D8 Removing what no journey uses
 
 After three green runs of the journeys on `main`, a second pull request removes the emulator's
-definitions of steps that no journey uses, the shard planning for single scenarios, the tiers'
-code and tests, and `shardS`. The driver, the agent build, the emulator's start script and the
+definitions of steps that no journey uses. (The tiers, the restarts set and their tests go in the
+first pull request already: the new selection replaces them line by line.) The driver, the agent build, the emulator's start script and the
 definitions that journeys use stay. It is a pull request of its own because it is hard to take
 back: git keeps the code, but code that no run exercises stops working.
 
@@ -235,17 +236,26 @@ back: git keeps the code, but code that no run exercises stops working.
 
 Nothing of the iPhone is touched before pull request 60 is merged. Then, in this change:
 
-- The simulator runs the journeys tagged `@ios`, the timing scenarios and the cases, in 2 or 3
-  jobs, and the picture gallery joins j09.
-- The iPhone's model cannot run steps 54, 60, 209 and 219 today, so 67 scenarios run only on the
-  simulator (`ios-process`, `ios-restarts`). Android runs the same steps on the JVM against a
-  model, apart from step 60 and 219. Recommended: the model gains the end of the process (steps
-  54 and 209) as Android's JVM has it, so that 63 scenarios move to Linux; the 4 scenarios of
-  step 60 go as Android's do (D4), and step 219's as well. This is the open question below.
-- Whether one iPhone journey restarts the simulator and cuts the power, as j07 does on Android,
-  is the second open question. A restart of the simulator costs 5 to 7 min.
-- A journey for iOS 26 beside iOS 27 joins j10 under `APPLE-1`, and an iOS copy of j09 at the
-  largest Dynamic Type size (310 %), which the shared journey at 200 % does not reach.
+- **Jobs.** `ios-journeys` (iPhone 17) and `ios-devices` (the windows 375 × 667 and 820 × 1180) run the
+  journeys, each with the gallery's pictures; `ios-timing` runs the timing scenarios, the cases and
+  the delivered app's start; `ios27` runs the journeys of the iPhone 17 on iOS 27; `ios-selftest` runs only
+  when what it tests changed, as on Android (D7), with 339 of 516 scenarios. The shards of single
+  scenarios, `ios-process`, `ios-restarts` and the list `ios27.txt` go.
+- **What the model cannot run.** 185 of the 994 `@ios` behaviour scenarios did not run on the model,
+  not the 67 that this design first assumed. 38 of them run there now, most of them because the model
+  does close the app (step 54). 147 do not: 58 read colours, 64 the
+  place or size of elements, 25 the system. The product owner, asked on 24 December 2026 where they
+  run, chose "Journeys only, drop them" over a job for them on the simulator. So they lose `@ios`, or
+  go where they were for the iPhone alone; `docs/ios-not-checked.md` lists them with what still looks
+  at each rule. (The question said 137: ten were counted wrongly.)
+- **Five journeys for the iPhone alone** (`journeys/j12-iphone.md`): the iPad turned and halved, German and
+  the 12-hour clock, the location questions, a download over a restart and a power loss, and every
+  screen at the largest Dynamic Type size (310 %), which the shared journey at 200 % does not reach.
+- **A journey that the model cannot run** is left out of the model's part, and the report check takes
+  its result from the simulator only (D2).
+- **Three repairs of the driver** (task 9.2). `mediaanalysisd` is switched off right after the boot
+  (`launchctl disable` in the simulator, which holds over its restart); a socket's error keeps its
+  `errno`; and "the app ended" is said only when its process has ended.
 
 ## Budgets and how they are checked
 
@@ -282,9 +292,5 @@ Rollback before step 3: revert the implementation's pull request; `test-tiers` w
 
 ## Open Questions
 
-1. The iPhone's 63 scenarios of steps 54 and 209 (D9): a model on Linux as recommended, or
-   removal as for the emulator-only scenarios. Asked when pull request 60 is merged and its
-   harness can be read.
-2. An iPhone journey with a device restart and a power loss (D9): one such journey, at 5 to 7 min
-   of a simulator's restart, or none. Recommended: one, since the restart and the power loss are
-   what the model can only imitate.
+None. The product owner settled the iPhone's scenarios that its model cannot run (D9). The iPhone has one
+journey with a restart and a power loss, as recommended, since the model can only imitate them.

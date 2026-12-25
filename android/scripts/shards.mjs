@@ -7,12 +7,13 @@
 // Prints the ids (`<capability>: <name>`) of the scenarios of shard n of m, one per line, from the
 // compiled scenarios (android/build/scenarios.json, which android/scripts/features.mjs writes).
 // The suites: `scenarios` (the JVM's suite: no @emulator, @case or @timing scenario; the default),
-// `timing` (the @timing scenarios that the JVM runs), `emulator` (every scenario but the case
-// scenarios, for the emulator's shards).
+// `timing` (the @timing scenarios that the JVM runs), `emulator` (the journeys, for the emulator's
+// shards).
 //
 // The split is greedy by measured duration: the scenarios, longest first (equal ones by id), each
 // go to the shard whose total is smallest so far (equal totals: the lowest shard). Durations come
-// from android/harness/weights.json, `{ "<capability>: <name>": <ms>, ... }`; a scenario without a
+// from android/harness/weights.json for the suite `emulator` and from weights-jvm.json for the
+// others, `{ "<capability>: <name>": <ms>, ... }`; a scenario without a
 // weight counts as the mean of the known ones, or DEFAULT_MS when none is known. Every scenario
 // is in exactly one shard, and the same input always gives the same shards.
 //
@@ -67,7 +68,7 @@ export function suiteIds(scenarios, suite) {
   const keep = {
     scenarios: (s) => !s.emulator && !s.isCase && !s.timing,
     timing: (s) => !s.emulator && !s.isCase && s.timing,
-    emulator: (s) => !s.isCase,
+    emulator: (s) => s.journey,
   }[suite];
   if (!keep) throw new Error(`--suite is scenarios, timing or emulator, found "${suite}"`);
   return scenarios.filter(keep).map((s) => s.id);
@@ -106,7 +107,7 @@ function main(argv) {
     console.error(`shards.mjs: cannot read the compiled scenarios ${compiled} (run android/scripts/features.mjs first): ${e.message}`);
     return 1;
   }
-  const weights = readWeights(path.join(ANDROID, 'harness', 'weights.json'));
+  const weights = readWeights(path.join(ANDROID, 'harness', suite === 'emulator' ? 'weights.json' : 'weights-jvm.json'));
   const assigned = assignShards(suiteIds(scenarios, suite), weights, shard.m);
   for (const [id, s] of assigned) if (s === shard.n) console.log(id);
   return 0;
