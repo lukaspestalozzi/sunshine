@@ -1,25 +1,25 @@
 # Sunshine — Product Specification
 
-Draft 0.16. A distilled rewrite of draft 0.11, revised after the first alpha test, for the iOS generation and for what CI runs when: what Sunshine does, the limits it works within, and how AI agents build it.
+Draft 0.16, product part. This is draft 0.16 without its rules on how Sunshine is built and tested: what Sunshine does and the limits it works within.
 
 ## 0 About this spec
 
-Sunshine has three implementations: a website, an Android app and an iOS app. AI agents generate each of them from this spec, one platform per run, without supervision. Q is the product owner.
+Sunshine has three implementations: a website, an Android app and an iOS app. Q is the product owner.
 
-The spec has five parts. Sections 1 to 3 describe the product and its behaviour. Section 4 sets the performance guardrails, for the app and for the work on it. Section 5 states the limits that the outside world sets. Section 6 adds what differs per platform. Section 7 describes how a generation runs and how its result is trusted.
+The spec has four parts. Sections 1 to 3 describe the product and its behaviour. Section 4 sets the performance guardrails. Section 5 states the limits that the outside world sets. Section 6 adds what differs per platform.
 
 ### 0.1 What binds
 
-**GEN-1 Sources of truth.** Three things together specify Sunshine: this spec, the pinned test data in `spec/testdata/`, and the approved cases in `spec/cases/`. Only the product owner approves changes to them. Where a requirement, a scenario or a case disagrees with this spec, the spec applies; the disagreement is reported (QA-2). Within the spec, a platform's rule in section 6 applies on its platform where it differs from sections 1 to 5. Where an example and the text of a rule disagree, the example applies and the disagreement is reported as a contradiction (GEN-6); where section 7 seems to differ from sections 1 to 6, those decide. Notes from earlier runs, such as approaches that worked and their measured costs, are kept in `spec/notes.md` and bind nothing.
+**GEN-1 Source of truth.** This spec says what Sunshine does, and only the product owner approves changes to it. A platform's rule in section 6 applies on its platform where it differs from sections 1 to 5. Where an example and the text of a rule disagree, the example applies.
 
-**GEN-2 Outcomes, not means.** The spec states results, bounds and properties. How an implementation reaches them is the agent's choice: languages, libraries, architecture, algorithms, caches, scheduling, tuning constants, layout arithmetic and styling. A SHOULD that names a means is advice; the result it serves is the requirement.
+**GEN-2 Outcomes, not means.** The spec states results, bounds and properties. How an implementation reaches them is open: languages, libraries, architecture, algorithms, caches, scheduling, tuning constants, layout arithmetic and styling. A SHOULD that names a means is advice; the result it serves is the requirement.
 
-**GEN-3 Details left to the agent.** A detail that the spec does not fix, within the bounds a requirement states, is the agent's decision. The agent keeps it consistent with the spirit of the spec ("what would Q do?"), and records each such decision that a user could notice, in `docs/implementation-overview.md`. Decisions recorded by an earlier generation bind the later ones unless the spec says otherwise, so that the three implementations look and read the same; a generation reports any that it could not follow.
+**GEN-3 Open details.** A detail that the spec does not fix, within the bounds a requirement states, is open. It is decided in the spirit of the spec ("what would Q do?"), and the same way for all three implementations, so that they look and read the same.
 
 ### 0.2 Conventions
 
 - MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
-- A rule starts with a bold id and title and is cited by its id. Ids are stable; a removed rule's id is retired and never reused. The ids of draft 0.11 are retired.
+- A rule starts with a bold id and title and is cited by its id. Ids are stable; a removed rule's id is retired and never reused.
 - "(apps)" marks a rule for Android and iOS only, "(web)" a rule for the website only. "Web:" starts a sentence that says what the website does instead, as opposed to the apps.
 - Text in backticks is shown exactly as written; a platform's native dialog may show it in the platform's letter case. Where the spec gives only the meaning of a text, GEN-3 applies.
 - Sizes are in pt: dp on Android, pt on iOS, CSS px on the web, at the default text size.
@@ -54,7 +54,7 @@ Weather and clouds; sharing; routes, tracks, waypoints and bookmarks; accounts; 
 
 ## 2 The calculations
 
-This section defines what the app computes. The cases in `spec/cases/` prove each calculation within the tolerances given here (QA-4).
+This section defines what the app computes. Each result is right when it is within the tolerance given here.
 
 ### 2.1 Positions, earth and map
 
@@ -364,11 +364,7 @@ The debug box never scrolls and never covers the crosshair.
 
 **LOOK-5 Accessibility.** Touch targets are at least 48 × 48 pt; links inside text at least 24 × 24 pt. Text contrast is at least 7:1, except the destructive red, placeholders and disabled labels, and white on Shade, which are at least 5:1. A control without visible text has a fixed accessible name, such as `Settings`, `My location`, `Map information`, `Search places`, `Show details`, `Back`, `Clear` or `Delete region`. Status messages are announced without moving the focus. The map offers `Zoom in` and `Zoom out` actions. Text follows the system text size up to each platform's limit (section 6); layouts grow, wrap or scroll and never cut text.
 
-**LOOK-6 Test ids.** Every element that the shared tests touch or read carries a stable test id, the same on every platform: unique on its screen, independent of language, state and content. `openspec/STEPS.md` lists the ids, and the states that tests read but users do not see, such as a tape step's state or the sun line's style.
-
 ## 4 Performance guardrails
-
-### 4.1 The app
 
 **BUDGET-1 Reference setup.** The budgets hold on this setup unless a budget says otherwise:
 
@@ -382,68 +378,39 @@ The debug box never scrolls and never covers the crosshair.
 | Android | a mid-range Android phone with 8 cores, released in the last 3 years |
 | iOS | an iPhone of similar single-core speed |
 | Web | a laptop with 4 cores, in a current Chromium-based browser and in Safari |
-| CI | a build machine with at least 2 cores |
 
 On a device whose map view is within ±15 % of 340 000 pt², the budgets of work over the view (the overlay, its day, their data) scale with the ratio of its area to 340 000 pt².
 
-**BUDGET-2 Checks.** CI checks only budgets of 20 ms or less for computations on data already in memory, and ratios measured in the same run; these timing tests run one after another in a job of their own and give the same verdict in every run. Every other time budget is a manual check on the reference device, read from the debug timings or from timing records of the same quantities, as the median of 3 runs, at least once per platform. Data volumes are checked on CI by counting the tiles read.
+**BUDGET-2 Measuring.** A time budget holds for the median of 3 runs on the reference device of the platform.
 
 **BUDGET-3 Responsive.** While the user pans the map or drags or flings the time tape, no two frames are more than 100 ms apart, whatever runs in the background; the map SHOULD follow at the display's frame rate. Storage and network never block the interaction. A tap on the location button shows its new state, and starts the map's move, within one frame (16 ms). Opening or leaving a page SHOULD take at most 100 ms.
 
 **BUDGET-4 Work.** Each budget runs from the moment the work can start (for terrain work, the camera at rest):
 
-| Work | Budget | Check |
-| --- | --- | --- |
-| Sun position, events and day length for a new time or location | ≤ 5 ms | CI and device |
-| Altitude, with its tiles in memory | < 0.1 ms | CI |
-| Horizon, tiles in memory | ≤ 300 ms | device |
-| Horizon, tiles in storage (up to 53) | ≤ 2 s | device |
-| Horizon with tiles unavailable (offline), against the same horizon online | ≤ 1.1 × | CI |
-| Sun periods of a day, from a computed horizon | ≤ 50 ms | device |
-| Overlay of one time, tiles in memory, at zoom 12 and 11 | `Fast` ≤ 250 ms, `Normal` ≤ 500 ms, `Detailed` ≤ 1 s | device |
-| Overlay of one time, tiles in storage (about 70) | ≤ 3 s | device |
-| Overlay of one time at night (SKY-4) | ≤ 20 ms | CI and device |
-| Showing an overlay step already computed, after a change of time, date, toggle or return to the app | ≤ 100 ms | device |
-| A tape step's colour, after its state is known | ≤ 100 ms | device |
-| Whole day of the overlay, tiles in storage | SHOULD ≤ 110 s | device |
-| Day after a pan of half a screen, with the earlier day kept | ≤ 80 % of a fresh day | device; CI as a ratio on flat terrain |
-| Showing a kept day again, for each of the 4 most recently used days | ≤ 100 ms | device |
-| Saved places matching a changed text, with 20 000 saved places | ≤ 50 ms | device |
-| An answer of 10 results, parsed, saved and listed | ≤ 50 ms | device |
+| Work | Budget |
+| --- | --- |
+| Sun position, events and day length for a new time or location | ≤ 5 ms |
+| Altitude, with its tiles in memory | < 0.1 ms |
+| Horizon, tiles in memory | ≤ 300 ms |
+| Horizon, tiles in storage (up to 53) | ≤ 2 s |
+| Horizon with tiles unavailable (offline), against the same horizon online | ≤ 1.1 × |
+| Sun periods of a day, from a computed horizon | ≤ 50 ms |
+| Overlay of one time, tiles in memory, at zoom 12 and 11 | `Fast` ≤ 250 ms, `Normal` ≤ 500 ms, `Detailed` ≤ 1 s |
+| Overlay of one time, tiles in storage (about 70) | ≤ 3 s |
+| Overlay of one time at night (SKY-4) | ≤ 20 ms |
+| Showing an overlay step already computed, after a change of time, date, toggle or return to the app | ≤ 100 ms |
+| A tape step's colour, after its state is known | ≤ 100 ms |
+| Whole day of the overlay, tiles in storage | SHOULD ≤ 110 s |
+| Day after a pan of half a screen, with the earlier day kept | ≤ 80 % of a fresh day |
+| Showing a kept day again, for each of the 4 most recently used days | ≤ 100 ms |
+| Saved places matching a changed text, with 20 000 saved places | ≤ 50 ms |
+| An answer of 10 results, parsed, saved and listed | ≤ 50 ms |
 
-**BUDGET-5 Data volume.** In the Alps, at the reference setup, with nothing stored: an altitude MUST read at most 4 elevation tiles of zoom 12; a horizon SHOULD read at most 53 elevation tiles (about 7 MB); a new screen's overlay SHOULD read at most 70 (about 10 MB). CI counts the tiles read from the pinned tile sets of `spec/testdata/`; a count above its limit fails, also where the limit is a SHOULD.
+**BUDGET-5 Data volume.** In the Alps, at the reference setup, with nothing stored: an altitude MUST read at most 4 elevation tiles of zoom 12; a horizon SHOULD read at most 53 elevation tiles (about 7 MB); a new screen's overlay SHOULD read at most 70 (about 10 MB).
 
 **BUDGET-6 Memory.** On the reference device the app is never stopped for lack of memory while it computes a horizon, an overlay or a whole day, and it keeps the recall of BUDGET-4.
 
 **BUDGET-7 Web.** The website meets the responsiveness of BUDGET-3 in the Android reference phone's browser, and every other budget on the web reference laptop. In the phone's browser it also meets the time budgets of BUDGET-4 from the horizon down to the showing of kept days at twice their value; ratios and data volumes stay as they are.
-
-### 4.2 Developer experience
-
-These guardrails keep the work on Sunshine fast for agents and for the product owner. An agent that waits more than about 5 minutes for a result loses its prompt cache and pays for its whole context again, so every loop an agent waits on stays well under that, and full suites run on CI or in the background. CI and the product owner's review check these rules; they need no scenarios (QA-1).
-
-**DX-1 One command each.** Each implementation documents one command each to install its pinned toolchain, build it, run the app locally (web: a local server; apps: on an emulator or simulator), run its tests, and run every CI check locally (GEN-9). From a fresh clone, the documented prerequisites alone lead to a passing local check.
-
-**DX-2 Targeted runs.** One scenario, one case, all scenarios of one rule id, and the tests that failed in the last run can each be run on their own, by name or id, locally and on CI.
-
-**DX-3 Feedback times.** Measured as the median of the last 3 runs on the CI machine (BUDGET-1), or locally where stated:
-
-| Loop | Budget |
-| --- | --- |
-| The quick local check (`--quick`) | ≤ 1 min |
-| The fast CI jobs: spec validation, checks, unit tests and cases of every platform | ≤ 5 min |
-| One scenario, run locally, app start included | SHOULD ≤ 30 s |
-| A build after a change to one file, locally | SHOULD ≤ 1 min |
-| A clean build of one platform on CI | SHOULD ≤ 10 min |
-| Full CI of a pull request, for the platforms it touches (DX-4), wall clock | SHOULD ≤ 20 min |
-| iOS: the same with the simulator's jobs on GitHub's macOS runners | SHOULD ≤ 60 min, the verdict of the jobs on Linux ≤ 10 min |
-
-A change that makes CI slower than its budget makes an effort to improve it again.
-
-**DX-4 What CI runs when.** A push to a branch without a pull request runs only the fast jobs of DX-3. A pull request also runs, for each platform it touches, the scenario suite, split into parallel shards of similar duration, and the timing tests in their own serial job (BUDGET-2). It touches a platform when it changes a file of that platform's folder, and every platform when it changes the spec, the scenarios, `openspec/STEPS.md`, a shared tool or CI itself. On the apps, the device jobs run the journeys (QA-1), the timing tests and the cases; the harness's self-test runs on the device for the steps that these use, when the pull request changes what it tests. `main` runs after each merge what a pull request that touches every platform runs.
-
-**DX-5 Readable failures.** A failing scenario names the failing step; a failing case names the value with its expected value, actual value and tolerance. A failing test of the user interface keeps a screenshot and a trace, which CI keeps as artifacts with the test report.
-
-**DX-6 Builds to try.** Every pull request's CI provides the installable build of its platform (GEN-15) as an artifact, so the product owner can try a change without building it (iOS: a simulator build for a Mac's simulator, until signing is decided). CI publishes the website of `main` to its host.
 
 ## 5 External limits
 
@@ -534,7 +501,7 @@ A request over a limit waits until it may be sent; it has not failed, and a resu
 
 ### 6.1 Android
 
-**ANDROID-1 Devices and identity.** The app runs on Android 10 (API level 29) and newer, on phones and tablets, in portrait and landscape, split screen and free windows included, also without Google Play services. Its application id is `com.sunshine.app` and its name `Sunshine`; it is delivered as an APK built by CI: until signing is decided, a debug-signed build of the release build type, with the version `0.<generation>.0`. Signing, icon, channel and version 1.0.0 are decided by the product owner before a public release.
+**ANDROID-1 Devices and identity.** The app runs on Android 10 (API level 29) and newer, on phones and tablets, in portrait and landscape, split screen and free windows included, also without Google Play services. Its application id is `com.sunshine.app` and its name `Sunshine`; it is delivered as an APK: until signing is decided, a debug-signed build of the release build type, with a version below 1.0.0. Signing, icon, channel and version 1.0.0 are decided by the product owner before a public release.
 
 **ANDROID-2 Permissions.** Of the platform's permissions, the app uses only: internet and network state; precise and approximate location while in use; notifications (Android 13 and later), for the download notification; a foreground job of the data-sync kind; and boot completed with a wake lock, for downloads. A permission that the app defines for itself, as AndroidX adds one, does not count. It asks for location and notifications only as POS-2 and REG-5 say.
 
@@ -561,163 +528,3 @@ A request over a limit waits until it may be sent; it has not failed, and a resu
 **SITE-5 Location.** Positions come from the browser's geolocation. A refusal that the browser remembers counts as refused for good. The website shows no approximate notice and no `Settings` action. Where the browser reports access granted in an earlier visit, positions start when the map shows, without a tap.
 
 **SITE-6 Text size.** The text size is the browser's font size and zoom; the layout holds up to 200 %.
-
-## 7 Development process
-
-### 7.1 Roles
-
-**GEN-4 Product owner.** The product owner owns this spec, the pinned test data and the approved cases, and is the only one who merges into `main`. A merge is the approval: of a spec revision, of cases, and of the scenarios and code of a pull request. The product owner can overrule any design choice. The product owner reviews the spec, the scenarios, the cases and the trust-critical files (QA-8), and does not deeply review other code.
-
-**GEN-5 Agents.** Agents own the code and its design and maintain them long term. They never change `spec/` or an approved case, apart from adding new cases in `spec/extra-cases/` (QA-4), never push to `main` and never merge a pull request. Commits and pull requests carry no attribution line and no link to a session.
-
-**GEN-6 Gaps.** Where the spec is silent, unclear or contradicts itself, the agent takes the reading that best fits the rest of the spec and the principles of section 1, records it, and goes on. A small detail is the agent's decision (GEN-3). Only a contradiction, and a gap that a user meets in normal use, goes to the product owner: in the generation report, or in the pull request of a later change, with the reading taken and the tests that pin it. The product owner decides and revises the spec.
-
-**GEN-7 One platform at a time.** Each implementation is generated in its own run, which never reads the code of another platform; it may read the documents in `docs/`. The website comes first, then Android, then iOS. No agent reads an earlier implementation of Sunshine: the first, kept under the tag `v1-final`, the website generated from draft 0.11, kept under the tag `v2-final`, or the history of `main` up to that tag. The session's folder holds no file of it that the tools load by themselves, such as a `CLAUDE.md` or `.claude/`; instructions or memories, also at user level, that describe it are reported to the product owner and not used.
-
-### 7.2 Tests
-
-**QA-1 Scenarios.** Behaviour is tested by scenarios in Gherkin, in English, in the OpenSpec specs under `openspec/specs/`, written with the one step vocabulary of `openspec/STEPS.md` that all three platforms implement. Every rule of sections 1 to 6, apart from those of 4.2, has at least one requirement whose name starts with the rule's id, and every requirement has at least one scenario, a case or a manual check; each example in a rule is the basis of a scenario. Each scenario names the platforms it runs on. A scenario named `Journey: …` is a journey: one run of the apps through several features in succession, written with the same vocabulary. A journey counts as its requirement's scenario. The scenarios are written from this spec alone, before any code, by an agent that has not seen an implementation, and checked by agents that did not write them. Once code exists, a run changes none of them; it may add its own. The one exception is a scenario of the run's own that contradicts this spec through a writing error: the run may correct it when a checker that did not write it confirms the error, and the generation report lists each correction with the old and the new text. Later runs take the approved scenarios as input and change them only where a rule is new or changed since their approval, written again the same way.
-
-`openspec/STEPS.md` is an approved input like the cases: the product owner approves it by merge, and a generation takes it from `main`. A run may add steps that only its own platform's scenarios use, each in the table of its subject with its platform and with a row in the changelog, and changes no existing line. It defines the scenario format that OpenSpec's strict validation accepts, with the platform tags and the name that identifies a scenario; every step, with its parameters and the platforms that implement it; how a step compares a computed value within its rule's tolerance; the simulated world of QA-6, with permissions, storage, the end of the process and a restart; the test ids (LOOK-6); and what the step definitions need from the app, such as a way to set the camera or a stored setting.
-
-Two checks guard this. The scenario check fails when a runnable copy of a scenario is missing, extra or different from `openspec/specs/`. The rule check fails when a rule has no requirement, a requirement's name starts with an id this spec does not have, or a scenario names no platform.
-
-**QA-2 Tests decide.** The scenarios and the cases decide whether an implementation is correct. Where one of them disagrees with the spec, the code follows the spec; the test stays red, and the report names the conflict with the rule and the computed and expected values.
-
-**QA-3 Every test runs as written.** On each platform every scenario and case of that platform runs as an automated test, apart from the manual checks. No test loosens a tolerance, changes an expected value or skips a step. On the apps, a journey runs on the device (the emulator, the simulator) and every other scenario runs without one; the report holds each test's result from the run that `openspec/STEPS.md` names for it. Each run writes a report of every scenario and case with its result. The report check compares it with the platform's scenarios in `openspec/specs/` and its cases in `spec/cases/` and `spec/extra-cases/`, and fails on any entry that is missing, extra, skipped, pending or marked as expected to fail. Every test program runs in a check that CI runs; a test that no check runs does not count.
-
-**QA-4 Cases.** Calculations are tested by cases: folders in `spec/cases/` with input, expected values and tolerances, in the format of `spec/cases/README.md`; each case's `NOTES.md` names its oracle. New approved cases are written outside any generation, from the spec, by an agent and checked by a second one; the product owner's merge approves them. Each platform's case runner computes the results with the app's own code, not a copy, and compares them within the case's tolerance and no other. Where a case gives synthetic terrain, a synthetic sun position or a synthetic horizon, the runner passes it to the app's own code in place of the ground heights that the tiles would give, the computed sun position or the computed horizon, and replaces nothing else. A case may also give the device's time zone. Each case starts with empty caches; a case of a kind the runner does not know fails. Terrain cases read only the pinned tiles of `spec/testdata/` and the tile sets that `spec/testdata/SETS.md` defines: a recorded 404 is answered with 404, and reading a tile outside the case's set fails it. A generation may add cases of known kinds in `spec/extra-cases/`, with names that cannot clash with approved ones, checked by an agent that did not write them; after the merge they move unchanged to `spec/cases/`. A new kind is proposed in the generation report instead.
-
-**QA-5 Locked expectations.** CI never updates the spec or a case. A CI job compares each pull request with its base branch and fails, naming the files, when `spec/SPEC.md` changes, a file in `spec/testdata/` or `spec/cases/` is added, changed or deleted, or a file in `spec/extra-cases/` is changed, deleted or added to an existing case, or a line that the base branch's `openspec/STEPS.md` holds is changed or deleted. A new case in `spec/extra-cases/` passes, and so does a case that moves unchanged from there to `spec/cases/`. The job has no way to accept a change and is not a required check: the product owner merges such changes knowing that it fails.
-
-**QA-6 Hermetic tests.** Tests never call a live server. The network, the clock, the device's position and time zone, and the terrain are simulated as the scenario states; terrain reaches the app as elevation tiles. The simulated clock drives every wait, age, window and timeout of the app, as `openspec/STEPS.md` defines, also while a request limit or a server's pause holds a request back; only the durations of the app's own work are real time.
-
-**QA-7 Manual checks.** A scenario named `Manual check: …` is run by the product owner on a device; the device budgets of section 4 are manual checks. `docs/manual-checks.md` lists every one with its requirement, and a check fails when the list and the specs differ.
-
-**QA-8 Trust-critical files.** Since nobody reads the rest of the code, these files must be right, and the product owner reviews them: the CI configuration, the local check script and every check, whatever produces the runnable scenarios, `openspec/STEPS.md` and each platform's step definitions, each case runner with its comparison of values, the code that writes the test report, the agents' settings and session hook, where the repository holds any, and the files that pin tools and dependencies. `docs/trust-critical-files.md` lists their paths, and CI lists, for each pull request, the trust-critical files and the scenarios it changes.
-
-### 7.3 Repository, CI and documents
-
-**GEN-8 Repository.** One repository, `lukaspestalozzi/sunshine` on GitHub, holds `spec/` (the product owner's), `openspec/` (the requirements, scenarios, step vocabulary and changes), `android/`, `ios/` and `web/` (one implementation each, with its build, tests, case runner and test report) and `docs/`. `main` is protected so that only the product owner merges.
-
-**GEN-9 CI and the local check.** GitHub Actions runs on every pull request and on `main`, and builds and tests every implementation, iOS on its macOS runners. One script runs locally every check of CI that the machine can run, with the same pinned tools and browser builds. An agent opens a pull request as a draft once the checks of what it changed pass locally (the quick check and the targeted tests of the touched parts); CI on the draft runs every check. The agent marks a pull request ready for review only when CI passes on its last commit, apart from conflicts with the spec (QA-2). Branches are pushed often.
-
-**GEN-10 Documents.** Each generation writes or updates, in `docs/`, how to build, install, run and test each implementation, read its test report and run the manual checks, all linked from one index. Three have fixed names: `implementation-overview.md` (the parts of each implementation, where they are, and the decisions a user could notice, GEN-3), `trust-critical-files.md` (QA-8) and `manual-checks.md` (QA-7). A change that alters an implementation updates them in the same pull request.
-
-### 7.4 A generation
-
-**GEN-11 What goes in.** A generation starts from `main`: this spec, the test data, the cases and the step vocabulary `openspec/STEPS.md` (QA-1). Before the first accepted generation, `main` holds only these, the licence and a short README. A later generation also takes the approved specs and scenarios, the checks, CI and the documents, but not another platform's code. From the go until the generation's pull request is merged or closed, or a probe has reported, the base branch takes only changes that concern other platforms alone: their folders, their OpenSpec changes and documents, and their CI jobs.
-
-**GEN-12 Phase 1: ready to run alone.** With the product owner, the agent names the tools it needs and checks, by trying, its access to the repository and to CI results, its session's permissions and each tool. It notes everything in the spec that is missing, unclear or contradictory and that would change what it builds. It asks for the run's budget (time, usage and CI minutes) and anything else the spec leaves to the product owner, such as the base branch or the iOS bundle identifier. It puts all of it in one message, each question with the answer it recommends, and waits for the go. After the go, nothing waits for approval: the approved spec approves the run.
-
-**GEN-13 Phase 2: the run.** The agent works alone until done, in this order:
-
-1. The requirements and scenarios of every rule, for all three platforms, are written with the approved step vocabulary (QA-1) and pass OpenSpec's strict validation and the rule check. A later generation takes them from `main`. Once app code exists, none of them changes.
-2. The test harness proves itself before any feature code: a wrong calculation fails a case, a scenario missing from a report fails the report check, a changed case fails the lock.
-3. The implementation, as OpenSpec changes, with the offline regions for an app.
-
-The agent orchestrates and gives each helper agent one task in its own worktree, on a branch made from the current commit of the generation branch, which the helper checks before it reads a file. A helper commits only its own work, once its tests pass, and runs its checks on a fresh checkout before it delivers; the agent then merges its branch. A progress record in the repository says what is done, in progress and next, so that a new context can resume.
-
-**GEN-14 Spec probe.** Before the website's first full generation, spec probes test this spec. A probe runs points 1 and 2, implements the calculations of section 2 and of the place search with their cases, and writes the website's step definitions against a stub that has the test ids but no behaviour, running each at least once in a scenario that uses it. It then stops, opens no pull request, also when its budget runs out, and reports, listing the steps it could not define against the stub. The product owner takes the contradictions and everyday gaps into the spec, and probes repeat until one finds none, or the product owner judges that none is needed.
-
-**GEN-15 Done.** A generation is done when:
-
-- every scenario and case of the platform passes, apart from conflicts with the spec (QA-2);
-- the strict validation, the scenario check, the rule check, the report check and the lock pass;
-- the tests are shown stable in CI's configuration; a failure that comes and goes gets at most 2 attempts at a fix, then it is reported and counts against no point of this list;
-- the app itself, not only the case runner, shows at Interlaken on 21 December 2025, on the pinned tiles, the two sun periods of case `ref-60` in its headline;
-- an agent with a fresh context has reviewed the result against the spec, and each finding is fixed or reported;
-- CI has built the deliverable: an APK; a simulator build for iOS, until signing is decided; the static files of the website;
-- the documents match the implementation;
-- the pull request is open, ready for review, with CI green apart from conflicts with the spec;
-- the generation report is written.
-
-A check that neither the agent nor CI can run, or a build that CI cannot make, such as iOS without a macOS machine, does not stop the generation from being done; the product owner runs or makes it on a Mac before the merge. If the budget runs out first, the agent stops at a consistent state, pushes, opens the pull request and reports what is not done.
-
-**GEN-16 The generation report.** The agent writes `docs/generation/<platform>-report.md`, and gives it as its last message, with: the state against each point of GEN-15, as CI showed it; the time and usage of each step; the questions of phase 1 with their answers; each contradiction and everyday gap with who meets it, its reading and its tests, and each conflict of QA-2 (a defect of the harness or of the agent's own files is no gap of the spec); the decisions a user could notice, and the binding decisions of earlier generations it could not follow (GEN-3); the checks it could not run, the builds CI could not make, and the tests it thinks wrong; how stability was shown, how the timing tests give the same verdict every run, and which failures came and went; what the product owner must still do; and its suggestions to improve this spec and the first prompt (GEN-20). Everything else in it is the agent's choice.
-
-**GEN-17 After a generation.** The product owner reads the report, reviews the trust-critical files, runs the manual checks, merges, revises the spec for the reported gaps, and has added cases moved. A merged generation of a platform is generated again only as a rebuild.
-
-**GEN-18 Revisions and rebuilds.** After a revision of this spec, each implementation follows through one OpenSpec change per platform, without supervision; the product owner's merge of the revision is its approval. The change names the commit of the spec it implements and first updates the requirements and scenarios of the new and changed rules, as QA-1 says. A rebuild, only when the product owner asks, starts the same way, deletes the platform's folder without reading it and writes the implementation again; it is done when GEN-15 holds and the product owner has read the trust-critical files again.
-
-### 7.5 Setup
-
-**GEN-19 The working environment.** Agents run as Claude Code, in a cloud session or on the product owner's machine, with OpenSpec and a way to open pull requests (such as `gh`); further tools follow the agent's choices. An iOS generation runs in a cloud session too: the code that needs no Apple framework builds and is tested there with Swift on Linux, and GitHub's macOS runners build the app and run its scenarios on the simulator. The step definitions say which steps the simulator cannot perform and what they model instead. Android scenarios run on the JVM locally, for example with Robolectric, because a cloud session has no emulator, and on an emulator in CI; the step definitions say which steps need the emulator. A session may use every tool and every git command without asking; the protection of `main` is the boundary. The network is needed only for package registries and GitHub's API; tests need none.
-
-**GEN-20 The first prompt.** A run starts with this spec, access to the repository and this prompt, with `<platform>` and `<run>` filled in:
-
-```
-You build the <platform> implementation of Sunshine from spec/SPEC.md.
-This run is <a full generation | a spec probe> (GEN-13, GEN-14).
-The work has two phases.
-
-Phase 1, with Q: the check (GEN-12)
-- Read the whole spec before you build anything.
-- Check, by trying, that you have all you need: the repository (clone,
-  and push of a branch), CI results, the tools to build and test
-  locally, the spec-driven-setup skill, and the permission to work
-  without questions. Run each tool once. For a tool that is missing,
-  give Q the command that installs it, or ask to install it yourself.
-- Check where your session started (GEN-7). If a file that your tools
-  load by themselves, or a memory, describes v1-final or v2-final, do
-  not use it.
-- Note everything in the spec that is missing, unclear or
-  contradictory and that would change what you build.
-- Put all of this to Q in one message, with the run's budget and each
-  open question, each with the answer you recommend. If nothing is
-  open, say so. Then wait for Q's answers and the go.
-
-Phase 2, without Q: the run
-After the go you work alone until GEN-15 holds (a probe: until GEN-14's
-stop), and Q comes back at the end. So do not stop to ask, and do not
-wait for approval.
-
-Your sources
-- The spec is your only source for what to build; GEN-1 says what
-  binds you. Never read v1-final, v2-final or another platform's code, and do
-  not look for them.
-- Where you find a further gap (the spec lacks something, is unclear
-  or contradicts itself), take the reading that best fits the spirit and intent
-  of the rest of the spec and go on. Write the gap and your reading
-  into the report (GEN-6).
-
-How the result is trusted
-- Q reads the report, the scenarios, the cases and the trust-critical
-  files (QA-8). Nobody reads your other code, so the tests must prove
-  that it is right.
-- Have the scenarios written from the spec alone, before any code, by
-  an agent that has not seen an implementation (QA-1). Otherwise a
-  test only repeats the misunderstanding of the code it checks.
-- Never change an approved case. You can add tests of your own, and
-  cases in spec/extra-cases/ (QA-4).
-- Never weaken, skip or delete a test or an expected value to get a
-  green run. If a scenario or a case looks wrong, keep it: the code
-  follows the spec, the test stays red, and the report names the
-  conflict (QA-2).
-
-How to work
-- Plan before you build: how to split the work, in which order, and
-  how to check each part. GEN-13 fixes only the order of its three
-  points.
-- You can work as a team of helper agents with different roles, for
-  example an architect, implementers, a test author, a tester and a
-  reviewer with a fresh context. How you organise it is up to you;
-  GEN-13 says how helpers hand over their work.
-- Keep the progress record current (done, in progress, next), so that
-  the work survives a lost context. A usage limit can pause your
-  session: stop your helpers, and resume from the record later.
-- Keep a wake-up for every job running in the background instead of
-  ending your turn.
-- Push branches often. Open the pull request as a draft once the
-  checks of what you changed pass locally, and mark it ready for
-  review at the end, when CI passes on its last commit (GEN-9; a
-  probe opens none). Never merge, and never push to main.
-- Where this prompt and the spec-driven-setup skill differ, this
-  prompt wins.
-- Commits and pull requests carry no attribution line and no link to
-  a session (GEN-5).
-
-At the end, write the report of GEN-16, as a file and as your last
-message, with your suggestions to improve the spec and this prompt
-for the next run.
-```
