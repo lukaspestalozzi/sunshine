@@ -1,0 +1,10 @@
+[skill]
+bmod = "bmod-method"
+source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+
+[skill.help]
+phase = "implement"
+when = "Deprecated legacy bmad-loop alias (use bmad-agent-dev auto)"
+not_when = "All new work"
+writes = "*-plan.md / plan-<slug>.md / <leaf>-result.md"
+after = ["bmad-retrospective"]

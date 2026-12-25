@@ -1,0 +1,8 @@
+[skill]
+bmod = "bmod-core-tools"
+source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+
+[skill.help]
+phase = "anytime"
+when = "Human-led divergent brainstorming to discover and expand your own ideas"
+writes = "{output_folder}/{active_initiative}/brainstorm-<topic>/ideas.md"

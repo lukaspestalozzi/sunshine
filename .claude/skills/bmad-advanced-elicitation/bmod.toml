@@ -1,0 +1,9 @@
+[skill]
+bmod = "bmod-core-tools"
+source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+
+[skill.help]
+phase = "anytime"
+when = "AE or Advanced Elicitation on answers or drafts"
+not_when = "Generic critique or diff review"
+writes = "{output_folder}/{active_initiative}/elicitation-<topic>/"

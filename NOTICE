@@ -5,3 +5,7 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 The map data, elevation data, place search results and icons the app shows
 keep their own licences; README.md lists them under "Data sources".
+
+The BMad skills in .claude/skills/ and the scripts in _bmad/ are Copyright
+BMad Code, LLC, under the MIT License (see _bmad/LICENSE). They are
+development tools and no part of the app.

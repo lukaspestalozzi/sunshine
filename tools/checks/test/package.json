@@ -1,5 +1,0 @@
-{
-  "private": true,
-  "type": "commonjs",
-  "description": "Makes index.js CommonJS whatever a package.json above says, so that `node --test tools/checks/test/` loads it."
-}

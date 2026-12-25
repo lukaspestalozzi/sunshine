@@ -1,9 +1,0 @@
-{
-  "layout": {
-    "items": [
-      { "id": "map", "x": 0, "y": 0, "w": 400, "h": 850 },
-      { "id": "crosshair", "x": 188, "y": 413, "w": 24, "h": 24, "path": true, "colour": "#14202B" },
-      { "id": "overlay-status-card", "x": 16, "y": 28, "w": 24, "h": 24, "fill": "#3A6496", "touch": true }
-    ]
-  }
-}
