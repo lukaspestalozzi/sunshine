@@ -154,6 +154,10 @@ E01 comes first, because everything else stands on it. Settings and debug come s
 - Check: on Q's phone, no two frames are more than 100 ms apart while the map is panned, pinched or zoomed by a double tap. If that can't be reached, the phone apps switch to the evaluation's S2 before E02 starts.
 - Needs: OQ-2 and OQ-3. It sets up the build, the tests and the delivery for all three platforms.
 
+Saved for this epic:
+
+- The first story puts the map on Q's phone and shows the longest time between two frames, so that the 100 ms are tested before much is built on them.
+
 ### E02: Settings and debug
 
 - Owns CAP-2. A user changes how Sunshine shows things, and sees the sources and licences. Q sees in the debug box what Sunshine does inside.
@@ -206,8 +210,8 @@ Saved for this epic:
 | ID | Question | Settled by | Needed |
 | --- | --- | --- | --- |
 | OQ-1 | Which stack? **Decided on 25 December 2026:** one web app for all three, in a small native shell on the phones ([decision](../tech-evaluation-stack/tech-evaluation-stack.md#decision)). | Q | done |
-| OQ-2 | Where is the website published while the old one still has the address? | Q | before the first story of E01 is finished |
-| OQ-3 | How does the Android build reach Q's phone, and where are the iPhone pictures made? | Q, on the architect's proposal | before the first story of E01 is finished |
+| OQ-2 | Where is the website published while the old one still has the address? The [architecture](../arch-spine-sunshine/arch-spine-sunshine.md#structural-seed-and-operations) has a proposal. | Q | before the first story of E01 is finished |
+| OQ-3 | How does the Android build reach Q's phone, and where are the iPhone pictures made? | Q, on the [architect's proposal](../arch-spine-sunshine/arch-spine-sunshine.md#structural-seed-and-operations) | before the first story of E01 is finished |
 
 | Risk | What is being done |
 | --- | --- |

@@ -1,0 +1,252 @@
+---
+title: "Architecture of Sunshine"
+template: arch-spine
+version: 1.0.0
+status: draft
+created: "2026-12-25"
+updated: "2026-12-25"
+sources:
+  - spec/SPEC.md
+  - _bmad-output/initiative-sunshine/prd-sunshine/prd-sunshine.md
+  - _bmad-output/initiative-sunshine/tech-evaluation-stack/tech-evaluation-stack.md
+  - _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md
+---
+
+# Architecture of Sunshine
+
+## Table of Contents
+
+- [Context and inherited invariants](#context-and-inherited-invariants)
+- [Design paradigm and boundaries](#design-paradigm-and-boundaries)
+- [Invariants and decisions](#invariants-and-decisions)
+- [Consistency conventions](#consistency-conventions)
+- [Stack](#stack)
+- [Structural seed and operations](#structural-seed-and-operations)
+- [Contract index](#contract-index)
+- [Capability map](#capability-map)
+- [Explicitly deferred decisions](#explicitly-deferred-decisions)
+- [Open questions](#open-questions)
+
+## Context and inherited invariants
+
+This document fixes what the seven epics must agree on, and leaves the rest to them. It builds on Q's decision for [one web app in a small native shell](../tech-evaluation-stack/tech-evaluation-stack.md#decision).
+
+The eight [invariants of the plan](../prd-sunshine/prd-sunshine.md#invariants) (INV-1 to INV-8) apply. These shape the architecture most:
+
+| Rule | What it forces |
+| --- | --- |
+| Approved cases (INV-2) | The calculation code that ships is the code that the cases test (AD-5). |
+| Never in the way (INV-3), and the 100 ms condition of E01 | Heavy work runs beside the user interface (AD-8). |
+| Free servers (INV-4), private position (INV-5) | One place sends every request (AD-4). |
+| Honest results (INV-1) | "Loading" and "unknown" are values of their own (AD-9). |
+
+## Design paradigm and boundaries
+
+A pure core, with everything that touches the outside behind one port. The app is a set of web files. A shell carries the same files on each phone.
+
+```mermaid
+flowchart TD
+  subgraph app["The app: one set of web files, TypeScript"]
+    ui["ui: screens, map, panel"] --> state["state: what the user chose, what is known"]
+    state --> work["work: background workers"]
+    work --> core["core: sun, terrain, horizon, time"]
+    state --> core
+    state --> port["platform: the port"]
+    work --> port
+  end
+  port --> web["website: browser"]
+  port --> android["Android shell, Kotlin"]
+  port --> ios["iPhone shell, Swift"]
+```
+
+An arrow means "uses". Nothing points back: `core` knows nothing of the browser, the map or the phone.
+
+| Part | Owns | Never does |
+| --- | --- | --- |
+| `core` | All formulas of section 2 of the spec, coordinate formats, tile lists | Read a clock, a file or the network |
+| `work` | Workers that compute horizons, sun periods and overlays | Touch the screen |
+| `state` | Selected location, time and day, settings, results | Draw |
+| `ui` | Screens, MapLibre, everything the user sees | Calculate |
+| `platform` | The port and its website version | Decide what the app does |
+| Shells | Requests, tile storage, downloads, position, stored data, permissions, back, start and return | Calculate, or show screens of their own |
+
+## Invariants and decisions
+
+### AD-1 — One app, delivered three times
+
+- **Binds:** all
+- **Prevents:** three versions that drift apart (INV-7).
+- **Rule:** The build makes one set of web files. The shells pack that set unchanged. Code outside `platform` asks the port what the platform can do, such as "has offline maps", and never which platform it is.
+- [ADOPTED] by Q's stack decision.
+
+### AD-2 — Our own shells, without Capacitor
+
+- **Binds:** E01, E06, E07
+- **Prevents:** a framework that dictates the Xcode version and still leaves the hard parts to us.
+- **Rule:** Each shell is a native app with one web view, written in Kotlin or Swift against the system's own interfaces.
+- **Why:** The spec rules out Google Play services for the position (ANDROID-3) and asks for our own tile storage, request limits and background downloads. Those would be our own code under Capacitor too. Capacitor 9 needs Xcode 27, and GitHub's Macs with it were often not available in December 2026. Maintenance of Capacitor 8 ends in May 2027. The price is a bridge between page and shell that we write and test ourselves.
+
+### AD-3 — One port to the outside
+
+- **Binds:** all
+- **Prevents:** each epic building its own way to the phone.
+- **Rule:** `app/src/platform/port.ts` is the only way from the app to the network, to stored data, to the position and to the system. An epic extends the port and changes no existing entry without naming the epics that use it. One set of contract tests runs against the website version and both shells.
+
+### AD-4 — One gate for every request
+
+- **Binds:** E01, E03, E04, E05, E07
+- **Prevents:** two features that each keep the limits and break them together (INV-4), and a request that leaks the position (INV-5).
+- **Rule:** Each platform has one gate that sends every request and applies NETW-1 to NETW-9. On the website the gate is part of `platform`, one per tab. In the apps it is native and also owns the tile storage. MapLibre gets its tiles from the gate too. The gate answers a tile request with the tile, "not published" or "unavailable", and nothing else.
+- **Rule:** A content security policy enforces the gate. It allows the website the three servers of SRC-1 and allows the page in the apps no server at all.
+- **Why native in the apps:** a download goes on after the system has stopped the page.
+
+### AD-5 — Calculations exist once
+
+- **Binds:** E01, E03, E04, E07
+- **Prevents:** different sun times on different platforms (INV-2, INV-7).
+- **Rule:** Every calculation with terrain, sun, time or coordinates is a pure function in `core`. Kotlin and Swift code calculates none of it. For a download, `core` works out the ranges of tiles and the shell only fetches them.
+- **Rule:** The approved cases run on the built files in the engines of Chrome, Safari and Firefox at every change, and in both shells' web views before an epic ends.
+
+### AD-6 — Heights never pass through a canvas
+
+- **Binds:** E01, E03, E04
+- **Prevents:** wrong heights that nobody notices. Some browsers change the pixels that a page reads back from a canvas, to stop tracking. A height is made of exact pixel values.
+- **Rule:** One WebAssembly decoder reads every elevation tile, on every platform.
+- **Why it costs nothing:** on 60 of the pinned tiles, on the cloud server in Chromium, the decoder took 7.4 ms a tile and the canvas 7.9 ms, with the same result for every pixel.
+
+### AD-7 — No shared memory between workers
+
+- **Binds:** E03, E04
+- **Prevents:** a design that works on one platform only. Shared memory needs special headers from the web host, which GitHub Pages can't send, and I found no reliable source that Android's web view supports it.
+- **Rule:** The app works without `SharedArrayBuffer`. A worker holds its own copy of the terrain it needs. E04 sets the bound for the memory of all workers together (BUDGET-6).
+
+### AD-8 — The main thread only draws
+
+- **Binds:** all
+- **Prevents:** pauses while a finger moves the map (INV-3, BUDGET-3).
+- **Rule:** No piece of the app's own work on the main thread takes longer than 50 ms on Q's phone. Decoding, horizons, sun periods and overlays run in workers.
+- **Rule:** Every job carries the input it belongs to. `state` drops an answer whose input is no longer current.
+- **Rule:** The app measures the longest time between two frames itself, as the trial did. E01's first story shows that number on the map, so that Q's phone tests the condition of 100 ms before much is built on it.
+
+### AD-9 — "Loading" and "unknown" are values
+
+- **Binds:** all
+- **Prevents:** a missing height that turns into 0 m, or an old result under a new place (INV-1).
+- **Rule:** Each result in `state` is one of three things: loading, unknown with its reason, or known with its value. No function returns 0, an empty list or nothing in place of "unknown".
+
+### AD-10 — Stored data has two boxes
+
+- **Binds:** E02, E05, E07
+- **Prevents:** saved places in a backup (PRIVACY-3), and data that the system throws away with the web view's own storage (KEEP-1).
+- **Rule:** The port has one box for settings, which backups include, and one for places and searches, which they don't. In the apps both are native storage, and the page keeps nothing in the web view. Settings are there before the first frame of the map (STATE-4). On the website, every stored name starts with `sunshine-next:`, because every website of Q's on GitHub Pages, the old Sunshine included, shares one storage.
+
+### AD-11 — The shell decides what a launch is
+
+- **Binds:** E01 and every epic that adds a page
+- **Prevents:** a lost view after the system stopped the app, or an old view after a real launch (VIEW-4, VIEW-5).
+- **Rule:** The page hands the shell a snapshot of its state when the map comes to rest and after every other change. At the start the shell hands back either "launch" or the last snapshot. A crash of the web view counts as a return with the last snapshot, not as a launch.
+
+## Consistency conventions
+
+| Concern | Convention |
+| --- | --- |
+| Names | The nouns of the [plan](../prd-sunshine/prd-sunshine.md#shared-nouns-and-seams), in code too: `selectedLocation`, `horizon`, `overlay` |
+| Units | Degrees, metres, and instants as milliseconds since 1970 in UTC. A name says so when it holds anything else. |
+| Time zone | Comes from the port as an IANA name. Only `core` turns instants into wall-clock times. |
+| Tiles | Source, zoom, x and y, in this order |
+| Failures | Expected ones (no network, 404, no permission) are values. Anything else is a bug, stops loudly and is never swallowed. |
+| Look | Colours, sizes and type come from DESIGN.md through one file of CSS variables |
+| Texts | All in one file, in the words of the spec and the design |
+| Tests | Named after the rule they check, such as `VIEW-7` |
+| Version | One number in `app/package.json`, below 1.0.0, read by both shells |
+| Libraries | Free licences only, exact versions, each listed in the licence notices (CFG-3) |
+
+## Stack
+
+Read from the registries on 25 December 2026. E01 pins the exact versions.
+
+| Name | Version | Used for |
+| --- | --- | --- |
+| TypeScript | 7.1.2 | the app |
+| MapLibre GL JS | 6.23.1 | the map |
+| Preact, with Signals | 11.3.0, 2.12.0 | the screens |
+| Vite | 8.4.6 | the build |
+| @jsquash/webp | 1.5.0 | reading elevation tiles |
+| Vitest | 5.1.2 | tests of `core` and `state` |
+| Playwright | 1.66.1 | tests in Chromium, WebKit and Firefox |
+| Node.js | 26 (long-term support) | tools |
+| Kotlin, Android Gradle plugin, AndroidX WebKit, WorkManager | 2.5.0, 9.5.3, 1.18.0, 2.12.0 | the Android shell |
+| Xcode | 26.6 | the iPhone shell |
+
+Preact, because it is small and Signals change only the parts of the screen whose value changed, which suits values that follow every frame. React or Svelte would work as well. [ASSUMPTION: no measured difference.]
+
+## Structural seed and operations
+
+```text
+app/        the web app: src/core, src/work, src/state, src/ui, src/platform
+android/    the Android shell
+ios/        the iPhone shell
+spec/       the spec, the cases and the pinned tiles
+```
+
+**Tests**
+
+| When | What runs |
+| --- | --- |
+| Every push | Types, tests of `core` and `state`, all approved cases, the app in the three browser engines with the pinned tiles |
+| Every story that touches a shell | The app on a simulated Android phone and in the iPhone simulator |
+| Before an epic ends | The cases in both shells' web views, and Q's phone for speed and feel |
+
+Tests send no request to the real servers.
+
+**What Q gets for each story.** A link to the website, a link to the Android app when the story touches it, and pictures or a recording from the iPhone simulator.
+
+| | Proposal | Status |
+| --- | --- | --- |
+| Website (OQ-2) | GitHub Pages under `/sunshine/next/`, beside the old website. One workflow on this branch publishes both. Q allows the branch to publish once, in the repository's settings. A push to `main` publishes the old website alone, until the next push here. | Q decides |
+| Android (OQ-3) | A download link on GitHub, as with the trial. During development the app is called `Sunshine next` with the id `com.sunshine.app.next`, so that it installs beside the old app. It is signed with one fixed test key in the repository, so that each version installs over the last. | Q decides |
+| iPhone (OQ-3) | GitHub's hosted Macs build the app and run it in the simulator. No Apple account. | follows Q's decision of 24 December |
+
+The fixed test key is public, like the repository. Anyone could sign an app with it, so it is replaced before a public release (ANDROID-1).
+
+**Cost.** Nothing: GitHub is free for public repositories, and the three servers are free.
+
+**Measuring the OKRs.** The speed of an answer and of the shade is measured in the app and shown in the debug box (CFG-4). Nothing leaves the device (PRIVACY-1).
+
+## Contract index
+
+| Contract | Status | Owning epic | Path |
+| --- | --- | --- | --- |
+| Port to the platform | to be written | E01, extended by E02 and E05 to E07 | `app/src/platform/port.ts` |
+| Page and shell: the messages between them | to be written | E01 | `app/src/platform/shell.ts` |
+| Results: loading, unknown, known | to be written | E01 | `app/src/state/result.ts` |
+| Tile ranges of a region | to be written | E07 | `app/src/core/region.ts` |
+
+## Capability map
+
+| Epic | Lives in | Governed by |
+| --- | --- | --- |
+| E01 Map and height | all parts, both shells | AD-1 to AD-9, AD-11 |
+| E02 Settings and debug | `state`, `ui`, both shells for storage | AD-3, AD-10, AD-11 |
+| E03 Sun at one place | `core`, `work`, `ui` | AD-5 to AD-9 |
+| E04 Sun and shade map | `core`, `work`, `ui` | AD-5 to AD-9 |
+| E05 Place search | `core`, `state`, `ui`, the gate | AD-3, AD-4, AD-10 |
+| E06 My location | `ui`, both shells | AD-3, AD-9 |
+| E07 Offline maps | both shells, `core` for the tile ranges | AD-4, AD-5, AD-10 |
+
+## Explicitly deferred decisions
+
+| What | Epic | Decided when |
+| --- | --- | --- |
+| Whether the iPhone's web view runs our workers and gets its tiles from the shell as planned. Android's does: the trial ran that way on Q's phone. If not, the shell hands tiles over through messages. | E01 | first story |
+| The oldest Android web view that works, and what the app says on an older one | E01 | first story |
+| How the overlay is drawn on the map | E04 | its design |
+| How the overlay is computed within BUDGET-4 on a phone, and the memory bound of AD-7 | E04 | its design |
+| Format of the native tile storage. E01 keeps tiles for browsing, E07 adds regions to the same storage. | E01, E07 | E01's design, with E07 in view |
+
+## Open questions
+
+| Question | Who | Needed for |
+| --- | --- | --- |
+| Where is the new website published while the old one has the address? (OQ-2) | Q | first story of E01 |
+| Does the new Android app stand beside the old one or replace it? (OQ-3) | Q | first story of E01 |
