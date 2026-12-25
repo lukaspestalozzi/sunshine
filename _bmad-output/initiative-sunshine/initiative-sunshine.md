@@ -1,5 +1,5 @@
 ---
 type: initiative
-title: "Sunshine website"
+title: "Sunshine"
 parent: none
 ---

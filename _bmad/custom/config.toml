@@ -1,4 +1,4 @@
 # Team settings that override _bmad/config.toml. Committed, because cloud sessions start from a fresh clone.
 
 [core]
-active_initiative = "initiative-website"
+active_initiative = "initiative-sunshine"

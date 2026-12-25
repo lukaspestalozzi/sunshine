@@ -1,0 +1,225 @@
+---
+title: "Sunshine"
+template: prd
+version: 1.5.0
+status: draft
+created: "2026-12-25"
+updated: "2026-12-25"
+sources:
+  - spec/SPEC.md
+  - spec/cases/README.md
+---
+
+# Sunshine
+
+## Table of Contents
+
+- [Problem and users](#problem-and-users)
+- [OKRs](#okrs): what the delivery must prove
+- [Scope and non-goals](#scope-and-non-goals)
+- [Invariants](#invariants): rules that every epic keeps
+- [Shared nouns and seams](#shared-nouns-and-seams)
+- [Journeys](#journeys)
+- [Capabilities Matrix](#capabilities-matrix)
+- [Epic map](#epic-map)
+- [Deferred decisions and risks](#deferred-decisions-and-risks)
+
+## Problem and users
+<!-- open -->
+
+This plan is for Q, who decides, and for the agents who design and build. It splits the work. What Sunshine does is in [the spec](../../../spec/SPEC.md), and the plan only points there.
+
+Most sun apps give the astronomical sunrise, which assumes a flat horizon. In an Alpine valley the sun may appear hours later. Sunshine traces the real terrain horizon and says when the sun clears it, for one place and as a map of sun and shade.
+
+The users are people who plan trips in the Alps, on foot or on skis. On a ski tour the sun decides two things: how good the snow is, and where it is pleasant to rest ([UJ-1](#journeys)).
+
+Sunshine is a website, an Android app and an iPhone app. All three are built together, feature by feature.
+
+The second purpose is a trial of BMad: does it give a very good product with little work for Q? Q is the only judge.
+
+[ASSUMPTION: this is a new build. The earlier apps on `main` are neither a source nor a baseline.]
+
+## OKRs
+<!-- open -->
+
+Q's words: BMad is a good way to develop software when "the outcome is very good, with limited workload for me". The numbers are John's proposal, and Q has not agreed to them yet.
+
+**Objective 1: the outcome is very good.**
+
+| ID | Measure | Passable | Good | Excellent | Measured by, read when | Epics |
+| --- | --- | --- | --- | --- | --- | --- |
+| OKR-1 | **Q's mark** for the finished product, per platform, on the Swiss school scale of 1 to 6. The lowest of the three counts. [ASSUMPTION] | 5 | 5.5 | 6 | Q, at the end; a first mark after E04 | all |
+| OKR-2 | **Accepted at the first try:** share of stories that Q accepts without asking for a correction [ASSUMPTION] | 60 % | 80 % | 95 % | the story's result file, at the end of each epic | all |
+
+**Objective 2: the workload for Q is limited.**
+
+| ID | Measure | Passable | Good | Excellent | Measured by, read when | Epics |
+| --- | --- | --- | --- | --- | --- | --- |
+| OKR-3 | **Q's time per epic:** answering, approving and trying [ASSUMPTION] | 3 h | 1.5 h | 45 min | Q's own estimate, at the end of each epic | all |
+
+**Counter-metric**
+
+- Faults that Q finds in a story after accepting it, counted per epic. It keeps the acceptance rate (OKR-2) and Q's time (OKR-3) honest: hasty trying looks good in both and shows up here.
+
+The agents' effort is not measured, because Q does not count it as a drawback.
+
+## Scope and non-goals
+<!-- open -->
+
+**In now**
+
+- Everything in the spec, on the website, Android and iPhone.
+
+**Later**
+
+- Nothing yet.
+
+**Never**
+
+- Weather and clouds, sharing, routes, tracks, waypoints and bookmarks, accounts, other languages, a dark appearance (1.2 of the spec).
+- Shade from buildings or trees (PRIN-1).
+- A judgement of the snow or of the avalanche danger. Sunshine shows the sun, and the user judges. [ASSUMPTION]
+
+## Invariants
+<!-- open -->
+
+Drafted from the spec. Q has not reviewed the selection. "The app" means Sunshine on each of the three platforms.
+
+- **INV-1 — Honest results:** IF a value is missing or still being computed, THEN the app shall show it as unknown or as loading. (PRIN-2)
+- **INV-2 — Approved cases:** On each platform, the app's own calculation code shall pass every approved case in `spec/cases/` within the case's tolerance.
+- **INV-3 — Never in the way:** The app shall accept input while a computation or a request runs. (PRIN-3)
+- **INV-4 — Free servers:** The app shall stay within the request limits of NETW-3 to NETW-9.
+- **INV-5 — Private position:** The app shall send the user's position to no server. (PRIN-5, PRIVACY-2)
+- **INV-6 — Usable by everyone:** Every control shall meet LOOK-5 for touch size, contrast and accessible name. On the website, every control shall also meet SITE-4 for the keyboard.
+- **INV-7 — One product:** The three platforms shall behave, read and look the same, apart from what section 6 of the spec sets per platform. (PRIN-6)
+- **INV-8 — Spec wins:** IF a story needs behaviour that contradicts the spec, THEN the building agent shall ask Q before it builds that behaviour.
+
+## Shared nouns and seams
+<!-- open -->
+
+| Noun | What it is | States | Record |
+| --- | --- | --- | --- |
+| Selected location | The point under the crosshair (VIEW-7) | moving, at rest | map camera |
+| Selected time | One instant, to the minute (CLOCK-2) | – | app state |
+| Selected day | The real timeline from 00:00 to 00:00 (CLOCK-3) | – | derived from the selected time |
+| Elevation tile | Ground heights from Mapterhorn (TERR-1) | loading, available, not published, unavailable | apps: tile store; website: browser cache |
+| Horizon | The terrain's angle in 1440 directions from one point (TERR-4) | computing, complete, incomplete, none | memory |
+| Sunshine state | What the sun does at a point and an instant (LIGHT-1) | sun, shade, unknown | derived |
+| Overlay | Sunshine states of the whole map view (OVL-3) | computing, shown, kept | memory |
+| Place | A search result or typed coordinates (FIND-4, FIND-6) | – | app storage |
+| Setting | A stored choice of the user (CFG-1) | – | app storage |
+| Region (apps) | An area downloaded for use without a connection (REG-3) | waiting, downloading, incomplete, paused, complete | app storage |
+
+**Seams**
+
+| Outside system | What crosses | Owner |
+| --- | --- | --- |
+| OpenTopoMap | map tiles | OpenTopoMap |
+| Mapterhorn | elevation tiles | Mapterhorn |
+| Photon | search text and the rounded map centre out, places back | komoot |
+| Browser, Android, iOS | position, time zone, storage, keeping the screen on, background downloads (apps) | the user's device |
+| Web host | the website's files | Q |
+| App delivery | the Android and iPhone builds that Q installs | Q |
+
+## Journeys
+<!-- open -->
+
+**UJ-1 — Plan a ski tour.** Q plans a ski tour and wants to know when the sun reaches which slope.
+
+| Step | What Q gets | Epic |
+| --- | --- | --- |
+| Goes to the area of the tour and picks the day [ASSUMPTION] | The right map and date | E01, E03, E05 |
+| Turns on sun and shade and moves through the day | When the sun reaches each slope, to judge the snow quality | E04 |
+| Puts the crosshair on possible resting places | When each place is in the sun | E03 |
+| Chooses times and resting places | A plan for the tour | – |
+
+## Capabilities Matrix
+<!-- open -->
+
+All three OKRs are read for every epic, so each capability moves all of them.
+
+| ID | Capability | Owning epics | OKRs moved |
+| --- | --- | --- | --- |
+| CAP-1 | Browse the map and read the height at a point | E01 | OKR-1 to OKR-3 |
+| CAP-2 | Adjust Sunshine, and see what it does inside | E02 | OKR-1 to OKR-3 |
+| CAP-3 | Know when the sun shines at a point | E03 | OKR-1 to OKR-3 |
+| CAP-4 | See sun and shade over the whole map view | E04 | OKR-1 to OKR-3 |
+| CAP-5 | Find a place by name or coordinates | E05 | OKR-1 to OKR-3 |
+| CAP-6 | See and centre on one's own position | E06 | OKR-1 to OKR-3 |
+| CAP-7 | Use an area without a connection (apps) | E07 | OKR-1 to OKR-3 |
+
+## Epic map
+<!-- open -->
+
+Q approves each epic's plan before it is built, and tries every finished story before the next one starts. A story is finished when it works on all of its platforms.
+
+E01 comes first, because everything else stands on it. Settings and debug come second, at Q's request, so that every later epic can be inspected while it is built.
+
+### E01: Map and height
+
+- Owns CAP-1. A user opens Sunshine, moves the map, and reads the coordinates and the height under the crosshair.
+- Spec: 3.1, 3.2, INFO-1, 2.1, TERR-1 to TERR-3, 2.6, 5, 6.
+- Check: all three platforms show the height of a known summit within the bounds of TERR-3.
+- Needs: the stack decision (OQ-1). It sets up the build, the tests and the delivery for all three platforms.
+
+### E02: Settings and debug
+
+- Owns CAP-2. A user changes how Sunshine shows things, and sees the sources and licences. Q sees in the debug box what Sunshine does inside.
+- Spec: 3.9, STATE-4.
+- Check: a changed setting takes effect at once and survives a restart, and the debug box counts the elevation tiles of E01.
+- Needs: E01.
+
+Saved for this epic:
+
+- A setting or a group of debug lines whose feature does not exist yet comes with the epic of that feature.
+
+### E03: Sun at one place
+
+- Owns CAP-3. A user picks a day and reads when the sun shines at the crosshair, with the terrain counted.
+- Spec: TERR-4, TERR-5, 2.3 to 2.5, 3.3, 3.4.
+- Check: Interlaken on 21 December 2025 shows the two sun periods of case `ref-60` on all three platforms.
+- Needs: E01.
+
+### E04: Sun and shade map
+
+- Owns CAP-4. A user sees which slopes are in the sun, and moves through the day.
+- Spec: 3.5, BUDGET-4 to BUDGET-7.
+- Check: `Agreement check` (CFG-4) reads at least 99.5 % at zoom 12 on all three platforms, as OVL-4 asks.
+- Needs: E02, E03.
+
+### E05: Place search
+
+- Owns CAP-5. A user finds a place by name or coordinates, and the map goes there.
+- Spec: 3.7, NETW-7.
+- Check: a search for `Oeschinensee` centres the map on the lake.
+- Needs: E01.
+
+### E06: My location
+
+- Owns CAP-6. A user sees their position on the map and centres on it.
+- Spec: 3.6, ANDROID-2, APPLE-2, SITE-5.
+- Check: on a phone, one tap centres the map on the user's position.
+- Needs: E01.
+
+### E07: Offline maps
+
+- Owns CAP-7. A user downloads an area on Android or iPhone and uses Sunshine there without a connection.
+- Spec: 3.8, ANDROID-3, APPLE-3, 5.3.
+- Check: in flight mode, a downloaded area shows the same map, heights, sun periods and overlay as online.
+- Needs: E04.
+
+## Deferred decisions and risks
+<!-- open -->
+
+| ID | Question | Settled by | Needed |
+| --- | --- | --- | --- |
+| OQ-1 | Which stack? One multiplatform stack is allowed and not decided. The other ends are a shared calculation core with native screens, and three separate apps. | Q, on the architect's proposal | before E01 is planned |
+| OQ-2 | Where is the website published while the old one still has the address? | Q | before the first story of E01 is finished |
+| OQ-3 | How do the Android and iPhone builds reach Q's devices? | Q, on the architect's proposal | before the first story of E01 is finished |
+
+| Risk | What is being done |
+| --- | --- |
+| The overlay is too slow on one of the platforms, above all in a phone's browser (BUDGET-7) | The architect measures it for each stack in question before Q decides (OQ-1). [ASSUMPTION] |
+| Trying every story on three platforms costs Q too much time (OKR-3) | Open: Q decides what to try on which device. |
+| iPhone builds need a Mac, and the agents work on Linux | The architect plans builds on hosted Macs (OQ-3). [ASSUMPTION] |
+| A free server changes or blocks requests | INV-4 keeps the load low. The tests use the pinned tiles. |
