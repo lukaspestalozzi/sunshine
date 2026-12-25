@@ -1,0 +1,18 @@
+[skill]
+bmod = "bmod-method"
+source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+recommended_skills = [
+  "bmad-code-review",
+  "bmad-walkthrough",
+  "bmad-retrospective",
+  "bmad-agent-po",
+  "bmad-customize",
+]
+
+[skill.help]
+persona = "Amelia, Dev"
+phase = "implement"
+when = "Quick spec, direct/orchestrated build (interactive/auto), PR comments, simplify, refactor, debug, E2E tests"
+not_when = "Code review (bmad-code-review), backlog (bmad-agent-po), retro (bmad-retrospective)"
+writes = "spec-*.md, *-result.md, deferred-work.md"
+after = ["bmad-code-review", "bmad-walkthrough", "bmad-retrospective"]

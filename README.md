@@ -9,26 +9,27 @@ when the sun clears it.
 
 ## What is here
 
-AI agents generate three implementations from the specification without supervision: a static website
-(`web/`), an Android app (`android/`) and an iPhone and iPad app (`ios/`). The README in each folder says
-how to install, build, run and test it, and `docs/implementation-overview.md` how it is made.
-
-A generation starts from these files (GEN-11 of the specification):
+This branch restarts the work from the specification. There is no app code on it yet.
 
 | Path | What |
 |------|------|
-| `spec/SPEC.md` | The specification, draft 0.14, the single source of truth. Section 7 describes how a generation runs; GEN-20 holds the prompt that starts one. |
-| `spec/cases/` | The approved test cases of the calculations, with their expected values. `spec/cases/README.md` defines their format (QA-4). |
-| `spec/testdata/` | The elevation tiles that the tests read, with their `ATTRIBUTION.md`; `SETS.md` defines the tile sets. |
-| `spec/notes.md` | Notes from earlier runs: approaches that worked and what they cost. They bind nothing (GEN-1). |
-| `openspec/STEPS.md` | The step vocabulary that every scenario of the three platforms is written in (QA-1). |
+| `spec/SPEC.md` | What Sunshine does and the limits it works within. |
+| `_bmad/` | BMad's settings and scripts. `_bmad/custom/rules.toml` points every BMad agent at the specification. |
+| `_bmad-output/` | The plans and tickets that BMad writes. Empty so far. |
+| `.claude/skills/` | The BMad skills for Claude Code, version 7.3.0. |
+| `skills-lock.json` | The exact commit each skill comes from. |
 
-Everything else is written by a generation: the requirements and scenarios, the checks, CI, the
-documents and the code.
+## Working with BMad
 
-Two earlier implementations stay in git's history, and no generation reads them (GEN-7): the first
-Android app, built before the specification existed, under the tag `v1-final`, and the website
-generated from draft 0.11, under the tag `v2-final`.
+[BMad](https://docs.bmad-method.org/) needs Node 22 and [uv](https://docs.astral.sh/uv/). Open Claude
+Code in this folder and type `/bmad` to ask what to do next.
+
+`npx bmad-method status` shows what is installed. The skills are pinned to the tag `v7.3.0`. To move to
+another version, run this with the new tag, then `/bmad setup`:
+
+```
+npx bmad-method install -m core-tools#v7.3.0,method#v7.3.0 -t claude-code -y
+```
 
 ## Data sources
 
@@ -48,17 +49,3 @@ Sunshine is licensed under the Apache License, Version 2.0 (SPDX: `Apache-2.0`).
 License, version 3 or later.
 
 The map and elevation data and the icons keep their own licences (see "Data sources").
-
-## Spec-first workflow
-
-Sunshine is developed spec-first with [OpenSpec](https://github.com/Fission-AI/OpenSpec): no code
-is written without a change. [`CLAUDE.md`](CLAUDE.md) describes the workflow step by step, and
-[`docs/README.md`](docs/README.md) indexes every document.
-
-| Path | What |
-|------|------|
-| `openspec/specs/` | The requirements and scenarios, one spec per capability. |
-| `openspec/changes/` | Changes in progress; finished ones are under `archive/`, with their proposal, design decisions and tasks. |
-| `openspec/config.yaml` | Project context and rules: product, hard constraints, stack, modules, quality bar and glossary. |
-| `docs/roadmap.md` | The planned work and its status. |
-| `scripts/verify-local.sh` | Every check that CI runs, run locally (`--quick` for the quick one). |

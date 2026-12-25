@@ -1,24 +1,2 @@
 node_modules/
-
-# The website: what a build or a test run writes
-web/dist/
-web/tests/stub/dist/
-web/src/generated/
-web/tests/.features/
-web/tests/.cache/
-web/reports/
-web/test-results/
-
-# The Android app: what Gradle, a build or a test run writes (android/README.md)
-android/.gradle/
-android/.kotlin/
-android/**/build/
-android/reports/
-android/local.properties
-
-# The iPhone app: what SwiftPM, a build or a test run writes, and the project that XcodeGen makes
-# from ios/project.yml (ios/README.md)
-ios/.build/
-ios/build/
-ios/reports/
-ios/Sunshine.xcodeproj/
+__pycache__/

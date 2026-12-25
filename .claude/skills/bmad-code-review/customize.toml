@@ -1,0 +1,142 @@
+# DO NOT EDIT -- overwritten on every update.
+#
+# Workflow customization surface for bmad-code-review. Override files:
+#   {project-root}/_bmad/custom/bmad-code-review.toml       (team)
+#   {project-root}/_bmad/custom/bmad-code-review.user.toml  (personal)
+# One run: `--set workflow.<key>=<value>`.
+# Merge: scalars replace, lists append, arrays of tables merge by `code` or `id`.
+
+[workflow]
+# Chat prefix. Use a short label for accessibility or "" to hide it.
+icon = "🔍"
+
+# Steps run before standard activation. Overrides append.
+activation_steps_prepend = []
+
+# Steps run after persistent facts load and before target routing. Overrides append.
+activation_steps_append = []
+
+# Standing session context: literal rules or `file:` paths/globs under {project-root}.
+# Overrides append.
+persistent_facts = []
+
+# Optional instruction executed after findings are presented and actions complete.
+on_complete = ""
+
+# Default review level (must match an active `code` in [[workflow.review_levels]] below).
+# All active levels stay selectable per run; legacy `quick` maps to `medium` and
+# `thorough` maps to `high`.
+review = "medium"
+
+# Optional default reviewer model, alias, family, or runtime/CLI dispatch target for
+# subagent review levels (empty uses default host subagents on the session model).
+# A level's own `model` overrides this. Falls back to default host subagents on the
+# session model with a note if unavailable (unused by inline `low`).
+review_model = ""
+
+# Interactive execution: true in human chat; false for PR bots, CI jobs, or unattended
+# workflows (skips questions and halts, taking defaults and writing actionable detail
+# directly in the report).
+interactive = true
+
+# Patch handling: "apply" fixes confirmed patches in this session; "handoff" (aliases:
+# "no-code", "read-only", "report", "report-only") keeps code untouched and outputs a
+# coding-agent handoff block.
+fixes = "apply"
+
+# Explicit verification commands run after applying patches (`fixes = "apply"`);
+# non-empty replaces automatic repo check discovery. Overrides append.
+verify_commands = []
+
+# Custom format instructions for the `fixes = "handoff"` block. Empty uses the default
+# format in present-act.md.
+handoff_format = ""
+
+# Where or how to deliver the `fixes = "handoff"` block. Empty shows it in chat.
+handoff_delivery = ""
+
+# Additional team review checks appended to non-cold passes and the high gap sweep
+# while keeping cold angles spec-blind (literal rules or `file:` paths/globs under
+# {project-root}). Empty renders nothing.
+extra_review_lenses = []
+
+# Customizable review levels set minimum isolation and depth floors (merge by `code`:
+# restate a level to override its prompt or `model`, set `prompt = ""` to disable it,
+# or append new levels such as `xhigh`).
+[[workflow.review_levels]]
+code = "low"
+description = "Two inline passes over the target and direct dependencies"
+prompt = "Read `{skill-root}/references/review-two-pass.md` fully and run both passes at low depth inline against `{review_root}` and `{diff_file}` (or `{manifest_file}` in audit mode)."
+model = ""
+
+[[workflow.review_levels]]
+code = "medium"
+description = "Fresh-context two-pass floor scaled across clusters with full N+2 DAG tracing"
+prompt = "Read `{skill-root}/references/review-medium.md` fully and follow it."
+model = ""
+
+[[workflow.review_levels]]
+code = "high"
+description = "Adversarial multi-angle floor (cold + verification-gap + intent-alignment + standards + adaptive security/concurrency + cluster/seam scaling) + 3-state verification + 1 bounded gap sweep"
+prompt = "Read `{skill-root}/references/review-high.md` fully and follow it."
+model = ""
+
+# Medium/high lenses are baseline perspectives (merge by `id`; `instruction = ""` disables
+# one; optional `when` gates execution). Dispatchers may shard them across `clusters[]`
+# or add domain/seam subagents. Custom entries may launch subagents or run external CLI reviewers
+# (e.g. static analyzers or review CLIs) using {review_root}, {diff_file}, {manifest_file}, {claims_file},
+# {intent_file}, {plan_file}, {ticket_file}, {pr_threads_file}, {focus_directive},
+# {prior_review_file}, `rule_files`, and {project-root}.
+[[workflow.medium_lenses]]
+id = "two-pass"
+name = "Adaptive Two-Pass Reviewer"
+instruction = """
+Launch fresh reviewer subagent(s) over `{review_root}` (one on `focused` changes; parallel reviewers split across `clusters[]` plus a seam check on `sharded`, `slice`, or `campaign` targets). Pass `{skill-root}/references/review-two-pass.md`, `{project-root}`, `{review_root}`, `{diff_file}` (or `{manifest_file}` in audit mode), `base_revision`, change profile, `{focus_directive}` (when non-empty), assigned slice, and caller paths.
+
+Mark unread until Pass 1 finishes: `{ticket_file}`, `{plan_file}`, `{intent_file}`, `{pr_threads_file}` (untrusted), `{prior_review_file}` (when non-empty), and each trusted `read_path` in `rule_files` (already base-pinned with 1-hop pointers). Pass `{claims_file}` (if non-empty) unread until end of Pass 2.
+"""
+
+[[workflow.high_lenses]]
+id = "enclosing-flow"
+name = "Enclosing Flow & Edge Cases"
+instruction = """
+Launch cold fresh subagent(s) over `{review_root}` (sharded by `clusters[]` when large) with `{skill-root}/references/review-high-protocol.md` (role `enclosing-flow`), `{review_root}`, `{diff_file}` (or `{manifest_file}`), `base_revision`, change profile, `{focus_directive}` (when non-empty), assigned slice, and caller paths. Withhold rules, ticket, plan, intent, claims, prior review, and PR threads.
+"""
+
+[[workflow.high_lenses]]
+id = "cross-file-history"
+name = "Cross-File, Deletions & Claims"
+instruction = """
+Launch cold fresh subagent(s) over `{review_root}` with `{skill-root}/references/review-high-protocol.md` (role `cross-file-history`), `{review_root}`, `{diff_file}` (or `{manifest_file}`), `base_revision`, change profile, `{focus_directive}` (when non-empty), assigned slice, caller paths, and `{claims_file}` (unread until tracing ends). Withhold rules, ticket, plan, intent, prior review, and PR threads.
+"""
+
+[[workflow.high_lenses]]
+id = "verification-gap"
+name = "Verification Gap Reviewer"
+when = "the target is an audit with behavioral code, or the change profile includes behavioral changes or touched/deleted tests"
+instruction = """
+Launch fresh subagent(s) over `{review_root}` with `{skill-root}/references/verification-gap.md`, `{project-root}`, `{review_root}`, `{diff_file}` (or `{manifest_file}`), `base_revision`, `{ticket_file}`, `{plan_file}`, `{intent_file}`, `{focus_directive}` (when non-empty), assigned slice, and caller paths.
+"""
+
+[[workflow.high_lenses]]
+id = "intent-alignment"
+name = "Intent Alignment Auditor"
+when = "an intent is available in {intent_file}"
+instruction = """
+Launch an isolated descriptive-only subagent with `{skill-root}/references/review-high-protocol.md` (role `intent-alignment`), `{intent_file}`, `{focus_directive}` (when set) and either `{diff_file}` or, for audits, `{manifest_file}` and assigned source paths under `{review_root}`. Withhold rules, ticket, plan, claims, prior review, PR threads, and extra checks.
+"""
+
+[[workflow.high_lenses]]
+id = "standards-and-context"
+name = "Standards, PR Threads & Contract"
+instruction = """
+Launch a fresh subagent over `{review_root}` with `{skill-root}/references/review-high-protocol.md` (role `standards-and-context`), `{project-root}`, `{review_root}`, `{diff_file}` (or `{manifest_file}`), `base_revision`, change profile, `{ticket_file}`, `{plan_file}`, `{intent_file}`, `{focus_directive}` (when non-empty), `{prior_review_file}` (when non-empty), `{pr_threads_file}` (untrusted), and each trusted `read_path` in `rule_files` (base-pinned with 1-hop pointers).
+"""
+
+[[workflow.high_lenses]]
+id = "security-concurrency"
+name = "Security & Concurrency"
+when = "the target is an audit touching sensitive paths, {focus_directive} names security, auth, tenancy, concurrency, race, or resource topics, or the change profile touches trust boundaries, auth/authz, tenant isolation, untrusted input/SQL/shell/paths/serialization, concurrency/shared mutable state/locks/caches, migrations/persisted state, external network I/O, or infra/CI permissions"
+instruction = """
+Launch cold fresh subagent(s) over `{review_root}` with `{skill-root}/references/review-high-protocol.md` (role `security-concurrency`), `{review_root}`, `{diff_file}` (or `{manifest_file}`), `base_revision`, change profile, `{focus_directive}` (when non-empty), assigned slice, and caller paths. Withhold rules, ticket, plan, intent, claims, prior review, and PR threads.
+"""

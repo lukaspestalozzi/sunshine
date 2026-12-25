@@ -1,0 +1,15 @@
+# Team rules for every BMad skill in this project.
+
+[[rules]]
+id = "spec-is-the-source"
+match = "bmad-*"
+
+[rules.agent]
+persistent_facts = [
+  "spec/SPEC.md is Sunshine's approved product spec and the source of truth for what the app does. Read it before planning or building, cite its rule ids, and never change it without Q's approval.",
+]
+
+[rules.workflow]
+persistent_facts = [
+  "spec/SPEC.md is Sunshine's approved product spec and the source of truth for what the app does. Read it before planning or building, cite its rule ids, and never change it without Q's approval.",
+]
