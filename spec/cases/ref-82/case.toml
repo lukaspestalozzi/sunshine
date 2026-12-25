@@ -1,0 +1,17 @@
+ref = "REF-82"
+description = "Viganella has sun on 23 February, after its sunless season"
+rules = ["LIGHT-2", "LIGHT-3"]
+kind = "sun-periods"
+dem = ["T-VIG"]
+
+[input]
+lat = 46.0519
+lon = 8.1939
+date = "2026-02-23"
+zone = "Europe/Rome"
+
+[expected]
+min_period_count = 1
+
+[tolerance]
+# none: exact: at least one period

@@ -10,7 +10,7 @@ The spec has four parts. Sections 1 to 3 describe the product and its behaviour.
 
 ### 0.1 What binds
 
-**GEN-1 Source of truth.** This spec says what Sunshine does, and only the product owner approves changes to it. A platform's rule in section 6 applies on its platform where it differs from sections 1 to 5. Where an example and the text of a rule disagree, the example applies.
+**GEN-1 Source of truth.** This spec says what Sunshine does. The approved cases in `spec/cases/`, which read the pinned test data in `spec/testdata/`, give expected values for its calculations. Only the product owner approves changes to them. Where a case disagrees with this spec, the spec applies, and the product owner is told. A platform's rule in section 6 applies on its platform where it differs from sections 1 to 5. Where an example and the text of a rule disagree, the example applies.
 
 **GEN-2 Outcomes, not means.** The spec states results, bounds and properties. How an implementation reaches them is open: languages, libraries, architecture, algorithms, caches, scheduling, tuning constants, layout arithmetic and styling. A SHOULD that names a means is advice; the result it serves is the requirement.
 
@@ -54,7 +54,7 @@ Weather and clouds; sharing; routes, tracks, waypoints and bookmarks; accounts; 
 
 ## 2 The calculations
 
-This section defines what the app computes. Each result is right when it is within the tolerance given here.
+This section defines what the app computes. The cases in `spec/cases/` check the calculations within the tolerances given here.
 
 ### 2.1 Positions, earth and map
 

@@ -14,6 +14,8 @@ This branch restarts the work from the specification. There is no app code on it
 | Path | What |
 |------|------|
 | `spec/SPEC.md` | What Sunshine does and the limits it works within. |
+| `spec/cases/` | The approved test cases of the calculations with their expected values. Its README defines the format. |
+| `spec/testdata/` | The elevation tiles that the cases read, with their `ATTRIBUTION.md`; `SETS.md` defines the tile sets. |
 | `_bmad/` | BMad's settings and scripts. `_bmad/custom/rules.toml` points every BMad agent at the specification. |
 | `_bmad-output/` | The plans and tickets that BMad writes. Empty so far. |
 | `.claude/skills/` | The BMad skills for Claude Code, version 7.3.0. |

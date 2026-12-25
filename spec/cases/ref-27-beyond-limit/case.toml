@@ -1,0 +1,16 @@
+ref = "REF-27"
+description = "No tile and an unknown elevation beyond the Web-Mercator limit"
+rules = ["EARTH-2", "TERR-3"]
+kind = "elevation"
+dem = []
+
+[input]
+points = [[85.1, 7.8632], [-85.1, 7.8632], [85.1, -180.0], [-85.1, 179.9999]]  # at any longitude
+zoom = 12
+
+[expected]
+tiles = [[], [], [], []]
+known = [false, false, false, false]
+
+[tolerance]
+# none: exact
