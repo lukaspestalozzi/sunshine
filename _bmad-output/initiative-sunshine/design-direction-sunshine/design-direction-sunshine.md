@@ -42,9 +42,9 @@ New against the spec in all three: the time control shows only the daylight hour
 
 ### Lighter skylines
 
-<!-- open: Q has not chosen one yet -->
+**Q chose C3, the ridge as panel**, on 25 December 2026.
 
-Three lighter versions are on the first page of the same canvas, each for phone and web. All of them use OpenTopoMap in colour with a blue shade, thin lines, and plain text for the date, the time and `Now`. The status says how long the sun or the shade lasts.
+Three lighter versions are on the page `Lighter skyline` of the same canvas, each for phone and web. All of them use OpenTopoMap in colour with a blue shade, thin lines, and plain text for the date, the time and `Now`. The status says how long the sun or the shade lasts.
 
 | Version | The skyline | Panel on the phone |
 | --- | --- | --- |
@@ -54,10 +54,45 @@ Three lighter versions are on the first page of the same canvas, each for phone 
 
 The first sketch of C took about 42 %.
 
-Recommendation: C1. It is the calmest, and the ridge and the sun's path stay easy to read on white. C3 shows the most map, but the sun's path crosses the map's own lines, and the edge of the panel changes with every place: in a deep valley or on a summer day it needs much more height. C2 shows the sun periods best and is the heaviest of the three.
+### Ridge as panel, worked out
+
+<!-- open: Q has not approved the screens yet -->
+
+20 screens are on the first page of the canvas. The sun, the ridge and the shade in them are computed for real places and days. The search results, the settings and the regions are samples.
+
+**What the hard cases showed.** The panel stays low. On the phone (390 × 844) it covers this much of the height:
+
+| Place and day | On average | At the highest point |
+| --- | --- | --- |
+| Kleine Scheidegg, 16 January | 23 % | 28 % |
+| Kleine Scheidegg, 21 June | 22 % | 26 %, and the sun's path rises to 37 % |
+| Lauterbrunnen, 16 January | 27 % | 32 % |
+| Foot of the Eiger's north face, 16 January, no sun | 32 % | 37 % |
+
+**Rules**
+
+- **Width.** The panel shows the time from just before sunrise to just after sunset of the selected day. At night the sun waits at the nearer end. The clock behind the time button reaches every other time.
+- **Height.** One scale holds for the ridge and the sun, 3 pt for each degree on the phone. It shrinks on days and in places where either would rise more than 170 pt.
+- **Crosshair.** It has a fixed place, 41 % from the top on the phone, so that the panel never reaches it and it never jumps.
+- **Controls.** They stand at the top, because the lower edge of the map changes with every place. All notices appear in one place, under the search pill.
+- **Text.** The headline says what holds at the selected time and until when. The line below it lists the sun periods of the day and stays the same while the sun is dragged.
+- **Loading.** After a move, the old ridge stays, faded and without yellow, until the new one is ready.
+- **Unknown.** Without height data the ridge becomes a flat hatched band.
+
+**Where this differs from the spec.** When Q approves the screens, the spec is corrected here:
+
+| Spec | Now | With this design |
+| --- | --- | --- |
+| INFO-5, INFO-6 | A strip of the whole day moves under a fixed needle, with a progress in per cent | The sun moves along its path. There is no progress; `Computing sun and shade …` shows when a time is not ready |
+| INFO-7, INFO-8 | A badge with the state, and a headline with the periods | The headline holds the state, the line below it the periods |
+| INFO-9 | `Civil dawn`, `Civil dusk`, `Azimuth`, `Elevation`, `Altitude` | `First light`, `Last light`, `Direction`, `Sun height`; the altitude stands at the crosshair; new is `Sun in total` |
+| VIEW-7 | The crosshair is in the centre of the whole map view | At its fixed place above the centre |
+| VIEW-10, VIEW-13 | An attribution card at every launch, and a button for it | One line that is always visible; a tap opens the card |
+| VIEW-1 | `Settings` and `Search` replace the map everywhere | On wide windows they open beside or over the map |
+| OVL-1, STATE-3 | The overlay is `Off` at every launch | It stays as the user left it, and is off at the first launch |
 
 ## Open questions
 
-- Which of the lighter skylines.
+- Q's approval of the screens and of the differences from the spec.
 - The map background: the normal map is Q's choice for now, not for good.
-- After the choice: all states (computing, offline, unknown, night, below map zoom 11), summer days with their long arc, the first-run hint, the attribution button, tablets and landscape, large text sizes.
+- Not drawn: the date and clock dialogs (Android and iPhone use their own), the choices behind the settings, the notices of the location button, tablets (they get the web layout).
