@@ -108,7 +108,7 @@ One question separates S1 from S2: does the map feel right on a phone? Only a ph
 
 **The trial.** The map screen of the approved design, built twice as a throwaway: once as a web page in a shell, once in Compose. Both show the area around Lauterbrunnen on 21 December with the shade, the ridge and the sun that can be dragged. Both use the same map library (MapLibre), the same terrain, the same calculation and the same number of threads, and both show their own measurements in the top line. Q installs both on their Android phone and compares them for five minutes. They are called Trial A and Trial B, and Q learns which is which after the comparison.
 
-Both were checked on a simulated phone on 25 December 2026: the panel, the ridge and the sun periods agree to the minute or one minute apart. A simulated phone says nothing about speed or feel.
+Both were checked on a simulated phone on 25 December 2026: the panel, the ridge and the sun periods agree to the minute or one minute apart. The map pictures and the shade of the web version were checked only in Chromium 159, because the web view of the simulated phone is six years old and had no access to the map server. A simulated phone says nothing about speed or feel.
 
 | It must hold | If not |
 | --- | --- |
