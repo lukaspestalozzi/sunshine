@@ -15,7 +15,7 @@ sources:
 ## Table of Contents
 
 - [Problem and users](#problem-and-users)
-- [OKRs](#okrs): what the delivery must prove
+- [OKRs](#okrs): how Q judges the result
 - [Scope and non-goals](#scope-and-non-goals)
 - [Invariants](#invariants): rules that every epic keeps
 - [Shared nouns and seams](#shared-nouns-and-seams)
@@ -42,11 +42,19 @@ This is a new build. The earlier apps on `main` are neither a source nor a basel
 **What binds, and what guides.** For the look and the operation of the app, the spec is a guideline. Layout, controls, colours, type, icons and wording come from the design that Q approves, and the spec is corrected where the two differ. The spec still binds in everything else: the calculations (section 2), what the app can do, honest results (PRIN-2), performance, the limits towards the servers, privacy, and the platform rules. [ASSUMPTION: this line between the two is drawn by John.]
 
 ## OKRs
-<!-- open -->
 
-Q's words: BMad is a good way to develop software when "the outcome is very good, with limited workload for me". Q is the only judge.
+Q's words: BMad is a good way to develop software when "the outcome is very good, with limited workload for me". Q is the only judge and chose to measure the app in use. There are no scores and no hours to count.
 
-A first proposal (a mark per platform, the share of stories accepted at the first try, Q's hours per epic) is dropped: Q does not see how it helps. Other categories are with Q.
+**Objective:** Sunshine gives Q what a ski tour needs, and Q finds BMad worth going on with.
+
+| ID | What Q looks at | Read from |
+| --- | --- | --- |
+| OKR-1 | How fast Sunshine answers "when does the sun reach this slope?" | E03 for one place, E04 for the whole map |
+| OKR-2 | Whether its sun times match what Q sees outside | E03 |
+| OKR-3 | How fast the shade appears on the map | E04 |
+| OKR-4 | Q's decision after each epic: go on, change something, or stop BMad | E01 |
+
+At the end of each epic, Q gets the OKRs that can be read by then, on Android and in the browser, and takes the decision of OKR-4.
 
 ## Scope and non-goals
 
@@ -118,19 +126,18 @@ Drafted from the spec. Q has not reviewed the selection. "The app" means Sunshin
 | Chooses times and resting places | A plan for the tour | – |
 
 ## Capabilities Matrix
-<!-- open -->
 
-All three OKRs are read for every epic, so each capability moves all of them.
+OKR-4 is read after every epic. The other OKRs move with the capabilities that answer Q's question.
 
 | ID | Capability | Owning epics | OKRs moved |
 | --- | --- | --- | --- |
-| CAP-1 | Browse the map and read the height at a point | E01 | OKR-1 to OKR-3 |
-| CAP-2 | Adjust Sunshine, and see what it does inside | E02 | OKR-1 to OKR-3 |
-| CAP-3 | Know when the sun shines at a point | E03 | OKR-1 to OKR-3 |
-| CAP-4 | See sun and shade over the whole map view | E04 | OKR-1 to OKR-3 |
-| CAP-5 | Find a place by name or coordinates | E05 | OKR-1 to OKR-3 |
-| CAP-6 | See and centre on one's own position | E06 | OKR-1 to OKR-3 |
-| CAP-7 | Use an area without a connection (apps) | E07 | OKR-1 to OKR-3 |
+| CAP-1 | Browse the map and read the height at a point | E01 | OKR-4 |
+| CAP-2 | Adjust Sunshine, and see what it does inside | E02 | OKR-4 |
+| CAP-3 | Know when the sun shines at a point | E03 | OKR-1, OKR-2, OKR-4 |
+| CAP-4 | See sun and shade over the whole map view | E04 | OKR-1, OKR-3, OKR-4 |
+| CAP-5 | Find a place by name or coordinates | E05 | OKR-1, OKR-4 |
+| CAP-6 | See and centre on one's own position | E06 | OKR-2, OKR-4 |
+| CAP-7 | Use an area without a connection (apps) | E07 | OKR-4 |
 
 ## Epic map
 
