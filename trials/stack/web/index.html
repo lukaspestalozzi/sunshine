@@ -1,0 +1,30 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Trial</title><link rel=stylesheet href=maplibre-gl.css>
+<style>
+@font-face{font-family:A;src:url(ahn.woff2);font-weight:200 800}
+:root{--ink:#14202b;--slate:#4a5866;--t:0px;--b:0px}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
+body{font:16px/22px A,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+#map{position:absolute;inset:0;background:#e1e6eb}
+#cross,#beam,#panel{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.card{position:absolute;background:#fff;box-shadow:0 1px 4px #14202b47}
+#info{left:12px;top:calc(var(--t) + 12px);right:72px;border-radius:20px;padding:8px 16px;font-size:14px;line-height:20px}
+#info small{display:block;font-size:12px;line-height:17px;color:var(--slate)}
+#shade{right:12px;top:calc(var(--t) + 12px);width:48px;height:48px;border-radius:24px;border:0;padding:12px}#shade.on{background:#fff0b8}
+#tag{position:absolute;left:0;top:0;padding:0 8px;border-radius:12px;font-size:18px;line-height:24px;font-weight:600;pointer-events:none;box-shadow:0 1px 4px #14202b47;background:#fff}
+#grab{position:absolute;left:0;top:0;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:28px;touch-action:none}
+#low{position:absolute;left:0;right:0;bottom:0;height:calc(144px + var(--b));touch-action:none}
+#hours{position:absolute;left:0;right:0;top:0;height:28px}#hours span{position:absolute;top:4px;font-size:14px;line-height:20px;transform:translateX(-50%);color:var(--slate)}
+#head{position:absolute;left:20px;right:20px;top:28px;font-size:20px;line-height:26px;font-weight:600}
+#list{position:absolute;left:20px;right:20px;top:54px;font-size:15px;line-height:20px;color:var(--slate)}
+#row{position:absolute;left:12px;right:12px;top:78px;height:48px;display:flex;justify-content:space-between}#row button{border:0;background:none;font:inherit;color:inherit;padding:0 8px;height:48px}
+</style>
+<div id=map></div>
+<svg id=beam><path id=bl fill=none stroke=#fff stroke-width=5 stroke-linecap=round /><path id=bi fill=none stroke=#14202b stroke-width=1.8 stroke-linecap=round /><circle id=bs r=8 stroke=#14202b stroke-width=1.8 /><g id=cr><circle r=9 fill=none stroke=#fff stroke-width=5 /><circle r=9 fill=none stroke=#14202b stroke-width=1.8 /><circle r=2 fill=#14202b /></g></svg>
+<svg id=panel style="filter:drop-shadow(0 -1px 1.5px #14202b59)"><path id=land fill=#fff /></svg>
+<svg id=cross><path id=edge fill=none stroke=#14202b stroke-opacity=.6 stroke-width=1.2 /><path id=halo fill=none stroke=#fff stroke-width=5 stroke-linecap=round opacity=.8 /><path id=track fill=none stroke=#4a5866 stroke-width=1.5 stroke-linecap=round stroke-dasharray="1 5" /><path id=lit1 fill=none stroke=#14202b stroke-width=6.5 stroke-linecap=round /><path id=lit2 fill=none stroke=#ffc400 stroke-width=4 stroke-linecap=round /><path id=needle fill=none stroke=#14202b stroke-width=1.2 /><circle id=disc r=10 stroke=#14202b stroke-width=1.8 /></svg>
+<div id=low><div id=hours></div><div id=head></div><div id=list></div><div id=row><button id=date>Mon 21 Dec</button><button id=time></button><button id=now>Noon</button></div></div>
+<div id=tag></div><div id=grab role=slider aria-label="Time of day" tabindex=0></div>
+<div id=info class=card><span id=m1>Move the map, drag the sun.</span><small id=m2>© OpenStreetMap, OpenTopoMap, Mapterhorn</small></div>
+<button id=shade class="card on" aria-label="Sun and shade"><svg viewBox="0 0 24 24" width=24 height=24><circle cx=17 cy=7 r=3.5 fill=#ffc400 stroke=#14202b stroke-width=1.5 /><path d="M2 20 9 8l4 7 2-3 7 8z" fill=#3a6496 stroke=#14202b stroke-width=1.5 stroke-linejoin=round /></svg></button>
+<script type=module src=app.js></script></html>
