@@ -4,10 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationChannel
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -19,8 +16,6 @@ import android.view.accessibility.AccessibilityManager
 import androidx.lifecycle.Lifecycle
 import java.lang.ref.WeakReference
 import java.util.Locale
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import sunshine.app.AppGraph
 import sunshine.app.platform.Cancellable
 import sunshine.app.state.Page
@@ -200,32 +195,6 @@ class LocalAppProbe(private val device: LocalDevice, private val platform: () ->
         device.main.drain()
     }
 
-    /** The receiver of [listenZone] and the latch that it counts down. */
-    private var zone: Pair<BroadcastReceiver, CountDownLatch>? = null
-
-    override fun listenZone(id: String?) {
-        zone?.let { app.unregisterReceiver(it.first) }
-        zone = null
-        if (id == null) return
-        val heard = CountDownLatch(1)
-        val receiver =
-            object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) {
-                    if (intent.getStringExtra(EXTRA_TIME_ZONE) == id) heard.countDown()
-                }
-            }
-        app.registerReceiver(receiver, IntentFilter(Intent.ACTION_TIMEZONE_CHANGED), Context.RECEIVER_NOT_EXPORTED)
-        zone = receiver to heard
-    }
-
-    override fun zoneHeard(ms: Long): Boolean {
-        val heard = zone?.second ?: return false
-        if (!heard.await(ms, TimeUnit.MILLISECONDS)) return false
-        // The app's receivers, registered before this one, have had theirs; the main thread runs what they posted.
-        drainMain()
-        return true
-    }
-
     internal abstract class Callbacks : Application.ActivityLifecycleCallbacks {
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
 
@@ -240,9 +209,5 @@ class LocalAppProbe(private val device: LocalDevice, private val platform: () ->
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
 
         override fun onActivityDestroyed(activity: Activity) {}
-    }
-
-    private companion object {
-        const val EXTRA_TIME_ZONE = "time-zone"
     }
 }

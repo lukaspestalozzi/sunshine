@@ -11,7 +11,7 @@ import android.graphics.Rect
  * the window's steps are the same code in both runners.
  */
 interface WindowApp {
-    /** A context for the platform's settings and services (the display, the alarm manager). */
+    /** A context for the platform's settings and services (the display). */
     val context: Context
 
     /** The app's package. */
@@ -44,20 +44,6 @@ interface WindowApp {
     /** Runs [block], a wait for the platform, and fails the step when the app ends meanwhile or [what] does not end. */
     fun <T> watch(what: String, block: () -> T): T
 
-    /**
-     * Listens for the platform's broadcast of the time zone [id] in the app's process, from now;
-     * the result waits for it.
-     */
-    fun hearZone(id: String): ZoneHeard
-
     /** The configurations of the application and of its activity (null without one). */
     data class Configurations(val app: Configuration, val activity: Configuration?)
-
-    /** A listener for the time zone's broadcast in the app's process. */
-    interface ZoneHeard {
-        /** Waits at most [ms] for the broadcast; then the app's main thread has run what it posted. */
-        fun await(ms: Long): Boolean
-
-        fun close()
-    }
 }

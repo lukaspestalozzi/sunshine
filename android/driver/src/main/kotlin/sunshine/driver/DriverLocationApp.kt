@@ -114,8 +114,6 @@ class DriverLocationApp(private val device: DriverDevice) : LocationApp {
 
     override val asks = Asks()
 
-    override fun heading(degrees: Double) = device.compass.heading(degrees)
-
     override fun changeInSettings(withdrawn: List<String>, what: String, change: () -> Unit) = device.process.changeInSettings(
         if (withdrawn.isEmpty()) what else "$what (it withdraws ${withdrawn.joinToString(", ")})",
         ends = withdrawn.isNotEmpty(),

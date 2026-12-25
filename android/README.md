@@ -100,7 +100,10 @@ file takes 2 to 15 s with Gradle's daemon running.
 The emulator runs the journeys and the timing scenarios, and the JVM run gives the result of every
 other scenario (`openspec/STEPS.md` 4.8, change `device-journeys`; design D6.3,
 docs/test-report.md 6.5). A journey is a scenario whose name starts with `Journey: `: a user story
-that crosses several features in one launch (`openspec/STEPS.md` 2.3). The emulator needs
+that crosses several features in one launch (`openspec/STEPS.md` 2.3). Where only other scenarios use a
+part of the device, the emulator has no definition of it, and the step fails there with that reason
+(`jvmOnly`): the time zone (2), the last known position (28), the app's data and cache (42, 43), the
+language (49), a heading (203) and the display's density (210). The emulator needs
 KVM (`/dev/kvm`) and the SDK's command-line tools; CI runs it for pull requests and `main` (jobs
 `android-emulator`, `android-emulator-selftest`, `android-emulator-selftest-complete`,
 `android-devices`, `android-timing` (with the cases), `report-android`). Without KVM,
@@ -180,7 +183,7 @@ without a device. `run.mjs emulator` passes its options to `emulator-run.mjs`.
   the world, the clock and the scenario, and drives the platform as the shell (`DriverDevice`).
   The agent build's part in the app's process (`agent/`) attaches to the driver before the app's
   graph exists and answers its calls. The emulator's devices (`driver/src/main/kotlin/sunshine/emulator/`)
-  set the screen, the positions, the compass, the dialogs and the notices. The self-test's stub
+  set the screen, the positions, the dialogs and the notices, and keep the compass silent. The self-test's stub
   is shown in the app's own activity.
 - **The delivered app's own start** (`scripts/app-start.mjs`, review finding A-R5, design D7):
   every scenario runs the app's agent build, so this check starts the release APK as a user

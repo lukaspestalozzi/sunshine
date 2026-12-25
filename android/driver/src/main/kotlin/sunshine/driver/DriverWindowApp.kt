@@ -55,22 +55,4 @@ class DriverWindowApp(private val device: DriverDevice) : WindowApp {
 
     /** The waits poll with limits of their own; an end of the app's process fails the call to the agent, and the step with it. */
     override fun <T> watch(what: String, block: () -> T): T = block()
-
-    override fun hearZone(id: String): WindowApp.ZoneHeard {
-        val app = probe
-            // No process of the app: its next start reads the platform's zone.
-            ?: return object : WindowApp.ZoneHeard {
-                override fun await(ms: Long) = true
-
-                override fun close() {}
-            }
-        app.listenZone(id)
-        return object : WindowApp.ZoneHeard {
-            override fun await(ms: Long): Boolean = app.zoneHeard(ms)
-
-            override fun close() {
-                if (device.process.running) app.listenZone(null)
-            }
-        }
-    }
 }
