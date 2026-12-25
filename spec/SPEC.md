@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.16, product part. This is draft 0.16 without its rules on how Sunshine is built and tested: what Sunshine does and the limits it works within.
+Draft 0.17, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brings the screens in line with the design that Q approved on 25 December 2026.
 
 ## 0 About this spec
 
@@ -137,23 +137,23 @@ The hemisphere letter follows the rounded value; a value that rounds to 0 gets N
 
 ### 3.1 Screens and navigation
 
-**VIEW-1 Screens.** The app has a map screen and full-window pages: `Settings`, `Search`, `Custom resolution` and, in the apps, `Offline maps`. A page replaces the map while it is open. Besides these, the app shows only dialogs (date, clock, a setting's choices, a deletion's confirmation, etc.) and short notices.
+**VIEW-1 Screens.** The app has a map screen and the pages `Settings`, `Search`, `Custom resolution` and, in the apps, `Offline maps`. On narrow windows a page fills the window and replaces the map while it is open. On wide windows `Search` opens over the map at the search pill, and the other pages open in a panel beside the map, which stays usable. Besides these, the app shows only dialogs (date, clock, a setting's choices, a deletion's confirmation, etc.) and short notices.
 
-**VIEW-2 Navigation.** The Settings button opens `Settings`; the search pill opens `Search`. `Settings` leads to `Offline maps` and `Custom resolution`. Back goes up one level; the on-screen back arrow and the platform's back always do the same. Back on the map leaves the app as the platform does (Android: ANDROID-3). Links open in the external browser (web: a new tab) and leave the app as it was.
+**VIEW-2 Navigation.** The Settings button opens `Settings`; the search pill opens `Search`. `Settings` leads to `Offline maps` and `Custom resolution`. Back goes up one level; the on-screen back arrow, or the close button on wide windows, and the platform's back always do the same. Back on the map leaves the app as the platform does (Android: ANDROID-3). Links open in the external browser (web: a new tab) and leave the app as it was.
 
-**VIEW-3 Returning to the map.** Coming back from a page shows the map as it was left, apart from what a changed setting or a chosen search result changes. `Search` works on the map area that was visible when it was opened, `Offline maps` on the one visible when `Settings` was opened.
+**VIEW-3 Returning to the map.** Coming back from a page shows the map as it was left, apart from what a changed setting or a chosen search result changes. `Search` works on the map area that was visible when it was opened, `Offline maps` on the one visible when `Settings` was opened, or, on wide windows, on the one visible now.
 
 **VIEW-4 Nothing is lost.** Rotating the device or resizing the window loses nothing the user chose or typed. Only the layout and the visible area adapt. (apps) When the system ends the app in the background, its return restores the screen, camera, time, overlay choice, the area of an open page and an open settings dialog; the search field is then empty and focused, unsaved custom values are lost, the location button is idle, and overlays may be computed again. Such a return is not a launch.
 
-**VIEW-5 Launch.** Every launch (web: every page load) opens the map screen at the `Start at` view (VIEW-9), at the current time, with the overlay `Off`, and with the details and the first-run hint as stored (STATE-4).
+**VIEW-5 Launch.** Every launch (web: every page load) opens the map screen at the `Start at` view (VIEW-9), at the current time, and with the overlay, the details and the first-run hint as stored (STATE-4).
 
 ### 3.2 The map screen
 
 **VIEW-6 Map.** The map is OpenTopoMap (SRC-1), full screen, edge to edge, always north up and flat; rotation and tilt gestures do nothing. Drag pans and pinch zooms, between map zoom 5 and 17. A double tap zooms in by one level about the tapped point. A single tap centres the map on the tapped point without changing the zoom. While a map tile loads, an enlarged tile of a lower zoom MAY stand in. A map tile that is not available stays blank in the colour Fog. Everything that needs no network keeps working without it.
 
-**VIEW-7 Crosshair and selected location.** A crosshair marks the centre of the whole map view, system bars included. Its position is the selected location. It changes only when the camera moves: by a gesture, a tap, centring on the user's position, the start view or a chosen search result.
+**VIEW-7 Crosshair and selected location.** A crosshair stands at a fixed place of the map view: in the middle from side to side, and high enough that the information panel never reaches it while the details are collapsed. It does not move when the panel changes its height. The position under it is the selected location, which this spec also calls the map centre. To centre the map on a point is to bring that point under the crosshair. The selected location changes only when the camera moves: by a gesture, a tap, centring on the user's position, the start view or a chosen search result.
 
-**VIEW-8 Moving and at rest.** The camera is at rest when nothing moves it any more, at the latest 300 ms after its last move. While it moves, the coordinates, the sun's position, the sun line and the altitude follow every frame. The horizon, the sun periods, the time strip and the overlay start only at rest; no elevation tile is requested for them while the camera moves.
+**VIEW-8 Moving and at rest.** The camera is at rest when nothing moves it any more, at the latest 300 ms after its last move. While it moves, the coordinates, the sun's position, the sun line and the altitude follow every frame. The horizon, the sun periods, the ridge and the overlay start only at rest; no elevation tile is requested for them while the camera moves.
 
 **VIEW-9 Start view.** The setting `Start at` chooses the view at launch:
 
@@ -163,71 +163,79 @@ The hemisphere letter follows the rounded value; a value that rounds to 0 gets N
 
 **VIEW-10 Floating elements.** Controls float over the map, inside the safe area:
 
-- the search pill, which shows the crosshair's coordinates in the `Coordinates` format, updated every frame and never cut off, with the Settings button beside it.
-- the overlay toggle `Off | Sun & shade`, and below it, while `Sun & shade` is selected and the overlay has a notice, a status card with that notice.
-- the offline notice (STATE-2); web: the slowed notice.
-- a top card: the first-run hint (VIEW-12), or else the attribution card (VIEW-13).
+- the search pill, which shows the crosshair's coordinates in the `Coordinates` format, updated every frame and never cut off, with the Settings button in it or, on wide windows, in the column of buttons.
+- the attribution line (VIEW-13), always.
+- the notices, all in one place under the attribution line: the overlay's notice while `Sun & shade` is on, the offline notice (STATE-2), short notices such as those of the location button; web: the slowed notice.
+- a card in the same place: the first-run hint (VIEW-12) or the map information (VIEW-13).
+- the overlay button (OVL-1) and the location button (3.6), always.
+- the altitude at the crosshair (INFO-1).
 - the debug box, while a debug switch is on (CFG-4).
 - the information panel (3.4).
-- the location button (3.6) and the attribution button, always.
 
-There are no zoom buttons, compass, scale bar or provider logo. Short notices, such as those of the location button, appear above the panel and never block the map.
+There are no zoom buttons, compass, scale bar or provider logo. Notices never block the map.
 
-**VIEW-11 Layout.** On narrow portrait windows the controls stand in a column at the top, and the information panel is docked to the bottom edge. On other windows they stand in two columns, one on each side of the crosshair. The crosshair and a margin around it are kept clear. When room runs short, elements give way in this order: the debug lines, then the top card scrolls, the status card scrolls, the top card hides (not an attribution card that the button opened, VIEW-13), the status card hides. The search pill, the overlay toggle and the offline notice never give way; only in a very low window may they come close to the crosshair. Text wraps and is never cut off. A hidden card keeps its state.
+**VIEW-11 Layout.** The information panel is docked to the bottom edge and as wide as the window. All other controls stand at the top, because the panel's upper edge changes with the place and the day: the search pill, the notices and the cards at the left, the buttons in a column at the right. The crosshair and a margin around it are kept clear. When room runs short, elements give way in this order: the debug lines, then a card scrolls, then the first-run hint hides. The search pill, the buttons and the offline notice never give way; only in a very low window may they come close to the crosshair. Text wraps and is never cut off. A hidden card keeps its state.
 
-**VIEW-12 First-run hint.** From the first launch until the user taps `Got it`, the top card shows `Drag the map or tap a point to place the crosshair. Drag the timeline to change the time.`, the attribution lines and `Got it`. It is not modal. It hides while `Sun & shade` is selected and returns with `Off`. `Got it` dismisses it for good.
+**VIEW-12 First-run hint.** From the first launch until the user taps `Got it`, a card shows `Drag the map to choose a place. Drag the sun to choose the time.` and `Got it`. It is not modal. `Got it` dismisses it for good.
 
-**VIEW-13 Attribution.** The attribution card shows the two lines of SRC-2 with their links, and the legend: a row `Shade` with a swatch of Shade (LOOK-1), and a row `Unknown` with the hatching (LOOK-3). It is expanded at every launch and collapses at the first gesture or tap on the map, or after 5 s, whichever comes first; taps on the card or its links do not collapse it. The attribution button, an information symbol named `Map information`, is always shown. A tap opens the card where it is not shown and closes it where it is shown, and the card then stays as it is until the next tap; no gesture and no time collapses it. While the first-run hint shows, the open card stands in its place. A card that the button opened does not hide for lack of room; it scrolls (VIEW-11). After `Got it` (VIEW-12) the card is collapsed.
+**VIEW-13 Attribution.** The map screen always shows the line `© OpenStreetMap, OpenTopoMap, Mapterhorn`. It is a button named `Map information`: a tap opens the information card, and a tap on the line or on the map closes it; taps on the card or its links do not. The card shows the two lines of SRC-2 with their links, and the legend: a row `Shade` with a swatch of Shade (LOOK-1), and a row `Unknown` with the hatching (LOOK-3). While it is open, it stands in the place of the first-run hint. It scrolls where room is short (VIEW-11).
 
 ### 3.3 The selected location
 
-**INFO-1 Altitude.** The panel shows `Altitude <m> m` for the crosshair, in whole metres. It shows `Altitude …` while it is being determined, and `Altitude unknown` when a tile it needs is unavailable. With the tiles in memory, it changes in the same frame as the crosshair. Elevation tiles are fetched only when needed. The altitude is determined again when the location changes (a zoom alone changes nothing) and when the network returns; an unknown altitude becomes known within 5 s of the network returning, if its tiles can now be fetched.
+**INFO-1 Altitude.** Beside the crosshair stands its altitude, `<m> m`, in whole metres. It shows `…` while it is being determined, and `unknown` when a tile it needs is unavailable. Its accessible name is `Altitude` with the value. With the tiles in memory, it changes in the same frame as the crosshair. Elevation tiles are fetched only when needed. The altitude is determined again when the location changes (a zoom alone changes nothing) and when the network returns; an unknown altitude becomes known within 5 s of the network returning, if its tiles can now be fetched.
 
 **INFO-2 Horizon of the crosshair.** The horizon is computed when the camera comes to rest at a new location, and again on the network's return if it was incomplete or the ground height was unknown. A change of zoom, date or time does not compute it again. A recently computed complete horizon of the same location MAY be reused.
 
 ### 3.4 Time and sun information
 
-**INFO-3 Information panel.** The information panel is always shown. Top to bottom: the date chip, the time chip and `Now`, a row that stays in place while the rest scrolls; the state badge and the headline; the time tape; a footer with the `Details` toggle and the progress; and, when expanded, the details. On a typical phone with the details collapsed, the panel fits without scrolling, even with a headline of two lines.
+**INFO-3 Information panel.** The information panel is always shown. Its upper part is the ridge with the sun's path (INFO-5). Below it, top to bottom: the hours; the headline (INFO-7) with the details button; the sun periods (INFO-8); when expanded, the details; and a row with the date button, the time button and `Now`, which stays in place while the rest scrolls. On wide windows the headline, the sun periods and the buttons share one row. On a typical phone with the details collapsed, the panel fits without scrolling. The panel's upper edge is the ridge itself: above it the map is visible and can be used, except at the sun and its time.
 
-**INFO-4 Date and time.** The date chip shows `<Weekday> <d> <Mon>`, with the full English weekday and the three-letter English month, and the year only if it is not the current year: `Sunday 21 Dec`, `Sunday 21 Dec 2025`. The time chip shows `HH:mm`, followed by the UTC offset (`UTC`, `UTC+1`, `UTC+5:30`) on a day whose offset changes. Tapping the date chip opens the platform's date picker, which offers at least 2000-01-01 to 2100-12-31; `OK` sets that date and keeps the wall-clock time. Tapping the time chip opens a 24-hour clock picker; `OK` sets that wall-clock time on the selected date, and `OK` on an unchanged time keeps the instant, also a second occurrence. Any other way of closing a picker changes nothing. At launch, and after `Now`, the selected time is the current time truncated to the minute; it does not follow the clock.
+**INFO-4 Date and time.** The date button shows `<Day> <d> <Mon>`, with the three-letter English weekday and month, and the year only if it is not the current year: `Sun 21 Dec`, `Sun 21 Dec 2025`. The time button shows `HH:mm`, followed by the UTC offset (`UTC`, `UTC+1`, `UTC+5:30`) on a day whose offset changes. Tapping the date button opens the platform's date picker, which offers at least 2000-01-01 to 2100-12-31; `OK` sets that date and keeps the wall-clock time. Tapping the time button opens a 24-hour clock picker; `OK` sets that wall-clock time on the selected date, and `OK` on an unchanged time keeps the instant, also a second occurrence. Any other way of closing a picker changes nothing. At launch, and after `Now`, the selected time is the current time truncated to the minute; it does not follow the clock.
 
-**INFO-5 Time tape.** The time tape shows the selected day as a strip that moves under a fixed needle in the middle. Hour ticks every 60 real minutes from the day's start carry the wall-clock hour, `0` to `23`; a day with a clock change lacks or repeats a label. Dragging left moves to later times; during a drag the selected time is the step nearest the needle. A time between steps is shown at its exact position, a time after the last step at the last step. A fling slows down like the platform's lists and stops on a step; a tap selects the step nearest the tapped point; the needle stops at the day's first and last step. For assistive technology the tape is one adjustable control, `Timeline`, with the value `HH:mm` and the actions `Earlier` and `Later`, one step each. The step is 5 min with the overlay `Off`, and the resolution's step (OVL-9) with `Sun & shade`. While `Sun & shade` is selected, the selected time is always on a step.
+**INFO-5 Ridge and sun's path.** The ridge shows the terrain horizon (TERR-4) in the sun's direction, over the time of the selected day from shortly before sunrise to shortly after sunset. The sun's path shows the elevation of the sun's upper edge over the same time and at the same scale, so that the sun stands above the ridge exactly when it shines at the crosshair. The scale is the same for the ridge and the path; it shrinks on days and at places where they would rise too high (VIEW-7). The path is drawn in Sun while the crosshair is in sun, and dotted otherwise. Hour labels, `0` to `23`, stand below at the real instants of the wall-clock hours, as many as fit; a day with a clock change lacks or repeats an hour. Where the sun does not rise or does not set on the selected day, the panel shows the whole day.
 
-**INFO-6 Strip and progress.** The strip shows one state per step for the crosshair at rest: night, sun, shade, unknown, or not computed yet. Night (upper edge at or below 0°) is known at once and wins over the rest. Otherwise, with `Sun & shade` at zoom 11 or more, a step's state is that of the overlay cell under the crosshair in the overlay's day (OVL-3, OVL-7); else it is the crosshair's own sunshine state. The strip keeps its states while the camera moves and changes to the new location at rest. The footer shows the progress, `<p> %`, rounded down: the share of the day's steps that are ready to show.
+The sun stands on its path at the selected time, with the time as a label `HH:mm`. Dragging it selects the step nearest to it, and a tap on the panel's upper part selects the step nearest the tapped point. A time between steps is shown at its exact position. A time outside the shown span, at night, puts the sun at the nearer end; the clock picker reaches every time of the day. For assistive technology the sun is one adjustable control, `Time of day`, with the value `HH:mm` and the actions `Earlier` and `Later`, one step each, which also reach the night. The step is 5 min with the overlay off, and the resolution's step (OVL-9) with `Sun & shade`. While `Sun & shade` is on, the selected time is always on a step.
 
-**INFO-7 State badge.** Beside the headline, a badge of fixed width shows the sunshine state at the selected time:
+**INFO-6 Loading and unknown.** While the camera moves, the ridge of the last resting place stays. At rest at a new location it turns faded, and the path is dotted throughout, until the new ridge is ready. A change of date or time alone never does this, because the horizon is known. In directions where the horizon is missing or incomplete (TERR-5), a flat band with the hatching (LOOK-3) stands in place of the ridge.
 
-| State at the crosshair | Badge |
+**INFO-7 Headline.** The headline says what holds at the crosshair at the selected time, and until when:
+
+| State at the crosshair | Headline |
 | --- | --- |
-| sun | `Sun` |
-| shade, upper edge at or below 0° | `Night` |
-| shade, upper edge above 0° | `Shade` |
-| unknown | `Unknown` |
-| not computed yet | `…` |
+| sun | `In the sun until <HH:mm>` |
+| shade, upper edge above 0°, more sun later that day | `In shade until <HH:mm>` |
+| shade, upper edge above 0°, no more sun that day | `In shade until sunset` |
+| shade, upper edge above 0°, on a day without sun | `In shade all day` |
+| shade, upper edge at or below 0°, before sunrise | `Night until <HH:mm>`, the sunrise |
+| shade, upper edge at or below 0°, otherwise | `Night` |
+| unknown | `Sun times unknown` |
+| not computed yet | `Sun …` |
 
-**INFO-8 Headline.** The headline gives the day's sun periods at the crosshair: `Sunshine 10:09–14:51, 15:11–15:52`,`Sunshine none this day`, `Sunshine …` while computing, or `Sunshine unknown`. A period that runs to the end of the day ends at `00:00`. A time carries its UTC offset when that differs from the selected time's. The headline shows `Sunshine …` as soon as the crosshair moves, and updates at rest, on a change of date, and when the network returns after an unknown or incomplete result. A change of date or time alone never shows `…`. It wraps, never inside a period, and is never cut off.
+It wraps and is never cut off. A time carries its UTC offset when that differs from the selected time's.
 
-**INFO-9 Details.** The details show, as label and value: `Altitude`, `Day length` (`<h> h <m> min`), `Azimuth` (whole degrees, 360 shown as 0, and the 8-point compass direction: `127° SE`), `Elevation` (apparent, one decimal: `23.4°`), `Sunrise`, `Sunset`, `Civil dawn` and `Civil dusk` (`HH:mm`, with the UTC offset where it differs from the selected time's, or `none this day`), then `Sun above the horizon all day` or `Sun below the horizon all day` where neither sunrise nor sunset occurs, then `Time zone` with the zone's IANA id. All of them are astronomical (SKY-3), for the crosshair and the selected day and time. The details toggle is collapsed at the first launch and remembers its state.
+**INFO-8 Sun periods.** Below the headline stand the day's sun periods at the crosshair: `Sun 10:09–14:51, 15:11–15:52`, or `No sun on this day`. The line stays the same while only the time changes. It is empty while computing, and says `The height data for this place is missing.` when the periods are unknown. A period that runs to the end of the day ends at `00:00`. A time carries its UTC offset when that differs from the selected time's. The line updates at rest, on a change of date, and when the network returns after an unknown or incomplete result. It wraps, never inside a period, and is never cut off.
 
-**INFO-10 Sun line.** A line from the crosshair points towards the sun's azimuth, north up, about two ninths of the map's shorter side long, stopping before any control. It is solid in sun, dashed in shade, and dotted when unknown or not computed yet.
+**INFO-9 Details.** The details show, as label and value: `Sun in total`, the sum of the sun periods, and `Day length` (`<h> h <m> min`), `Sun height` (the apparent elevation, one decimal: `23.4°`), `Direction` (the azimuth in whole degrees, 360 shown as 0, and the 8-point compass direction: `127° SE`), `Sunrise`, `Sunset`, `First light` and `Last light` (the civil dawn and dusk; `HH:mm`, with the UTC offset where it differs from the selected time's, or `none this day`), then `Sun above the horizon all day` or `Sun below the horizon all day` where neither sunrise nor sunset occurs, then `Time zone` with the zone's IANA id. All but `Sun in total` are astronomical (SKY-3), for the crosshair and the selected day and time. The details are collapsed at the first launch and remember their state.
 
-It ends in a sun symbol, a disc with an Ink edge, so that the line explains itself. The disc is filled Sun where the badge (INFO-7) reads `Sun`, empty for `Shade`, filled Night for `Night`, hatched (LOOK-3) for `Unknown` and Fog for `…`.
+**INFO-10 Sun line.** A line from the crosshair points towards the sun's azimuth, north up, about two ninths of the map's shorter side long, stopping before any control. At night there is none. It is solid in sun, dashed in shade, and dotted when unknown or not computed yet.
+
+It ends in a sun symbol, a disc with an Ink edge, so that the line explains itself. The disc, here and on the sun's path, is filled Sun in sun, empty in shade, filled Night at night, hatched (LOOK-3) when unknown and Fog when not computed yet.
 
 **INFO-11 Following input.** The sun's position, the details and the sun line follow the location and time continuously. Intermediate inputs may be skipped; the final values always belong to the last input.
 
 ### 3.5 Sun & shade overlay
 
-**OVL-1 Toggle.** The overlay toggle offers `Off` and `Sun & shade`. Every launch starts with `Off`. With `Off` there is no overlay, no status card and no work or tile request for it.
+**OVL-1 Toggle.** One button, named `Sun and shade`, switches the overlay `Sun & shade` on and off, and shows which of the two holds. The overlay is off at the first launch and then stays as the user left it (STATE-4). While it is off there is no overlay, no notice of it and no work or tile request for it.
 
-**OVL-2 Zoom.** Below map zoom 11, `Sun & shade` draws and computes nothing, and the status card says `Zoom in to see sun and shade`.
+**OVL-2 Zoom.** Below map zoom 11, `Sun & shade` draws and computes nothing, and the overlay's notice says `Zoom in to see sun and shade`.
 
 **OVL-3 Cells.** At zoom 11 or more, the overlay covers the whole map view, the parts behind controls included, with square cells no larger than the resolution's cell size (OVL-9). Each cell is in sun, in shade or unknown, decided at one point in it by LIGHT-1. All cells of an overlay use the sun's position at the centre of the map view at one instant, at most 2 min from the selected time.
 
 **OVL-4 Accuracy.** At zoom 12 and more, at least 99.5 % of the cells agree with the sunshine state at their point (LIGHT-1, with the overlay's sun); from zoom 11 up to 12, at least 99 %. At the crosshair, the information panel is authoritative; the overlay may differ from it within one cell of a shadow edge.
 
-**OVL-5 Appearance.** The overlay is fixed to the terrain and drawn between the map tiles and the position dot. Shade is tinted Shade, sun is left clear, and unknown is hatched (LOOK-3), at the `Overlay opacity` (default 60 %). Cell edges are crisp. Changing the opacity computes nothing again. The status card shows the overlay's notice; without a notice there is no status card. The legend of `Shade` and `Unknown` is in the attribution card (VIEW-13).
+**OVL-5 Appearance.** The overlay is fixed to the terrain and drawn between the map tiles and the position dot. Shade is tinted Shade, sun is left clear, and unknown is hatched (LOOK-3), at the `Overlay opacity` (default 60 %). Cell edges are crisp. Changing the opacity computes nothing again. The legend of `Shade` and `Unknown` is in the information card (VIEW-13).
 
-**OVL-6 When it is computed.** The overlay of the selected time is computed when the camera comes to rest (a window resize included), when the time, date or resolution changes, and when the network returns while a shown cell is unknown. A newer cause cancels the running computation. Until its replacement is ready, the previous overlay stays, moving and scaling with the map; parts that no overlay covers stay clear. `Computing sun and shade …` shows while part of the view lacks the overlay of the selected time at the current resolution. While the tape is dragged, intermediate steps may be skipped, but the final one is always shown.
+**OVL-6 When it is computed.** The overlay of the selected time is computed when the camera comes to rest (a window resize included), when the time, date or resolution changes, and when the network returns while a shown cell is unknown. A newer cause cancels the running computation. Until its replacement is ready, the previous overlay stays, moving and scaling with the map; parts that no overlay covers stay clear. `Computing sun and shade …` shows while part of the view lacks the overlay of the selected time at the current resolution. While the sun is dragged, intermediate steps may be skipped, but the final one is always shown.
 
 **OVL-7 The whole day.** Once the selected time is shown, the app computes the other steps of the selected day in the background, nearer steps first, without slowing the map or the selected time. Scrubbing to a ready step shows it at once, without a notice. A change of time within the day does not restart this work. It stops when the overlay is switched off or the date, the resolution or the resting area changes; computed steps are kept. Leaving the app keeps them, and the work goes on as far as the platform allows.
 
@@ -286,13 +294,13 @@ Each change cancels the previous one's work and request, so at most one request 
 
 **REG-2 Offline maps page.** The first entry of `Settings` is `Offline maps`, with the line `Download areas to use without a connection`. The page holds the button `Download visible area` with an information line, the list `Regions` (or `No offline regions yet`), and the storage used: `Map tiles: <n> MiB` and `Elevation tiles: <n> MiB`. Leaving the page never stops a download.
 
-**REG-3 Adding a region.** The area to download is the map view as it was when `Settings` opened. The button is disabled, with the reason on its line, below map zoom 11 (`Zoom in to map zoom 11 or more to download an area`) and when the area crosses the 180° meridian (`Areas across the 180° meridian cannot be downloaded`). Otherwise the line shows `<w> × <h> km, <m> map tiles and <d> elevation tiles, about <t> min`, where t is the larger tile count divided by 5 requests per second, rounded up; the counts are within ±2 %. A tap adds the region at the top of the list and disables the button with `Added to the list below.` until the page is opened again. There is no size limit and no free-space check.
+**REG-3 Adding a region.** The area to download is the map view that VIEW-3 names. The button is disabled, with the reason on its line, below map zoom 11 (`Zoom in to map zoom 11 or more to download an area`) and when the area crosses the 180° meridian (`Areas across the 180° meridian cannot be downloaded`). Otherwise the line shows `<w> × <h> km, <m> map tiles and <d> elevation tiles, about <t> min`, where t is the larger tile count divided by 5 requests per second, rounded up; the counts are within ±2 %. A tap adds the region at the top of the list and disables the button with `Added to the list below.` until the page is opened again. There is no size limit and no free-space check.
 
 **REG-4 What a region holds.** A region holds the map tiles of tile zooms 6 to 17 over its area, and the elevation tiles that the horizon (TERR-4) and the overlay need anywhere in it: its area plus a margin of the table's distance for each zoom. Offline, inside a complete region, the app works as it does online: no blank map tile at map zooms 5 to 17, and the same altitude, horizons and overlay.
 
 **REG-5 Downloading.** Regions download one at a time, in the order added, in the background and with the screen off (iOS: for as long as the platform allows; a stopped download resumes when the app is next opened, APPLE-3), over any network, mobile data included. Tiles already stored count without a request. The progress is (tiles stored or known to be missing) ÷ (all tiles), rounded down, 100 % only when complete. An interruption (offline, low storage, the app ended, a restart) resumes by itself once the device is online and storage is no longer low; stored tiles are not fetched again. Android shows a silent, ongoing notification `Downloading offline map`, with the text `<p> %` and a progress bar, while a region downloads; it asks for the permission to notify when a download starts, and without it downloads anyway. iOS shows no notification of the app's own.
 
-**REG-6 Region list.** Each region shows its name, which is the map centre when `Settings` was opened, in the current `Coordinates` format, a status line, and a delete button. The status reads `yyyy-MM-dd · <size> MiB` when complete, `Downloading <p> %`, `Waiting`, or `Incomplete (<p> %) · waiting for network` or `· waiting for storage`. On iOS, a region whose download the platform stopped reads `Paused · open Sunshine to continue` until the app is opened again. Deleting asks `Delete the offline region <name>?` with `Cancel` and `Delete`. A deleted region disappears at once and its download stops; tiles that another region uses stay with it, and the rest become browsed tiles. Regions cannot be renamed and are not drawn on the map.
+**REG-6 Region list.** Each region shows its name, which is the centre of its area, in the current `Coordinates` format, a status line, and a delete button. The status reads `yyyy-MM-dd · <size> MiB` when complete, `Downloading <p> %`, `Waiting`, or `Incomplete (<p> %) · waiting for network` or `· waiting for storage`. On iOS, a region whose download the platform stopped reads `Paused · open Sunshine to continue` until the app is opened again. Deleting asks `Delete the offline region <name>?` with `Cancel` and `Delete`. A deleted region disappears at once and its download stops; tiles that another region uses stay with it, and the rest become browsed tiles. Regions cannot be renamed and are not drawn on the map.
 
 **REG-7 Browsed tiles.** Tiles that belong to no region are browsed tiles. Each kind, map and elevation, is kept within `Browsed tiles limit` (CFG-1), removing the least recently used first; lowering the limit removes them at once. `Clear browsed tiles` in `Settings` removes all browsed tiles without asking, then reads `Browsed tiles cleared` (or `Browsed tiles could not be cleared`); it is disabled with `Not available while a region is downloading` while a region downloads. While a download only waits for the network or for storage, it stays available, so that the user can free space.
 
@@ -331,15 +339,17 @@ The debug box never scrolls and never covers the crosshair.
 
 ### 3.10 Common states and persistence
 
-**STATE-1 Loading, unknown, empty, error.** Loading shows in place: `…` in the headline, the altitude and the badge; steps not computed yet and the progress on the tape; the computing notice; the previous overlay until the new one is ready; a dotted sun line; `Searching…`; a download's status. Unknown shows as `unknown`, the `Unknown` badge, hatching or a dotted sun line (PRIN-2). An empty list or an absent value is said in words. An error appears as text next to what it concerns, never as an error dialog.
+**STATE-1 Loading, unknown, empty, error.** Loading shows in place: `…` in the headline and the altitude; the faded ridge and the dotted path (INFO-6); the computing notice; the previous overlay until the new one is ready; a dotted sun line; `Searching…`; a download's status. Unknown shows as `unknown`, hatching or a dotted sun line (PRIN-2). An empty list or an absent value is said in words. An error appears as text next to what it concerns, never as an error dialog.
 
 **STATE-2 Offline notice.** Offline means no working internet (web: what the browser reports). While offline, the map screen shows `You are offline. Map tiles may be missing.`, which is not styled as an error and blocks nothing. Within 5 s of the network's return the notice disappears and the visible tiles that failed are requested again, without user action, within the limits of section 5. Web: `Loading slowed to spare the free map servers.` shows while the website's own request limits (NETW-4) have held a needed request back for 2 s or more; the offline notice wins over it.
 
-**STATE-3 What a launch resets.** The selected time (now), the overlay (`Off`), the location button (idle) and the attribution card (expanded) start fresh at every launch.
+**STATE-3 What a launch resets.** The selected time (now), the location button (idle) and the information card (closed) start fresh at every launch.
 
-**STATE-4 What persists.** The settings, the custom resolution, the debug switches, the last view, whether the details are expanded and whether the first-run hint was dismissed persist across restarts and updates, and are read before the first map frame. A missing or invalid value falls back to its default, each value on its own; storage that cannot be read gives all defaults. Stored values never prevent the app from starting. Web: they live in the site's storage; where the browser refuses storage, the website works without saving.
+**STATE-4 What persists.** The settings, the custom resolution, the debug switches, the last view, whether the overlay is on, whether the details are expanded and whether the first-run hint was dismissed persist across restarts and updates, and are read before the first map frame. A missing or invalid value falls back to its default, each value on its own; storage that cannot be read gives all defaults. Stored values never prevent the app from starting. Web: they live in the site's storage; where the browser refuses storage, the website works without saving.
 
 ### 3.11 Look and accessibility
+
+The sizes and the look of each part are in the approved design, `_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md`. It keeps the rules below.
 
 **LOOK-1 Colours.** The app has a light appearance only. These colours carry meaning and are used only for it:
 
@@ -348,7 +358,7 @@ The debug box never scrolls and never covers the crosshair.
 | Paper | #FFFFFF | every surface |
 | Ink | #14202B | text and icons |
 | Slate | #4A5866 | secondary text |
-| Sun | #FFC400 | sun; also what is selected and the primary action, always with Ink text or an Ink edge |
+| Sun | #FFC400 | sun; also what is selected and the primary action, always with Ink text or an Ink edge, or as a pale tint behind an icon in Ink |
 | Shade | #3A6496 | terrain shade |
 | Night | #0E1B2C | night |
 | Fog | #E1E6EB | no tile, not computed yet, ground of the unknown hatching |
@@ -358,9 +368,9 @@ The debug box never scrolls and never covers the crosshair.
 
 **LOOK-2 Type and icons.** Text is set in Atkinson Hyperlegible Next (the debug box in its Mono cut), and icons are Material Symbols Rounded, both bundled with the app. Body text is at least 16 pt and no text is below 12 pt; no label is set in capitals only. Native controls and dialogs keep the platform's own fonts and icons.
 
-**LOOK-3 Unknown hatching.** One pattern of diagonal Hatch stripes on Fog means unknown everywhere: on the map, the tape and the legend. On the map it is fixed to the terrain, continuous across cells and steps, and always distinguishable from shade.
+**LOOK-3 Unknown hatching.** One pattern of diagonal Hatch stripes on Fog means unknown everywhere: on the map, the ridge and the legend. On the map it is fixed to the terrain, continuous across cells and steps, and always distinguishable from shade.
 
-**LOOK-4 Motion.** Motion happens only in answer to the user: expanding the details, tap to centre, zooming by double tap (web: also the wheel), page transitions, and the waiting pulse of the location button. Each ends within 300 ms, except the pulse. With reduced motion on, all of them happen at once and the pulse becomes a steady, dimmed icon. Drags follow the finger.
+**LOOK-4 Motion.** Motion happens only in answer to the user: expanding the details, the ridge taking its new shape, tap to centre, zooming by double tap (web: also the wheel), page transitions, and the waiting pulse of the location button. Each ends within 300 ms, except the pulse. With reduced motion on, all of them happen at once and the pulse becomes a steady, dimmed icon. Drags follow the finger.
 
 **LOOK-5 Accessibility.** Touch targets are at least 48 × 48 pt; links inside text at least 24 × 24 pt. Text contrast is at least 7:1, except the destructive red, placeholders and disabled labels, and white on Shade, which are at least 5:1. A control without visible text has a fixed accessible name, such as `Settings`, `My location`, `Map information`, `Search places`, `Show details`, `Back`, `Clear` or `Delete region`. Status messages are announced without moving the focus. The map offers `Zoom in` and `Zoom out` actions. Text follows the system text size up to each platform's limit (section 6); layouts grow, wrap or scroll and never cut text.
 
@@ -383,7 +393,7 @@ On a device whose map view is within ±15 % of 340 000 pt², the budgets of work
 
 **BUDGET-2 Measuring.** A time budget holds for the median of 3 runs on the reference device of the platform.
 
-**BUDGET-3 Responsive.** While the user pans the map or drags or flings the time tape, no two frames are more than 100 ms apart, whatever runs in the background; the map SHOULD follow at the display's frame rate. Storage and network never block the interaction. A tap on the location button shows its new state, and starts the map's move, within one frame (16 ms). Opening or leaving a page SHOULD take at most 100 ms.
+**BUDGET-3 Responsive.** While the user pans the map or drags the sun, no two frames are more than 100 ms apart, whatever runs in the background; the map SHOULD follow at the display's frame rate. Storage and network never block the interaction. A tap on the location button shows its new state, and starts the map's move, within one frame (16 ms). Opening or leaving a page SHOULD take at most 100 ms.
 
 **BUDGET-4 Work.** Each budget runs from the moment the work can start (for terrain work, the camera at rest):
 
@@ -399,7 +409,7 @@ On a device whose map view is within ±15 % of 340 000 pt², the budgets of work
 | Overlay of one time, tiles in storage (about 70) | ≤ 3 s |
 | Overlay of one time at night (SKY-4) | ≤ 20 ms |
 | Showing an overlay step already computed, after a change of time, date, toggle or return to the app | ≤ 100 ms |
-| A tape step's colour, after its state is known | ≤ 100 ms |
+| The ridge, the path and the sun periods on screen, once they are known | ≤ 100 ms |
 | Whole day of the overlay, tiles in storage | SHOULD ≤ 110 s |
 | Day after a pan of half a screen, with the earlier day kept | ≤ 80 % of a fresh day |
 | Showing a kept day again, for each of the 4 most recently used days | ≤ 100 ms |
@@ -430,7 +440,7 @@ What these servers allow, as far as they publish it:
 - All three allow requests from any web origin (CORS), which the website depends on. OpenTopoMap's cross-origin preflight allows only standard headers.
 - Mapterhorn answers 404 where no data is published; at zoom 12 and coarser that is the open sea, which counts as 0 m (TERR-2).
 
-**SRC-2 Attribution.** The map screen's attribution card shows exactly these lines, followed by its legend (VIEW-13):
+**SRC-2 Attribution.** The map screen's information card shows exactly these lines, followed by its legend (VIEW-13):
 
 - `Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)`, where `OpenStreetMap` links to <https://www.openstreetmap.org/copyright>, `OpenTopoMap` to <https://opentopomap.org> and `CC-BY-SA` to <https://creativecommons.org/licenses/by-sa/3.0/>;
 - `Elevation: © Mapterhorn and its sources`, where `Mapterhorn` links to <https://mapterhorn.com/attribution/>.
@@ -513,7 +523,7 @@ A request over a limit waits until it may be sent; it has not failed, and a resu
 
 **APPLE-2 Location.** The app asks only for access while in use. The purpose text is `Sunshine shows where you are on the map and can move the map there.` Access with Precise Location off is approximate access. Access allowed once lasts for the session. `Settings` in a location notice opens the app's page in the Settings app.
 
-**APPLE-3 Platform behaviour.** Region downloads run while the app is in front and, in the background, for as long as the platform allows, as a continued-processing task whose system progress may show. Where the platform stops them, the region reads `Paused · open Sunshine to continue` (REG-6), and they resume when the app is next opened, without fetching stored tiles again. The app shows no download notification of its own. Storage is low below 500 MiB free, counted with the space the system would purge for important use, and from a failed write for lack of space until 500 MiB are free again. The overlay's day computes while the platform allows, and resumes on return without computing finished steps again. Back is each page's back arrow and the swipe from the left edge. A relaunch after the system ended the app restores its state through the platform's scene restoration (VIEW-4); a start after the user closed the app is a launch. Data lives in storage the system does not purge. Every Dynamic Type size is supported. Controls follow Apple's Human Interface Guidelines; the clock is 24-hour. The date and clock pickers (INFO-4) are sheets with `Cancel` and `OK`. With VoiceOver, swiping up on the time tape acts as `Later` and swiping down as `Earlier`; both are also named actions.
+**APPLE-3 Platform behaviour.** Region downloads run while the app is in front and, in the background, for as long as the platform allows, as a continued-processing task whose system progress may show. Where the platform stops them, the region reads `Paused · open Sunshine to continue` (REG-6), and they resume when the app is next opened, without fetching stored tiles again. The app shows no download notification of its own. Storage is low below 500 MiB free, counted with the space the system would purge for important use, and from a failed write for lack of space until 500 MiB are free again. The overlay's day computes while the platform allows, and resumes on return without computing finished steps again. Back is each page's back arrow and the swipe from the left edge. A relaunch after the system ended the app restores its state through the platform's scene restoration (VIEW-4); a start after the user closed the app is a launch. Data lives in storage the system does not purge. Every Dynamic Type size is supported. Controls follow Apple's Human Interface Guidelines; the clock is 24-hour. The date and clock pickers (INFO-4) are sheets with `Cancel` and `OK`. With VoiceOver, swiping up on the sun acts as `Later` and swiping down as `Earlier`; both are also named actions.
 
 ### 6.3 Web
 
@@ -523,7 +533,7 @@ A request over a limit waits until it may be sent; it has not failed, and a resu
 
 **SITE-3 Browser behaviour.** Every page load is a launch. Pages have no addresses of their own, but opening one adds a history entry, so that the browser's back acts as back. Heavy work SHOULD run off the main thread; a hidden page counts as the app in the background. Links open in a new tab.
 
-**SITE-4 Pointer and keyboard.** Buttons, links, fields and dialogs are the matching HTML elements. The date and clock pickers (INFO-4) are the website's own dialogs with `OK` and `Cancel`, and the clock is 24-hour whatever the browser's locale. With a mouse, dragging pans the map, the wheel and a double click zoom about the pointer (one notch at most one level), and a click centres. With a keyboard, every control is reachable with Tab; on the focused tape, Left and Right act as `Earlier` and `Later`; Escape closes a dialog, else the page; on the focused map, the arrow keys pan by a quarter of the view and `+` and `-` zoom by one level. The focus is always visible.
+**SITE-4 Pointer and keyboard.** Buttons, links, fields and dialogs are the matching HTML elements. The date and clock pickers (INFO-4) are the website's own dialogs with `OK` and `Cancel`, and the clock is 24-hour whatever the browser's locale. With a mouse, dragging pans the map, the wheel and a double click zoom about the pointer (one notch at most one level), and a click centres. With a keyboard, every control is reachable with Tab; on the focused sun, Left and Right act as `Earlier` and `Later`; Escape closes a dialog, else the page; on the focused map, the arrow keys pan by a quarter of the view and `+` and `-` zoom by one level. The focus is always visible.
 
 **SITE-5 Location.** Positions come from the browser's geolocation. A refusal that the browser remembers counts as refused for good. The website shows no approximate notice and no `Settings` action. Where the browser reports access granted in an earlier visit, positions start when the map shows, without a tap.
 

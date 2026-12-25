@@ -39,7 +39,7 @@ The second purpose is a trial of BMad: does it give a very good product with lit
 
 This is a new build. The earlier apps on `main` are neither a source nor a baseline.
 
-**What binds, and what guides.** For the look and the operation of the app, the spec is a guideline. Layout, controls, colours, type, icons and wording come from the design that Q approves, and the spec is corrected where the two differ. The spec still binds in everything else: the calculations (section 2), what the app can do, honest results (PRIN-2), performance, the limits towards the servers, privacy, and the platform rules. [ASSUMPTION: this line between the two is drawn by John.]
+**What binds, and what guides.** For the look and the operation of the app, the approved design wins: [DESIGN.md](../ux-system-sunshine/DESIGN.md). Draft 0.17 of the spec agrees with it, and is corrected where the two still differ. The spec binds in everything else: the calculations (section 2), what the app can do, honest results (PRIN-2), performance, the limits towards the servers, privacy, and the platform rules.
 
 ## OKRs
 
@@ -74,9 +74,8 @@ At the end of each epic, Q gets the OKRs that can be read by then, on Android an
 - A map coloured by the time of first sun. Moving through the day answers the same question.
 
 ## Invariants
-<!-- open -->
 
-Drafted from the spec. Q has not reviewed the selection. "The app" means Sunshine on each of the three platforms.
+Q approved these eight. "The app" means Sunshine on each of the three platforms.
 
 - **INV-1 — Honest results:** IF a value is missing or still being computed, THEN the app shall show it as unknown or as loading. (PRIN-2)
 - **INV-2 — Approved cases:** On each platform, the app's own calculation code shall pass every approved case in `spec/cases/` within the case's tolerance.
@@ -152,7 +151,7 @@ E01 comes first, because everything else stands on it. Settings and debug come s
 - Owns CAP-1. A user opens Sunshine, moves the map, and reads the coordinates and the height under the crosshair.
 - Spec: 3.1, 3.2, INFO-1, 2.1, TERR-1 to TERR-3, 2.6, 5, 6.
 - Check: all three platforms show the height of a known summit within the bounds of TERR-3.
-- Needs: the approved design and the stack decision (OQ-1). It sets up the build, the tests and the delivery for all three platforms.
+- Needs: the stack decision (OQ-1). It sets up the build, the tests and the delivery for all three platforms.
 
 ### E02: Settings and debug
 

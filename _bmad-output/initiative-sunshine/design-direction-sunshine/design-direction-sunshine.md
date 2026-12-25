@@ -2,7 +2,7 @@
 title: "Sunshine map screen"
 template: design-direction
 version: 1.0.0
-status: draft
+status: final
 created: "2026-12-25"
 updated: "2026-12-25"
 sources:
@@ -56,7 +56,7 @@ The first sketch of C took about 42 %.
 
 ### Ridge as panel, worked out
 
-<!-- open: Q has not approved the screens yet -->
+**Q approved the screens** on 25 December 2026. The look is now in [DESIGN.md](../ux-system-sunshine/DESIGN.md), the behaviour in draft 0.17 of the spec.
 
 20 screens are on the first page of the canvas. The sun, the ridge and the shade in them are computed for real places and days. The search results, the settings and the regions are samples.
 
@@ -79,9 +79,9 @@ The first sketch of C took about 42 %.
 - **Loading.** After a move, the old ridge stays, faded and without yellow, until the new one is ready.
 - **Unknown.** Without height data the ridge becomes a flat hatched band.
 
-**Where this differs from the spec.** When Q approves the screens, the spec is corrected here:
+**What changed in the spec.** Draft 0.17 has these corrections:
 
-| Spec | Now | With this design |
+| Spec | Draft 0.16 | Draft 0.17 |
 | --- | --- | --- |
 | INFO-5, INFO-6 | A strip of the whole day moves under a fixed needle, with a progress in per cent | The sun moves along its path. There is no progress; `Computing sun and shade …` shows when a time is not ready |
 | INFO-7, INFO-8 | A badge with the state, and a headline with the periods | The headline holds the state, the line below it the periods |
@@ -93,6 +93,4 @@ The first sketch of C took about 42 %.
 
 ## Open questions
 
-- Q's approval of the screens and of the differences from the spec.
-- The map background: the normal map is Q's choice for now, not for good.
-- Not drawn: the date and clock dialogs (Android and iPhone use their own), the choices behind the settings, the notices of the location button, tablets (they get the web layout).
+None here. What is still open is in the [design system](../ux-system-sunshine/ux-system-sunshine.md#open-questions).

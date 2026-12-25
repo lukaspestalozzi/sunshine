@@ -1,0 +1,116 @@
+---
+name: Sunshine
+description: A map of sun and shade in the Alps. The panel's upper edge is the ridge, and the sun is moved along its path.
+colors:
+  paper: '#FFFFFF'
+  ink: '#14202B'
+  slate: '#4A5866'
+  sun: '#FFC400'
+  sun-tint: '#FFF0B8'
+  shade: '#3A6496'
+  night: '#0E1B2C'
+  fog: '#E1E6EB'
+  hatch: '#66717D'
+  here: '#D42A20'
+  stale: '#8A949E'
+  link: '#1D4A7A'
+typography:
+  headline: { fontFamily: Atkinson Hyperlegible Next, fontSize: 20px, fontWeight: 600, lineHeight: 26px }
+  time-label: { fontFamily: Atkinson Hyperlegible Next, fontSize: 18px, fontWeight: 600, lineHeight: 24px }
+  row: { fontFamily: Atkinson Hyperlegible Next, fontSize: 17px, fontWeight: 400, lineHeight: 22px }
+  body: { fontFamily: Atkinson Hyperlegible Next, fontSize: 16px, fontWeight: 400, lineHeight: 22px }
+  secondary: { fontFamily: Atkinson Hyperlegible Next, fontSize: 15px, fontWeight: 400, lineHeight: 20px }
+  small: { fontFamily: Atkinson Hyperlegible Next, fontSize: 14px, fontWeight: 400, lineHeight: 20px }
+  attribution: { fontFamily: Atkinson Hyperlegible Next, fontSize: 12px, fontWeight: 400, lineHeight: 17px }
+rounded:
+  sm: 6px
+  md: 12px
+  lg: 20px
+  full: 9999px
+spacing:
+  '1': 4px
+  '2': 8px
+  '3': 12px
+  '4': 16px
+  '5': 20px
+  '6': 24px
+  touch: 48px
+  edge-phone: 12px
+  edge-web: 24px
+components:
+  panel: { background: '{colors.paper}', text: '{colors.ink}' }
+  sun-path-lit: { color: '{colors.sun}', edge: '{colors.ink}', width: 4px, edgeWidth: 6.5px }
+  sun-disc: { background: '{colors.sun}', border: '{colors.ink}', size: 20px }
+  search-pill: { background: '{colors.paper}', typography: '{typography.row}', rounded: '{rounded.full}', height: '{spacing.touch}' }
+  round-button: { background: '{colors.paper}', rounded: '{rounded.full}', size: '{spacing.touch}' }
+  round-button-on: { background: '{colors.sun-tint}' }
+  notice: { background: '{colors.paper}', typography: '{typography.secondary}', rounded: '{rounded.lg}' }
+  primary-button: { background: '{colors.sun}', border: '{colors.ink}', rounded: '{rounded.full}', height: 52px }
+---
+
+# Sunshine
+
+Q approved this design on 25 December 2026. The [spec](../../../spec/SPEC.md) says what each part does; this file says how it looks. The pictures are in [mockups](mockups/), and the [canvas](https://claude.ai/artifact/Dmqiu3qnmPu2LAep2NXn34) (private to Q) holds the same screens with a sun that can be dragged. Where a picture and this file disagree, this file wins.
+
+Sizes are in pt at the default text size.
+
+## Brand & Style
+
+The map is the product, and everything else stays light. White surfaces, thin lines, plain text instead of filled buttons. Yellow means sun and appears almost nowhere else. The one distinctive part is the ridge: the panel ends where the terrain ends, so that the sun is seen to rise and set behind it.
+
+## Colors
+
+- `{colors.sun}` is for the sun, the sunny parts of its path and the one primary action, always with an edge or text in `{colors.ink}`. `{colors.sun-tint}` marks a round button that is on.
+- `{colors.shade}` tints the shade on the map, at the opacity from the settings (60 % by default).
+- `{colors.night}` fills the sun at night. `{colors.fog}` fills it while computing, and fills map tiles that are missing.
+- The hatching for unknown is `{colors.hatch}` on `{colors.fog}`: stripes 2.5 pt wide, 8 pt apart, at 45°.
+- `{colors.here}` is for the user's own position and for destructive actions, `{colors.stale}` for an old position.
+- The map keeps its own colours. This is Q's choice for now, not for good.
+
+## Typography
+
+Digits are tabular, so that times don't jump while the sun is dragged. The wide layout sets the headline at 22 pt. Hour labels use `{typography.small}`.
+
+## Layout & Spacing
+
+| | Phone, upright | Wide (web, tablet) | Phone on its side |
+| --- | --- | --- | --- |
+| Drawn at | 390 × 844 | 1280 × 800 | 844 × 390 |
+| Crosshair, from the top | 41 % | 40 % | 112 pt |
+| Zero line of the ridge, from the bottom | 144 | 96 | 84 |
+| Scale of the ridge and the path, at most | 3 pt per degree | 3.7 pt per degree | 3 pt per degree |
+| Highest point of either above the zero line | 170 | 170 | 78 |
+| Sun line | 88 | 120 | 52 |
+| Hour labels | every hour, in summer every second | every hour | every hour |
+
+- With the details open, the zero line moves up by 200 pt on the upright phone, and ridge and path rise by at most 90 pt.
+- The ridge runs to both edges of the window. The path keeps 14 pt from each.
+- The search pill, the attribution line and the notices stand at the top left, 8 pt apart. The round buttons stand in a column at the top right, 10 pt apart. On the upright phone the Settings button is inside the pill.
+- With large text the panel grows, and ridge and path get lower (80 pt at 200 %). Hours thin out, and the row with date and time wraps.
+
+## Elevation & Depth
+
+One shadow for everything that floats: 0 1 4 in `{colors.ink}` at 28 %. The ridge has a soft shadow upwards: 0 −1 3 at 35 %.
+
+## Shapes
+
+The pill and the round buttons are fully rounded, cards and notices have `{rounded.lg}`, small labels on the map `{rounded.md}`. The panel has no rounded corners, because its edge is the ridge.
+
+## Components
+
+- **Ridge.** White below, a 1.2 pt line in `{colors.ink}` at 60 % on top. While computing, the line is dashed and in `{colors.hatch}`. Unknown is a flat hatched band 26 pt high.
+- **Sun's path.** Dotted, 1.5 pt, in `{colors.slate}`, with a white halo 5 pt wide so that it can be read on the map. Sunny parts as in `sun-path-lit`.
+- **Sun.** A disc of 20 pt on the path, with a thin line down to the hours. Its time stands above it in a white label, and above the ridge where the ridge is higher. In shade the disc is white with a dashed edge.
+- **Crosshair.** A ring of 18 pt with a dot, in `{colors.ink}` with a white halo. The altitude stands at its upper right in a white label. The sun line runs from it and ends in a small sun of 16 pt.
+- **Headline row.** The headline, and at its right a chevron that opens the details. The sun periods stand below in `{typography.secondary}` and `{colors.slate}`.
+- **Date, time, `Now`.** Text buttons without a surface, 48 pt high.
+- **Details.** Two columns of label and value with hairlines in `{colors.fog}`; the time zone takes a whole row.
+- **Overlay button.** A mountain with a sun. When it is on, the mountain is blue, the sun yellow and the button `{colors.sun-tint}`.
+- **Pages.** Rows at least 56 pt high with hairlines, section titles in `{typography.secondary}` at 600. On wide windows, settings are a panel of 400 pt at the right, and search grows out of the pill to 400 pt.
+
+## Do's and Don'ts
+
+- Do keep the lower part of the map free of controls: the ridge has a new shape at every place.
+- Do use the platform's own date and clock pickers on Android and iPhone.
+- Don't add filled buttons or tinted surfaces to the panel. The first sketch had them and was too heavy for Q.
+- Don't draw a ridge or a yellow path that belongs to another place or is not yet computed.
