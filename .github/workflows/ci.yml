@@ -1548,6 +1548,9 @@ jobs:
     if: ${{ !cancelled() && needs.ios-build.result == 'success' && contains(needs.ios-build.outputs.jobs, ',ios27,') }}
     runs-on: xcode-27
     timeout-minutes: 85
+    # GitHub often has no Mac with Xcode 27. `report-ios` judges this job: it warns when there was none,
+    # and fails when a journey did not pass or the job broke off.
+    continue-on-error: true
     env:
       SUNSHINE_XCODE: '27.1'
     steps:
@@ -1577,6 +1580,10 @@ jobs:
     if: ${{ !cancelled() && needs.plan.outputs.ios == 'true' && needs.ios-build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # To ask whether the job ios27 had a Mac.
+      actions: read
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1608,11 +1615,14 @@ jobs:
             --in-process ios-model-report.json --summary "$GITHUB_STEP_SUMMARY" || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
-      - name: Every journey of the iPhone 17 passed on the newest iOS
+      - name: Every journey of the iPhone 17 passed on the newest iOS, or GitHub had no Mac for them
         if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           node tools/spec/generate.mjs --platform ios --out ios/build/features
-          node ios/scripts/verify-ios27-report.mjs parts/ios-report-part-ios27/ios27.json
+          node ios/scripts/verify-ios27-report.mjs parts/ios-report-part-ios27/ios27.json \
+            --run "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
       - name: Every test job is switched on (QA-3)
         if: ${{ !cancelled() }}
         run: node ios/scripts/ci-plan.mjs --all

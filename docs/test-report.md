@@ -278,8 +278,10 @@ JVM's merged parts).
    - The job `report-ios` merges `cases`, `journeys`, `devices` and `timing` into
      `ios-test-report.json` and checks it with the model's report beside it: the simulator gives the
      result of the journeys and the timing scenarios, the model that of every other scenario
-     (`openspec/STEPS.md` 4.9). It checks `ios27` on its own. It fails while
-     `ios/harness/ci.json` has a job switched off, and names the job (`ios/scripts/ci-plan.mjs --all`).
+     (`openspec/STEPS.md` 4.9). It checks `ios27` on its own: it warns when GitHub had no Mac for that
+     job, and fails when a journey did not pass there or the job left no report for another reason. It
+     fails while `ios/harness/ci.json` has a job switched off, and names the job
+     (`ios/scripts/ci-plan.mjs --all`).
    - The simulator has iOS 26.5 on a `macos-26-intel` runner with Xcode 26.6 (`ios/.xcode-version`,
      `ios/harness/simulators.json`). The timing scenarios measure real time on that Mac; each takes
      the median of 5 runs (spike S6). They do not show that a budget holds on an iPhone. The part
