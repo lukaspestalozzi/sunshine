@@ -37,34 +37,18 @@ Sunshine is a website, an Android app and an iPhone app. All three are built tog
 
 The second purpose is a trial of BMad: does it give a very good product with little work for Q? Q is the only judge.
 
-[ASSUMPTION: this is a new build. The earlier apps on `main` are neither a source nor a baseline.]
+This is a new build. The earlier apps on `main` are neither a source nor a baseline.
+
+**What binds, and what guides.** For the look and the operation of the app, the spec is a guideline. Layout, controls, colours, type, icons and wording come from the design that Q approves, and the spec is corrected where the two differ. The spec still binds in everything else: the calculations (section 2), what the app can do, honest results (PRIN-2), performance, the limits towards the servers, privacy, and the platform rules. [ASSUMPTION: this line between the two is drawn by John.]
 
 ## OKRs
 <!-- open -->
 
-Q's words: BMad is a good way to develop software when "the outcome is very good, with limited workload for me". The numbers are John's proposal, and Q has not agreed to them yet.
+Q's words: BMad is a good way to develop software when "the outcome is very good, with limited workload for me". Q is the only judge.
 
-**Objective 1: the outcome is very good.**
-
-| ID | Measure | Passable | Good | Excellent | Measured by, read when | Epics |
-| --- | --- | --- | --- | --- | --- | --- |
-| OKR-1 | **Q's mark** for the finished product, per platform, on the Swiss school scale of 1 to 6. The lowest of the three counts. [ASSUMPTION] | 5 | 5.5 | 6 | Q, at the end; a first mark after E04 | all |
-| OKR-2 | **Accepted at the first try:** share of stories that Q accepts without asking for a correction [ASSUMPTION] | 60 % | 80 % | 95 % | the story's result file, at the end of each epic | all |
-
-**Objective 2: the workload for Q is limited.**
-
-| ID | Measure | Passable | Good | Excellent | Measured by, read when | Epics |
-| --- | --- | --- | --- | --- | --- | --- |
-| OKR-3 | **Q's time per epic:** answering, approving and trying [ASSUMPTION] | 3 h | 1.5 h | 45 min | Q's own estimate, at the end of each epic | all |
-
-**Counter-metric**
-
-- Faults that Q finds in a story after accepting it, counted per epic. It keeps the acceptance rate (OKR-2) and Q's time (OKR-3) honest: hasty trying looks good in both and shows up here.
-
-The agents' effort is not measured, because Q does not count it as a drawback.
+A first proposal (a mark per platform, the share of stories accepted at the first try, Q's hours per epic) is dropped: Q does not see how it helps. Other categories are with Q.
 
 ## Scope and non-goals
-<!-- open -->
 
 **In now**
 
@@ -72,13 +56,14 @@ The agents' effort is not measured, because Q does not count it as a drawback.
 
 **Later**
 
-- Nothing yet.
+- Nothing.
 
 **Never**
 
 - Weather and clouds, sharing, routes, tracks, waypoints and bookmarks, accounts, other languages, a dark appearance (1.2 of the spec).
 - Shade from buildings or trees (PRIN-1).
-- A judgement of the snow or of the avalanche danger. Sunshine shows the sun, and the user judges. [ASSUMPTION]
+- A judgement of the snow or of the avalanche danger. Sunshine shows the sun, and the user judges.
+- A map coloured by the time of first sun. Moving through the day answers the same question.
 
 ## Invariants
 <!-- open -->
@@ -91,11 +76,10 @@ Drafted from the spec. Q has not reviewed the selection. "The app" means Sunshin
 - **INV-4 — Free servers:** The app shall stay within the request limits of NETW-3 to NETW-9.
 - **INV-5 — Private position:** The app shall send the user's position to no server. (PRIN-5, PRIVACY-2)
 - **INV-6 — Usable by everyone:** Every control shall meet LOOK-5 for touch size, contrast and accessible name. On the website, every control shall also meet SITE-4 for the keyboard.
-- **INV-7 — One product:** The three platforms shall behave, read and look the same, apart from what section 6 of the spec sets per platform. (PRIN-6)
-- **INV-8 — Spec wins:** IF a story needs behaviour that contradicts the spec, THEN the building agent shall ask Q before it builds that behaviour.
+- **INV-7 — One product:** The three platforms shall behave, read and look the same, apart from what the approved design or section 6 of the spec sets per platform. (PRIN-6)
+- **INV-8 — Spec wins:** IF a story contradicts a part of the spec that binds, THEN the building agent shall ask Q before it builds that story.
 
 ## Shared nouns and seams
-<!-- open -->
 
 | Noun | What it is | States | Record |
 | --- | --- | --- | --- |
@@ -149,9 +133,10 @@ All three OKRs are read for every epic, so each capability moves all of them.
 | CAP-7 | Use an area without a connection (apps) | E07 | OKR-1 to OKR-3 |
 
 ## Epic map
-<!-- open -->
 
 Q approves each epic's plan before it is built, and tries every finished story before the next one starts. A story is finished when it works on all of its platforms.
+
+Q tries a story on one device, and the whole epic on Android and in the browser. Q has no iPhone, so the agents show the iPhone app in pictures and recordings from the simulator. They do the same for each story on the platforms that Q does not try.
 
 E01 comes first, because everything else stands on it. Settings and debug come second, at Q's request, so that every later epic can be inspected while it is built.
 
@@ -160,7 +145,7 @@ E01 comes first, because everything else stands on it. Settings and debug come s
 - Owns CAP-1. A user opens Sunshine, moves the map, and reads the coordinates and the height under the crosshair.
 - Spec: 3.1, 3.2, INFO-1, 2.1, TERR-1 to TERR-3, 2.6, 5, 6.
 - Check: all three platforms show the height of a known summit within the bounds of TERR-3.
-- Needs: the stack decision (OQ-1). It sets up the build, the tests and the delivery for all three platforms.
+- Needs: the approved design and the stack decision (OQ-1). It sets up the build, the tests and the delivery for all three platforms.
 
 ### E02: Settings and debug
 
@@ -215,11 +200,11 @@ Saved for this epic:
 | --- | --- | --- | --- |
 | OQ-1 | Which stack? One multiplatform stack is allowed and not decided. The other ends are a shared calculation core with native screens, and three separate apps. | Q, on the architect's proposal | before E01 is planned |
 | OQ-2 | Where is the website published while the old one still has the address? | Q | before the first story of E01 is finished |
-| OQ-3 | How do the Android and iPhone builds reach Q's devices? | Q, on the architect's proposal | before the first story of E01 is finished |
+| OQ-3 | How does the Android build reach Q's phone, and where are the iPhone pictures made? | Q, on the architect's proposal | before the first story of E01 is finished |
 
 | Risk | What is being done |
 | --- | --- |
 | The overlay is too slow on one of the platforms, above all in a phone's browser (BUDGET-7) | The architect measures it for each stack in question before Q decides (OQ-1). [ASSUMPTION] |
-| Trying every story on three platforms costs Q too much time (OKR-3) | Open: Q decides what to try on which device. |
+| Nobody uses the iPhone app on a real device | Q judges it by pictures and recordings. A person with an iPhone has to try it before a release. |
 | iPhone builds need a Mac, and the agents work on Linux | The architect plans builds on hosted Macs (OQ-3). [ASSUMPTION] |
 | A free server changes or blocks requests | INV-4 keeps the load low. The tests use the pinned tiles. |

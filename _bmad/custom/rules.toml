@@ -6,12 +6,12 @@ match = "bmad-*"
 
 [rules.agent]
 persistent_facts = [
-  "spec/SPEC.md is Sunshine's approved product spec and the source of truth for what the app does. Read it before planning or building, cite its rule ids, and never change it without Q's approval.",
+  "spec/SPEC.md is Sunshine's approved product spec. Read it before planning or building, cite its rule ids, and never change it without Q's approval. It binds for the calculations, what the app can do, honest results, performance, server limits, privacy and platform rules. For look and operation (layout, controls, colours, type, icons, wording) it is only a guideline: the design that Q approved wins there.",
   "spec/cases/ holds the approved expected values of the calculations, spec/testdata/ the elevation tiles they read; spec/cases/README.md defines how a test runs them. Test the calculations against them, and never change a case, a tolerance or a tile without Q's approval.",
 ]
 
 [rules.workflow]
 persistent_facts = [
-  "spec/SPEC.md is Sunshine's approved product spec and the source of truth for what the app does. Read it before planning or building, cite its rule ids, and never change it without Q's approval.",
+  "spec/SPEC.md is Sunshine's approved product spec. Read it before planning or building, cite its rule ids, and never change it without Q's approval. It binds for the calculations, what the app can do, honest results, performance, server limits, privacy and platform rules. For look and operation (layout, controls, colours, type, icons, wording) it is only a guideline: the design that Q approved wins there.",
   "spec/cases/ holds the approved expected values of the calculations, spec/testdata/ the elevation tiles they read; spec/cases/README.md defines how a test runs them. Test the calculations against them, and never change a case, a tolerance or a tile without Q's approval.",
 ]
