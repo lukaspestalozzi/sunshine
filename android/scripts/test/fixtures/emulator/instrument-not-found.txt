@@ -1,6 +1,0 @@
-INSTRUMENTATION_STATUS: Error=Unable to find instrumentation info for: ComponentInfo{sunshine.driver/sunshine.driver.DriverRunner}
-INSTRUMENTATION_STATUS: id=ActivityManagerService
-INSTRUMENTATION_STATUS_CODE: -1
-android.util.AndroidException: INSTRUMENTATION_FAILED: sunshine.driver/sunshine.driver.DriverRunner
-	at com.android.commands.am.Instrument.run(Instrument.java:575)
-	at com.android.commands.am.Am.runInstrument(Am.java:230)

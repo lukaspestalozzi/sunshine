@@ -1,3 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The harness (design D6). It reaches the APK of the tests only, never the app's. -->
-<manifest />

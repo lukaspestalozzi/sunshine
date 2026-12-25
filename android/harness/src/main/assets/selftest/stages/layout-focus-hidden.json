@@ -1,7 +1,0 @@
-{
-  "layout": {
-    "items": [
-      { "id": "now-button", "x": 280, "y": 670, "w": 100, "h": 40, "fill": "#E1E6EB", "focus": true, "focused": true, "indicator": null, "text": "Jetzt", "colour": "#14202B" }
-    ]
-  }
-}

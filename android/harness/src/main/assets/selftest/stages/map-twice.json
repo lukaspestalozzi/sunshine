@@ -1,9 +1,0 @@
-{
-  "map": {
-    "computations": [
-      { "kind": "sun-and-shade", "day": "d1", "step": 0, "event": "start" },
-      { "kind": "sun-and-shade", "day": "d1", "step": 0, "event": "end" }
-    ],
-    "at": [{ "ms": 2500, "computations": [{ "kind": "sun-and-shade", "day": "d1", "step": 0, "event": "start" }] }]
-  }
-}
