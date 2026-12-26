@@ -68,13 +68,18 @@ class MapTest {
     private fun assertAlpsOverview(name: String, crosshair: Double) {
         assertNear(phone.width / 2, phone.box(".crosshair", "left") + 12, 0.6)
         assertNear(crosshair, phone.box(".crosshair", "top") + 12, 0.6)
-        val picture = phone.picture(name)
         val (width, height) = phone.width to phone.height
-        for ((x, y) in listOf(width / 2 + 16 to crosshair + 16, 60.0 to height - 60, width - 60 to height - 60)) {
+        val places = listOf(width / 2 + 16 to crosshair + 16, 60.0 to height - 60, width - 60 to height - 60)
+        val expected = places.map { (x, y) ->
             // 46.8182° N, 8.2275° E is at x 1070.8053, y 721.8492 in the tiles of zoom 11 of 256 pt.
             val column = Math.floor(1070.8053 + (x - width / 2) / 256).toInt()
             val row = Math.floor(721.8492 + (y - crosshair) / 256).toInt()
-            assertEquals("at $x, $y", TileServer.colour(11, column, row), phone.colourAt(picture, x, y))
+            TileServer.colour(11, column, row)
+        }
+        // The last tile has left the server, and a slow phone can still be drawing it.
+        waitUntil("$name: the colours $expected at $places", 10) {
+            val picture = phone.picture(name)
+            places.map { (x, y) -> phone.colourAt(picture, x, y) } == expected
         }
     }
 
