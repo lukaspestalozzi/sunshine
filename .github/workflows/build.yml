@@ -5,6 +5,7 @@ name: Build
 on:
   push:
     branches: [claude/project-thread-ooasfw]
+    paths-ignore: [".github/**", "android/app/src/androidTest/**"]
 
 permissions:
   contents: read

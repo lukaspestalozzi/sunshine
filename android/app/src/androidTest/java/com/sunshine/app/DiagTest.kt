@@ -16,8 +16,11 @@ import org.junit.runner.RunWith
 class DiagTest {
     private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 
-    private fun size(node: AccessibilityNodeInfo?): Int =
-        if (node == null) 0 else 1 + (0 until node.childCount).sumOf { size(node.getChild(it)) }
+    private fun text(node: AccessibilityNodeInfo?): String {
+        if (node == null) return "-"
+        return "[${node.className.toString().substringAfterLast('.')} '${node.text ?: node.contentDescription}' ${node.childCount}: " +
+            (0 until node.childCount).joinToString("") { text(node.getChild(it)) } + "]"
+    }
 
     private fun <T> open(then: (Phone) -> T): T =
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -26,43 +29,63 @@ class DiagTest {
             then(phone)
         }
 
-    private fun turned() = shell("settings get system user_rotation").trim() + " " + shell("settings get system accelerometer_rotation").trim() + " " +
-        shell("dumpsys window displays").lines().filter { "otation=" in it || "otationMode" in it }.joinToString("|") { it.trim().take(200) }
-
     @Test
-    fun rotation() {
-        shell("settings put system accelerometer_rotation 0")
-        shell("settings put system user_rotation 0")
-        open { report("DIAG first ${it.width} ${turned()}") }
-        open {
-            shell("settings put system user_rotation 1")
-            waitUntil("side") { it.width > it.height }
-            report("DIAG side ${turned()}")
-        }
-        shell("settings put system user_rotation 0")
-        report("DIAG back ${turned()}")
-        open { report("DIAG next ${it.width} ${turned()}") }
-        automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
-        open { report("DIAG frozen 90: ${it.width}") }
+    fun a_rotation() {
         automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
-        open { report("DIAG frozen 0: ${it.width} ${turned()}") }
+        open { report("DIAG 0 start ${it.width}") }
+        open {
+            automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+            waitUntil("side") { it.width > it.height }
+            automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+            waitUntil("upright") { it.width < it.height }
+        }
+        open { report("DIAG 1 turned back before it closed: ${it.width}") }
+        open {
+            automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+            waitUntil("side") { it.width > it.height }
+        }
+        automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+        open {
+            report("DIAG 2 turned back after it closed: ${it.width}")
+            Thread.sleep(4000)
+            report("DIAG 2 later: ${it.width} ${shell("settings get system user_rotation").trim()}")
+            automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+            Thread.sleep(3000)
+            report("DIAG 2 turned again: ${it.width}")
+        }
+        open { report("DIAG 3 next: ${it.width}") }
     }
 
     @Test
-    fun tree() {
-        automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
-        repeat(30) { round ->
+    fun b_tree() {
+        var bad = 0
+        repeat(60) { round ->
             open { phone ->
                 Thread.sleep(round % 5 * 300L)
-                val start = System.currentTimeMillis()
-                while (phone.find(automation.rootInActiveWindow, "Zoom in") == null && System.currentTimeMillis() - start < 6000) Thread.sleep(100)
-                val found = phone.find(automation.rootInActiveWindow, "Zoom in") != null
-                val time = System.currentTimeMillis() - start
-                val before = size(automation.rootInActiveWindow)
-                automation.serviceInfo = automation.serviceInfo
-                val after = size(automation.rootInActiveWindow)
-                report("DIAG tree $round found $found after $time ms, nodes $before, without the store $after ${phone.find(automation.rootInActiveWindow, "Zoom in") != null}")
+                fun found(ms: Long): Boolean {
+                    val end = System.currentTimeMillis() + ms
+                    do {
+                        if (phone.find(automation.rootInActiveWindow, "Zoom in") != null) return true
+                        Thread.sleep(100)
+                    } while (System.currentTimeMillis() < end)
+                    return false
+                }
+                if (found(3000)) return@open
+                bad++
+                report("DIAG $round missing: ${text(automation.rootInActiveWindow)}")
+                report("DIAG $round page: ${phone.page("document.body.innerText")} ${phone.page("document.querySelectorAll('button').length")}")
+                if (found(8000)) return@open report("DIAG $round found after a wait")
+                phone.page("document.querySelector('.pause').click()")
+                if (found(2000)) return@open report("DIAG $round found after a new number")
+                phone.page("document.body.append(Object.assign(document.createElement('p'), { textContent: 'new' }))")
+                if (found(2000)) return@open report("DIAG $round found after a new element")
+                automation.rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
+                if (found(2000)) return@open report("DIAG $round found after a focus")
+                phone.tap(200.0, 500.0)
+                if (found(3000)) return@open report("DIAG $round found after a tap")
+                report("DIAG $round never found: ${text(automation.rootInActiveWindow)}")
             }
         }
+        report("DIAG $bad of 60 starts without the control")
     }
 }
