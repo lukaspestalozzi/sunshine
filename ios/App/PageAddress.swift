@@ -8,15 +8,21 @@ final class PageAddress: NSObject, WKURLSchemeHandler {
     static let scheme = "sunshine"
     static let page = URL(string: "sunshine://app/dist/index.html")!
 
+    /// The one gate to each server (AD-4). The tests put others in their place.
+    var gates: [Server: Gate]
     private var requests: [ObjectIdentifier: Gate.Request] = [:]
+
+    init(gates: [Server: Gate]) {
+        self.gates = gates
+    }
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         let url = task.request.url!
         if let (server, tile) = Self.tile(url) {
-            requests[ObjectIdentifier(task)] = server.gate.get(tile) { [weak self] answer in
+            requests[ObjectIdentifier(task)] = gates[server]!.get(tile) { [weak self] answer in
                 self?.requests[ObjectIdentifier(task)] = nil
                 switch answer {
-                case .tile(let data): Self.finish(task, 200, server.mimeType, data)
+                case .tile(let data): Self.finish(task, 200, "image/\(server.type)", data)
                 case .notPublished: Self.finish(task, 404)
                 case .unavailable: Self.finish(task, 503)
                 }
@@ -33,12 +39,12 @@ final class PageAddress: NSObject, WKURLSchemeHandler {
     }
 
     /// `…/tiles/<source>/<z>/<x>/<y>`
-    private static func tile(_ url: URL) -> (Server, URL)? {
+    private static func tile(_ url: URL) -> (Server, TileId)? {
         let parts = Array(url.pathComponents.suffix(5))
         guard parts.first == "tiles" else { return nil }
         let numbers = parts[2...].compactMap { Int($0) }
-        guard let server = Server.named[parts[1]], numbers.count == 3 else { preconditionFailure("Not a tile: \(url)") }
-        return (server, server.tile(z: numbers[0], x: numbers[1], y: numbers[2]))
+        guard let server = Server(rawValue: parts[1]), numbers.count == 3 else { preconditionFailure("Not a tile: \(url)") }
+        return (server, TileId(z: numbers[0], x: numbers[1], y: numbers[2]))
     }
 
     /// A file of the page in the app's bundle.

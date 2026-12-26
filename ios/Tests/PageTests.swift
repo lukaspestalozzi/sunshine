@@ -6,18 +6,43 @@ import XCTest
 /// The page inside the shell's web view.
 @MainActor
 final class PageTests: XCTestCase {
-    /// The app's own screen, with this page loaded anew. `rule` is for the tile server.
+    /// The app's own screen as after a fresh install, with this page loaded anew. `rule` is for the tile server.
     private func screen(showing address: URL = PageAddress.page, rule: TileServer.Rule? = nil) async throws -> PageScreen {
         let screen = try await emptyScreen()
+        let app = UIApplication.shared.delegate as! AppDelegate
+        screen.address.gates = app.newGates(in: .temporaryDirectory.appending(path: UUID().uuidString))
+        PageState.last = nil
         try await TileServer.reset()
         if let rule { try await TileServer.setRule(rule) }
-        screen.webView.load(URLRequest(url: address))
+        if address == PageAddress.page {
+            screen.open(isLaunch: true)
+        } else {
+            screen.webView.load(URLRequest(url: address))
+        }
         try await eventually("the page") { screen.webView.url == address && !screen.webView.isLoading }
         return screen
     }
 
+    /// Opens the page of the app again, and waits until it shows this view.
+    private func reopen(_ screen: PageScreen, isLaunch: Bool, at view: String?) async throws {
+        try await run("window.before = 'the last page'", on: screen)
+        screen.open(isLaunch: isLaunch)
+        try await eventually("the view") { try await newCoordinates(screen) == view }
+    }
+
+    /// The coordinates, as soon as the page is another one than the last. While it is being replaced, it says nothing.
+    private func newCoordinates(_ screen: PageScreen) async throws -> String? {
+        let script = "window.before === undefined ? document.querySelector('.pill')?.textContent ?? null : null"
+        return try? await screen.webView.evaluateJavaScript(script) as? String
+    }
+
+    @discardableResult
+    private func run(_ script: String, on screen: PageScreen) async throws -> Any? {
+        try await screen.webView.callAsyncJavaScript(script, contentWorld: .page)
+    }
+
     private func coordinates(_ screen: PageScreen) async throws -> String? {
-        try await screen.webView.evaluateJavaScript("document.querySelector('.pill')?.textContent") as? String
+        try await screen.webView.evaluateJavaScript("document.querySelector('.pill')?.textContent ?? null") as? String
     }
 
     /// AD-3, AD-4, AD-5: tiles through the shell, for the page and for one of our own workers.
@@ -45,7 +70,7 @@ final class PageTests: XCTestCase {
     }
 
     private func altitude(_ screen: PageScreen) async throws -> String? {
-        try await screen.webView.evaluateJavaScript("document.querySelector('.altitude')?.textContent") as? String
+        try await screen.webView.evaluateJavaScript("document.querySelector('.altitude')?.textContent ?? null") as? String
     }
 
     /// E01-REQ-16, at the points of `ref-31` to `ref-33`.
@@ -212,6 +237,91 @@ final class PageTests: XCTestCase {
         print("WAITS", waits)
         // A slow Mac can only make them longer.
         for (wait, least) in zip(waits, [1000.0, 2000, 4000]) { XCTAssertGreaterThanOrEqual(wait, least) }
+    }
+
+    private func notice(_ screen: PageScreen) async throws -> String? {
+        try await screen.webView.evaluateJavaScript("document.querySelector('.notice')?.textContent ?? null") as? String
+    }
+
+    private func cardIsOpen(_ screen: PageScreen) async throws -> Bool {
+        try await screen.webView.evaluateJavaScript("document.querySelector('.card') !== null") as! Bool
+    }
+
+    /// Moves the map by so many pt, to the north and to the west.
+    private func move(_ x: Int, _ y: Int, on screen: PageScreen) async throws {
+        try await run(
+            """
+            const map = document.querySelector('.map');
+            const send = (type, x, y) => map.dispatchEvent(new PointerEvent(type,
+              { pointerId: 100, pointerType: 'touch', clientX: 200 + x, clientY: 400 + y }));
+            send('pointerdown', 0, 0);
+            send('pointermove', \(x), \(y));
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            send('pointerup', \(x), \(y));
+            """, on: screen)
+        try await Task.sleep(for: .seconds(1))
+    }
+
+    /// E01-REQ-22 to E01-REQ-25
+    func testWithoutNetworkAnAreaSeenBeforeIsThereAndTheRestComesWithTheNetwork() async throws {
+        // The time of these tiles has run out when they arrive.
+        let screen = try await screen(rule: .init(headers: ["Cache-Control": "max-age=0"]))
+        defer { screen.internet.set(true) }
+        try await eventually("the height") { try await altitude(screen) == "Altitude 1446 m" }
+        let before = try await notice(screen)
+        XCTAssertNil(before)
+
+        screen.internet.set(false)
+        try await eventually("the notice") { try await notice(screen) == "You are offline. Map tiles may be missing." }
+        try await TileServer.reset()
+        try await reopen(screen, isLaunch: true, at: "46.8182° N, 8.2275° E")
+        try await eventually("the height without network") { try await altitude(screen) == "Altitude 1446 m" }
+        let offline = try await notice(screen)
+        XCTAssertEqual(offline, "You are offline. Map tiles may be missing.")
+        let requests = try await TileServer.everything().map(\.path)
+        XCTAssertEqual(requests, [])
+
+        // A view that was never there. The tests' server can still be reached, and plays the missing network.
+        try await TileServer.setRule(.init(status: 500))
+        for _ in 0..<3 { try await move(0, 600, on: screen) }
+        try await eventually("the unknown height") { try await altitude(screen) == "Altitude unknown" }
+        // The repeats are far apart by now.
+        try await Task.sleep(for: .seconds(8))
+        try await TileServer.reset()
+        screen.internet.set(true)
+        let start = ContinuousClock.now
+        try await eventually("the end of the notice") { try await notice(screen) == nil }
+        try await eventually("the height") { try await altitude(screen)?.hasSuffix(" m") == true }
+        try await eventually("the map") { try await !TileServer.log().isEmpty }
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(5))
+        let elevation = try await TileServer.elevationLog()
+        XCTAssertEqual(elevation.count, 1)
+    }
+
+    /// E01-REQ-28, E01-REQ-29: a return restores the view and the card, a launch the view alone.
+    func testAReturnRestoresTheCardAndALaunchClosesIt() async throws {
+        let screen = try await screen()
+        try await move(-100, 0, on: screen)
+        try await run("document.querySelector('.information').click()", on: screen)
+        try await Task.sleep(for: .milliseconds(500))
+        let view = try await coordinates(screen)
+        XCTAssertNotEqual(view, "46.8182° N, 8.2275° E")
+
+        try await reopen(screen, isLaunch: false, at: view)
+        let afterReturn = try await cardIsOpen(screen)
+        XCTAssertTrue(afterReturn)
+
+        // The iPhone ends the page alone when it needs the memory.
+        try await run("window.before = 'the last page'", on: screen)
+        screen.webView.perform(NSSelectorFromString("_killWebContentProcess"))
+        try await eventually("the view after the end of the page") { try await newCoordinates(screen) == view }
+        let afterEnd = try await cardIsOpen(screen)
+        XCTAssertTrue(afterEnd)
+
+        try await reopen(screen, isLaunch: true, at: view)
+        try await Task.sleep(for: .milliseconds(500))
+        let afterLaunch = try await cardIsOpen(screen)
+        XCTAssertFalse(afterLaunch)
     }
 
     private var version: String {

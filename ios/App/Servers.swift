@@ -1,40 +1,46 @@
 import Foundation
 
-/// A server of tiles (SRC-1) with the one gate to it (AD-4) and its limits (NETW-4, NETW-6).
-@MainActor
-final class Server {
-    static let map = Server(
-        "https://tile.opentopomap.org", "png", "image/png", Limits(inProgress: 20, silence: .seconds(10)))
-    static let elevation = Server(
-        "https://tiles.mapterhorn.com", "webp", "image/webp", Limits(inProgress: 5, silence: .seconds(20)))
+/// The servers of tiles (SRC-1), by the page's names for them (`app/src/platform/port.ts`), with their limits (NETW-4,
+/// NETW-6).
+enum Server: String, CaseIterable {
+    case map
+    case elevation
 
-    /// The page's names of the servers (`app/src/platform/port.ts`).
-    static let named = ["map": map, "elevation": elevation]
-
-    let gate: Gate
-    let mimeType: String
-    private let address: String
-    private let fileExtension: String
-
-    private init(_ address: String, _ fileExtension: String, _ mimeType: String, _ limits: Limits) {
-        #if TESTING
-            self.address = "http://127.0.0.1:8123"
-        #else
-            self.address = address
-        #endif
-        self.fileExtension = fileExtension
-        self.mimeType = mimeType
-        gate = Gate(userAgent: Self.userAgent, limits: limits)
+    var type: String {
+        switch self {
+        case .map: "png"
+        case .elevation: "webp"
+        }
     }
 
-    func tile(z: Int, x: Int, y: Int) -> URL {
-        URL(string: "\(address)/\(z)/\(x)/\(y).\(fileExtension)")!
+    var limits: Limits {
+        switch self {
+        case .map: Limits(inProgress: 20, silence: .seconds(10))
+        case .elevation: Limits(inProgress: 5, silence: .seconds(20))
+        }
     }
 
-    /// How the app introduces itself (NETW-2).
-    private static var userAgent: String {
-        let bundle = Bundle.main
-        let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as! String
-        return "Sunshine/\(version) (iOS; \(bundle.bundleIdentifier!))"
+    /// Whether the server's answer begins as its tiles do. An answer that isn't readable is a failure (NETW-6).
+    func isPicture(_ data: Data) -> Bool {
+        switch self {
+        case .map: data.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        case .elevation: data.count >= 12 && data.starts(with: Data("RIFF".utf8)) && data.dropFirst(8).starts(with: Data("WEBP".utf8))
+        }
     }
+
+    func address(of tile: TileId) -> URL {
+        URL(string: "\(address)/\(tile.z)/\(tile.x)/\(tile.y).\(type)")!
+    }
+
+    #if TESTING
+        /// The tests' own tile server, `app/tests/tile-server.ts`.
+        private var address: String { "http://127.0.0.1:8123" }
+    #else
+        private var address: String {
+            switch self {
+            case .map: "https://tile.opentopomap.org"
+            case .elevation: "https://tiles.mapterhorn.com"
+            }
+        }
+    #endif
 }

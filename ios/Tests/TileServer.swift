@@ -5,6 +5,8 @@ enum TileServer {
     struct Entry: Decodable {
         let path: String
         let userAgent: String?
+        let ifNoneMatch: String?
+        let ifModifiedSince: String?
         let start: Double
         let end: Double?
         let status: Int?
@@ -16,6 +18,8 @@ enum TileServer {
         var status: Int?
         var retryAfter: String?
         var delay: Int?
+        var headers: [String: String]?
+        var body: String?
     }
 
     static let address = URL(string: "http://127.0.0.1:8123")!

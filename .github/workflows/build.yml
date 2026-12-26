@@ -148,6 +148,9 @@ jobs:
           node app/tests/tile-server.ts &
           android/gradlew -p android :app:connectedCheckedAndroidTest \
             "-Pandroid.testInstrumentationRunnerArguments.${{ matrix.phone.tests || 'notClass=com.sunshine.app.OldWebViewTest' }}"
+      - name: End the app in every way and start it again
+        if: "!matrix.phone.tests"
+        run: android/restarts.sh android/app/build/outputs/apk/checked/app-checked.apk
       - name: Take a picture of the app as it is delivered
         if: matrix.phone.picture
         run: android/phone.sh picture app-release.apk "$RUNNER_TEMP/delivered.png"
@@ -197,6 +200,10 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/$1.xcresult" "${@:2}" | grep -vE '^\s+(cd|export|/Applications|builtin-)'
           END
           chmod +x "$RUNNER_TEMP/tests"
+      # First, because the app for the tests would leave its last view and its tiles to this one.
+      - name: Take pictures of the app with the real map (E01-REQ-15)
+        run: |
+          "$RUNNER_TEMP/tests" pictures -scheme Sunshine -destination 'platform=iOS Simulator,name=iPhone 17'
       - name: Start the tile server
         run: node app/tests/tile-server.ts &
       - name: Run the tests on an iPhone
@@ -206,9 +213,6 @@ jobs:
         run: |
           "$RUNNER_TEMP/tests" ipad -scheme SunshineTesting -destination 'platform=iOS Simulator,name=iPad (A16)' \
             -only-testing:SunshineUITests/MapUITests/testStartsWithTheAlpsOverviewUprightAndOnItsSide
-      - name: Take pictures of the app with the real map (E01-REQ-15)
-        run: |
-          "$RUNNER_TEMP/tests" pictures -scheme Sunshine -destination 'platform=iOS Simulator,name=iPhone 17'
       - name: Take the pictures and the log out of the results
         if: always()
         run: |

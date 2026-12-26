@@ -6,9 +6,15 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
     /// Links open in the phone's browser. The tests put something else in its place.
     var openLink: @MainActor (URL) -> Void = { UIApplication.shared.open($0) }
 
+    let address: PageAddress
+    let internet: Internet
+    /// A launch begins anew with the last view, a return restores everything (VIEW-4, VIEW-5).
+    private var isLaunch = true
+
     private(set) lazy var webView: WKWebView = {
         let configuration = WKWebViewConfiguration()
-        configuration.setURLSchemeHandler(PageAddress(), forURLScheme: PageAddress.scheme)
+        configuration.setURLSchemeHandler(address, forURLScheme: PageAddress.scheme)
+        configuration.userContentController.add(PageState(), name: "sunshineState")
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = self
         view.uiDelegate = self
@@ -22,7 +28,9 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
         return view
     }()
 
-    init() {
+    init(gates: [Server: Gate], internet: Internet) {
+        address = PageAddress(gates: gates)
+        self.internet = internet
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -36,16 +44,22 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        setWindowScript()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (screen: PageScreen, _) in
-            screen.setWindowScript()
-            screen.webView.evaluateJavaScript("\(screen.windowScript); dispatchEvent(new Event('sunshinewindow'))")
+            screen.tell("sunshinewindow")
         }
+        internet.changed = { [weak self] in self?.tell("sunshineonline") }
+    }
+
+    /// Starts the page anew.
+    func open(isLaunch: Bool) {
+        self.isLaunch = isLaunch
+        setStartScripts()
         webView.load(URLRequest(url: PageAddress.page))
     }
 
+    /// The page alone has ended, which is no launch (AD-11).
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        webView.load(URLRequest(url: PageAddress.page))
+        open(isLaunch: false)
     }
 
     /// The page's links ask for a new tab. None opens in the app, which stays as it was (VIEW-2).
@@ -57,13 +71,24 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
         return nil
     }
 
-    /// What the page knows of the window (`app/src/platform/shell.ts`). The web view itself tells it the safe area.
-    private var windowScript: String {
+    /// What the shell tells the page (`app/src/platform/shell.ts`). The web view itself tells it the safe area.
+    private var script: String {
         let size = UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: traitCollection)
-        return "window.sunshineWindow = { textScale: \(size / 100) }"
+        // A text in JSON is one in JavaScript, too.
+        let kept = PageState.last.map { String(decoding: try! JSONEncoder().encode($0), as: UTF8.self) }
+        return """
+            window.sunshineWindow = { textScale: \(size / 100) };
+            window.sunshineOnline = \(internet.isThere);
+            window.sunshineStart = { isLaunch: \(isLaunch), kept: \(kept ?? "null") };
+            """
     }
 
-    private func setWindowScript() {
+    private func tell(_ event: String) {
+        setStartScripts()
+        webView.evaluateJavaScript("\(script) dispatchEvent(new Event('\(event)'))")
+    }
+
+    private func setStartScripts() {
         let scripts = webView.configuration.userContentController
         scripts.removeAllUserScripts()
         #if targetEnvironment(simulator)
@@ -71,6 +96,6 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
             scripts.addUserScript(
                 WKUserScript(source: try! String(contentsOf: uniforms, encoding: .utf8), injectionTime: .atDocumentStart, forMainFrameOnly: true))
         #endif
-        scripts.addUserScript(WKUserScript(source: windowScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        scripts.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
 }

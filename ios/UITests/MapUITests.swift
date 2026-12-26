@@ -11,9 +11,21 @@ final class MapUITests: XCTestCase {
         try await TileServer.reset()
     }
 
+    /// Starts the app as after a fresh install.
     private func launch() {
+        app.launchArguments.append("--fresh")
         app.launch()
+        app.launchArguments.removeAll { $0 == "--fresh" }
         XCTAssertTrue(app.staticTexts["46.8182° N, 8.2275° E"].waitForExistence(timeout: 60))
+    }
+
+    /// Leaves the app, and then ends it as iOS does when it needs the memory.
+    private func leaveAndEnd() {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 20) || app.state == .runningBackgroundSuspended)
+        sleep(3)
+        app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 20))
     }
 
     /// Waits until every request is answered and none has followed for a while, at most 60 s.
@@ -196,6 +208,84 @@ final class MapUITests: XCTestCase {
         XCTAssertTrue(link.waitForNonExistence(timeout: 10))
         sleep(1)
         XCTAssertEqual(coordinates, "46.8182° N, 8.2275° E")
+    }
+
+    /// The colours of the map at a few places, as the screen shows them.
+    private func colours() -> [[UInt8]] {
+        let image = XCUIScreen.main.screenshot().image.cgImage!
+        let scale = Double(image.width) / app.frame.width
+        return [(-120.0, 60.0), (-60, 120), (60, 60), (120, 180)].map { dx, dy in
+            let (x, y) = (app.frame.width / 2 + dx, 0.41 * app.frame.height + dy)
+            let pixel = image.cropping(to: CGRect(x: (x * scale).rounded(), y: (y * scale).rounded(), width: 1, height: 1))!
+            var colour = [UInt8](repeating: 0, count: 4)
+            let context = CGContext(
+                data: &colour, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return colour
+        }
+    }
+
+    /// E01-REQ-22 to E01-REQ-24, KEEP-1
+    func testAfterARestartWithoutNetworkAnAreaSeenBeforeIsThere() async throws {
+        // The time of these tiles has run out when they arrive.
+        try await TileServer.setRule(.init(headers: ["Cache-Control": "max-age=0"]))
+        launch()
+        drag(from: place(50, 100), to: place(-50, 60))
+        try await tilesArrive()
+        XCTAssertTrue(altitude.waitForExistence(timeout: 20))
+        let (view, height, map) = (coordinates, altitude.label, colours())
+        XCTAssertGreaterThan(Set(map).count, 1)
+        leaveAndEnd()
+        try await TileServer.reset()
+        app.launchArguments.append("--offline")
+        app.launch()
+        XCTAssertTrue(app.staticTexts[view].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.staticTexts["You are offline. Map tiles may be missing."].waitForExistence(timeout: 5))
+        XCTAssertTrue(altitude.waitForExistence(timeout: 20))
+        XCTAssertEqual(altitude.label, height)
+        for _ in 0..<20 where colours() != map { sleep(1) }
+        XCTAssertEqual(colours(), map)
+        add(picture("offline"))
+        app.buttons["Map information"].tap()
+        XCTAssertTrue(app.links["Mapterhorn"].waitForExistence(timeout: 10))
+        add(picture("offline-card"))
+        let requests = try await TileServer.everything().map(\.path)
+        XCTAssertEqual(requests, [])
+    }
+
+    /// E01-REQ-29, APPLE-3
+    func testAfterIOSEndedTheAppTheUserFindsItAsItWas() {
+        launch()
+        drag(from: place(50, 100), to: place(-50, 60))
+        app.buttons["Map information"].tap()
+        XCTAssertTrue(app.links["Mapterhorn"].waitForExistence(timeout: 10))
+        let view = coordinates
+        leaveAndEnd()
+        app.launch()
+        XCTAssertTrue(app.staticTexts[view].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.links["Mapterhorn"].exists)
+    }
+
+    /// E01-REQ-28, APPLE-3
+    func testAfterTheUserClosedTheAppItStartsWithTheLastView() {
+        launch()
+        drag(from: place(50, 100), to: place(-50, 60))
+        app.buttons["Map information"].tap()
+        XCTAssertTrue(app.links["Mapterhorn"].waitForExistence(timeout: 10))
+        let view = coordinates
+        // Up from the lower edge and hold: the open apps. Then the app's picture up and away.
+        let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func middle(_ y: Double) -> XCUICoordinate { phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)) }
+        middle(0.999).press(forDuration: 0.1, thenDragTo: middle(0.6), withVelocity: .slow, thenHoldForDuration: 1)
+        sleep(1)
+        add(picture("open-apps"))
+        middle(0.5).press(forDuration: 0.05, thenDragTo: middle(0.05), withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 20))
+        app.launch()
+        XCTAssertTrue(app.staticTexts[view].waitForExistence(timeout: 60))
+        sleep(1)
+        XCTAssertFalse(app.links["Mapterhorn"].exists)
     }
 
     private func picture(_ name: String) -> XCTAttachment {
