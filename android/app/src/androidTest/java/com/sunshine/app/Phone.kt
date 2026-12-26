@@ -147,15 +147,14 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
 
     /** Does what a screen reader does when its user picks the control with this name. */
     fun pick(name: String) {
-        val control = waitFor("the control $name") { find(automation.rootInActiveWindow, name) }
+        val control =
+            waitFor("the control $name") {
+                // This empties Android's store of what it has seen of the window. It can miss that the web view has
+                // only just said what the page holds.
+                automation.serviceInfo = automation.serviceInfo
+                find(automation.rootInActiveWindow, name)
+            }
         check(control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "$name can't be picked" }
-    }
-
-    fun nodes(node: AccessibilityNodeInfo? = automation.rootInActiveWindow): String {
-        if (node == null) return "-"
-        val box = android.graphics.Rect().also(node::getBoundsInScreen)
-        return "[${node.className} '${node.text}' '${node.contentDescription}' $box ${node.isClickable} ${node.isVisibleToUser} ${node.actionList.map { it.id }} " +
-            (0 until node.childCount).joinToString("") { nodes(node.getChild(it)) } + "]"
     }
 
     fun find(node: AccessibilityNodeInfo?, name: String): AccessibilityNodeInfo? {
@@ -179,6 +178,8 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
             val out = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
             return ParcelFileDescriptor.AutoCloseInputStream(out).use { it.readBytes().decodeToString() }
         }
+
+        fun turn(rotation: Int) = check(InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(rotation))
 
         fun <T : Any> waitFor(what: String, seconds: Int = 60, find: () -> T?): T {
             val end = SystemClock.uptimeMillis() + seconds * 1000

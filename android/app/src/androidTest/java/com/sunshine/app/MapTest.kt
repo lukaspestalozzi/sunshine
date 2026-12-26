@@ -1,5 +1,6 @@
 package com.sunshine.app
 
+import android.app.UiAutomation
 import android.webkit.WebView
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -28,8 +29,7 @@ class MapTest {
     @Before
     fun start() {
         TileServer.reset()
-        shell("settings put system accelerometer_rotation 0")
-        shell("settings put system user_rotation 0")
+        Phone.turn(UiAutomation.ROTATION_FREEZE_0)
         shell("settings put system font_scale 1.0")
         shell("settings put global animator_duration_scale 1")
     }
@@ -37,7 +37,7 @@ class MapTest {
     @After
     fun stop() {
         scenario.close()
-        shell("settings put system user_rotation 0")
+        Phone.turn(UiAutomation.ROTATION_FREEZE_0)
         shell("settings put system font_scale 1.0")
     }
 
@@ -45,6 +45,7 @@ class MapTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         phone = Phone(scenario)
         waitUntil("the Alps overview") { phone.coordinates == ALPS }
+        assertTrue("The phone is upright", phone.width < phone.height)
     }
 
     private fun launchMap() {
@@ -86,7 +87,7 @@ class MapTest {
         assertAlpsOverview("upright", phone.height * 0.41)
 
         phone.page("window.before = 'the same page'")
-        shell("settings put system user_rotation 1")
+        Phone.turn(UiAutomation.ROTATION_FREEZE_90)
         waitUntil("the phone on its side") { phone.width > phone.height }
         Thread.sleep(1000)
         tilesArrive()
@@ -173,12 +174,8 @@ class MapTest {
     @Test
     fun aScreenReaderCanZoom() {
         launchMap()
-        // DIAGNOSIS
-        phone.page("{ window.seen = []; for (const type of ['pointerdown', 'pointerup', 'click', 'focusin', 'keydown', 'touchstart', 'mousedown', 'pointercancel']) addEventListener(type, (e) => seen.push(type + ' ' + (e.target.className || e.target.tagName) + ' ' + Math.round(e.clientX) + ',' + Math.round(e.clientY) + ' ' + e.pointerType + ' ' + e.detail), true); 1 }")
-        report("NODES " + phone.nodes())
         phone.pick("Zoom in")
         phone.rest()
-        report("SEEN " + phone.page("JSON.stringify(seen)") + " " + phone.coordinates)
         assertNear(11.0, phone.zoom(), 0.06)
         phone.pick("Zoom out")
         phone.rest()

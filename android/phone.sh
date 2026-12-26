@@ -67,6 +67,9 @@ case $1 in
     # The tests' tile server on this computer becomes a server of the phone itself. An app for Android 17
     # reaches the addresses of a local network only with a permission that this app doesn't need.
     "$adb" reverse tcp:8123 tcp:8123
+    # The web view tells only a screen reader everything about the page, and the tests' way into the phone is none
+    # for it. Without a button's action it drops the click on the button without a word (web view 149).
+    "$adb" shell 'echo "webview --force-renderer-accessibility=complete" > /data/local/tmp/webview-command-line'
     ;;
   take-web-view)
     path=$("$adb" shell pm path com.android.webview)
