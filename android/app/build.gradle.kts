@@ -23,6 +23,7 @@ android {
         versionCode = providers.environmentVariable("BUILD").orElse("1").get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "MAP_SERVER", "\"https://tile.opentopomap.org\"")
+        buildConfigField("String", "ELEVATION_SERVER", "\"https://tiles.mapterhorn.com\"")
         manifestPlaceholders["cleartext"] = "false"
     }
     signingConfigs {
@@ -38,11 +39,12 @@ android {
         release {
             signingConfig = signingConfigs.getByName("test")
         }
-        // The same app for the tests: it asks the tests' own tile server and holds the contract page.
+        // The same app for the tests: it asks the tests' own tile server and holds the pages of the tests.
         create("checked") {
             initWith(getByName("release"))
             isDebuggable = true
             buildConfigField("String", "MAP_SERVER", "\"http://127.0.0.1:8123\"")
+            buildConfigField("String", "ELEVATION_SERVER", "\"http://127.0.0.1:8123\"")
             manifestPlaceholders["cleartext"] = "true"
         }
     }

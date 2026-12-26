@@ -1,12 +1,14 @@
 import { createServer, type ServerResponse } from 'node:http';
+import { elevationTile } from './height-tile.ts';
 import { tilePicture } from './tile-picture.ts';
 
 /*
- * The tests' own tile server for both phone apps, in place of OpenTopoMap.
+ * The tests' own tile server for both phone apps, in place of OpenTopoMap and Mapterhorn.
  *
  *   node tests/tile-server.ts [port]
  *
- * GET /{z}/{x}/{y}.png   a tile in its own colour, or what the rule in force says
+ * GET /{z}/{x}/{y}.png   a map tile in its own colour, or what the rule in force says
+ * GET /{z}/{x}/{y}.webp  an elevation tile, pinned or with one height, or what the rule in force says
  * PUT /rule              the rule for the tiles whose path matches: see `Rule`
  * GET /log, DELETE /log  every request for a tile since the last DELETE, which also drops the rule
  *
@@ -42,6 +44,11 @@ const contractRules: Rule[] = [
   { path: '^/4/0/', delay: -1 },
 ];
 
+const TYPES = {
+  png: { name: 'image/png', tile: tilePicture },
+  webp: { name: 'image/webp', tile: elevationTile },
+};
+
 const port = Number(process.argv[2] ?? 8123);
 
 createServer(async (request, response) => {
@@ -74,15 +81,16 @@ createServer(async (request, response) => {
   await new Promise((resolve) => setTimeout(resolve, delay));
   if (response.destroyed) return;
   entry.status = status;
-  const tile = /^\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(path);
+  const tile = /^\/(\d+)\/(\d+)\/(\d+)\.(png|webp)$/.exec(path);
   if (!tile) throw new Error(`Not a tile: ${path}`);
-  const [z, x, y] = tile.slice(1).map(Number) as [number, number, number];
+  const [z, x, y] = tile.slice(1, 4).map(Number) as [number, number, number];
+  const type = TYPES[tile[4] as keyof typeof TYPES];
   response.writeHead(status, {
-    'Content-Type': 'image/png',
+    'Content-Type': type.name,
     'Cache-Control': 'no-store',
     ...(retryAfter === undefined ? {} : { 'Retry-After': retryAfter }),
   });
-  response.end(status === 200 ? tilePicture(z, x, y) : undefined);
+  response.end(status === 200 ? type.tile(z, x, y) : undefined);
 }).listen(port, () => console.log(`Tiles at http://localhost:${port}`));
 
 function json(response: ServerResponse, value: unknown): void {

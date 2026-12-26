@@ -7,32 +7,47 @@ enum TileAnswer {
     case unavailable
 }
 
+struct Limits {
+    /// NETW-4
+    let inProgress: Int
+    /// NETW-6: a request fails when no data has arrived for this long.
+    let silence: Duration
+}
+
 /// Sends every request to a server and keeps its limits (AD-4, NETW-1 to NETW-9). The website has
 /// the same gate in `app/src/platform/gate.ts`, and Android in `Gate.kt`.
 @MainActor
 final class Gate: NSObject {
-    /// NETW-4: map tiles in progress.
-    private static let inProgressLimit = 20
-    /// NETW-6: a request fails when no data has arrived for this long.
-    private static let silence = Duration.seconds(10)
     /// NETW-9: the pause after a 429 without `Retry-After`.
     private static let defaultPause = Duration.seconds(5)
 
     @MainActor
     final class Request {
+        private unowned let gate: Gate
         fileprivate let url: URL
         fileprivate let answer: (TileAnswer) -> Void
         fileprivate var task: URLSessionDataTask?
         fileprivate var data = Data()
         fileprivate var silence: Task<Void, Never>?
 
-        fileprivate init(url: URL, answer: @escaping (TileAnswer) -> Void) {
+        fileprivate init(gate: Gate, url: URL, answer: @escaping (TileAnswer) -> Void) {
+            self.gate = gate
             self.url = url
             self.answer = answer
+        }
+
+        /// Drops the request when it is no longer needed. One that still waits is never sent.
+        func drop() {
+            gate.waiting.removeAll { $0 === self }
+            if let task {
+                task.cancel()
+                gate.end(task.taskIdentifier)
+            }
         }
     }
 
     private let userAgent: String
+    private let limits: Limits
     private var waiting: [Request] = []
     private var inProgress: [Int: Request] = [:]
     private var pausedUntil = ContinuousClock.now
@@ -42,37 +57,29 @@ final class Gate: NSObject {
         let configuration = URLSessionConfiguration.default
         configuration.httpAdditionalHeaders = ["User-Agent": userAgent]
         // More than the gate lets through, so that the gate alone sets the limit.
-        configuration.httpMaximumConnectionsPerHost = 2 * Self.inProgressLimit
+        configuration.httpMaximumConnectionsPerHost = 2 * limits.inProgress
         // Only a backstop: the gate watches the time itself.
         configuration.timeoutIntervalForRequest = 30
         configuration.httpCookieStorage = nil
         return URLSession(configuration: configuration, delegate: self, delegateQueue: .main)
     }()
 
-    init(userAgent: String) {
+    init(userAgent: String, limits: Limits) {
         self.userAgent = userAgent
+        self.limits = limits
     }
 
     /// Gets a tile as soon as the limits allow it. `answer` is called once, unless the request is dropped.
     func get(_ url: URL, answer: @escaping (TileAnswer) -> Void) -> Request {
-        let request = Request(url: url, answer: answer)
+        let request = Request(gate: self, url: url, answer: answer)
         waiting.append(request)
         pump()
         return request
     }
 
-    /// Drops a request that is no longer needed. One that still waits is never sent.
-    func drop(_ request: Request) {
-        waiting.removeAll { $0 === request }
-        if let task = request.task {
-            task.cancel()
-            end(task.taskIdentifier)
-        }
-    }
-
     private func pump() {
         wakeUp?.cancel()
-        while !waiting.isEmpty, inProgress.count < Self.inProgressLimit {
+        while !waiting.isEmpty, inProgress.count < limits.inProgress {
             if ContinuousClock.now < pausedUntil {
                 wakeUp = Task { [pausedUntil] in
                     try? await Task.sleep(until: pausedUntil)
@@ -92,8 +99,8 @@ final class Gate: NSObject {
     /// Fails the request when nothing is heard for too long.
     private func watch(_ request: Request) {
         request.silence?.cancel()
-        request.silence = Task {
-            try? await Task.sleep(for: Self.silence)
+        request.silence = Task { [limits] in
+            try? await Task.sleep(for: limits.silence)
             if !Task.isCancelled { request.task?.cancel() }
         }
     }

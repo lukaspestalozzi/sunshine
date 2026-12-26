@@ -147,11 +147,45 @@ final class MapUITests: XCTestCase {
         sleep(1)
         add(picture("largest-text"))
         let coordinates = app.staticTexts["46.8182° N, 8.2275° E"].frame
-        let sources = app.staticTexts["© OpenStreetMap, OpenTopoMap, Mapterhorn"].frame
-        XCTAssertTrue(app.frame.contains(coordinates), "\(coordinates)")
-        XCTAssertTrue(app.frame.contains(sources), "\(sources)")
+        let sources = app.buttons["Map information"].frame
+        let height = altitude.frame
+        for part in [coordinates, sources, height] { XCTAssertTrue(app.frame.contains(part), "\(part)") }
         XCTAssertFalse(coordinates.intersects(sources))
+        XCTAssertFalse(sources.intersects(height))
         XCTAssertGreaterThan(coordinates.height, 40)
+        app.buttons["Map information"].tap()
+        XCTAssertTrue(app.links["OpenStreetMap"].waitForExistence(timeout: 10))
+        add(picture("largest-text-card"))
+    }
+
+    /// What VoiceOver hears of the height, as one piece.
+    private var altitude: XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label MATCHES 'Altitude \\\\d+ m'")).firstMatch
+    }
+
+    /// E01-REQ-16, E01-REQ-21
+    func testTheLineOpensTheCardAndATapOutsideClosesIt() {
+        launch()
+        XCTAssertTrue(altitude.waitForExistence(timeout: 20))
+        let line = app.buttons["Map information"]
+        let link = app.links["Mapterhorn"]
+        line.tap()
+        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        add(picture("card"))
+        for name in ["OpenStreetMap", "OpenTopoMap", "CC-BY-SA"] { XCTAssertTrue(app.links[name].exists, name) }
+        XCTAssertFalse(link.frame.intersects(altitude.frame))
+        // Right of the last line, still on the card.
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 300, dy: link.frame.maxY + 8)).tap()
+        sleep(1)
+        XCTAssertTrue(link.exists)
+        line.tap()
+        XCTAssertTrue(link.waitForNonExistence(timeout: 10))
+        line.tap()
+        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        place(100, 150).tap()
+        XCTAssertTrue(link.waitForNonExistence(timeout: 10))
+        sleep(1)
+        XCTAssertEqual(coordinates, "46.8182° N, 8.2275° E")
     }
 
     private func picture(_ name: String) -> XCTAttachment {

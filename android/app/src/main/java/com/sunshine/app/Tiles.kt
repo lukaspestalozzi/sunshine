@@ -11,7 +11,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** Answers the page's messages about tiles (`app/src/platform/shell.ts`). */
-class Tiles(private val gate: Gate) : WebViewCompat.WebMessageListener {
+class Tiles : WebViewCompat.WebMessageListener {
     private val requests = mutableMapOf<Int, Gate.Request>()
     private val main = Handler(Looper.getMainLooper())
 
@@ -25,26 +25,23 @@ class Tiles(private val gate: Gate) : WebViewCompat.WebMessageListener {
         val words = message.data.orEmpty().split(' ')
         val id = words[1].toInt()
         when (words[0]) {
-            "get" ->
+            "get" -> {
+                val (source, z, x, y) = words[2].split('/')
+                val server = Server.valueOf(source.uppercase())
                 requests[id] =
-                    gate.get(address(words[2])) { answer ->
+                    server.gate.get(server.tile(z.toInt(), x.toInt(), y.toInt())) { answer ->
                         main.post { if (requests.remove(id) != null) reply.postMessage(envelope(id, answer)) }
                     }
-            "drop" -> requests.remove(id)?.let(gate::drop)
+            }
+            "drop" -> requests.remove(id)?.drop()
             else -> error("Unknown message: ${message.data}")
         }
     }
 
     /** The page starts anew and knows nothing of the requests of the last one. */
     fun dropAll() {
-        requests.values.forEach(gate::drop)
+        requests.values.forEach { it.drop() }
         requests.clear()
-    }
-
-    private fun address(path: String): String {
-        val (source, z, x, y) = path.split('/')
-        check(source == "map") { "Unknown source: $source" }
-        return "${BuildConfig.MAP_SERVER}/${z.toInt()}/${x.toInt()}/${y.toInt()}.png"
     }
 
     private fun envelope(id: Int, answer: TileAnswer): ByteArray {

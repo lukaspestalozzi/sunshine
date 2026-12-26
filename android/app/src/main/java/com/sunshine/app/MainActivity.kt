@@ -1,6 +1,8 @@
 package com.sunshine.app
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -23,16 +25,13 @@ import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 
-/** One gate for the whole app (AD-4). */
-val gate by lazy { Gate("Sunshine/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.APPLICATION_ID})") }
-
 /** The one screen of the shell: the page over the whole window. */
 class MainActivity : ComponentActivity() {
     /** Nothing while the phone's web view is too old. */
     var web: WebView? = null
         private set
 
-    private val tiles = Tiles(gate)
+    private val tiles = Tiles()
     private var insets: Insets? = null
     private var startScript: ScriptHandler? = null
 
@@ -119,7 +118,15 @@ class MainActivity : ComponentActivity() {
             return file
         }
 
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+        /** Links open in the phone's browser and leave the app as it was (VIEW-2). */
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: ActivityNotFoundException) {
+                // The phone has no browser.
+            }
+            return true
+        }
 
         override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) = tiles.dropAll()
 

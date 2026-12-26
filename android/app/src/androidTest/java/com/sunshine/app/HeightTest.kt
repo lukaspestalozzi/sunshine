@@ -1,0 +1,121 @@
+package com.sunshine.app
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.sunshine.app.Phone.Companion.report
+import com.sunshine.app.Phone.Companion.waitFor
+import com.sunshine.app.Phone.Companion.waitUntil
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The height at the crosshair on a phone. */
+@RunWith(AndroidJUnit4::class)
+class HeightTest : PhoneTest() {
+    private fun height(): Int = waitFor("a height") { Regex("Altitude (\\d+) m").matchEntire(phone.altitude) }.groupValues[1].toInt()
+
+    /** INV-2: with the code of the app, in the phone's own web view. */
+    @Test
+    fun theApprovedCases() {
+        launch()
+        val results = resultsOf("cases.html").filterValues { !it.startsWith("No code for the kind") }
+        report("CASES ${results.values.groupingBy { it }.eachCount()}")
+        assertEquals(emptyMap<String, String>(), results.filterValues { it != "pass" })
+        assertEquals(24, results.size)
+    }
+
+    @Test
+    fun aScreenReaderHearsTheHeight() {
+        launch()
+        waitUntil("the height") { phone.hears("Altitude 1446 m") }
+    }
+
+    /** E01-REQ-16, at the points of `ref-31` to `ref-33`. */
+    @Test
+    fun theHeightsOfThreeSummits() {
+        launch()
+        for ((summit, heights) in
+            listOf(
+                (46.53679 to 7.96258) to 4148..4159,
+                (46.57755 to 8.00522) to 3957..3968,
+                (46.53729 to 8.12618) to 4263..4274,
+            )) {
+            phone.goTo(summit.first, summit.second)
+            assertNear(summit.first, phone.latitude, 0.0001)
+            assertNear(summit.second, phone.longitude, 0.0001)
+            val height = height()
+            assertTrue("$height", height in heights)
+            phone.picture("summit-$height")
+            phone.load(MainActivity.PAGE)
+            waitUntil("the first view") { phone.coordinates == ALPS }
+        }
+    }
+
+    /** E01-REQ-19 */
+    @Test
+    fun aTileThatIsNotPublishedIsTheOpenSea() {
+        TileServer.rule("path" to "webp$", "status" to 404)
+        launch()
+        waitUntil("the sea") { phone.altitude == "Altitude 0 m" }
+    }
+
+    /** E01-REQ-18, NETW-6, NETW-8 */
+    @Test
+    fun aServerThatNeverAnswersMakesTheHeightUnknown() {
+        TileServer.rule("path" to "webp$", "delay" to -1)
+        launch()
+        waitUntil("the request") { TileServer.elevationLog().isNotEmpty() }
+        Thread.sleep(17_000)
+        assertEquals("Altitude …", phone.altitude)
+        waitUntil("the end of the request", 8) { phone.altitude == "Altitude unknown" }
+        Thread.sleep(3000)
+        val log = TileServer.elevationLog()
+        assertEquals(1, log.size)
+        assertNear(20_000.0, (log[0].end!! - log[0].start).toDouble(), 1500.0)
+    }
+
+    /** E01-REQ-12, NETW-3 */
+    @Test
+    fun quickPanningAsksOnlyForTheTilesThatTheCrosshairStaysIn() {
+        launchMap()
+        repeat(2) { phone.pick("Zoom in"); phone.rest() }
+        TileServer.reset()
+        TileServer.rule("path" to "webp$", "delay" to 250)
+        val end = System.currentTimeMillis() + 30_000
+        val y = phone.height * 0.6
+        while (System.currentTimeMillis() < end) phone.fingers({ 340 - 300 * it to y - 200 * it }, ms = 120)
+        val log = TileServer.elevationLog()
+        val now = System.currentTimeMillis()
+        val together = log.maxOf { one -> log.count { it.start <= one.start && (it.end ?: now) > one.start } }
+        report("PANNING ${log.size} elevation tiles, at most $together at once")
+        assertTrue("$together", together <= 5)
+        assertTrue("${log.size}", log.size > 5)
+        // The way leads ever further to the south-east, so that every tile is needed once.
+        assertEquals(log.size, log.map { it.path }.toSet().size)
+    }
+
+    /** E01-REQ-26, NETW-9 */
+    @Test
+    fun aPauseOfTheElevationServerHoldsBackItsTilesAlone() {
+        launchMap()
+        height()
+        val (maps, elevation) = TileServer.log().size to TileServer.elevationLog().size
+        TileServer.rule("path" to "webp$", "status" to 503, "retryAfter" to "5")
+        val y = phone.height * 0.6
+        fun move() {
+            phone.fingers({ 340 - 300 * it to y })
+            phone.rest()
+        }
+        move()
+        waitUntil("the 503") { TileServer.elevationLog().size > elevation }
+        val asked = TileServer.elevationLog()[elevation].start
+        TileServer.rule("status" to 200)
+        waitUntil("the height is unknown") { phone.altitude == "Altitude unknown" }
+        move()
+        assertEquals("Altitude …", phone.altitude)
+        assertTrue(TileServer.log().size > maps)
+        height()
+        val later = TileServer.elevationLog().drop(elevation + 1)
+        assertTrue("${later.map { it.start - asked }}", later.isNotEmpty() && later.all { it.start > asked + 4900 })
+    }
+}

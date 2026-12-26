@@ -25,17 +25,28 @@ sealed interface TileAnswer {
     data object Unavailable : TileAnswer
 }
 
+/** At most this many requests in progress (NETW-4). One fails when nothing has arrived for so long (NETW-6). */
+class Limits(val inProgress: Int, val silenceSeconds: Long)
+
 /**
  * Sends every request to a server and keeps its limits (AD-4, NETW-1 to NETW-9). The website has
  * the same gate in `app/src/platform/gate.ts`, and the iPhone in `Gate.swift`.
  *
  * All its state belongs to one thread of its own, and [get]'s answers come on that thread.
  */
-class Gate(private val userAgent: String) {
-    class Request internal constructor(internal val url: String, internal val answer: (TileAnswer) -> Unit) {
+class Gate(private val userAgent: String, private val limits: Limits) {
+    inner class Request internal constructor(internal val url: String, internal val answer: (TileAnswer) -> Unit) {
         internal var call: Call? = null
         internal var silence: ScheduledFuture<*>? = null
         @Volatile internal var heardAt = 0L
+
+        /** Drops the request when it is no longer needed. One that still waits is never sent. */
+        fun drop() {
+            thread.execute {
+                waiting.remove(this)
+                if (end(this)) call?.cancel()
+            }
+        }
     }
 
     private val thread = Executors.newSingleThreadScheduledExecutor()
@@ -48,7 +59,7 @@ class Gate(private val userAgent: String) {
     private val client =
         OkHttpClient.Builder()
             // More than the gate lets through, so that the gate alone sets the limit.
-            .dispatcher(Dispatcher().apply { maxRequestsPerHost = 2 * IN_PROGRESS_LIMIT })
+            .dispatcher(Dispatcher().apply { maxRequestsPerHost = 2 * limits.inProgress })
             // Only a backstop: the gate watches the time itself.
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -75,17 +86,9 @@ class Gate(private val userAgent: String) {
         return request
     }
 
-    /** Drops a request that is no longer needed. One that still waits is never sent. */
-    fun drop(request: Request) {
-        thread.execute {
-            waiting.remove(request)
-            if (end(request)) request.call?.cancel()
-        }
-    }
-
     private fun pump() {
         wakeUp?.cancel(false)
-        while (waiting.isNotEmpty() && inProgress.size < IN_PROGRESS_LIMIT) {
+        while (waiting.isNotEmpty() && inProgress.size < limits.inProgress) {
             val pause = pausedUntil - SystemClock.elapsedRealtimeNanos()
             if (pause > 0) {
                 wakeUp = thread.schedule(::pump, pause, TimeUnit.NANOSECONDS)
@@ -144,7 +147,7 @@ class Gate(private val userAgent: String) {
 
     /** Fails the request when nothing is heard for too long. */
     private fun watch(request: Request) {
-        val left = request.heardAt + SILENCE_NANOS - System.nanoTime()
+        val left = request.heardAt + TimeUnit.SECONDS.toNanos(limits.silenceSeconds) - System.nanoTime()
         if (left <= 0) request.call?.cancel()
         else request.silence = thread.schedule({ watch(request) }, left, TimeUnit.NANOSECONDS)
     }
@@ -170,12 +173,6 @@ class Gate(private val userAgent: String) {
     }
 
     private companion object {
-        /** NETW-4: map tiles in progress. */
-        const val IN_PROGRESS_LIMIT = 20
-
-        /** NETW-6: a request fails when no data has arrived for this long. */
-        val SILENCE_NANOS = TimeUnit.SECONDS.toNanos(10)
-
         /** NETW-9: the pause after a 429 without `Retry-After`. */
         val DEFAULT_PAUSE_NANOS = TimeUnit.SECONDS.toNanos(5)
 

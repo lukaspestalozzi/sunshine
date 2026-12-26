@@ -2,7 +2,7 @@
 # project is not committed. VERSION and BUILD come from the caller (.github/workflows/build.yml).
 #
 # Sunshine is the app. SunshineTesting is the same app for the tests: it asks the tests' own tile
-# server in place of OpenTopoMap and holds the contract page of the port.
+# server in place of OpenTopoMap and Mapterhorn, and holds the pages of the tests.
 name: Sunshine
 options:
   deploymentTarget: { iOS: "26.0" }

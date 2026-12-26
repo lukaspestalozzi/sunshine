@@ -15,6 +15,9 @@ import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlin.math.asinh
+import kotlin.math.roundToLong
+import kotlin.math.tan
 import org.json.JSONObject
 import org.json.JSONTokener
 
@@ -54,6 +57,10 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
 
     val longitude: Double
         get() = coordinates.split(' ')[2].dropLast(1).toDouble()
+
+    /** What a screen reader hears of the height, such as `Altitude 1446 m`. */
+    val altitude: String
+        get() = page("document.querySelector('.altitude')?.textContent") as? String ?: ""
 
     val longestPause: Int
         get() = (page("document.querySelector('.pause').innerText") as String).filter(Char::isDigit).toInt()
@@ -118,6 +125,39 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
 
     fun tap(x: Double, y: Double) = fingers({ x to y }, ms = 0)
 
+    /** Taps on the middle of an element, or of its first line. */
+    fun tapOn(selector: String) {
+        fun middle(from: String, to: String) =
+            (page("{ const box = document.querySelector('$selector').getClientRects()[0]; (box.$from + box.$to) / 2 }") as Number).toDouble()
+        tap(middle("left", "right"), middle("top", "bottom"))
+    }
+
+    /** Brings a position under the crosshair, to within a metre, and the map to zoom 17. From the first view. */
+    fun goTo(lat: Double, lon: Double) {
+        fun point(lat: Double, lon: Double, zoom: Int): Pair<Double, Double> {
+            val world = 512.0 * (1 shl zoom)
+            return (lon + 180) / 360 * world to (1 - asinh(tan(Math.toRadians(lat))) / Math.PI) / 2 * world
+        }
+        fun drag(x: Long, y: Long) {
+            fun send(type: String, dx: Long, dy: Long) =
+                page(
+                    "document.querySelector('.map').dispatchEvent(new PointerEvent('$type', " +
+                        "{ pointerId: 100, pointerType: 'touch', clientX: ${200 - dx}, clientY: ${400 - dy} }))",
+                )
+            send("pointerdown", 0, 0)
+            send("pointermove", x, y)
+            Thread.sleep(200)
+            send("pointerup", x, y)
+        }
+        val (from, to) = point(46.8182, 8.2275, 10) to point(lat, lon, 10)
+        val (x, y) = to.first - from.first to to.second - from.second
+        drag(x.roundToLong(), y.roundToLong())
+        repeat(7) { page("document.querySelector('.map').dispatchEvent(new KeyboardEvent('keydown', { key: '+' }))") }
+        rest()
+        drag(((x - x.roundToLong()) * 128).roundToLong(), ((y - y.roundToLong()) * 128).roundToLong())
+        rest()
+    }
+
     /** The map rests at the latest 300 ms after a gesture; a tap waits 300 ms for a second one. */
     fun rest() = Thread.sleep(1000)
 
@@ -151,11 +191,16 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         check(control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "$name can't be picked" }
     }
 
-    fun find(node: AccessibilityNodeInfo?, name: String): AccessibilityNodeInfo? {
-        if (node == null) return null
-        if (node.isClickable && (node.text?.toString() == name || node.contentDescription?.toString() == name)) return node
-        return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it), name) }
+    private fun find(node: AccessibilityNodeInfo?, name: String): AccessibilityNodeInfo? =
+        find(node) { it.isClickable && (it.text?.toString() == name || it.contentDescription?.toString() == name) }
+
+    private fun find(node: AccessibilityNodeInfo?, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        if (node == null || matches(node)) return node
+        return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it), matches) }
     }
+
+    /** Whether a screen reader finds this text as one piece. */
+    fun hears(text: String) = find(automation.rootInActiveWindow) { it.text?.toString() == text } != null
 
     companion object {
         /** A file that Gradle takes off the phone after the tests. */

@@ -10,6 +10,9 @@ import { zoomBy } from './motion';
 import { longestPause, restartLongestPause } from './pause';
 import { texts } from './texts';
 
+/** With this role VoiceOver on the iPhone reads a line in one piece. No standard has it, and other browsers pass over it. */
+const oneText = { role: 'text' } as object;
+
 export function App({ port, altitude }: { port: Port; altitude: ReadonlySignal<Result<number>> }) {
   const coordinates = useComputed(() => formatDecimal(camera.value));
   const height = useComputed(() => {
@@ -28,7 +31,7 @@ export function App({ port, altitude }: { port: Port; altitude: ReadonlySignal<R
         <circle r="9" />
         <circle class="dot" r="2" />
       </svg>
-      <p class="altitude">
+      <p class="altitude" {...oneText}>
         <span class="unseen">{texts.altitude} </span>
         {height}
       </p>

@@ -214,7 +214,7 @@ jobs:
           for result in "$RUNNER_TEMP"/*.xcresult; do
             name=$(basename "$result" .xcresult)
             xcrun xcresulttool export attachments --path "$result" --output-path "$RUNNER_TEMP/pictures/$name"
-            xcrun xcresulttool get log --type console --path "$result" | grep -E 'CONTRACT|WAITS|PAUSE|WEB VIEW|PANNING' || true
+            xcrun xcresulttool get log --type console --path "$result" | grep -E 'CONTRACT|CASES|HEIGHT|WAITS|PAUSE|WEB VIEW|PANNING' || true
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

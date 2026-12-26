@@ -20,7 +20,17 @@ enum TileServer {
 
     static let address = URL(string: "http://127.0.0.1:8123")!
 
+    /// The requests for map tiles.
     static func log() async throws -> [Entry] {
+        try await everything().filter { $0.path.hasSuffix(".png") }
+    }
+
+    /// The requests for elevation tiles.
+    static func elevationLog() async throws -> [Entry] {
+        try await everything().filter { $0.path.hasSuffix(".webp") }
+    }
+
+    static func everything() async throws -> [Entry] {
         let (data, _) = try await URLSession.shared.data(from: address.appending(path: "log"))
         return try JSONDecoder().decode([Entry].self, from: data)
     }

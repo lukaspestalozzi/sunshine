@@ -1,27 +1,22 @@
 import UniformTypeIdentifiers
 import WebKit
 
-/// Answers the page's requests to its own address: its files, and tiles from the gate
+/// Answers the page's requests to its own address: its files, and tiles from the servers
 /// (`app/src/platform/shell.ts`).
 @MainActor
 final class PageAddress: NSObject, WKURLSchemeHandler {
     static let scheme = "sunshine"
     static let page = URL(string: "sunshine://app/dist/index.html")!
 
-    private let gate: Gate
     private var requests: [ObjectIdentifier: Gate.Request] = [:]
-
-    init(gate: Gate) {
-        self.gate = gate
-    }
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         let url = task.request.url!
-        if let tile = Self.tile(url) {
-            requests[ObjectIdentifier(task)] = gate.get(tile) { [weak self] answer in
+        if let (server, tile) = Self.tile(url) {
+            requests[ObjectIdentifier(task)] = server.gate.get(tile) { [weak self] answer in
                 self?.requests[ObjectIdentifier(task)] = nil
                 switch answer {
-                case .tile(let data): Self.finish(task, 200, "image/png", data)
+                case .tile(let data): Self.finish(task, 200, server.mimeType, data)
                 case .notPublished: Self.finish(task, 404)
                 case .unavailable: Self.finish(task, 503)
                 }
@@ -34,16 +29,16 @@ final class PageAddress: NSObject, WKURLSchemeHandler {
     }
 
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {
-        if let request = requests.removeValue(forKey: ObjectIdentifier(task)) { gate.drop(request) }
+        requests.removeValue(forKey: ObjectIdentifier(task))?.drop()
     }
 
     /// `…/tiles/<source>/<z>/<x>/<y>`
-    private static func tile(_ url: URL) -> URL? {
+    private static func tile(_ url: URL) -> (Server, URL)? {
         let parts = Array(url.pathComponents.suffix(5))
         guard parts.first == "tiles" else { return nil }
         let numbers = parts[2...].compactMap { Int($0) }
-        precondition(numbers.count == 3, "Not a tile: \(url)")
-        return Servers.tile(source: parts[1], z: numbers[0], x: numbers[1], y: numbers[2])
+        guard let server = Server.named[parts[1]], numbers.count == 3 else { preconditionFailure("Not a tile: \(url)") }
+        return (server, server.tile(z: numbers[0], x: numbers[1], y: numbers[2]))
     }
 
     /// A file of the page in the app's bundle.

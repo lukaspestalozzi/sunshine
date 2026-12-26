@@ -2,9 +2,6 @@ import UIKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
-    /// One gate for the whole app (AD-4).
-    static let gate = Gate(userAgent: Servers.userAgent)
-
     func application(
         _ application: UIApplication,
         configurationForConnecting session: UISceneSession,
@@ -22,7 +19,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = PageScreen(gate: AppDelegate.gate)
+        window.rootViewController = PageScreen()
         window.makeKeyAndVisible()
         self.window = window
     }

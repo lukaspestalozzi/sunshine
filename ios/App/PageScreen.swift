@@ -2,13 +2,16 @@ import UIKit
 import WebKit
 
 /// The one screen of the shell: the page over the whole window.
-final class PageScreen: UIViewController, WKNavigationDelegate {
-    private let gate: Gate
+final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
+    /// Links open in the phone's browser. The tests put something else in its place.
+    var openLink: @MainActor (URL) -> Void = { UIApplication.shared.open($0) }
+
     private(set) lazy var webView: WKWebView = {
         let configuration = WKWebViewConfiguration()
-        configuration.setURLSchemeHandler(PageAddress(gate: gate), forURLScheme: PageAddress.scheme)
+        configuration.setURLSchemeHandler(PageAddress(), forURLScheme: PageAddress.scheme)
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = self
+        view.uiDelegate = self
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.isScrollEnabled = false
         #if TESTING
@@ -17,8 +20,7 @@ final class PageScreen: UIViewController, WKNavigationDelegate {
         return view
     }()
 
-    init(gate: Gate) {
-        self.gate = gate
+    init() {
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -42,6 +44,15 @@ final class PageScreen: UIViewController, WKNavigationDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         webView.load(URLRequest(url: PageAddress.page))
+    }
+
+    /// The page's links ask for a new tab. None opens in the app, which stays as it was (VIEW-2).
+    func webView(
+        _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if let url = action.request.url { openLink(url) }
+        return nil
     }
 
     /// What the page knows of the window (`app/src/platform/shell.ts`). The web view itself tells it the safe area.

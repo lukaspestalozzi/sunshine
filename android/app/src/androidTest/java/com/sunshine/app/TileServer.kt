@@ -13,7 +13,13 @@ object TileServer {
         val column = path.split('/')[2].toInt()
     }
 
-    fun log(): List<Entry> {
+    /** The requests for map tiles. */
+    fun log() = everything().filter { it.path.endsWith(".png") }
+
+    /** The requests for elevation tiles. */
+    fun elevationLog() = everything().filter { it.path.endsWith(".webp") }
+
+    fun everything(): List<Entry> {
         val log = JSONArray(send("GET", "log"))
         return List(log.length()) { i ->
             val one = log.getJSONObject(i)

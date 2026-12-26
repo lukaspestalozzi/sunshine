@@ -10,6 +10,10 @@ final class PictureTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["46.8182° N, 8.2275° E"].waitForExistence(timeout: 60))
         sleep(8)
         take("map-upright")
+        app.buttons["Map information"].tap()
+        sleep(1)
+        take("map-card")
+        app.buttons["Map information"].tap()
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(8)
         take("map-side")

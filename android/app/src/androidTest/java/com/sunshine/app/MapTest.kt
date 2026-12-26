@@ -3,73 +3,28 @@ package com.sunshine.app
 import android.app.UiAutomation
 import android.webkit.WebView
 import androidx.lifecycle.Lifecycle
-import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sunshine.app.Phone.Companion.report
 import com.sunshine.app.Phone.Companion.shell
 import com.sunshine.app.Phone.Companion.waitUntil
 import kotlin.math.abs
-import org.json.JSONObject
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** The app on a phone whose web view is new enough. */
 @RunWith(AndroidJUnit4::class)
-class MapTest {
-    private lateinit var scenario: ActivityScenario<MainActivity>
-    private lateinit var phone: Phone
-
-    @Before
-    fun start() {
-        TileServer.reset()
-        Phone.turn(UiAutomation.ROTATION_FREEZE_0)
-        shell("settings put system font_scale 1.0")
-        shell("settings put global animator_duration_scale 1")
-    }
-
-    @After
-    fun stop() {
-        scenario.close()
-        shell("settings put system font_scale 1.0")
-    }
-
-    private fun launch() {
-        scenario = ActivityScenario.launch(MainActivity::class.java)
-        phone = Phone(scenario)
-        waitUntil("the Alps overview") { phone.coordinates == ALPS }
-        assertTrue("The phone is upright", phone.width < phone.height)
-    }
-
-    private fun launchMap() {
-        launch()
-        tilesArrive()
-    }
-
-    private fun tilesArrive() {
-        var before = emptyList<Long?>()
-        waitUntil("the tiles") {
-            Thread.sleep(400)
-            val now = TileServer.log().map { it.end }
-            (now.isNotEmpty() && null !in now && now == before).also { before = now }
-        }
-    }
-
-    private fun assertNear(expected: Double, actual: Double, by: Double) =
-        assertTrue("$actual in place of $expected", abs(actual - expected) <= by)
-
+class MapTest : PhoneTest() {
     /** The colours of the tiles of zoom 11 at places of the window, with the Alps overview under the crosshair. */
     private fun assertAlpsOverview(name: String, crosshair: Double) {
         assertNear(phone.width / 2, phone.box(".crosshair", "left") + 12, 0.6)
         assertNear(crosshair, phone.box(".crosshair", "top") + 12, 0.6)
         val (width, height) = phone.width to phone.height
-        val places = listOf(width / 2 + 16 to crosshair + 16, 60.0 to height - 60, width - 60 to height - 60)
+        val places = listOf(width / 2 - 16 to crosshair + 16, 60.0 to height - 60, width - 60 to height - 60)
         val expected = places.map { (x, y) ->
             // 46.8182° N, 8.2275° E is at x 1070.8053, y 721.8492 in the tiles of zoom 11 of 256 pt.
             val column = Math.floor(1070.8053 + (x - width / 2) / 256).toInt()
@@ -227,11 +182,21 @@ class MapTest {
         }
         phone.rest()
         phone.picture("largest-text")
-        for (text in listOf(".pill", ".top > .label")) {
+        for (text in listOf(".pill", ".information", ".altitude")) {
             assertTrue(text, phone.box(text, "left") >= 0 && phone.box(text, "right") <= phone.width)
             assertEquals(text, true, phone.page("{ const e = document.querySelector('$text'); e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1 }"))
         }
-        assertTrue(phone.box(".top > .label", "top") >= phone.box(".pill", "bottom"))
+        assertTrue(phone.box(".information", "top") >= phone.box(".pill", "bottom"))
+        assertTrue(phone.box(".altitude", "top") >= phone.box(".information", "bottom"))
+
+        phone.tapOn(".information")
+        waitUntil("the card") { phone.page("document.querySelector('.card') !== null") == true }
+        phone.picture("largest-text-card")
+        assertTrue(phone.box(".card", "bottom") <= phone.box(".altitude", "top"))
+        assertTrue(phone.box(".card", "right") <= phone.width)
+        // The last line comes into view when the card scrolls.
+        phone.page("document.querySelector('.card').scrollTo(0, 10000)")
+        assertTrue(phone.box(".card p:last-child", "bottom") <= phone.box(".card", "bottom"))
     }
 
     @Test
@@ -270,7 +235,7 @@ class MapTest {
     }
 
     @Test
-    fun onlyTheMapServerIsAskedAndTheAppSaysWhoItIs() {
+    fun onlyTheServersOfTilesAreAskedAndTheAppSaysWhoItIs() {
         // The addresses that the app is connected to; the shell may see them.
         val uid = InstrumentationRegistry.getInstrumentation().targetContext.applicationInfo.uid.toString()
         val asked = mutableSetOf<String>()
@@ -292,8 +257,9 @@ class MapTest {
         assertEquals(setOf("0100007F:1FBB"), asked)
         assertEquals(
             setOf("Sunshine/${BuildConfig.VERSION_NAME} (Android; com.sunshine.app)"),
-            TileServer.log().map { it.userAgent }.toSet(),
+            TileServer.everything().map { it.userAgent }.toSet(),
         )
+        assertTrue(TileServer.elevationLog().isNotEmpty())
 
         // The page itself reaches no server.
         phone.page("fetch('${BuildConfig.MAP_SERVER}/10/1/1.png', { mode: 'no-cors' }).then(() => window.result = 'reached', () => window.result = 'refused')")
@@ -334,15 +300,9 @@ class MapTest {
     @Test
     fun theShellKeepsTheContractOfThePort() {
         launch()
-        phone.load("${MainActivity.ORIGIN}/contract/index.html")
-        waitUntil("the contract page") { phone.page("document.title") == "done" }
-        val results = JSONObject(phone.page("document.body.textContent") as String)
+        val results = resultsOf("index.html")
         report("CONTRACT $results")
-        assertTrue(results.length() >= 5)
-        for (check in results.keys()) assertEquals(check, "pass", results.getString(check))
-    }
-
-    private companion object {
-        const val ALPS = "46.8182° N, 8.2275° E"
+        assertTrue(results.size >= 7)
+        for ((check, result) in results) assertEquals(check, "pass", result)
     }
 }
