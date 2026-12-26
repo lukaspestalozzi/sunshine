@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}-diagnosis
+  group: build-${{ github.ref }}-diagnosis-3
   cancel-in-progress: true
 
 defaults:

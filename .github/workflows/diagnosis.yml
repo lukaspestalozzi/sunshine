@@ -22,6 +22,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 26.15.1 }
       - run: pnpm --dir app install --frozen-lockfile
+      - run: cp .github/diagnosis/main.tsx app/src/main.tsx
       - run: pnpm --dir app build
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "21" }

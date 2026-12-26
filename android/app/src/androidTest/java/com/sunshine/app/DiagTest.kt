@@ -37,44 +37,35 @@ class DiagTest {
         return true
     }
 
-    private fun starts(name: String, rounds: Int, wait: Long) {
+    private fun starts(variant: String) {
+        open { it.page("document.cookie = 'diag=$variant'; 1") }
         var bad = 0
-        repeat(rounds) { round ->
+        repeat(40) { round ->
             open { phone ->
-                Thread.sleep(wait)
-                if (!missing(phone, 2000)) return@open
+                Thread.sleep(1000)
+                if (!missing(phone, 1500)) return@open
                 bad++
-                report("DIAG $name $round missing: ${text(automation.rootInActiveWindow)}")
-                val repairs = listOf(
-                    "wait" to { Thread.sleep(5000) },
-                    "hide and show the texts" to {
-                        phone.page("{ const e = document.querySelector('.top'); e.style.display = 'none'; setTimeout(() => { e.style.display = ''; }, 200); 1 }")
-                        Thread.sleep(500)
-                    },
-                    "new texts" to {
-                        phone.page("{ const e = document.querySelector('.top'); e.replaceWith(e.cloneNode(true)); 1 }")
-                        Thread.sleep(500)
-                    },
-                    "home and back" to {
-                        shell("input keyevent KEYCODE_HOME")
-                        Thread.sleep(2000)
-                        shell("am start -n com.sunshine.app/.MainActivity --activity-single-top")
-                        Thread.sleep(2000)
-                    },
-                )
-                for ((what, repair) in repairs) {
-                    repair()
-                    if (!missing(phone, 2000)) return@open report("DIAG $name $round back after: $what")
-                }
-                report("DIAG $name $round stays away")
+                if (bad < 4) report("DIAG '$variant' $round missing: ${text(automation.rootInActiveWindow)}")
             }
         }
-        report("DIAG $name: $bad of $rounds starts without the control")
+        report("DIAG '$variant': $bad of 40 starts without the control")
     }
 
     @Test
-    fun a() = starts("asked at once", 40, 0)
+    fun a() = starts("")
 
     @Test
-    fun b() = starts("asked after 3 s", 40, 3000)
+    fun b() = starts("load")
+
+    @Test
+    fun c() = starts("100")
+
+    @Test
+    fun d() = starts("500")
+
+    @Test
+    fun e() = starts("")
+
+    @Test
+    fun f() = starts("load")
 }
