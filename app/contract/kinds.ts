@@ -2,7 +2,7 @@ import encode from '@jsquash/webp/encode';
 import { effect } from '@preact/signals';
 import { metresPerPt, type Position } from '../src/core/map';
 import { heightOfColour, spotAt, TILE_PX } from '../src/core/terrain';
-import type { Port } from '../src/platform/port';
+import type { Tiles } from '../src/platform/port';
 import { ElevationTiles, elevationAt } from '../src/state/elevation';
 import type { Result } from '../src/state/result';
 import { startReadingHeights } from '../src/work/heights';
@@ -12,7 +12,7 @@ export interface Case {
   /** The sets of pinned tiles that the case may read. */
   readonly dem: readonly string[];
   /** Answers with those tiles, and fails the case for every other one. */
-  readonly port: Port;
+  readonly port: Tiles;
 }
 
 export type Fields = Record<string, unknown>;
@@ -75,7 +75,7 @@ interface ElevationInput {
 const readHeights = startReadingHeights();
 
 /** `pinned` answers with the case's pinned tiles; without it, the case brings its own data or none. */
-async function elevation(position: Position, source: ElevationInput, pinned: Port | null): Promise<Fields> {
+async function elevation(position: Position, source: ElevationInput, pinned: Tiles | null): Promise<Fields> {
   const { zoom, tile_size_px: tilePx, tile_heights_m: rows, samples } = source;
   const spot = spotAt(position, zoom, tilePx);
   const fractions = { fraction_east: spot?.fractionEast, fraction_south: spot?.fractionSouth };

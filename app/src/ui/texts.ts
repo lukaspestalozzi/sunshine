@@ -15,6 +15,8 @@ export const texts = {
   metres: (metres: number) => `${Math.round(metres)} m`,
   loading: '…',
   unknown: 'unknown',
+  offline: 'You are offline. Map tiles may be missing.',
+  slowed: 'Loading slowed to spare the free map servers.',
   longestPause: (ms: number) => `Longest pause ${ms} ms`,
 };
 

@@ -8,7 +8,7 @@ import { camera } from '../state/view';
 import { listen } from './gestures';
 import { layout, layoutOf } from './layout';
 import { texts } from './texts';
-import { dropRepeats, mapTiles } from './tiles';
+import { MapTiles } from './tiles';
 
 setWorkerUrl(workerUrl);
 // The map has picture tiles only: the workers have nothing to do.
@@ -31,7 +31,8 @@ export function MapView({ port }: { port: Port }) {
 
 function showMap(element: HTMLElement, container: HTMLElement, port: Port): void {
   const fog = getComputedStyle(element).getPropertyValue('--fog');
-  addProtocol('tile', mapTiles(port, fog));
+  const tiles = new MapTiles(port, fog);
+  addProtocol('tile', tiles.answer);
   const map = new MapLibre({
     container,
     style: {
@@ -51,7 +52,12 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port): void
     // `core` keeps the camera within its limits. The crosshair may reach the edge of the world.
     transformConstrain: (center, zoom) => ({ center, zoom }),
   });
-  map.once('style.load', () => dropRepeats(map.getSource('map') as RasterTileSource));
+  map.once('style.load', () => {
+    tiles.follow(map.getSource('map') as RasterTileSource);
+    port.isOnline.subscribe((isOnline) => {
+      if (isOnline) tiles.retry(map, 'map');
+    });
+  });
 
   let width = element.clientWidth;
   listen(element, () => ({ x: width / 2, y: layout.peek().crosshairTop }));

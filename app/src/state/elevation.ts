@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import type { Position } from '../core/map';
 import { type DemTile, type Heights, heightAt, spotAt, TILE_PX } from '../core/terrain';
-import type { Port } from '../platform/port';
+import type { Tiles } from '../platform/port';
 import type { ReadHeights } from '../work/heights';
 import { LOADING, type Result, UNAVAILABLE } from './result';
 
@@ -16,7 +16,7 @@ const keyOf = ({ z, x, y }: DemTile) => `${z}/${x}/${y}`;
 
 /** The elevation tiles in memory, and the requests for those that are needed (INFO-1, NETW-3). */
 export class ElevationTiles {
-  private readonly port: Port;
+  private readonly port: Tiles;
   private readonly read: ReadHeights;
   /** The answers, the longest unused first. A tile is `loading` here while its heights are read. */
   private readonly kept = new Map<string, Result<Heights>>();
@@ -25,7 +25,7 @@ export class ElevationTiles {
   private readonly changes = signal(0);
   private needed: readonly DemTile[] = [];
 
-  constructor(port: Port, read: ReadHeights) {
+  constructor(port: Tiles, read: ReadHeights) {
     this.port = port;
     this.read = read;
   }
@@ -62,6 +62,17 @@ export class ElevationTiles {
       this.changes.value++;
       this.ask(tile, 0);
     }
+  }
+
+  /** The network has returned: asks for the needed tiles that failed, or whose requests may hang (STATE-2). */
+  startAgain(): void {
+    for (const tile of this.needed) {
+      const request = this.asked.get(keyOf(tile));
+      if (!request) continue;
+      request.abort();
+      this.ask(tile, 0);
+    }
+    this.retry();
   }
 
   private async ask(tile: DemTile, waitMs: number): Promise<void> {

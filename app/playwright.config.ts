@@ -34,7 +34,7 @@ export default defineConfig({
     },
   ],
   webServer: [
-    { command: 'vite preview --port 4173 --strictPort --base /sunshine/next/', port: 4173 },
-    { command: 'vite preview -c vite.contract.config.ts --port 4174 --strictPort', port: 4174 },
+    { command: 'vite preview --port 4173 --strictPort --base /sunshine/next/', port: 4173, reuseExistingServer: !process.env.CI },
+    { command: 'vite preview -c vite.contract.config.ts --port 4174 --strictPort', port: 4174, reuseExistingServer: !process.env.CI },
   ],
 });

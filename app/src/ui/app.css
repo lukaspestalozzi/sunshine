@@ -102,11 +102,17 @@ main.wide {
  * the padding of a box changes.
  */
 .room {
-  --less-high: calc(var(--top-edge) / 0.41);
+  --taken: var(--top-edge);
+  --less-high: min(var(--window-height), calc(var(--taken) / 0.41));
   position: absolute;
   inset: 0 var(--inset-right) var(--less-high) var(--inset-left);
   container-type: size;
   pointer-events: none;
+}
+
+/* The notice takes a part of that room, too: as many lines as it needs on a phone, by the size of the text. */
+.room:has(.notice) {
+  --taken: calc(var(--top-edge) + max(20px + 2.5rem, 8rem - 68px));
 }
 
 /* The search pill, the attribution line and the notices (DESIGN.md, Layout), the altitude and the card. */
@@ -119,7 +125,8 @@ main.wide {
   gap: var(--spacing-2);
 }
 
-.top > * {
+.top > *,
+.head > * {
   flex-shrink: 0;
 }
 
@@ -183,6 +190,36 @@ button.information {
 /* On its side, the line ends at the left of the crosshair. */
 .side .information {
   max-width: var(--left-half);
+}
+
+/* A live region is there before its text, so that a screen reader hears the text. */
+.notices:empty {
+  position: absolute;
+}
+
+.notice {
+  --across: calc(100cqw - 2 * var(--edge));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* It leaves the column of the round buttons free, unless large text needs the whole width. */
+  max-width: min(var(--across), max(var(--across) - 60px, 18rem));
+  padding: 6px 14px;
+  font: var(--secondary);
+  background: var(--paper);
+  border-radius: var(--rounded-lg);
+  box-shadow: var(--shadow);
+}
+
+.side .notice {
+  max-width: var(--left-half);
+}
+
+.notice svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: var(--ink);
 }
 
 .altitude {
@@ -290,6 +327,38 @@ button.information {
   padding: 1px 0;
   overflow-wrap: anywhere;
   color: var(--link);
+}
+
+/* Where the notice leaves no room, the longest pause gives way first (VIEW-11), and then the notice scrolls. */
+@container (height < 8rem) {
+  .head:has(.notice) {
+    max-height: 100%;
+  }
+
+  /* Upright, the altitude stands below, and with the card two lines of that. */
+  .upright .head:has(.notice) {
+    max-height: calc(100% - 10px - 1.5rem);
+  }
+
+  .upright .top:has(.card) .head:has(.notice) {
+    max-height: calc(100% - 44px - 4.5rem);
+  }
+
+  .head:has(.notice) + .pause {
+    display: none;
+  }
+
+  .head .notices {
+    display: flex;
+    flex-shrink: 1;
+    min-height: 0;
+  }
+
+  .notice {
+    align-items: flex-start;
+    overflow-y: auto;
+    pointer-events: auto;
+  }
 }
 
 .pause {

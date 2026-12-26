@@ -1,3 +1,4 @@
+import { type ReadonlySignal, signal } from '@preact/signals';
 import type { TileAnswer, TileSource } from './port';
 
 export interface Limits {
@@ -28,12 +29,16 @@ export const LIMITS: Record<TileSource, Limits> = {
   },
 };
 
+/** The website says that its rates slow it down once they have held a request back for this long (STATE-2). */
+const SLOWED_MS = 2000;
+
 /** A 429 without `Retry-After` pauses the server for this long (NETW-9). */
 const DEFAULT_PAUSE_MS = 5000;
 
 interface Waiting {
   readonly url: string;
   readonly signal: AbortSignal;
+  readonly since: number;
   readonly answer: (answer: Promise<TileAnswer>) => void;
 }
 
@@ -45,9 +50,18 @@ export class Gate {
   private inProgress = 0;
   private pausedUntil = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Since when the rates have held the waiting requests back. They let single ones through in between. */
+  private heldSince: number | undefined;
+  private slowedTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly slowed = signal(false);
 
   constructor(limits: Limits) {
     this.limits = limits;
+  }
+
+  /** Whether the rates have held a request back for 2 s that is still needed. */
+  get isSlowed(): ReadonlySignal<boolean> {
+    return this.slowed;
   }
 
   get(url: string, signal: AbortSignal): Promise<TileAnswer> {
@@ -56,6 +70,7 @@ export class Gate {
       const waiting: Waiting = {
         url,
         signal,
+        since: performance.now(),
         answer: (answer) => {
           signal.removeEventListener('abort', drop);
           resolve(answer);
@@ -63,6 +78,7 @@ export class Gate {
       };
       const drop = () => {
         this.waiting.delete(waiting);
+        this.watchRates();
         reject(signal.reason);
       };
       signal.addEventListener('abort', drop, { once: true });
@@ -72,11 +88,16 @@ export class Gate {
   }
 
   private pump(): void {
+    this.sendWaiting();
+    this.watchRates();
+  }
+
+  private sendWaiting(): void {
     clearTimeout(this.timer);
     for (const waiting of this.waiting) {
       if (this.inProgress >= this.limits.inProgress) return;
       const now = performance.now();
-      const wait = this.waitFrom(now);
+      const wait = Math.max(this.pausedUntil, this.freeFrom()) - now;
       if (wait > 0) {
         this.timer = setTimeout(() => this.pump(), wait);
         return;
@@ -87,13 +108,29 @@ export class Gate {
     }
   }
 
-  /** How long the next request still has to wait for a pause or a rate. */
-  private waitFrom(now: number): number {
+  /** When the rates allow the next request. */
+  private freeFrom(): number {
     const free = this.limits.rates.map(({ count, ms }) => {
       const start = this.starts.at(-count);
       return start === undefined ? 0 : start + ms + 1;
     });
-    return Math.max(this.pausedUntil, ...free) - now;
+    return Math.max(...free);
+  }
+
+  private watchRates(): void {
+    clearTimeout(this.slowedTimer);
+    const now = performance.now();
+    const [first] = this.waiting;
+    if (!first || this.freeFrom() <= now) {
+      this.heldSince = undefined;
+      this.slowed.value = false;
+      return;
+    }
+    this.heldSince ??= now;
+    // The first request has waited the longest.
+    const left = Math.max(first.since, this.heldSince) + SLOWED_MS - now;
+    this.slowed.value = left <= 0;
+    if (left > 0) this.slowedTimer = setTimeout(() => this.watchRates(), left);
   }
 
   private async send({ url, signal }: Waiting): Promise<TileAnswer> {

@@ -1,7 +1,7 @@
 import { parse } from 'smol-toml';
 import manifest from '../../spec/testdata/manifest.csv?raw';
 import { connect } from '../src/platform/connect';
-import type { Port } from '../src/platform/port';
+import type { Tiles } from '../src/platform/port';
 import { compare } from './compare';
 import { kinds, msForOneHeight } from './kinds';
 
@@ -39,7 +39,7 @@ async function run(text: string): Promise<string> {
   const compute = kinds[kind];
   if (!compute) return `No code for the kind ${kind}`;
   const strays: string[] = [];
-  const pinned: Port = {
+  const pinned: Tiles = {
     tile: async (source, z, x, y, signal) => {
       const key = `${z}/${x}/${y}`;
       if (source === 'elevation' && dem.some((set) => setsOfTile.get(key)?.includes(set))) {

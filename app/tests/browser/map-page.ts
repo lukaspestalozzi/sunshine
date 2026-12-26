@@ -98,6 +98,19 @@ export class MapPage {
     await this.tilesArrive();
   }
 
+  /** The browser says that it is offline, and every request fails. */
+  async goOffline(): Promise<void> {
+    await this.page.context().setOffline(true);
+    this.maps.answer = () => ({ hangUp: true });
+    this.elevation.answer = () => ({ hangUp: true });
+  }
+
+  async goOnline(): Promise<void> {
+    this.maps.answer = () => ({});
+    this.elevation.answer = () => ({});
+    await this.page.context().setOffline(false);
+  }
+
   /** Waits until every request for a tile has ended and no other has started for a moment. */
   async tilesArrive(): Promise<void> {
     let before = 0;
@@ -121,6 +134,10 @@ export class MapPage {
   /** The line of sources, which opens and closes the card. */
   get information() {
     return this.page.getByRole('button', { name: 'Map information' });
+  }
+
+  get notice() {
+    return this.page.locator('.notice');
   }
 
   get card() {

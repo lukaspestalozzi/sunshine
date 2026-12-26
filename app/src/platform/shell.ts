@@ -1,4 +1,5 @@
-import type { TileAnswer } from './port';
+import { type ReadonlySignal, signal } from '@preact/signals';
+import type { Start, TileAnswer } from './port';
 
 /*
  * What a phone app's shell and the page say to each other (AD-2). Both shells keep to this file.
@@ -14,6 +15,13 @@ import type { TileAnswer } from './port';
  * `get <id> <source>/<z>/<x>/<y>` and `drop <id>`. The shell answers a `get` that was not dropped
  * with one ArrayBuffer: the id and the kind as 32-bit little-endian numbers, and after them the tile.
  * (Android's web view would hold a thread for each fetch that waits in the shell's gate.)
+ *
+ * Start and state. Before the page runs, the shell sets `window.sunshineStart`. The page sends its state
+ * for the next start as a text to the object `sunshineState`, on the iPhone to the message handler of
+ * this name.
+ *
+ * Network. Before the page runs, the shell sets `window.sunshineOnline`. At every change it sets it again
+ * and sends the event `sunshineonline` to the window.
  */
 
 export interface ShellWindow {
@@ -29,10 +37,19 @@ export interface ShellTiles {
   onmessage: ((event: MessageEvent<ArrayBuffer>) => void) | null;
 }
 
+/** Both phones' object for the state. */
+interface ShellState {
+  postMessage(message: string): void;
+}
+
 declare global {
   interface Window {
     sunshineWindow?: ShellWindow;
     sunshineTiles?: ShellTiles;
+    sunshineStart?: Start;
+    sunshineOnline?: boolean;
+    sunshineState?: ShellState;
+    webkit?: { readonly messageHandlers: { readonly sunshineState: ShellState } };
   }
 }
 
@@ -50,6 +67,15 @@ export function followShellWindow(): void {
   };
   apply();
   window.addEventListener('sunshinewindow', apply);
+}
+
+/** Whether the phone has working internet, as the shell says it. */
+export function followShellNetwork(): ReadonlySignal<boolean> {
+  const isOnline = signal(window.sunshineOnline as boolean);
+  window.addEventListener('sunshineonline', () => {
+    isOnline.value = window.sunshineOnline as boolean;
+  });
+  return isOnline;
 }
 
 export type GetTile = (path: string, signal: AbortSignal) => Promise<TileAnswer>;

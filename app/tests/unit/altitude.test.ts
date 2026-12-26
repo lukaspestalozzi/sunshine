@@ -1,4 +1,4 @@
-import type { ReadonlySignal } from '@preact/signals';
+import { type ReadonlySignal, signal } from '@preact/signals';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Port, TileAnswer } from '../../src/platform/port';
 import { followAltitude } from '../../src/state/altitude';
@@ -18,6 +18,7 @@ interface Call {
 }
 let calls: Call[];
 let altitude: ReadonlySignal<Result<number>>;
+const isOnline = signal(true);
 
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const moveTo = (position: { lat: number; lon: number }, zoom = 12) => {
@@ -34,7 +35,12 @@ beforeEach(() => {
   // The followers of earlier tests go on, with lists of their own.
   const mine: Call[] = [];
   calls = mine;
+  isOnline.value = true;
   const port: Port = {
+    start: { isLaunch: true, kept: null },
+    keep: () => undefined,
+    isOnline,
+    isSlowed: signal(false),
     tile: (source, z, x, y, signal) =>
       new Promise((resolve, reject) => {
         signal.addEventListener('abort', () => reject(signal.reason));
@@ -133,6 +139,34 @@ test('NETW-8: a failed tile is asked for again only when the map rests at anothe
   await wait(110);
   expect(asked()).toEqual(['elevation/12/2137/1445', 'elevation/12/2137/1445']);
   expect(altitude.value).toEqual({ kind: 'loading' });
+  calls[1]?.answer(tileOf(570));
+  await wait(0);
+  expect(altitude.value).toEqual({ kind: 'known', value: 570 });
+});
+
+test('STATE-2: a tile that failed is asked for again when the network returns', async () => {
+  isOnline.value = false;
+  await wait(100);
+  calls[0]?.answer(FAILED);
+  await wait(60_000);
+  expect(altitude.value.kind).toBe('unknown');
+  expect(calls.length).toBe(1);
+  isOnline.value = true;
+  expect(altitude.value).toEqual({ kind: 'loading' });
+  await wait(0);
+  calls[1]?.answer(tileOf(570));
+  await wait(0);
+  expect(altitude.value).toEqual({ kind: 'known', value: 570 });
+});
+
+test('STATE-2: a request that hangs when the network returns starts again', async () => {
+  isOnline.value = false;
+  await wait(100);
+  expect(calls.length).toBe(1);
+  isOnline.value = true;
+  await wait(0);
+  expect(calls[0]?.signal.aborted).toBe(true);
+  expect(calls.length).toBe(2);
   calls[1]?.answer(tileOf(570));
   await wait(0);
   expect(altitude.value).toEqual({ kind: 'known', value: 570 });

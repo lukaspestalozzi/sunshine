@@ -97,61 +97,70 @@ const WINDOWS = [
   { width: 375, height: 667, covered: [20, 0, 0], percents: [100, 194, 312] },
 ];
 
-for (const { width, height, covered = [0, 0, 0], percents } of WINDOWS) {
-  for (const percent of percents) {
-    test(`E01-REQ-21, VIEW-11: the card at ${width} × ${height} and ${percent} % covers nothing and can be read`, async ({ sunshine }) => {
-      await sunshine.page.setViewportSize({ width, height });
-      await sunshine.openMap();
-      await expect(sunshine.altitude).toHaveText(/ m$/);
-      const [top, side, bottom] = covered as [number, number, number];
-      await sunshine.page.evaluate((style) => {
-        for (const [name, value] of Object.entries(style)) document.documentElement.style.setProperty(name, value);
-      }, {
-        'font-size': `${percent}%`,
-        '--inset-top': `${top}px`,
-        '--inset-right': `${side}px`,
-        '--inset-bottom': `${bottom}px`,
-        '--inset-left': `${side}px`,
-      });
-      const crosshair = await boxOf(sunshine.page.locator('.crosshair'));
-      const free = async () => {
-        const { altitude, coordinates, information, card, pause } = sunshine;
-        const boxes: [string, Box][] = [];
-        for (const [name, part] of Object.entries({ altitude, coordinates, information, card, pause })) {
-          if (await part.isVisible()) boxes.push([name, await boxOf(part)]);
-        }
-        const wrong: unknown[] = [];
-        for (const [i, [name, box]] of boxes.entries()) {
-          const isInside = box.x >= side && box.y >= top && box.right <= width - side && box.bottom <= height - bottom;
-          if (!isInside) wrong.push([name, 'outside', box]);
-          for (const [other, otherBox] of boxes.slice(0, i)) if (overlap(box, otherBox)) wrong.push([name, box, other, otherBox]);
-          // Beyond 200 % the pill and the line need the place of the crosshair themselves.
-          if (percent <= 200 && overlap(box, crosshair)) wrong.push([name, box, 'crosshair', crosshair]);
-        }
-        expect(wrong).toEqual([]);
-        return boxes.length;
-      };
-      expect(await free()).toBeGreaterThanOrEqual(3);
-      await sunshine.information.click();
-      expect(await free()).toBe(4);
-
-      const readable = await sunshine.sources.evaluate((sources) => {
-        const line = 1.6 * Number.parseFloat(getComputedStyle(sources).fontSize);
-        return { lines: (sources.clientHeight - 6) / line, fits: sources.scrollWidth <= sources.clientWidth };
-      });
-      expect(readable.fits).toBe(true);
-      expect(readable.lines).toBeGreaterThanOrEqual(percent <= 200 ? 2 : 1);
-      const seen = async (part: Locator) => {
-        await part.scrollIntoViewIfNeeded();
-        const [box, sources] = [await boxOf(part), await boxOf(sunshine.sources)];
-        expect(box.y).toBeGreaterThanOrEqual(sources.y - 1);
-        expect(Math.min(box.bottom, box.y + box.height)).toBeLessThanOrEqual(sources.bottom + 1);
-      };
-      for (const link of await sunshine.card.getByRole('link').all()) await seen(link);
-      await sunshine.sources.evaluate((sources) => sources.scrollTo(0, sources.scrollHeight));
-      expect((await boxOf(sunshine.card.locator('p').last())).bottom).toBeLessThanOrEqual((await boxOf(sunshine.sources)).bottom + 1);
+for (const { width, height, covered = [0, 0, 0], percent, isOnline } of WINDOWS.flatMap((window) =>
+  window.percents.flatMap((percent) => [true, false].map((isOnline) => ({ ...window, percent, isOnline }))),
+)) {
+  const state = isOnline ? '' : ', offline,';
+  test(`E01-REQ-21, E01-REQ-22, VIEW-11: the card at ${width} × ${height} and ${percent} %${state} covers nothing and can be read`, async ({ sunshine }) => {
+    await sunshine.page.setViewportSize({ width, height });
+    await sunshine.openMap();
+    await expect(sunshine.altitude).toHaveText(/ m$/);
+    const [top, side, bottom] = covered as [number, number, number];
+    await sunshine.page.evaluate((style) => {
+      for (const [name, value] of Object.entries(style)) document.documentElement.style.setProperty(name, value);
+    }, {
+      'font-size': `${percent}%`,
+      '--inset-top': `${top}px`,
+      '--inset-right': `${side}px`,
+      '--inset-bottom': `${bottom}px`,
+      '--inset-left': `${side}px`,
     });
-  }
+    if (!isOnline) await sunshine.goOffline();
+    await expect(sunshine.notice).toHaveCount(isOnline ? 0 : 1);
+    const crosshair = await boxOf(sunshine.page.locator('.crosshair'));
+    const free = async () => {
+      const { altitude, coordinates, information, notice, card, pause } = sunshine;
+      const boxes: [string, Box][] = [];
+      for (const [name, part] of Object.entries({ altitude, coordinates, information, notice, card, pause })) {
+        if (await part.isVisible()) boxes.push([name, await boxOf(part)]);
+      }
+      const wrong: unknown[] = [];
+      for (const [i, [name, box]] of boxes.entries()) {
+        const isInside = box.x >= side && box.y >= top && box.right <= width - side && box.bottom <= height - bottom;
+        if (!isInside) wrong.push([name, 'outside', box]);
+        for (const [other, otherBox] of boxes.slice(0, i)) if (overlap(box, otherBox)) wrong.push([name, box, other, otherBox]);
+        // Beyond 200 % the pill and the line need the place of the crosshair themselves. The notice never gives way,
+        // and in a very low window it comes close to the crosshair (VIEW-11).
+        const mayCover = percent > 200 || (name === 'notice' && height < 22 * 16 * (percent / 100));
+        if (!mayCover && overlap(box, crosshair)) wrong.push([name, box, 'crosshair', crosshair]);
+      }
+      for (const text of [coordinates, altitude]) {
+        const isCut = await text.evaluate((element) => element.scrollHeight > element.clientHeight + 1);
+        if (isCut) wrong.push([await text.innerText(), 'is cut']);
+      }
+      expect(wrong).toEqual([]);
+      return boxes.length;
+    };
+    expect(await free()).toBeGreaterThanOrEqual(isOnline ? 3 : 4);
+    await sunshine.information.click();
+    expect(await free()).toBe(isOnline ? 4 : 5);
+
+    const readable = await sunshine.sources.evaluate((sources) => {
+      const line = 1.6 * Number.parseFloat(getComputedStyle(sources).fontSize);
+      return { lines: (sources.clientHeight - 6) / line, fits: sources.scrollWidth <= sources.clientWidth };
+    });
+    expect(readable.fits).toBe(true);
+    expect(readable.lines).toBeGreaterThanOrEqual(percent <= 200 ? 2 : 1);
+    const seen = async (part: Locator) => {
+      await part.scrollIntoViewIfNeeded();
+      const [box, sources] = [await boxOf(part), await boxOf(sunshine.sources)];
+      expect(box.y).toBeGreaterThanOrEqual(sources.y - 1);
+      expect(Math.min(box.bottom, box.y + box.height)).toBeLessThanOrEqual(sources.bottom + 1);
+    };
+    for (const link of await sunshine.card.getByRole('link').all()) await seen(link);
+    await sunshine.sources.evaluate((sources) => sources.scrollTo(0, sources.scrollHeight));
+    expect((await boxOf(sunshine.card.locator('p').last())).bottom).toBeLessThanOrEqual((await boxOf(sunshine.sources)).bottom + 1);
+  });
 }
 
 test('E01-REQ-21, VIEW-13: a tap on the upper edge of a link opens the link, also when the card is scrolled', async ({ sunshine, context }) => {

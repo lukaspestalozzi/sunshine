@@ -1,5 +1,7 @@
-import type { AddProtocolAction, RasterTileSource } from 'maplibre-gl';
-import type { Port } from '../platform/port';
+import type { AddProtocolAction, Map as MapLibre, RasterTileSource } from 'maplibre-gl';
+import type { Tiles } from '../platform/port';
+
+type Tile = Parameters<RasterTileSource['loadTile']>[0];
 
 /** NETW-8: the first repeat of a failed tile; the wait doubles with each failure. */
 const FIRST_WAIT_MS = 1000;
@@ -8,39 +10,72 @@ const FIRST_WAIT_MS = 1000;
 const NEVER = new Date(8.64e15);
 
 /**
- * Hands the map its tiles. A tile that is not available becomes a tile in the colour of missing
- * tiles (VIEW-6). One that failed also expires, and then the map asks for it again if it still
- * shows it.
+ * The map's tiles. One that is not available becomes a tile in the colour of missing tiles (VIEW-6). One
+ * that failed also expires, and then the map asks for it again if it still shows it.
  */
-export function mapTiles(port: Port, missing: string): AddProtocolAction {
-  const failures = new Map<string, number>();
-  return async ({ url }, { signal }) => {
+export class MapTiles {
+  private readonly port: Tiles;
+  private readonly missing: string;
+  /** How often each tile has failed since it last arrived, by its address. */
+  private readonly failures = new Map<string, number>();
+  /** The map's failed tiles, on the screen and off it. */
+  private readonly failed = new Set<Tile>();
+  private readonly loading = new Map<Tile, Promise<void>>();
+
+  constructor(port: Tiles, missing: string) {
+    this.port = port;
+    this.missing = missing;
+  }
+
+  /** The answers to the map's requests. */
+  readonly answer: AddProtocolAction = async ({ url }, { signal }) => {
     const [z, x, y] = url.split('/').slice(-3).map(Number) as [number, number, number];
-    const answer = await port.tile('map', z, x, y, signal);
+    const answer = await this.port.tile('map', z, x, y, signal);
     const picture =
       answer.kind === 'tile' ? await createImageBitmap(new Blob([answer.data])).catch(() => null) : null;
-    const data = picture ?? (await blank(missing));
+    const data = picture ?? (await blank(this.missing));
     if (picture || answer.kind === 'not published') {
-      failures.delete(url);
+      this.failures.delete(url);
       // Without a time of its own, a tile that expired before would go on expiring without end.
       return { data, expires: NEVER };
     }
-    const failed = failures.get(url) ?? 0;
-    failures.set(url, failed + 1);
+    const failed = this.failures.get(url) ?? 0;
+    this.failures.set(url, failed + 1);
     return { data, expires: new Date(Date.now() + FIRST_WAIT_MS * 2 ** failed) };
   };
-}
 
-/**
- * Makes the map drop the repeat of a tile that leaves the view, as it drops a first request (NETW-4).
- * By itself, MapLibre keeps the request of a tile in the state `expired`, and drops it in `reloading`.
- */
-export function dropRepeats(source: RasterTileSource): void {
-  const load = source.loadTile.bind(source);
-  source.loadTile = (tile) => {
-    if (tile.state === 'expired') tile.state = 'reloading';
-    return load(tile);
-  };
+  /** Follows the tiles of the map's source, to know the failed ones and to drop requests that MapLibre would keep. */
+  follow(source: RasterTileSource): void {
+    const load = source.loadTile.bind(source);
+    const unload = source.unloadTile.bind(source);
+    source.loadTile = (tile) => {
+      // The repeat of a tile that leaves the view is dropped, as a first request is (NETW-4). By itself, MapLibre
+      // keeps the request of a tile in the state `expired`, and drops it in `reloading`.
+      if (tile.state === 'expired') tile.state = 'reloading';
+      // MapLibre's timer for a failed tile may end while `retry` has asked for it already.
+      const underWay = this.loading.get(tile);
+      if (underWay) return underWay;
+      const loaded = load(tile).finally(() => {
+        this.loading.delete(tile);
+        if (tile.state === 'loaded' && tile.expirationTime < NEVER.getTime()) this.failed.add(tile);
+        else this.failed.delete(tile);
+      });
+      this.loading.set(tile, loaded);
+      return loaded;
+    };
+    source.unloadTile = (tile) => {
+      this.failed.delete(tile);
+      return unload(tile);
+    };
+  }
+
+  /** Asks at once for the failed tiles on the screen, and for the others when they are back on it (STATE-2). */
+  retry(map: MapLibre, source: string): void {
+    this.failures.clear();
+    // A tile that MapLibre keeps off the screen is asked for again once it is back and has expired.
+    for (const tile of this.failed) tile.expirationTime = Date.now() - 1;
+    map.refreshTiles(source, [...this.failed].map((tile) => tile.tileID.canonical));
+  }
 }
 
 function blank(colour: string): Promise<ImageBitmap> {

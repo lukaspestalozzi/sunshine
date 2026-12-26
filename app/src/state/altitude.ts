@@ -15,6 +15,9 @@ const isSame = (a: Position | null, b: Position | null) => a?.lat === b?.lat && 
 /** The altitude at the selected location. It follows the location at once and gets the tiles it needs (INFO-1). */
 export function followAltitude(port: Port, read: ReadHeights): ReadonlySignal<Result<number>> {
   const tiles = new ElevationTiles(port, read);
+  port.isOnline.subscribe((isOnline) => {
+    if (isOnline) tiles.startAgain();
+  });
   let location: Position | null = null;
   let restedAt: Position | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;

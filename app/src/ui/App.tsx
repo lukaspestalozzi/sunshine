@@ -7,6 +7,7 @@ import { layout } from './layout';
 import { MapInformation } from './MapInformation';
 import { MapView } from './MapView';
 import { zoomBy } from './motion';
+import { Notice } from './Notice';
 import { longestPause, restartLongestPause } from './pause';
 import { texts } from './texts';
 
@@ -23,8 +24,9 @@ export function App({ port, altitude }: { port: Port; altitude: ReadonlySignal<R
   const toggleInformation = () => {
     informationOpen.value = !informationOpen.value;
   };
+  const { shape, height: windowHeight, crosshairTop } = layout.value;
   return (
-    <main class={layout.value.shape} style={{ '--crosshair-top': `${layout.value.crosshairTop}px` }}>
+    <main class={shape} style={{ '--window-height': `${windowHeight}px`, '--crosshair-top': `${crosshairTop}px` }}>
       <MapView port={port} />
       <svg class="crosshair" viewBox="-12 -12 24 24" aria-hidden="true">
         <circle class="halo" r="9" />
@@ -48,6 +50,7 @@ export function App({ port, altitude }: { port: Port; altitude: ReadonlySignal<R
             >
               {texts.attribution}
             </button>
+            <Notice port={port} />
           </div>
           {informationOpen.value ? (
             <MapInformation />

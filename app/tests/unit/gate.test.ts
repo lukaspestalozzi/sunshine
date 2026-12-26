@@ -106,6 +106,82 @@ describe('NETW-4', () => {
   });
 });
 
+describe('STATE-2: the rates slow the website down', () => {
+  const answerAll = () => {
+    for (const call of calls) call.answer(tile());
+    return settle();
+  };
+  /** Uses up the 150 starts that 10 s allow. The first one was at 0 s. */
+  const fill = async (gate: Gate) => {
+    for (let i = 0; i < 150; i++) void gate.get(`t${i}`, never);
+    while (calls.length < 150) await answerAll();
+    await answerAll();
+  };
+
+  test('once a request has waited 2 s for a rate, and until none waits any more', async () => {
+    const gate = new Gate(LIMITS.map);
+    await fill(gate);
+    expect(gate.isSlowed.value).toBe(false);
+    void gate.get('held', never);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(gate.isSlowed.value).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(gate.isSlowed.value).toBe(true);
+    await vi.advanceTimersByTimeAsync(8001);
+    expect(calls.at(-1)?.url).toBe('held');
+    expect(gate.isSlowed.value).toBe(false);
+  });
+
+  test('not for a request that is needed no longer, nor for a new one', async () => {
+    const gate = new Gate(LIMITS.map);
+    await fill(gate);
+    const controller = new AbortController();
+    const held = gate.get('held', controller.signal);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(gate.isSlowed.value).toBe(true);
+    void gate.get('new', never);
+    controller.abort('left the view');
+    await expect(held).rejects.toBe('left the view');
+    expect(gate.isSlowed.value).toBe(false);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(gate.isSlowed.value).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(gate.isSlowed.value).toBe(true);
+  });
+
+  test('goes on while the rate lets single requests through', async () => {
+    const gate = new Gate(LIMITS.map);
+    for (let i = 0; i < 170; i++) {
+      void gate.get(`t${i}`, never);
+      await vi.advanceTimersByTimeAsync(50);
+      await answerAll();
+    }
+    // The first start was 8.5 s ago, so that from now on one more request may start every 50 ms.
+    for (let i = 0; i < 100; i++) void gate.get(`more${i}`, never);
+    for (let i = 0; i < 60; i++) {
+      await vi.advanceTimersByTimeAsync(50);
+      await answerAll();
+    }
+    expect(calls.length).toBeGreaterThan(155);
+    expect(gate.isSlowed.value).toBe(true);
+  });
+
+  test('not for the number of requests in progress, nor for a pause of the server', async () => {
+    const gate = new Gate(LIMITS.map);
+    for (let i = 0; i < 30; i++) void gate.get(`t${i}`, never);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(gate.isSlowed.value).toBe(false);
+
+    const paused = new Gate(LIMITS.map);
+    const first = paused.get('first', never);
+    calls.at(-1)?.answer(new Response('x', { status: 503, headers: { 'Retry-After': '60' } }));
+    await first;
+    void paused.get('second', never);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(paused.isSlowed.value).toBe(false);
+  });
+});
+
 describe('NETW-6', () => {
   test.each<[number, TileAnswer['kind']]>([
     [200, 'tile'],
