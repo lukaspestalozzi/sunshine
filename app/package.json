@@ -1,0 +1,27 @@
+{
+  "name": "sunshine",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "build": "vite build && vite build -c vite.contract.config.ts",
+    "types": "tsc -p .",
+    "unit": "vitest run",
+    "browser": "playwright test --trace off"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "6.0.0",
+    "@preact/signals": "2.12.0",
+    "maplibre-gl": "6.23.1",
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

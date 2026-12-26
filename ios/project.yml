@@ -1,0 +1,81 @@
+# The Xcode project of the iPhone app. XcodeGen writes ios/Sunshine.xcodeproj from this file; the
+# project is not committed. VERSION and BUILD come from the caller (.github/workflows/build.yml).
+#
+# Sunshine is the app. SunshineTesting is the same app for the tests: it asks the tests' own tile
+# server in place of OpenTopoMap and holds the contract page of the port.
+name: Sunshine
+options:
+  deploymentTarget: { iOS: "26.0" }
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGNING_ALLOWED: "NO"
+    MARKETING_VERSION: ${VERSION}
+    CURRENT_PROJECT_VERSION: ${BUILD}
+targetTemplates:
+  App:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - { path: ../app/dist, type: folder, buildPhase: resources }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sunshine.app
+        PRODUCT_NAME: Sunshine
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: build/Info-${target_name}.plist
+      properties: &info
+        CFBundleDisplayName: Sunshine
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Light
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+targets:
+  Sunshine:
+    templates: [App]
+  SunshineTesting:
+    templates: [App]
+    sources:
+      - { path: ../app/dist-contract, type: folder, buildPhase: resources }
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: TESTING
+    info:
+      path: build/Info-SunshineTesting.plist
+      properties:
+        <<: *info
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+  SunshineTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Sunshine.app/Sunshine
+        BUNDLE_LOADER: $(TEST_HOST)
+    dependencies: [{ target: SunshineTesting }]
+  SunshineUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES" } }
+    dependencies: [{ target: SunshineTesting }]
+schemes:
+  Sunshine:
+    build: { targets: { Sunshine: all } }
+    run: { config: Release }
+  SunshineTesting:
+    build: { targets: { SunshineTesting: all } }
+    test:
+      config: Debug
+      targets: [SunshineTests, SunshineUITests]

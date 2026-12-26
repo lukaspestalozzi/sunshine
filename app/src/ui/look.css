@@ -1,0 +1,28 @@
+/* The values of DESIGN.md that the app uses, under the same names. Sizes of text are in rem, so that
+   they follow the text size of the browser or the phone; 1 pt is 1 px at the default size. */
+:root {
+  --paper: #ffffff;
+  --ink: #14202b;
+  --fog: #e1e6eb;
+
+  --font: 'Atkinson Hyperlegible Next Variable', sans-serif;
+  --row: 400 1.0625rem / calc(22 / 17) var(--font);
+  --attribution: 400 0.75rem / calc(17 / 12) var(--font);
+
+  --rounded-sm: 6px;
+  --rounded-full: 9999px;
+
+  --spacing-2: 8px;
+  --spacing-6: 24px;
+  --spacing-touch: 48px;
+  --edge-phone: 12px;
+  --edge-web: 24px;
+
+  --shadow: 0 1px 4px rgb(20 32 43 / 28%);
+
+  /* The part of the window that the system covers. The phone apps set these themselves. */
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-right: env(safe-area-inset-right, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  --inset-left: env(safe-area-inset-left, 0px);
+}

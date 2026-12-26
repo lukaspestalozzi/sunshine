@@ -1,0 +1,154 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+html {
+  color: var(--ink);
+  background: var(--fog);
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.map,
+.map-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.map {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+
+.map:active {
+  cursor: grabbing;
+}
+
+.map:focus-visible {
+  outline-offset: -3px;
+}
+
+.map canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.crosshair {
+  position: absolute;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.crosshair .halo {
+  stroke: var(--paper);
+  stroke-width: 5;
+}
+
+.crosshair .dot {
+  fill: var(--ink);
+  stroke: none;
+}
+
+/* The search pill, the attribution line and the notices (DESIGN.md, Layout). */
+.top {
+  --edge: var(--edge-phone);
+  position: absolute;
+  top: max(var(--edge), var(--inset-top) + var(--spacing-2));
+  left: calc(var(--inset-left) + var(--edge));
+  right: calc(var(--inset-right) + var(--edge));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+  pointer-events: none;
+}
+
+.top.wide {
+  --edge: var(--edge-web);
+}
+
+.top > * {
+  pointer-events: auto;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  min-height: var(--spacing-touch);
+  padding: 0 var(--spacing-6);
+  font: var(--row);
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+  border-radius: var(--rounded-full);
+  box-shadow: var(--shadow);
+}
+
+.label {
+  padding: 1px 6px;
+  font: var(--attribution);
+  font-variant-numeric: tabular-nums;
+  background: rgb(255 255 255 / 82%);
+  border-radius: var(--rounded-sm);
+}
+
+button {
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.pause {
+  display: flex;
+  align-items: flex-start;
+  min-width: var(--spacing-touch);
+  min-height: var(--spacing-touch);
+}
+
+/* The map has no zoom buttons (VIEW-10). These are for assistive technology, and seen while focused. */
+.zoom:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.zoom:focus-visible {
+  min-height: var(--spacing-touch);
+  padding: 0 var(--spacing-6);
+  font: var(--row);
+  background: var(--paper);
+  border-radius: var(--rounded-full);
+}

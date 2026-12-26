@@ -1,0 +1,58 @@
+name: Build
+
+on:
+  push:
+    branches: [claude/project-thread-ooasfw]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NODE_VERSION: 26.15.1
+  PNPM_VERSION: 10.28.0
+
+jobs:
+  iphone:
+    name: iPhone app
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - name: Build the page
+        run: |
+          pnpm --dir app install --frozen-lockfile
+          pnpm --dir app build
+      - name: Get XcodeGen
+        run: |
+          curl -sSfLo "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+      - name: Write the Xcode project
+        run: VERSION=$(node -p "require('./app/package.json').version") BUILD=${{ github.run_number }} "$RUNNER_TEMP/xcodegen/bin/xcodegen" --spec ios/project.yml
+      - name: Run the tests in the simulator
+        run: |
+          node app/tests/tile-server.ts &
+          xcodebuild test -project ios/Sunshine.xcodeproj -scheme SunshineTesting \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
+            | grep -vE '^\s+(cd|export|/Applications|builtin-)' 
+      - name: Take the pictures out of the result
+        if: always()
+        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/pictures"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: iphone-result
+          path: ${{ runner.temp }}/pictures
