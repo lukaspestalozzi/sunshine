@@ -24,6 +24,9 @@ class OfflineTest : PhoneTest() {
 
     private fun colour() = phone.colourAt(phone.picture(), phone.width / 2 - 16, phone.height * 0.41 + 16)
 
+    /** The tile of zoom 11 beside the crosshair at the start. */
+    private val alps = TileServer.colour(11, 1070, 721)
+
     @After
     fun reconnect() = Phone.connect()
 
@@ -35,7 +38,7 @@ class OfflineTest : PhoneTest() {
         launchMap()
         assertEquals(null, notice)
         waitUntil("the height") { phone.altitude == "Altitude 1446 m" }
-        val seen = colour()
+        waitUntil("the map", 10) { colour() == alps }
 
         Phone.disconnect()
         waitUntil("the notice", 5) { notice == "You are offline. Map tiles may be missing." }
@@ -43,7 +46,7 @@ class OfflineTest : PhoneTest() {
         scenario.close()
         launch()
         waitUntil("the height") { phone.altitude == "Altitude 1446 m" }
-        waitUntil("the map", 10) { colour() == seen }
+        waitUntil("the map", 10) { colour() == alps }
         phone.picture("offline")
         assertEquals("You are offline. Map tiles may be missing.", notice)
         assertEquals(emptyList<String>(), TileServer.everything().map { it.path })
@@ -91,10 +94,12 @@ class OfflineTest : PhoneTest() {
         waitUntil("the card") { cardIsOpen }
         phone.rest()
         val view = phone.coordinates
+        val place = phone.box(".pill", "top") to phone.height
         phone.page("window.before = 'the same page'")
         scenario.recreate()
         waitUntil("the view") { phone.coordinates == view }
         assertEquals(null, phone.page("window.before"))
+        assertEquals(place, phone.box(".pill", "top") to phone.height)
         assertTrue(cardIsOpen)
 
         // Android ends the page alone when it needs the memory.

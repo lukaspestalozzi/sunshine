@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
     var web: WebView? = null
         private set
 
+    private val sunshine by lazy { Sunshine.of(this) }
     private val tiles by lazy { Tiles(sunshine.gates) }
     /** The phone's backup includes this file, and nothing else (`res/xml/backup.xml`). */
     private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
@@ -105,7 +106,9 @@ class MainActivity : ComponentActivity() {
         }
         sunshine.internet.listeners += tellInternet
         setContentView(web)
-        ViewCompat.setOnApplyWindowInsetsListener(web) { _, all ->
+        // At the outermost view: when the first Android 15 opens the screen anew in a running app, its frame inside takes
+        // the insets for itself, although the page lies below the bars.
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, all ->
             val now = all.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val first = insets == null
             if (now != insets) {

@@ -53,9 +53,11 @@ class Gate(
         internal var silence: ScheduledFuture<*>? = null
         @Volatile internal var heardAt = 0L
         @Volatile internal var isConnected = false
+        @Volatile internal var isDropped = false
 
         /** Drops the request when it is no longer needed. One that still waits is never sent. */
         fun drop() {
+            isDropped = true
             thread.execute {
                 waiting.remove(this)
                 if (end(this)) call?.cancel()
@@ -101,6 +103,7 @@ class Gate(
     fun get(id: TileId, answer: (TileAnswer) -> Unit): Request {
         val request = Request(id, answer)
         thread.execute {
+            if (request.isDropped) return@execute
             val kept = store.find(id)
             if (kept != null && (System.currentTimeMillis() < kept.freshUntil || !isOnline())) {
                 answer(kept.answer)

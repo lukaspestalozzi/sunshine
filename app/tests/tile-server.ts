@@ -26,7 +26,7 @@ interface Rule {
   readonly delay?: number;
   /** In place of `Cache-Control: max-age=604800`, which both real servers send. The answers to conditional requests follow them. */
   readonly headers?: Record<string, string>;
-  /** The content is the tile of this address, such as `/11/5/5.png`, or `no picture`. */
+  /** The content is the tile of this address, such as `/11/5/5.png`, or `no picture` or `half a picture`. */
   readonly body?: string;
 }
 
@@ -103,7 +103,11 @@ createServer(async (request, response) => {
     ...(retryAfter === undefined ? {} : { 'Retry-After': retryAfter }),
   });
   if (status !== 200) response.end();
-  else response.end(body === 'no picture' ? body : type.tile(...numbersOf(body ?? path)));
+  else if (body === 'no picture') response.end(body);
+  else if (body === 'half a picture') {
+    const picture = type.tile(...numbersOf(path));
+    response.end(picture.subarray(0, picture.length / 2));
+  } else response.end(type.tile(...numbersOf(body ?? path)));
 }).listen(port, () => console.log(`Tiles at http://localhost:${port}`));
 
 function numbersOf(path: string): [z: number, x: number, y: number] {

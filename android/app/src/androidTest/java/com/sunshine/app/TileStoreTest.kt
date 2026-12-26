@@ -1,5 +1,6 @@
 package com.sunshine.app
 
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -25,6 +26,8 @@ class TileStoreTest {
     }
 
     private fun tile(size: Int, content: Int = 7) = KeptTile(ByteArray(size) { content.toByte() }, 1234, "\"tag\"", "Sat, 26 Dec 2026 10:00:00 GMT")
+
+    private fun connection() = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
 
     private fun TileStore.has(x: Int) = find(TileId(11, x, 1)) != null
 
@@ -89,6 +92,37 @@ class TileStoreTest {
         store.keep(TileId(11, 1, 1), tile(300))
         assertNotNull(store.find(TileId(11, 1, 1)))
         assertNull(store.find(TileId(11, 2, 1)))
+    }
+
+    /** KEEP-2: SQLite finds damage in the middle of the file only when it comes there, such as while it removes tiles. */
+    @Test
+    fun damageInTheMiddleStopsNothing() {
+        val before = TileStore(file, 10_000_000)
+        for (x in 1..100) before.keep(TileId(11, x, 1), tile(20_000))
+        connection().use { other -> other.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
+        assertTrue(file.length() > 2_000_000)
+        RandomAccessFile(file, "rw").use {
+            it.seek(it.length() * 2 / 5)
+            it.write(ByteArray((it.length() / 5).toInt()) { 0x55 })
+        }
+        val store = TileStore(file, 1_000_000)
+        for (x in 101..160) store.keep(TileId(11, x, 1), tile(20_000))
+        assertArrayEquals(tile(20_000).data, store.find(TileId(11, 160, 1))!!.data)
+    }
+
+    /** REG-1: when nothing can be written, as on a full phone, the kept tiles are still there. */
+    @Test
+    fun aTileIsFoundWhileNothingCanBeWritten() {
+        val store = TileStore(file, 1000)
+        store.keep(TileId(11, 1, 1), tile(300))
+        connection().use {
+            it.execSQL("BEGIN IMMEDIATE")
+            store.keep(TileId(11, 2, 1), tile(300))
+            assertEquals(listOf(true, false), (1..2).map { x -> store.has(x) })
+            it.execSQL("ROLLBACK")
+        }
+        store.keep(TileId(11, 2, 1), tile(300))
+        assertEquals(listOf(true, true), (1..2).map { store.has(it) })
     }
 
     /** REG-1: a tile that can't be stored is used without being kept, and nothing fails. */

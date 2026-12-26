@@ -11,15 +11,18 @@ alps='46.8182° N, 8.2275° E'
 
 phone() { "$adb" shell "$@"; }
 fail() {
+  trap - ERR
   echo "restarts.sh: $*" >&2
   screen >&2
   exit 1
 }
+trap 'fail "line $LINENO"' ERR
 
 # What a screen reader finds on the screen.
 screen() { phone 'rm -f /data/local/tmp/screen.xml; uiautomator dump /data/local/tmp/screen.xml > /dev/null; cat /data/local/tmp/screen.xml'; }
-view() { screen | grep -oE '[0-9.]+° [NS], [0-9.]+° [EW]' | head -n 1; }
-card_is_open() { screen | grep -q Mapterhorn; }
+# The control with this name, or nothing.
+control() { grep -oE "(text|content-desc)=\"$1\"[^>]*" || true; }
+view() { screen | grep -oE '[0-9.]+° [NS], [0-9.]+° [EW]' | head -n 1 || true; }
 
 await() {
   local end=$((SECONDS + 90))
@@ -29,7 +32,15 @@ await() {
   done
 }
 shows() { [ "$(view)" = "$1" ]; }
+card_is_open() { [ -n "$(screen | control Mapterhorn)" ]; }
 is_gone() { [ -z "$(phone pidof $app || true)" ]; }
+
+# Ends the app's process as Android does when it needs the memory.
+kill_app() {
+  sleep 5
+  phone am kill $app
+  await is_gone
+}
 
 # As a tap on the app's icon.
 start() {
@@ -38,7 +49,10 @@ start() {
 }
 expect_card() {
   sleep 2
-  if card_is_open; then open=open; else open=closed; fi
+  local now open=closed
+  now=$(screen)
+  [ -n "$(control 'Map information' <<< "$now")" ] || fail "$2: the page is not there"
+  [ -z "$(control Mapterhorn <<< "$now")" ] || open=open
   [ "$open" = "$1" ] || fail "$2: the card is $open"
   echo "$2: $moved, card $open"
 }
@@ -50,21 +64,20 @@ read -r width height < <(phone wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\
 phone input swipe $((width * 7 / 10)) $((height * 6 / 10)) $((width * 3 / 10)) $((height * 6 / 10)) 800
 sleep 3
 moved=$(view)
-[ "$moved" != "$alps" ] || fail "the map did not move"
-bounds=$(screen | grep -oE 'text="Map information"[^>]*bounds="[^"]*"' | grep -oE '[0-9]+' | tail -n 4 | tr '\n' ' ')
-read -r left top right bottom <<< "$bounds"
+[ -n "$moved" ] && [ "$moved" != "$alps" ] || fail "the map did not move"
+button=$(screen | control 'Map information')
+[ -n "$button" ] || fail 'no button for the card'
+read -r left top right bottom <<< "$(sed 's/.*bounds=//' <<< "$button" | grep -oE '[0-9]+' | tr '\n' ' ')"
 phone input tap $(((left + right) / 2)) $(((top + bottom) / 2))
 await card_is_open
 
 phone input keyevent KEYCODE_HOME
-sleep 5
-phone am kill $app
-await is_gone
+kill_app
 start "$moved"
 expect_card open 'Android ended the app in the background'
 
 phone input keyevent KEYCODE_BACK
-sleep 3
+kill_app
 start "$moved"
 expect_card closed 'Back'
 

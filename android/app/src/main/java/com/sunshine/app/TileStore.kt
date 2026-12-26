@@ -34,68 +34,62 @@ class TileStore(private val file: File, private val limitBytes: Long) {
     private var uses = 0L
 
     /** The tile, if it is kept. It then counts as used. */
-    fun find(id: TileId): KeptTile? =
-        attempt { database ->
-            val (row, tile) =
+    fun find(id: TileId): KeptTile? {
+        val (row, tile) =
+            attempt { database ->
                 database.rawQuery("SELECT rowid, fresh_until, etag, last_modified, data FROM tile $WHERE", id.key).use {
-                    if (!it.moveToFirst()) return@attempt null
-                    it.getLong(0) to KeptTile(it.getBlob(4), it.getLong(1), it.getString(2), it.getString(3))
+                    if (it.moveToFirst()) it.getLong(0) to KeptTile(it.getBlob(4), it.getLong(1), it.getString(2), it.getString(3))
+                    else null
                 }
-            database.execSQL("UPDATE tile SET used = ? WHERE rowid = ?", arrayOf(++uses, row))
-            tile
-        }
+            } ?: return null
+        // On a full phone this fails, and the tile is there all the same.
+        attempt { it.execSQL("UPDATE tile SET used = ? WHERE rowid = ?", arrayOf(++uses, row)) }
+        return tile
+    }
 
-    /** Keeps a tile in place of the one before, and removes the least recently used ones beyond the limit (REG-7). */
+    /**
+     * Keeps a tile in place of the one before, and removes the least recently used ones beyond the limit (REG-7).
+     *
+     * Each statement stands for itself: when one fails, the store is right as it is then.
+     */
     fun keep(id: TileId, tile: KeptTile) {
         attempt { database ->
-            val bytes = tile.data?.size ?: 0
-            var after = size + bytes
-            database.beginTransaction()
-            try {
-                after -= remove(database, "SELECT rowid, size FROM tile $WHERE", id.key) { true }
-                after -= remove(database, "SELECT rowid, size FROM tile ORDER BY used", null) { removed -> after - removed > limitBytes }
-                val values =
-                    ContentValues().apply {
-                        put("z", id.z)
-                        put("x", id.x)
-                        put("y", id.y)
-                        put("size", bytes)
-                        put("used", ++uses)
-                        put("fresh_until", tile.freshUntil)
-                        put("etag", tile.etag)
-                        put("last_modified", tile.lastModified)
-                        put("data", tile.data)
-                    }
-                database.insertOrThrow("tile", null, values)
-                database.setTransactionSuccessful()
-            } finally {
-                database.endTransaction()
+            // The rows of a table begin at 1.
+            val (replaced, replacedBytes) = database.tile("SELECT rowid, size FROM tile $WHERE", *id.key) ?: Place(0, 0)
+            val more = (tile.data?.size ?: 0) - replacedBytes
+            while (size + more > limitBytes) {
+                val (oldest, bytes) = database.tile("SELECT rowid, size FROM tile WHERE rowid != ? ORDER BY used LIMIT 1", "$replaced") ?: break
+                database.execSQL("DELETE FROM tile WHERE rowid = ?", arrayOf(oldest))
+                size -= bytes
             }
-            size = after
+            val values =
+                ContentValues().apply {
+                    put("z", id.z)
+                    put("x", id.x)
+                    put("y", id.y)
+                    put("size", tile.data?.size ?: 0)
+                    put("used", ++uses)
+                    put("fresh_until", tile.freshUntil)
+                    put("etag", tile.etag)
+                    put("last_modified", tile.lastModified)
+                    put("data", tile.data)
+                }
+            database.replaceOrThrow("tile", null, values)
+            size += more
         }
     }
 
-    /** Removes the tiles of [query] as long as [goOn] says so for the bytes removed until then. Gives those bytes. */
-    private fun remove(database: SQLiteDatabase, query: String, key: Array<String>?, goOn: (Long) -> Boolean): Long {
-        var removed = 0L
-        val rows = mutableListOf<Long>()
-        database.rawQuery(query, key).use {
-            while (goOn(removed) && it.moveToNext()) {
-                rows += it.getLong(0)
-                removed += it.getLong(1)
-            }
-        }
-        for (row in rows) database.execSQL("DELETE FROM tile WHERE rowid = ?", arrayOf(row))
-        return removed
-    }
+    private data class Place(val row: Long, val size: Long)
+
+    private fun SQLiteDatabase.tile(query: String, vararg key: String): Place? =
+        rawQuery(query, key).use { if (it.moveToFirst()) Place(it.getLong(0), it.getLong(1)) else null }
 
     private fun <T> attempt(use: (SQLiteDatabase) -> T): T? =
         try {
             use(database ?: open().also { database = it })
         } catch (_: SQLiteException) {
-            // Android itself removes a database that is damaged. The next use opens it anew, or begins a new one.
-            database?.close()
-            database = null
+            // Android closes and removes a database that is damaged. The next use begins a new one.
+            if (database?.isOpen == false) database = null
             null
         }
 

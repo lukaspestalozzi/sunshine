@@ -170,7 +170,7 @@ class GateTest {
     /** NETW-6: on a failure the kept tile is used whatever its age, else the tile is unavailable. */
     @Test
     fun aFailureKeepsNothingAndUsesTheKeptTile() {
-        val failures = listOf(mapOf("status" to 500), mapOf("status" to 403), mapOf("body" to "no picture"), mapOf("delay" to -1))
+        val failures = listOf(mapOf("status" to 500), mapOf("status" to 403), mapOf("body" to "no picture"), mapOf("body" to "half a picture"), mapOf("delay" to -1))
         for (failure in failures) {
             TileServer.rule(*failure.toList().toTypedArray())
             assertEquals("$failure", TileAnswer.Unavailable, ask(TileId(11, 1, 1)))
@@ -181,7 +181,15 @@ class GateTest {
             TileServer.rule(*failure.toList().toTypedArray())
             assertArrayEquals("$failure", kept, data(ask()))
         }
-        assertEquals(9, TileServer.log().size)
+        assertEquals(11, TileServer.log().size)
+    }
+
+    /** NETW-6: the heights' pictures say their length. */
+    @Test
+    fun aPictureThatWasCutOffIsNone() {
+        val picture = "RIFF".toByteArray() + byteArrayOf(8, 1, 0, 0) + "WEBP".toByteArray() + ByteArray(260)
+        assertEquals(true, Server.ELEVATION.isPicture(picture))
+        assertEquals(false, Server.ELEVATION.isPicture(picture.copyOf(picture.size - 1)))
     }
 
     /** E01-REQ-24 */
