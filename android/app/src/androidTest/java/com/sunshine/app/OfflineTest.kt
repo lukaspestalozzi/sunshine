@@ -20,6 +20,13 @@ class OfflineTest : PhoneTest() {
     private val cardIsOpen: Boolean
         get() = phone.page("document.querySelector('.card') !== null") == true
 
+    /**
+     * The coordinates, as soon as the page is another one than the last (`window.before`). In a single look, because the
+     * last page may end between two.
+     */
+    private val newCoordinates: String?
+        get() = phone.page("window.before === undefined ? document.querySelector('.pill')?.textContent : null") as? String
+
     private val fog = listOf(0xe1, 0xe6, 0xeb)
 
     private fun colour() = phone.colourAt(phone.picture(), phone.width / 2 - 16, phone.height * 0.41 + 16)
@@ -97,15 +104,14 @@ class OfflineTest : PhoneTest() {
         val place = phone.box(".pill", "top") to phone.height
         phone.page("window.before = 'the same page'")
         scenario.recreate()
-        waitUntil("the view") { phone.coordinates == view }
-        assertEquals(null, phone.page("window.before"))
+        waitUntil("the view") { newCoordinates == view }
         assertEquals(place, phone.box(".pill", "top") to phone.height)
         assertTrue(cardIsOpen)
 
         // Android ends the page alone when it needs the memory.
         phone.page("window.before = 'the same page'")
         scenario.onActivity { WebViewCompat.getWebViewRenderProcess(it.web!!)!!.terminate() }
-        waitUntil("a new page") { phone.coordinates == view && phone.page("window.before") == null }
+        waitUntil("a new page") { newCoordinates == view }
         assertTrue(cardIsOpen)
     }
 
