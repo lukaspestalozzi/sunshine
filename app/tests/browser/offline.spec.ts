@@ -84,7 +84,6 @@ test('E01-REQ-25: tiles and height that failed are there again within 5 s of the
 
 test('E01-REQ-25: requests that hang without network are sent again as soon as it returns', async ({ sunshine }) => {
   await sunshine.openMap();
-  await sunshine.page.context().setOffline(true);
   sunshine.maps.answer = () => ({ hang: true });
   sunshine.elevation.answer = () => ({ hang: true });
   const before = sunshine.maps.requests.length;
@@ -92,6 +91,9 @@ test('E01-REQ-25: requests that hang without network are sent again as soon as i
   await sunshine.fingers([(t) => [195, 100 + 700 * t]]);
   await sunshine.rest();
   expect(sunshine.maps.requests.length).toBeGreaterThan(before);
+  // The requests are under way already, because an offline Firefox refuses new ones at once.
+  await sunshine.page.context().setOffline(true);
+  await expect(sunshine.notice).toHaveText(OFFLINE);
   await sunshine.goOnline();
   await expect(sunshine.altitude).toHaveText(/\d+ m$/, { timeout: 2000 });
   await expect.poll(() => sunshine.colourAt(180, 330), { timeout: 2000 }).not.toEqual(FOG);
