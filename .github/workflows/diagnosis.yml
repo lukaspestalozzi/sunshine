@@ -1,0 +1,104 @@
+# TEMPORARY: is a second simulator the reason why the iPad starts so slowly?
+name: Diagnosis
+
+on:
+  push:
+    branches: [claude/project-thread-ooasfw]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: diagnosis-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NODE_VERSION: 26.15.1
+  PNPM_VERSION: 10.28.0
+
+jobs:
+  page:
+    name: Page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - run: pnpm --dir app install --frozen-lockfile
+      - run: pnpm --dir app types
+      - run: pnpm --dir app unit
+      - run: pnpm --dir app build
+      - name: Every page asks not to be listed (E01-REQ-31)
+        run: |
+          find app/dist -name '*.html' | grep .
+          test -z "$(find app/dist -name '*.html' -exec grep -L 'name="robots" content="noindex, nofollow"' {} +)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page
+          path: |
+            app/dist
+            app/dist-contract
+
+  iphone:
+    name: iPhone app
+    needs: page
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: page, path: app }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - name: Get XcodeGen
+        run: |
+          curl -sSfLo "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+      - name: Write the Xcode project
+        run: VERSION=$(node -p "require('./app/package.json').version") BUILD=${{ github.run_number }} "$RUNNER_TEMP/xcodegen/bin/xcodegen" --spec ios/project.yml
+      - name: Write the command of the tests
+        run: |
+          cat > "$RUNNER_TEMP/tests" <<'END'
+          #!/bin/bash
+          # tests <name of the result> <arguments of xcodebuild>
+          set -eo pipefail
+          xcodebuild test -project ios/Sunshine.xcodeproj -derivedDataPath "$RUNNER_TEMP/build" \
+            -resultBundlePath "$RUNNER_TEMP/$1.xcresult" "${@:2}" | grep -vE '^\s+(cd|export|/Applications|builtin-)'
+          END
+          chmod +x "$RUNNER_TEMP/tests"
+      - name: Start the tile server
+        run: node app/tests/tile-server.ts &
+      - name: Start the app on an iPhone
+        run: |
+          "$RUNNER_TEMP/tests" iphone -scheme SunshineTesting -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -only-testing:SunshineUITests/MapUITests/testStartsWithTheAlpsOverviewUprightAndOnItsSide
+      - name: Compare
+        run: |
+          look() { echo "PAUSE DIAG $1 $(uptime | sed 's/.*averages*: //') swap $(sysctl -n vm.swapusage | cut -d' ' -f4-7) free $(memory_pressure -Q | tail -1 | grep -oE '[0-9]+%')"; }
+          sysctl -n hw.ncpu hw.memsize
+          for n in 1 2 3; do
+            for way in old new; do
+              xcrun simctl shutdown all
+              xcrun simctl erase 'iPad (A16)'
+              if [ $way = old ]; then
+                xcrun simctl bootstatus 'iPhone 17' -b > /dev/null
+                xcrun simctl launch 'iPhone 17' com.sunshine.app || true
+                sleep 20
+              fi
+              look "$way $n before"
+              s=$(date +%s)
+              if [ $way = new ]; then xcrun simctl bootstatus 'iPad (A16)' -b | tail -1; look "$way $n booted after $(( $(date +%s) - s )) s"; fi
+              "$RUNNER_TEMP/tests" "ipad-$way-$n" -scheme SunshineTesting -destination 'platform=iOS Simulator,name=iPad (A16)' \
+                -only-testing:SunshineUITests/MapUITests/testStartsWithTheAlpsOverviewUprightAndOnItsSide > "$RUNNER_TEMP/one.log" 2>&1 || echo "PAUSE DIAG $way $n FAILED"
+              look "$way $n after $(( $(date +%s) - s )) s"
+              grep -E "Launch com|Setting up automation|Waiting 60|Tear Down|Test Case.*(passed|failed)" "$RUNNER_TEMP/one.log" | sed "s/^/PAUSE DIAG $way $n /" || true
+            done
+          done

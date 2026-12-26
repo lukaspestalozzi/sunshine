@@ -2,9 +2,8 @@
 # passed (E01-REQ-14). When one fails, both links keep the version before.
 name: Build
 
-on:
-  push:
-    branches: [claude/project-thread-ooasfw]
+# TEMPORARY: not while the diagnosis runs.
+on: workflow_dispatch
 
 permissions:
   contents: read
