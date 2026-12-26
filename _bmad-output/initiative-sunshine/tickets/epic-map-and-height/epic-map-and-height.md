@@ -123,7 +123,7 @@ What sections 2.1, 2.2, 2.6, 3.1 to 3.3, 3.10, 3.11 and 4 to 6 of the spec name,
 
 - Non-goal: the Settings button and the formats `Degrees, minutes, seconds` and `Swiss grid LV95` (E02).
 - Non-goal: the information panel with the ridge, the first-run hint, which speaks of the sun, and the coarser tiles for places without data at zoom 13 and 14 (E03).
-- Non-goal: the overlay button, and the legend in the map information (E04).
+- Non-goal: the overlay switch, and the legend in the map information (E04).
 - Non-goal: a tap on the search pill, requests to Photon, and distances (E05).
 - Non-goal: the location button, the position dot and the start at the user's position (E06).
 - Non-goal: the download of areas, and the button that clears the kept tiles (E07).
@@ -144,3 +144,4 @@ What sections 2.1, 2.2, 2.6, 3.1 to 3.3, 3.10, 3.11 and 4 to 6 of the spec name,
 - Decision: 2026-12-26 — Approved with the plan: the longest pause stands on the map as a small line of its own under the line of sources, until E02 moves it into the debug box. Neither the spec nor the design has it.
 - Assumption: The design draws three window shapes. In between, a window lower than 480 pt takes the places of the phone on its side, a window at least 840 pt wide those of the wide layout, and every other window those of the upright phone. (GEN-3)
 - Assumption: On an Android phone whose web view is too old, the app says `Sunshine needs a newer version of Android System WebView.` Story 1 finds out which version is needed. (GEN-3)
+- Decision: 2026-12-26 — Q tried story 1 on the phone, in the app and in Chrome: the longest pause is always under 100 ms, mostly under 60 ms. The condition of the first line of `Done when` is met with story 1, so the phone apps stay web apps in small shells. It is read again at the end of the epic, with the heights.

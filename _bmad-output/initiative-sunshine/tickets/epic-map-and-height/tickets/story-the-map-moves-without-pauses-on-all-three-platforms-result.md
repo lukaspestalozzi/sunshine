@@ -1,7 +1,7 @@
 ---
 title: "The map moves without pauses on all three platforms"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "2c4b156fc6a48a6f57ee84e12c4399d663c29d83"
@@ -31,7 +31,7 @@ Paths of tests: B = `app/tests/browser/`, A = `android/app/src/androidTest/java/
 | E01-REQ-07 | `app/src/ui/tiles.ts:15` | B`map.spec.ts` "a tile that is not available is Fog, the others stay" | PASS in engines |
 | E01-REQ-08 | `app/src/ui/MapView.tsx:59` | B`map.spec.ts` "a new window size keeps the location and the zoom"; A and I "… upright and on its side" | PASS in engines, Android, iPhone |
 | E01-REQ-09 | `app/src/ui/App.tsx:33` | B`screen.spec.ts` "… are there for assistive technology"; A "aScreenReaderCanZoom"; I "testVoiceOverFindsTheZoomControls", "testTheZoomControlsZoom" | PASS in engines, Android, iPhone. On the iPhone two tests share the proof, because its tests can only touch the screen: one finds the controls as VoiceOver does, the other clicks them from inside the page. |
-| E01-REQ-10 | `app/src/ui/MapView.tsx:35`, `app/src/ui/gestures.ts:31` | On Q's phone, in the app and in Chrome | NOT VERIFIED, Q's step |
+| E01-REQ-10 | `app/src/ui/MapView.tsx:35`, `app/src/ui/gestures.ts:31` | On Q's phone, in the app and in Chrome | PASS. Q, 26 December 2026: "The numbers vary between tries, but are always under 100ms. Mostly even under 60ms" |
 | E01-REQ-10, INV-3 | `app/src/platform/gate.ts:31` | B`network.spec.ts` "the map follows the finger while every request hangs" | PASS in engines, longest pause below 100 ms |
 | E01-REQ-11 | `app/src/ui/pause.ts:8` | B`screen.spec.ts` "the longest pause counts", "the time in the background does not count"; A "theLongestPauseCountsWithoutTheBackground"; I "testTheLongestPauseIsShown", "testAMinuteInTheBackgroundIsNoPause" | PASS in engines, Android, iPhone |
 | E01-REQ-11, INV-6 | `app/src/ui/App.tsx:30` | B`screen.spec.ts` "the longest pause is a control that can be reached and seen" | PASS in engines |
