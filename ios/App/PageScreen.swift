@@ -96,6 +96,9 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
             scripts.addUserScript(
                 WKUserScript(source: try! String(contentsOf: uniforms, encoding: .utf8), injectionTime: .atDocumentStart, forMainFrameOnly: true))
         #endif
+        let diag = Bundle.main.url(forResource: "diag", withExtension: "js")!
+        scripts.addUserScript(
+            WKUserScript(source: try! String(contentsOf: diag, encoding: .utf8), injectionTime: .atDocumentStart, forMainFrameOnly: true))
         scripts.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
 }

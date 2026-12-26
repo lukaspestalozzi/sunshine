@@ -93,6 +93,7 @@ final class Gate: NSObject {
     /// Gets a tile as soon as the limits allow it. `answer` is called once, unless the request is dropped.
     func get(_ id: TileId, answer: @escaping (TileAnswer) -> Void) -> Request {
         let request = Request(gate: self, id: id, answer: answer)
+        NSLog("DIAG get %@ %d/%d/%d", server.rawValue, id.z, id.x, id.y)
         Task {
             let kept = await store.find(id)
             if request.isDropped { return }
@@ -124,6 +125,7 @@ final class Gate: NSObject {
             inProgress[task.taskIdentifier] = request
             watch(request)
             task.resume()
+            NSLog("DIAG send %@ %d/%d/%d", server.rawValue, request.id.z, request.id.x, request.id.y)
         }
     }
 
@@ -175,6 +177,7 @@ final class Gate: NSObject {
 
     private func completed(_ id: Int, _ response: HTTPURLResponse?, failed: Bool) {
         guard let request = end(id) else { return }
+        NSLog("DIAG end %@ %d/%d/%d %d", server.rawValue, request.id.z, request.id.x, request.id.y, response?.statusCode ?? -1)
         let tile = response.flatMap { read(request, $0, failed: failed) }
         Task {
             if let tile { await store.keep(request.id, tile) }
