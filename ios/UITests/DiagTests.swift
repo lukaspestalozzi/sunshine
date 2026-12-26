@@ -26,7 +26,7 @@ final class DiagTests: XCTestCase {
 
     func testStarts() async throws {
         continueAfterFailure = true
-        let end = Date.now + 28 * 60
+        let end = Date.now + 20 * 60
         var start = 0
         var dead = 0
         while Date.now < end {
@@ -41,6 +41,10 @@ final class DiagTests: XCTestCase {
             var log = try await TileServer.log()
             var elevation = try await TileServer.elevationLog()
             print("DIAG start", start, Date.now, "page", isThere, "map", log.count, "elevation", elevation.count)
+            if let late = texts().first(where: { $0.hasPrefix("DIAG") }) {
+                print("DIAG the style came late in start", start, "map", log.count, late)
+                picture("style-late-\(start)")
+            }
             if log.isEmpty {
                 sleep(20)
                 log = try await TileServer.log()

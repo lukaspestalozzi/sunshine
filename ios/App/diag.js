@@ -15,6 +15,7 @@
   HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
     const context = get.call(this, type, ...rest);
     if (type.startsWith('webgl')) {
+      d.isLate = getComputedStyle(document.documentElement).getPropertyValue('--fog') === '';
       d.contexts.push(type + (context ? ' yes' : ' NO') + '@' + Math.round(performance.now()));
       gl = context ?? gl;
       this.addEventListener('webglcontextlost', () => d.lost++);
@@ -32,7 +33,7 @@
   };
   const started = performance.now();
   setTimeout(() => {
-    if (d.answers > 0) return;
+    if (d.answers > 0 && !d.isLate) return;
     const p = document.createElement('p');
     p.style.cssText = 'position:fixed;left:0;bottom:0;margin:0;font:10px/1.2 monospace;background:#fff;pointer-events:none;word-break:break-all;z-index:9';
     document.documentElement.append(p);
@@ -42,5 +43,5 @@
         size: [innerWidth, innerHeight], canvas: canvas && [canvas.width, canvas.height], isLost: gl?.isContextLost(), error: gl?.getError(),
         online: window.sunshineOnline });
     }, 1000);
-  }, 15000);
+  }, 3000);
 })();
