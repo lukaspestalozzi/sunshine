@@ -1,0 +1,51 @@
+package com.sunshine.app
+
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** The tests' own tile server, `app/tests/tile-server.ts`, on the computer that runs the simulated phone. */
+object TileServer {
+    /** Times in ms; no [end] while the request is in progress. */
+    class Entry(val path: String, val userAgent: String, val start: Long, val end: Long?, val status: Int?) {
+        val zoom = path.split('/')[1].toInt()
+    }
+
+    fun log(): List<Entry> {
+        val log = JSONArray(send("GET", "log"))
+        return List(log.length()) { i ->
+            val one = log.getJSONObject(i)
+            Entry(
+                one.getString("path"),
+                one.optString("userAgent"),
+                one.getLong("start"),
+                if (one.has("end")) one.getLong("end") else null,
+                if (one.has("status")) one.getInt("status") else null,
+            )
+        }
+    }
+
+    /** Empties the log and drops the rule. */
+    fun reset() {
+        send("DELETE", "log")
+    }
+
+    fun rule(vararg rule: Pair<String, Any>) {
+        send("PUT", "rule", JSONObject(rule.toMap()).toString())
+    }
+
+    /** The colour of a tile, as `app/tests/tile-picture.ts` paints it. */
+    fun colour(z: Int, x: Int, y: Int): List<Int> =
+        listOf(40 + (x * 37 + z * 11) % 180, 40 + (y * 53 + z * 7) % 180, 40 + (x * 17 + y * 29) % 180)
+
+    private fun send(method: String, path: String, body: String? = null): String {
+        val connection = URL("${BuildConfig.MAP_SERVER}/$path").openConnection() as HttpURLConnection
+        connection.requestMethod = method
+        if (body != null) {
+            connection.doOutput = true
+            connection.outputStream.use { it.write(body.toByteArray()) }
+        }
+        return connection.inputStream.use { it.readBytes().decodeToString() }
+    }
+}

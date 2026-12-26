@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Until the page shows, the window has the colour of missing map tiles. -->
+    <style name="Theme.Sunshine" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fog</item>
+    </style>
+</resources>

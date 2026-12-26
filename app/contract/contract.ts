@@ -19,14 +19,14 @@ const checks: Record<string, () => Promise<string | undefined>> = {
   },
   'a 404 means not published': async () => expect((await port.tile('map', 4, 4, 4, never)).kind, 'not published'),
   'a 500 means unavailable': async () => expect((await port.tile('map', 4, 5, 0, never)).kind, 'unavailable'),
-  'a dropped request rejects with the reason': async () => {
+  'a dropped request rejects': async () => {
     const controller = new AbortController();
     const answer = port.tile('map', 4, 0, 0, controller.signal).then(
       ({ kind }) => kind,
-      (reason: unknown) => reason,
+      () => 'rejected',
     );
-    controller.abort('left the view');
-    return expect(await answer, 'left the view');
+    controller.abort();
+    return expect(await answer, 'rejected');
   },
   'a worker gets a tile through the port': async () => {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });

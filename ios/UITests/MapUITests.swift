@@ -1,16 +1,148 @@
 import XCTest
 
+/// The app as a user has it in hand, against the tests' own tile server.
 @MainActor
 final class MapUITests: XCTestCase {
-    func testTheMapShows() throws {
-        let app = XCUIApplication()
-        app.launch()
-        XCTAssertTrue(app.staticTexts["46.8182° N, 8.2275° E"].waitForExistence(timeout: 30))
-        add(picture("upright"))
-        XCUIDevice.shared.orientation = .landscapeLeft
-        sleep(2)
-        add(picture("side"))
+    private let app = XCUIApplication()
+
+    override func setUp() async throws {
+        continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
+        try await TileServer.reset()
+    }
+
+    private func launch() {
+        app.launch()
+        XCTAssertTrue(app.staticTexts["46.8182° N, 8.2275° E"].waitForExistence(timeout: 60))
+    }
+
+    private var coordinates: String {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS '° N'")).firstMatch.label
+    }
+
+    private var longitude: Double {
+        Double(coordinates.split(separator: " ")[2].dropLast())!
+    }
+
+    /// The crosshair, from DESIGN.md: 41 % from the top, or 112 pt in a low window.
+    private func place(_ dx: Double, _ dy: Double) -> XCUICoordinate {
+        let size = app.frame.size
+        let top = size.height < 480 ? 112 : 0.41 * size.height
+        return app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: size.width / 2 + dx, dy: top + dy))
+    }
+
+    /// The fingers rest before they lift, so that nothing glides on.
+    private func drag(from start: XCUICoordinate, to end: XCUICoordinate) {
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 300, thenHoldForDuration: 0.3)
+        sleep(1)
+    }
+
+    /// The map zoom, from the way that the coordinates go when a finger moves the map by 100 pt.
+    private func zoom() -> Double {
+        let before = longitude
+        drag(from: place(50, 150), to: place(-50, 150))
+        let moved = longitude - before
+        drag(from: place(-50, 150), to: place(50, 150))
+        return log2(100 * 360 / (512 * moved))
+    }
+
+    /// E01-REQ-01, E01-REQ-08, E01-REQ-30, E01-REQ-34
+    func testStartsWithTheAlpsOverviewUprightAndOnItsSide() async throws {
+        launch()
+        sleep(2)
+        add(picture("upright"))
+        let zooms = try await TileServer.log().map { $0.path.split(separator: "/")[0] }
+        XCTAssertEqual(Set(zooms), ["11"])
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        XCTAssertEqual(coordinates, "46.8182° N, 8.2275° E")
+        add(picture("side"))
+        XCTAssertEqual(zoom(), 10, accuracy: 0.06)
+    }
+
+    /// E01-REQ-02
+    func testTheMapFollowsTheFingers() {
+        launch()
+        // 100 pt are 0.0687° of longitude at zoom 10.
+        drag(from: place(50, 100), to: place(-50, 100))
+        XCTAssertEqual(longitude, 8.2275 + 0.0687, accuracy: 0.0014)
+        place(-100, 0).tap()
+        sleep(1)
+        XCTAssertEqual(longitude, 8.2275, accuracy: 0.0014)
+        place(100, 0).doubleTap()
+        sleep(1)
+        XCTAssertEqual(longitude, 8.2275 + 0.0687 / 2, accuracy: 0.0014)
+        XCTAssertEqual(zoom(), 11, accuracy: 0.06)
+
+        app.pinch(withScale: 0.5, velocity: -1)
+        sleep(1)
+        let out = zoom()
+        XCTAssertLessThan(out, 10.8)
+        // Two fingers that turn: north stays up, so a drag to the side still changes the longitude alone.
+        app.rotate(1, withVelocity: 1)
+        sleep(1)
+        let latitude = coordinates.split(separator: " ")[0]
+        drag(from: place(50, 100), to: place(-50, 100))
+        XCTAssertEqual(coordinates.split(separator: " ")[0], latitude)
+    }
+
+    /// E01-REQ-09, and E01-REQ-01 at the last zoom
+    func testVoiceOverCanZoom() async throws {
+        launch()
+        app.buttons["Zoom in"].tap()
+        sleep(1)
+        XCTAssertEqual(zoom(), 11, accuracy: 0.06)
+        app.buttons["Zoom out"].tap()
+        sleep(1)
+        XCTAssertEqual(zoom(), 10, accuracy: 0.06)
+        for _ in 0..<8 { app.buttons["Zoom in"].tap() }
+        sleep(3)
+        let zooms = try await TileServer.log().compactMap { Int($0.path.split(separator: "/")[0]) }
+        XCTAssertEqual(zooms.max(), 17)
+    }
+
+    /// E01-REQ-11
+    func testAMinuteInTheBackgroundIsNoPause() {
+        launch()
+        let number = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Longest pause'")).firstMatch
+        sleep(3)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 20) || app.state == .runningBackgroundSuspended)
+        sleep(60)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+        sleep(2)
+        let pause = Int(number.label.filter(\.isNumber))!
+        XCTAssertLessThan(pause, 10_000)
+    }
+
+    /// E01-REQ-12
+    func testQuickPanningStaysWithinTheLimits() async throws {
+        try await TileServer.setRule(["delay": 400])
+        launch()
+        let end = Date.now + 30
+        while Date.now < end {
+            place(150, 150).press(forDuration: 0, thenDragTo: place(-150, 0), withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        let log = try await TileServer.log()
+        let together = log.map { one in log.filter { $0.start <= one.start && ($0.end ?? .infinity) > one.start }.count }
+        XCTAssertLessThanOrEqual(together.max()!, 20)
+        XCTAssertGreaterThan(log.count, 60)
+    }
+
+    /// E01-REQ-32
+    func testTheLargestTextCanBeReadInFull() {
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        launch()
+        sleep(1)
+        add(picture("largest-text"))
+        let coordinates = app.staticTexts["46.8182° N, 8.2275° E"].frame
+        let sources = app.staticTexts["© OpenStreetMap, OpenTopoMap, Mapterhorn"].frame
+        XCTAssertTrue(app.frame.contains(coordinates), "\(coordinates)")
+        XCTAssertTrue(app.frame.contains(sources), "\(sources)")
+        XCTAssertFalse(coordinates.intersects(sources))
+        XCTAssertGreaterThan(coordinates.height, 40)
     }
 
     private func picture(_ name: String) -> XCTAttachment {

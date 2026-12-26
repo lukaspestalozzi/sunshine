@@ -1,0 +1,174 @@
+package com.sunshine.app
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import org.json.JSONTokener
+
+/** The app on the simulated phone, as a user and as the page see it. All lengths are in pt. */
+class Phone(private val scenario: ActivityScenario<MainActivity>) {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val automation = instrumentation.uiAutomation
+
+    val density: Float
+        get() = instrumentation.targetContext.resources.displayMetrics.density
+
+    /** The value of a JavaScript expression in the page, or null. */
+    fun page(expression: String): Any? {
+        val value = CompletableFuture<String>()
+        scenario.onActivity { it.web!!.evaluateJavascript(expression, value::complete) }
+        return JSONTokener(value.get(10, TimeUnit.SECONDS)).nextValue().takeIf { it != org.json.JSONObject.NULL }
+    }
+
+    fun load(address: String) = scenario.onActivity { it.web!!.loadUrl(address) }
+
+    val coordinates: String
+        get() = page("document.querySelector('.pill')?.textContent") as? String ?: ""
+
+    val latitude: Double
+        get() = coordinates.split(' ')[0].dropLast(1).toDouble()
+
+    val longitude: Double
+        get() = coordinates.split(' ')[2].dropLast(1).toDouble()
+
+    val longestPause: Int
+        get() = (page("document.querySelector('.pause').innerText") as String).filter(Char::isDigit).toInt()
+
+    /** `left`, `top`, `width` and so on of the box around an element, in the window. */
+    fun box(selector: String, side: String): Double =
+        (page("document.querySelector('$selector').getBoundingClientRect().$side") as Number).toDouble()
+
+    val width: Double
+        get() = (page("innerWidth") as Number).toDouble()
+
+    val height: Double
+        get() = (page("innerHeight") as Number).toDouble()
+
+    /** Moves fingers on the screen: `paths[i](t)` is the place of finger i in the window at t from 0 to 1. */
+    fun fingers(vararg paths: (Double) -> Pair<Double, Double>, ms: Long = 300) {
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, count: Int, t: Double) {
+            val properties =
+                Array(count) { i ->
+                    MotionEvent.PointerProperties().apply {
+                        id = i
+                        toolType = MotionEvent.TOOL_TYPE_FINGER
+                    }
+                }
+            val places =
+                Array(count) { i ->
+                    val (x, y) = paths[i](t)
+                    MotionEvent.PointerCoords().apply {
+                        this.x = (x * density).toFloat()
+                        this.y = (y * density).toFloat()
+                        pressure = 1f
+                        size = 1f
+                    }
+                }
+            val event =
+                MotionEvent.obtain(
+                    down, SystemClock.uptimeMillis(), action, count, properties, places,
+                    0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
+                )
+            automation.injectInputEvent(event, true)
+            event.recycle()
+        }
+        fun second(action: Int) = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+
+        send(MotionEvent.ACTION_DOWN, 1, 0.0)
+        if (paths.size == 2) send(second(MotionEvent.ACTION_POINTER_DOWN), 2, 0.0)
+        while (ms > 0) {
+            val t = minOf(1.0, (SystemClock.uptimeMillis() - down) / ms.toDouble())
+            send(MotionEvent.ACTION_MOVE, paths.size, t)
+            if (t == 1.0) break
+            Thread.sleep(8)
+        }
+        if (ms > 0) {
+            // The fingers rest before they lift, so that nothing glides on.
+            Thread.sleep(100)
+            send(MotionEvent.ACTION_MOVE, paths.size, 1.0)
+        }
+        if (paths.size == 2) send(second(MotionEvent.ACTION_POINTER_UP), 2, 1.0)
+        send(MotionEvent.ACTION_UP, 1, 1.0)
+    }
+
+    fun tap(x: Double, y: Double) = fingers({ x to y }, ms = 0)
+
+    /** The map rests at the latest 300 ms after a gesture; a tap waits 300 ms for a second one. */
+    fun rest() = Thread.sleep(1000)
+
+    /** The map zoom, from the way that the coordinates go when a finger moves the map by 100 pt. */
+    fun zoom(): Double {
+        val before = longitude
+        val y = height * 0.7
+        fingers({ width / 2 + 50 - 100 * it to y })
+        rest()
+        val levels = Math.log(100 * 360 / (512 * (longitude - before))) / Math.log(2.0)
+        fingers({ width / 2 - 50 + 100 * it to y })
+        rest()
+        return levels
+    }
+
+    /** What the screen shows. The simulated phones for tests draw only when they are told to. */
+    fun picture(name: String? = null): Bitmap {
+        val picture = automation.takeScreenshot()
+        if (name != null) result("$name.png")?.outputStream()?.use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return picture
+    }
+
+    fun colourAt(picture: Bitmap, x: Double, y: Double): List<Int> {
+        val pixel = picture.copy(Bitmap.Config.ARGB_8888, false).getPixel((x * density).toInt(), (y * density).toInt())
+        return listOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+    }
+
+    /** Does what a screen reader does when its user picks the control with this name. */
+    fun pick(name: String) {
+        val control = waitFor("the control $name") { find(automation.rootInActiveWindow, name) }
+        check(control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "$name can't be picked" }
+    }
+
+    fun find(node: AccessibilityNodeInfo?, name: String): AccessibilityNodeInfo? {
+        if (node == null) return null
+        if (node.isClickable && (node.text?.toString() == name || node.contentDescription?.toString() == name)) return node
+        return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it), name) }
+    }
+
+    companion object {
+        /** A file that Gradle takes off the phone after the tests. */
+        private fun result(name: String): File? =
+            InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it, name) }
+
+        fun report(line: String) {
+            println(line)
+            result("report.txt")?.appendText("$line\n")
+        }
+
+        /** What a command says that runs with the rights of `adb shell`. */
+        fun shell(command: String): String {
+            val out = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+            return ParcelFileDescriptor.AutoCloseInputStream(out).use { it.readBytes().decodeToString() }
+        }
+
+        fun <T : Any> waitFor(what: String, seconds: Int = 60, find: () -> T?): T {
+            val end = SystemClock.uptimeMillis() + seconds * 1000
+            while (SystemClock.uptimeMillis() < end) {
+                find()?.let { return it }
+                Thread.sleep(100)
+            }
+            throw AssertionError("Still waiting for $what")
+        }
+
+        fun waitUntil(what: String, seconds: Int = 60, condition: () -> Boolean) {
+            waitFor(what, seconds) { true.takeIf { condition() } }
+        }
+    }
+}

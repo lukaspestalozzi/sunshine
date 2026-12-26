@@ -1,3 +1,5 @@
+# Tests every version of the branch, and publishes the website and the Android app when all tests
+# passed (E01-REQ-14). When one fails, both links keep the version before.
 name: Build
 
 on:
@@ -20,20 +22,154 @@ env:
   PNPM_VERSION: 10.28.0
 
 jobs:
-  iphone:
-    name: iPhone app
-    runs-on: macos-26-intel
-    timeout-minutes: 60
+  page:
+    name: Page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: "${{ env.NODE_VERSION }}" }
-      - name: Build the page
+      - run: pnpm --dir app install --frozen-lockfile
+      - run: pnpm --dir app types
+      - run: pnpm --dir app unit
+      - run: pnpm --dir app build
+      - name: Every page asks not to be listed (E01-REQ-31)
         run: |
-          pnpm --dir app install --frozen-lockfile
-          pnpm --dir app build
+          find app/dist -name '*.html' | grep .
+          test -z "$(find app/dist -name '*.html' -exec grep -L 'name="robots" content="noindex, nofollow"' {} +)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page
+          path: |
+            app/dist
+            app/dist-contract
+
+  browser:
+    name: Browser (${{ matrix.engine }})
+    needs: page
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit, firefox]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: page, path: app }
+      - run: pnpm --dir app install --frozen-lockfile
+      - run: pnpm --dir app exec playwright install --with-deps ${{ matrix.engine }}
+      - run: pnpm --dir app browser --project=${{ matrix.engine }} --trace off
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-${{ matrix.engine }}
+          path: app/test-results
+
+  android:
+    name: Android app
+    needs: page
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: page, path: app }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        # The build cache of a branch other than main is read-only by default.
+        with: { cache-read-only: false }
+      - run: ./gradlew :app:assembleRelease :app:assembleChecked :app:assembleCheckedAndroidTest
+        working-directory: android
+        env:
+          BUILD: ${{ github.run_number }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-app
+          path: android/app/build/outputs/apk/release/app-release.apk
+
+  # Android 10 comes with web view 74. It gets the web view of the newest Android, as a phone gets it
+  # from the store.
+  android-phone:
+    name: Android phone (${{ matrix.phone.name }})
+    needs: [page, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        phone:
+          - { name: "Android 17", image: "android-37.2;aosp_atd" }
+          - { name: "Android 15, oldest web view", image: "android-35;aosp_atd" }
+          - { name: "Android 11, web view too old", image: "android-30;aosp_atd", tests: class=com.sunshine.app.OldWebViewTest }
+          - { name: "Android 10, new web view", image: "android-29;default", web-view-from: "android-37.2;aosp_atd" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: page, path: app }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Take the web view out of the newest Android
+        if: matrix.phone.web-view-from
+        run: |
+          android/phone.sh start "${{ matrix.phone.web-view-from }}"
+          android/phone.sh take-web-view "$RUNNER_TEMP/webview.apk"
+          android/phone.sh stop
+      - name: Start the phone
+        run: android/phone.sh start "${{ matrix.phone.image }}"
+      - name: Bring its web view up to date
+        if: matrix.phone.web-view-from
+        run: android/phone.sh give-web-view "$RUNNER_TEMP/webview.apk"
+      - name: Run the tests
+        run: |
+          node app/tests/tile-server.ts &
+          android/gradlew -p android :app:connectedCheckedAndroidTest \
+            "-Pandroid.testInstrumentationRunnerArguments.${{ matrix.phone.tests || 'notClass=com.sunshine.app.OldWebViewTest' }}"
+      - name: Say what the tests saw
+        if: always()
+        run: |
+          find android/app/build/outputs/connected_android_test_additional_output -name report.txt -exec cat {} +
+          "$ANDROID_HOME/platform-tools/adb" logcat -d > "$RUNNER_TEMP/logcat.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: phone-${{ strategy.job-index }}
+          path: |
+            android/app/build/outputs/connected_android_test_additional_output
+            android/app/build/reports/androidTests
+            ${{ runner.temp }}/logcat.txt
+
+  iphone:
+    name: iPhone app (${{ matrix.mac }})
+    needs: page
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26-intel, macos-26]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: page, path: app }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "${{ env.NODE_VERSION }}" }
       - name: Get XcodeGen
         run: |
           curl -sSfLo "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
@@ -54,5 +190,48 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: iphone-result
-          path: ${{ runner.temp }}/pictures
+          name: iphone-pictures-${{ matrix.mac }}
+          path: |
+            ${{ runner.temp }}/pictures
+            ~/Library/Logs/DiagnosticReports
+
+  # The old website of `main` stays at /sunshine/, the new one stands under /sunshine/next/ with the
+  # Android app beside it (OQ-2, OQ-3).
+  publish:
+    name: Publish
+    needs: [page, browser, android, android-phone, iphone]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}next/
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version }
+      - name: Build the old website
+        run: |
+          pnpm --dir web install --frozen-lockfile
+          pnpm --dir web build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: page, path: new }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: android-app, path: new }
+      - name: Put the new website and the Android app beside it
+        run: |
+          mv new/dist web/dist/next
+          mv new/app-release.apk web/dist/next/sunshine.apk
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with: { path: web/dist }
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deploy

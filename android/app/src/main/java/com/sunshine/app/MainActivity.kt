@@ -1,0 +1,145 @@
+package com.sunshine.app
+
+import android.annotation.SuppressLint
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Bundle
+import android.view.Gravity
+import android.view.ViewGroup.LayoutParams
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.ScriptHandler
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+
+/** One gate for the whole app (AD-4). */
+val gate by lazy { Gate("Sunshine/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.APPLICATION_ID})") }
+
+/** The one screen of the shell: the page over the whole window. */
+class MainActivity : ComponentActivity() {
+    /** Nothing while the phone's web view is too old. */
+    var web: WebView? = null
+        private set
+
+    private val tiles = Tiles(gate)
+    private var insets: Insets? = null
+    private var startScript: ScriptHandler? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val clear = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(clear, clear)
+        if (webViewIsNewEnough()) showPage() else showTooOld()
+    }
+
+    override fun onDestroy() {
+        tiles.dropAll()
+        web?.destroy()
+        super.onDestroy()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        web?.let(::tellWindow)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "RequiresFeature")
+    private fun showPage() {
+        val web = WebView(this)
+        this.web = web
+        web.settings.javaScriptEnabled = true
+        web.settings.allowFileAccess = false
+        // The page scales its text itself (ANDROID-3).
+        web.settings.textZoom = 100
+        web.setBackgroundColor(getColor(R.color.fog))
+        web.isVerticalScrollBarEnabled = false
+        web.isHorizontalScrollBarEnabled = false
+        web.webViewClient = PageFiles()
+        WebViewCompat.addWebMessageListener(web, "sunshineTiles", setOf(ORIGIN), tiles)
+        setContentView(web)
+        ViewCompat.setOnApplyWindowInsetsListener(web) { _, all ->
+            val now = all.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val first = insets == null
+            if (now != insets) {
+                insets = now
+                tellWindow(web)
+            }
+            if (first) web.loadUrl(PAGE)
+            WindowInsetsCompat.CONSUMED
+        }
+    }
+
+    /** Tells the page what covers the window and how large text is (`app/src/platform/shell.ts`). */
+    @SuppressLint("RequiresFeature")
+    private fun tellWindow(web: WebView) {
+        val covered = insets ?: return
+        val density = resources.displayMetrics.density
+        val (top, right, bottom, left) = listOf(covered.top, covered.right, covered.bottom, covered.left).map { it / density }
+        val script =
+            "window.sunshineWindow = { textScale: ${resources.configuration.fontScale}, " +
+                "insets: { top: $top, right: $right, bottom: $bottom, left: $left } }"
+        startScript?.remove()
+        startScript = WebViewCompat.addDocumentStartJavaScript(web, script, setOf(ORIGIN))
+        web.evaluateJavascript("$script; dispatchEvent(new Event('sunshinewindow'))", null)
+    }
+
+    private fun showTooOld() {
+        val text = TextView(this)
+        text.setText(R.string.web_view_too_old)
+        text.gravity = Gravity.CENTER
+        text.textSize = 17f
+        text.setTextColor(getColor(R.color.ink))
+        val margin = (24 * resources.displayMetrics.density).toInt()
+        text.setPadding(margin, margin, margin, margin)
+        setContentView(text, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    /** The page's files come from the app, and it gets nothing else (AD-4). */
+    private inner class PageFiles : WebViewClient() {
+        private val files =
+            WebViewAssetLoader.Builder()
+                .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this@MainActivity))
+                .build()
+
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+            val file = files.shouldInterceptRequest(request.url)
+            if (file?.data == null) return WebResourceResponse(null, null, 404, "Not found", emptyMap(), null)
+            file.responseHeaders = mapOf("Content-Security-Policy" to "connect-src 'self'")
+            return file
+        }
+
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+
+        override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) = tiles.dropAll()
+
+        /** Android ends the page's process when it needs the memory. Then the page starts anew. */
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            recreate()
+            return true
+        }
+    }
+
+    companion object {
+        const val ORIGIN = "https://${WebViewAssetLoader.DEFAULT_DOMAIN}"
+        const val PAGE = "$ORIGIN/index.html"
+
+        private fun webViewIsNewEnough(): Boolean {
+            val version = WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
+            return version >= OLDEST_WEB_VIEW
+        }
+
+        /** The oldest one that the tests run on, of April 2024. Web view 113 can't send tiles to the page yet. */
+        private const val OLDEST_WEB_VIEW = 124
+    }
+}

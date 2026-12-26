@@ -67,13 +67,22 @@ targets:
   SunshineUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [UITests]
+    sources: [UITests, Tests/TileServer.swift]
     settings: { base: { GENERATE_INFOPLIST_FILE: "YES" } }
     dependencies: [{ target: SunshineTesting }]
+  SunshinePictures:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Pictures]
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES" } }
+    dependencies: [{ target: Sunshine }]
 schemes:
   Sunshine:
     build: { targets: { Sunshine: all } }
     run: { config: Release }
+    test:
+      config: Release
+      targets: [SunshinePictures]
   SunshineTesting:
     build: { targets: { SunshineTesting: all } }
     test:

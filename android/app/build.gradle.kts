@@ -1,0 +1,75 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id("com.android.application")
+}
+
+/** The page, built by `pnpm --dir app build`. */
+val page = rootDir.resolve("../app/dist")
+val contract = rootDir.resolve("../app/dist-contract")
+
+/** The version of all three platforms. */
+val appVersion = (JsonSlurper().parse(rootDir.resolve("../app/package.json")) as Map<*, *>)["version"] as String
+
+android {
+    namespace = "com.sunshine.app"
+    compileSdk = 37
+    defaultConfig {
+        applicationId = "com.sunshine.app"
+        minSdk = 29
+        targetSdk = 37
+        versionName = appVersion
+        // Grows with every build on GitHub, so that each version installs over the last one.
+        versionCode = providers.environmentVariable("BUILD").orElse("1").get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "MAP_SERVER", "\"https://tile.opentopomap.org\"")
+        manifestPlaceholders["cleartext"] = "false"
+    }
+    signingConfigs {
+        // The key is public like the repository. Before a public release another one takes its place (ANDROID-1).
+        create("test") {
+            storeFile = file("test-key.p12")
+            storePassword = "sunshine"
+            keyAlias = "sunshine"
+            keyPassword = "sunshine"
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("test")
+        }
+        // The same app for the tests: it asks the tests' own tile server and holds the contract page.
+        create("checked") {
+            initWith(getByName("release"))
+            isDebuggable = true
+            buildConfigField("String", "MAP_SERVER", "\"http://10.0.2.2:8123\"")
+            manifestPlaceholders["cleartext"] = "true"
+        }
+    }
+    testBuildType = "checked"
+    buildFeatures {
+        buildConfig = true
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("debug")) { it.enable = false }
+    onVariants { variant ->
+        variant.sources.assets?.addStaticSourceDirectory(page.path)
+        if (variant.buildType == "checked") variant.sources.assets?.addStaticSourceDirectory(contract.path)
+    }
+}
+
+dependencies {
+    implementation("androidx.activity:activity:1.13.1")
+    implementation("androidx.webkit:webkit:1.18.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    androidTestImplementation("androidx.test:core:1.7.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")
+}
