@@ -7,11 +7,15 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import org.json.JSONObject
 import org.json.JSONTokener
 
 /** The app on the simulated phone, as a user and as the page see it. All lengths are in pt. */
@@ -22,14 +26,25 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
     val density: Float
         get() = instrumentation.targetContext.resources.displayMetrics.density
 
-    /** The value of a JavaScript expression in the page, or null. */
+    /** The value of a JavaScript expression in the page, or null. A page that is just being replaced never answers. */
     fun page(expression: String): Any? {
         val value = CompletableFuture<String>()
         scenario.onActivity { it.web!!.evaluateJavascript(expression, value::complete) }
-        return JSONTokener(value.get(10, TimeUnit.SECONDS)).nextValue().takeIf { it != org.json.JSONObject.NULL }
+        val json = try { value.get(10, TimeUnit.SECONDS) } catch (_: TimeoutException) { return null }
+        return JSONTokener(json).nextValue().takeIf { it != JSONObject.NULL }
     }
 
     fun load(address: String) = scenario.onActivity { it.web!!.loadUrl(address) }
+
+    /** The height of the system's status bar. The simulated phone with Android 17 has none. */
+    val statusBar: Double
+        get() {
+            var top = 0
+            scenario.onActivity {
+                top = ViewCompat.getRootWindowInsets(it.window.decorView)!!.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            }
+            return top / density.toDouble()
+        }
 
     val coordinates: String
         get() = page("document.querySelector('.pill')?.textContent") as? String ?: ""

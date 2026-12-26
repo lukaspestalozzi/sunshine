@@ -9,17 +9,46 @@ when the sun clears it.
 
 ## What is here
 
-This branch restarts the work from the specification. There is no app code on it yet.
+This branch restarts the work from the specification. So far the app shows the map and the coordinates
+under its crosshair.
 
 | Path | What |
 |------|------|
+| `app/` | The app: one set of web files for the website and for both phones. |
+| `android/`, `ios/` | The phone apps around it. They ask the map server for the tiles. |
 | `spec/SPEC.md` | What Sunshine does and the limits it works within. |
 | `spec/cases/` | The approved test cases of the calculations with their expected values. Its README defines the format. |
 | `spec/testdata/` | The elevation tiles that the cases read, with their `ATTRIBUTION.md`; `SETS.md` defines the tile sets. |
 | `_bmad/` | BMad's settings and scripts. `_bmad/custom/rules.toml` points every BMad agent at the specification. |
-| `_bmad-output/` | The plans and tickets that BMad writes. Empty so far. |
+| `_bmad-output/` | The plans and tickets that BMad writes. |
 | `.claude/skills/` | The BMad skills for Claude Code, version 7.3.0. |
 | `skills-lock.json` | The exact commit each skill comes from. |
+
+## Building and testing
+
+The app needs Node 26 and pnpm:
+
+```
+pnpm --dir app install
+pnpm --dir app build
+pnpm --dir app types
+pnpm --dir app unit
+pnpm --dir app browser --project=chromium
+```
+
+The phone apps include `app/dist`, so build the app first. For Android you need Java 21 and the Android
+SDK; `android/phone.sh` starts a simulated phone:
+
+```
+android/gradlew -p android :app:assembleRelease
+android/phone.sh start "android-37.2;aosp_atd"
+node app/tests/tile-server.ts &
+android/gradlew -p android :app:connectedCheckedAndroidTest
+```
+
+For the iPhone you need Xcode 26 and XcodeGen, which writes the Xcode project from `ios/project.yml`.
+`.github/workflows/build.yml` runs all tests at every push. When they pass, it publishes the website and
+the Android app.
 
 ## Working with BMad
 

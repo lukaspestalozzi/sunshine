@@ -55,8 +55,7 @@ class Gate(private val userAgent: String) {
             // All tiles share one connection. When the phone changes its network, the old one is dead, and only a
             // ping without an answer makes the client open a new one.
             .pingInterval(10, TimeUnit.SECONDS)
-            // No request goes out that the gate does not count, or to a server that it does not know.
-            .retryOnConnectionFailure(false)
+            // No request goes to a server that the gate does not know.
             .followRedirects(false)
             // The client repeats a 503 with this header by itself. For the gate, it is the same as none.
             .addNetworkInterceptor { chain ->

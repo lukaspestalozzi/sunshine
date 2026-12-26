@@ -42,12 +42,12 @@ test('E01-REQ-01: the zoom stops at 5 and 17', async ({ sunshine }) => {
   await sunshine.map.focus();
   for (let i = 0; i < 7; i++) await sunshine.page.keyboard.press('-');
   expect(await sunshine.zoom()).toBeCloseTo(5, 1);
-  await sunshine.tilesArrive();
-  expect(Math.min(...sunshine.requests.map(({ z }) => z))).toBe(6);
+  // So many tiles in so little time can reach the limit of 150 in 10 s.
+  await expect.poll(() => sunshine.requests.some(({ z }) => z === 6), { timeout: 15_000 }).toBe(true);
   for (let i = 0; i < 14; i++) await sunshine.page.keyboard.press('+');
   expect(await sunshine.zoom()).toBeCloseTo(17, 1);
-  await sunshine.tilesArrive();
-  expect(Math.max(...sunshine.requests.map(({ z }) => z))).toBe(17);
+  await expect.poll(() => sunshine.requests.some(({ z }) => z === 17), { timeout: 15_000 }).toBe(true);
+  expect(sunshine.requests.every(({ z }) => z >= 6 && z <= 17)).toBe(true);
 });
 
 test('E01-REQ-01: the latitude stops at 85.0511°, and nothing is asked beyond it', async ({ sunshine }) => {

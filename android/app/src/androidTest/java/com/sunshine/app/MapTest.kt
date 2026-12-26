@@ -14,6 +14,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,9 +98,8 @@ class MapTest {
     @Test
     fun theCoordinatesAreClearOfTheSystemsBars() {
         launchMap()
-        val status = (phone.page("sunshineWindow.insets.top") as Number).toDouble()
-        assertTrue("$status", status >= 20)
-        assertTrue(phone.box(".pill", "top") >= status)
+        assumeTrue("The phone has a status bar", phone.statusBar >= 20)
+        assertTrue(phone.box(".pill", "top") >= phone.statusBar)
     }
 
     @Test

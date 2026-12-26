@@ -4,6 +4,7 @@
 #   phone.sh start "android-37.2;aosp_atd"   installs the system image if needed, starts the phone and waits for it
 #   phone.sh take-web-view <file>            copies the phone's web view into a file
 #   phone.sh give-web-view <file>            gives the phone this web view
+#   phone.sh picture <apk> <file>            starts the app as it is delivered, with the real map, and takes a picture
 #   phone.sh stop
 set -euo pipefail
 
@@ -74,6 +75,12 @@ case $1 in
   give-web-view)
     "$adb" install -r -d "$2"
     "$adb" shell dumpsys webviewupdate | grep 'Current WebView package'
+    ;;
+  picture)
+    "$adb" install -r "$2"
+    "$adb" shell am start -W -n com.sunshine.app/.MainActivity
+    sleep 15
+    "$adb" exec-out screencap -p > "$3"
     ;;
   stop)
     "$adb" emu kill

@@ -50,6 +50,17 @@ final class GateTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(log[1].start - log[0].start, 5000)
     }
 
+    /// The server closes a connection that rests for more than 5 s. The next request must not fail on it.
+    func testATileArrivesAfterARest() async throws {
+        for x in 1...2 {
+            var answer: TileAnswer?
+            _ = gate.get(tile(x, 1)) { answer = $0 }
+            try await eventually("tile \(x)") { answer != nil }
+            guard case .tile = answer else { return XCTFail("\(answer!)") }
+            if x == 1 { try await Task.sleep(for: .seconds(8)) }
+        }
+    }
+
     /// NETW-6
     func testARequestFailsAfter10SecondsOfSilence() async throws {
         try await TileServer.setRule(.init(delay: -1))
