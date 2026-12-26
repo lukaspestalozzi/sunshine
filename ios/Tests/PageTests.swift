@@ -20,7 +20,37 @@ final class PageTests: XCTestCase {
             screen.webView.load(URLRequest(url: address))
         }
         try await eventually("the page") { screen.webView.url == address && !screen.webView.isLoading }
+        // The iPhone may say so before the page has drawn anything.
+        if address == PageAddress.page { try await eventually("the first view") { try await coordinates(screen) != nil } }
         return screen
+    }
+
+    /// TEMPORARY: does the page ever say that it is loaded while it is empty, and does it stay so?
+    func testDiagOpens() async throws {
+        var seen: [String: Int] = [:]
+        let state = "[document.readyState, document.URL, document.querySelector('.pill') !== null, document.styleSheets.length].join()"
+        for _ in 0..<150 {
+            let screen = try await emptyScreen()
+            PageState.last = nil
+            screen.open(isLaunch: true)
+            var polls = 0
+            while !(screen.webView.url == PageAddress.page && !screen.webView.isLoading) {
+                polls += 1
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            var first = try await screen.webView.evaluateJavaScript(state) as! String
+            if !first.contains("true") {
+                let start = ContinuousClock.now
+                var last = first
+                while !last.contains("true"), ContinuousClock.now - start < .seconds(10) {
+                    try await Task.sleep(for: .milliseconds(20))
+                    last = (try? await screen.webView.evaluateJavaScript(state) as? String) ?? "no answer"
+                }
+                first += " after \(polls) looks; then \(last) after \(ContinuousClock.now - start)"
+            }
+            seen[first, default: 0] += 1
+        }
+        for (what, count) in seen { print("PAUSE DIAG", count, what) }
     }
 
     /// Opens the page of the app again, and waits until it shows this view.
