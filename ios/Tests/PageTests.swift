@@ -58,6 +58,19 @@ final class PageTests: XCTestCase {
         XCTAssertFalse(log.contains { $0.path == "/10/1/1.png" })
     }
 
+    /// E01-REQ-09, and E01-REQ-01 at the last zoom. WebKit clicks on the control when VoiceOver activates it.
+    func testTheZoomControlsZoom() async throws {
+        let screen = try await screen()
+        func zoomOfTheLastTile() async throws -> String? { try await TileServer.log().last?.path.split(separator: "/").first.map(String.init) }
+        for (control, zoom) in [("Zoom out", "10")] + Array(repeating: ("Zoom in", nil), count: 7) + [("Zoom in", "17")] {
+            _ = try await screen.webView.callAsyncJavaScript(
+                "[...document.querySelectorAll('button')].find((button) => button.textContent === name).click()",
+                arguments: ["name": control], contentWorld: .page)
+            try await Task.sleep(for: .seconds(1))
+            if let zoom { try await eventually("tiles of zoom \(zoom)") { try await zoomOfTheLastTile() == zoom } }
+        }
+    }
+
     /// E01-REQ-11
     func testTheLongestPauseIsShown() async throws {
         let screen = try await screen()
@@ -91,9 +104,8 @@ final class PageTests: XCTestCase {
         let starts = try await failing().map(\.start)
         let waits = zip(starts, starts.dropFirst()).map { $1 - $0 }
         print("WAITS", waits)
-        XCTAssertGreaterThanOrEqual(waits[0], 1000)
-        XCTAssertGreaterThan(waits[1], waits[0])
-        XCTAssertGreaterThan(waits[2], waits[1])
+        // A slow Mac can only make them longer.
+        for (wait, least) in zip(waits, [1000, 2000, 4000]) { XCTAssertGreaterThanOrEqual(wait, least) }
     }
 
     private var version: String {

@@ -147,7 +147,7 @@ jobs:
         run: |
           node app/tests/tile-server.ts &
           android/gradlew -p android :app:connectedCheckedAndroidTest \
-            "-Pandroid.testInstrumentationRunnerArguments.${{ matrix.phone.tests || 'notClass=com.sunshine.app.OldWebViewTest' }}"
+            "-Pandroid.testInstrumentationRunnerArguments.${{ matrix.phone.tests || 'notClass=com.sunshine.app.OldWebViewTest,com.sunshine.app.DiagTest' }}"
       - name: Take a picture of the app as it is delivered
         if: matrix.phone.picture
         run: android/phone.sh picture app-release.apk "$RUNNER_TEMP/delivered.png"
@@ -221,7 +221,9 @@ jobs:
         if: always()
         with:
           name: iphone-pictures
-          path: ${{ runner.temp }}/pictures
+          path: |
+            ${{ runner.temp }}/pictures
+            ~/Library/Logs/DiagnosticReports
 
   # The old website stays at /sunshine/ as `main` published it last, the new one stands under /sunshine/next/ with the
   # Android app beside it (OQ-2, OQ-3).

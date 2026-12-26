@@ -53,6 +53,11 @@ final class PageScreen: UIViewController, WKNavigationDelegate {
     private func setWindowScript() {
         let scripts = webView.configuration.userContentController
         scripts.removeAllUserScripts()
+        #if targetEnvironment(simulator)
+            let uniforms = Bundle.main.url(forResource: "uniforms", withExtension: "js")!
+            scripts.addUserScript(
+                WKUserScript(source: try! String(contentsOf: uniforms, encoding: .utf8), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #endif
         scripts.addUserScript(WKUserScript(source: windowScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
 }

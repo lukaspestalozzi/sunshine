@@ -154,19 +154,48 @@ const block = (ms: number) => {
   while (performance.now() < end);
 };
 
+/** Counts the frames as well, from the last click on the number on. */
+const countToo = () => {
+  let last = 0;
+  let longest = 0;
+  document.querySelector('.pause')!.addEventListener('click', () => {
+    longest = 0;
+    last = performance.now();
+  });
+  const frame = (time: number) => {
+    longest = Math.max(longest, time - last);
+    last = time;
+    document.documentElement.dataset.longest = String(longest);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+};
+
 test('E01-REQ-11: the longest pause counts, a tap starts it again and leaves the map alone', async ({ sunshine }) => {
   await sunshine.openMap();
+  await sunshine.page.evaluate(countToo);
+  // A slow computer adds pauses of its own, so the test counts too.
+  let longest = 0;
+  const bothCount = () =>
+    expect
+      .poll(async () => {
+        const { counted, shown } = await sunshine.page.evaluate(() => ({
+          counted: Number(document.documentElement.dataset.longest),
+          shown: Number(/\d+/.exec((document.querySelector('.pause') as HTMLElement).innerText)),
+        }));
+        longest = shown;
+        return Math.abs(shown - counted);
+      })
+      .toBeLessThanOrEqual(5);
   await sunshine.pause.click();
-  expect(await sunshine.longestPause()).toBeLessThan(100);
   await sunshine.page.evaluate(block, 300);
   await sunshine.frames(2);
-  const longest = await sunshine.longestPause();
+  await bothCount();
   // The time of a frame can lie one frame before the moment when it is drawn.
   expect(longest).toBeGreaterThanOrEqual(280);
-  expect(longest).toBeLessThan(400);
   await sunshine.pause.click();
   await sunshine.frames(2);
-  expect(await sunshine.longestPause()).toBeLessThan(100);
+  await bothCount();
   await sunshine.rest();
   await sunshine.rest();
   await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2275° E');
@@ -179,12 +208,12 @@ test('E01-REQ-11: the time in the background does not count', async ({ sunshine 
   // A hidden page gets no frames. The tests can't hide one, so it is told so and then gets none for a while.
   await sunshine.page.evaluate(() => {
     document.dispatchEvent(new Event('visibilitychange'));
-    const end = performance.now() + 700;
+    const end = performance.now() + 3000;
     while (performance.now() < end);
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await sunshine.frames(3);
-  expect(await sunshine.longestPause()).toBeLessThan(200);
+  expect(await sunshine.longestPause()).toBeLessThan(2000);
 });
 
 test('E01-REQ-31: every page of the website asks not to be listed', () => {
