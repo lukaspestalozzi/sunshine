@@ -69,7 +69,7 @@ case $1 in
     "$adb" reverse tcp:8123 tcp:8123
     # The web view tells only a screen reader everything about the page, and the tests' way into the phone is none
     # for it. Without a button's action it drops the click on the button without a word (web view 149).
-    "$adb" shell 'echo "webview --force-renderer-accessibility=complete" > /data/local/tmp/webview-command-line'
+    "$adb" shell 'echo "webview --force-renderer-accessibility=screen-reader" > /data/local/tmp/webview-command-line'
     ;;
   take-web-view)
     path=$("$adb" shell pm path com.android.webview)

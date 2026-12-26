@@ -1,6 +1,5 @@
 package com.sunshine.app
 
-import android.app.UiAutomation
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -29,63 +28,53 @@ class DiagTest {
             then(phone)
         }
 
-    @Test
-    fun a_rotation() {
-        automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
-        open { report("DIAG 0 start ${it.width}") }
-        open {
-            automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
-            waitUntil("side") { it.width > it.height }
-            automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
-            waitUntil("upright") { it.width < it.height }
+    private fun missing(phone: Phone, ms: Long): Boolean {
+        val end = System.currentTimeMillis() + ms
+        do {
+            if (phone.find(automation.rootInActiveWindow, "Zoom in") != null) return false
+            Thread.sleep(100)
+        } while (System.currentTimeMillis() < end)
+        return true
+    }
+
+    private fun starts(name: String, rounds: Int, wait: Long) {
+        var bad = 0
+        repeat(rounds) { round ->
+            open { phone ->
+                Thread.sleep(wait)
+                if (!missing(phone, 2000)) return@open
+                bad++
+                report("DIAG $name $round missing: ${text(automation.rootInActiveWindow)}")
+                val repairs = listOf(
+                    "wait" to { Thread.sleep(5000) },
+                    "hide and show the texts" to {
+                        phone.page("{ const e = document.querySelector('.top'); e.style.display = 'none'; setTimeout(() => { e.style.display = ''; }, 200); 1 }")
+                        Thread.sleep(500)
+                    },
+                    "new texts" to {
+                        phone.page("{ const e = document.querySelector('.top'); e.replaceWith(e.cloneNode(true)); 1 }")
+                        Thread.sleep(500)
+                    },
+                    "home and back" to {
+                        shell("input keyevent KEYCODE_HOME")
+                        Thread.sleep(2000)
+                        shell("am start -n com.sunshine.app/.MainActivity --activity-single-top")
+                        Thread.sleep(2000)
+                    },
+                )
+                for ((what, repair) in repairs) {
+                    repair()
+                    if (!missing(phone, 2000)) return@open report("DIAG $name $round back after: $what")
+                }
+                report("DIAG $name $round stays away")
+            }
         }
-        open { report("DIAG 1 turned back before it closed: ${it.width}") }
-        open {
-            automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
-            waitUntil("side") { it.width > it.height }
-        }
-        automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
-        open {
-            report("DIAG 2 turned back after it closed: ${it.width}")
-            Thread.sleep(4000)
-            report("DIAG 2 later: ${it.width} ${shell("settings get system user_rotation").trim()}")
-            automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
-            Thread.sleep(3000)
-            report("DIAG 2 turned again: ${it.width}")
-        }
-        open { report("DIAG 3 next: ${it.width}") }
+        report("DIAG $name: $bad of $rounds starts without the control")
     }
 
     @Test
-    fun b_tree() {
-        var bad = 0
-        repeat(60) { round ->
-            open { phone ->
-                Thread.sleep(round % 5 * 300L)
-                fun found(ms: Long): Boolean {
-                    val end = System.currentTimeMillis() + ms
-                    do {
-                        if (phone.find(automation.rootInActiveWindow, "Zoom in") != null) return true
-                        Thread.sleep(100)
-                    } while (System.currentTimeMillis() < end)
-                    return false
-                }
-                if (found(3000)) return@open
-                bad++
-                report("DIAG $round missing: ${text(automation.rootInActiveWindow)}")
-                report("DIAG $round page: ${phone.page("document.body.innerText")} ${phone.page("document.querySelectorAll('button').length")}")
-                if (found(8000)) return@open report("DIAG $round found after a wait")
-                phone.page("document.querySelector('.pause').click()")
-                if (found(2000)) return@open report("DIAG $round found after a new number")
-                phone.page("document.body.append(Object.assign(document.createElement('p'), { textContent: 'new' }))")
-                if (found(2000)) return@open report("DIAG $round found after a new element")
-                automation.rootInActiveWindow?.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
-                if (found(2000)) return@open report("DIAG $round found after a focus")
-                phone.tap(200.0, 500.0)
-                if (found(3000)) return@open report("DIAG $round found after a tap")
-                report("DIAG $round never found: ${text(automation.rootInActiveWindow)}")
-            }
-        }
-        report("DIAG $bad of 60 starts without the control")
-    }
+    fun a() = starts("asked at once", 40, 0)
+
+    @Test
+    fun b() = starts("asked after 3 s", 40, 3000)
 }

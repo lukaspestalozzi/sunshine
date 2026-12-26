@@ -37,7 +37,6 @@ class MapTest {
     @After
     fun stop() {
         scenario.close()
-        Phone.turn(UiAutomation.ROTATION_FREEZE_0)
         shell("settings put system font_scale 1.0")
     }
 
@@ -94,6 +93,9 @@ class MapTest {
         assertEquals(ALPS, phone.coordinates)
         assertAlpsOverview("side", 112.0)
         assertEquals("the same page", phone.page("window.before"))
+        // Android 15 opens an app on its side again when it was closed on its side.
+        Phone.turn(UiAutomation.ROTATION_FREEZE_0)
+        waitUntil("the phone upright again") { phone.width < phone.height }
     }
 
     @Test

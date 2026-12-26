@@ -4,70 +4,9 @@ on:
   push:
     paths: [".github/diagnosis/**", ".github/workflows/diagnosis.yml", "android/app/src/androidTest/**"]
 concurrency:
-  group: diagnosis-${{ github.ref }}
+  group: diagnosis-2-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  webgl:
-    name: WebGL (${{ matrix.mac }}, iOS ${{ matrix.ios }})
-    runs-on: ${{ matrix.mac }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { mac: macos-26, ios: newest }
-          - { mac: macos-26, ios: oldest }
-          - { mac: macos-15, ios: newest }
-          - { mac: xcode-27, ios: newest }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with: { version: 10.28.0 }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 26.15.1 }
-      - run: pnpm --dir app install --frozen-lockfile
-      - run: pnpm --dir app build
-      - name: What this Mac has
-        run: |
-          sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; xcodebuild -version
-          system_profiler SPDisplaysDataType || true
-          ls -d /Applications/Xcode*; xcrun simctl list runtimes
-      - name: Start the phone
-        run: |
-          python3 - <<'END' > "$RUNNER_TEMP/phone"
-          import json, subprocess
-          runtimes = [r for r in json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'runtimes', '-j']))['runtimes'] if r['isAvailable'] and r['platform'] == 'iOS']
-          runtimes.sort(key=lambda r: [int(n) for n in r['version'].split('.')])
-          runtime = runtimes[-1 if '${{ matrix.ios }}' == 'newest' else 0]
-          device = [d for d in runtime['supportedDeviceTypes'] if d['name'].startswith('iPhone 1')][-1]
-          print(runtime['identifier'], device['identifier'])
-          END
-          cat "$RUNNER_TEMP/phone"; read -r runtime device < "$RUNNER_TEMP/phone"
-          id=$(xcrun simctl create diagnosis "$device" "$runtime"); xcrun simctl boot "$id"; time xcrun simctl bootstatus "$id" > /dev/null
-      - name: Open the pages
-        run: |
-          mkdir -p "$RUNNER_TEMP/out"
-          node .github/diagnosis/server.mjs .github/diagnosis/tile.png > "$RUNNER_TEMP/out/report.txt" 2>&1 &
-          sleep 2
-          xcrun simctl openurl booted http://localhost:9000/1-no-webgl; sleep 40
-          for page in 1-no-webgl 2-webgl1-clear-small 3-webgl2-clear 4-webgl2-draw 5-webgl2-as-maplibre 6-map-background 7-map-raster-pixel-ratio-1 8-map-raster 9-website/; do
-            echo "== $page" >> "$RUNNER_TEMP/out/report.txt"
-            xcrun simctl openurl booted "http://localhost:9000/$page"; sleep 18
-            xcrun simctl io booted screenshot "$RUNNER_TEMP/out/${page%/}.png" > /dev/null 2>&1
-          done
-          cat "$RUNNER_TEMP/out/report.txt"
-      - name: What the phone says about it
-        if: always()
-        run: |
-          xcrun simctl spawn booted log show --last 6m --style compact --predicate 'process CONTAINS "WebKit.GPU" OR eventMessage CONTAINS "GPUProcess"' > "$RUNNER_TEMP/out/log.txt" || true
-          cp -R ~/Library/Logs/DiagnosticReports "$RUNNER_TEMP/out/reports" || true
-          ls ~/Library/Logs/DiagnosticReports | sed 's/-20.*//' | sort | uniq -c
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: diagnosis-${{ strategy.job-index }}
-          path: ${{ runner.temp }}/out
-
   android:
     name: Android ${{ matrix.image }}
     runs-on: ubuntu-latest
