@@ -139,7 +139,8 @@ What sections 2.1, 2.2, 2.6, 3.1 to 3.3, 3.10, 3.11 and 4 to 6 of the spec name,
 ## Notes
 
 - Decision: 2026-12-26 — No separate product, design or architecture document for this epic. The spec, the approved design and the architecture settle it.
+- Decision: 2026-12-26 — Q approved the plan of this epic and story 1.
 - Decision: 2026-12-26 — Story 1 is worked out in full now. Stories 2 and 3 are worked out when their turn comes, because the result of story 1 can still change the stack.
-- Assumption: The longest pause stands on the map as a small line of its own under the line of sources, until E02 moves it into the debug box. Neither the spec nor the design has it.
+- Decision: 2026-12-26 — Approved with the plan: the longest pause stands on the map as a small line of its own under the line of sources, until E02 moves it into the debug box. Neither the spec nor the design has it.
 - Assumption: The design draws three window shapes. In between, a window lower than 480 pt takes the places of the phone on its side, a window at least 840 pt wide those of the wide layout, and every other window those of the upright phone. (GEN-3)
 - Assumption: On an Android phone whose web view is too old, the app says `Sunshine needs a newer version of Android System WebView.` Story 1 finds out which version is needed. (GEN-3)

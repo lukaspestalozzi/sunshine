@@ -12,7 +12,7 @@ context:
   - _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md
   - _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md
 after: []
-refined: false
+refined: true
 hitl: true
 risk: high
 ---
