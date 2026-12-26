@@ -33,6 +33,14 @@ const checks: Record<string, () => Promise<string | undefined>> = {
       [(await port.tile('elevation', 4, 4, 4, never)).kind, (await port.tile('elevation', 4, 5, 0, never)).kind],
       ['not published', 'unavailable'],
     ),
+  'the start, the network and the state': async () => {
+    const { start, isOnline, isSlowed } = port;
+    port.keep(start.kept ?? '{}');
+    return expect(
+      [typeof start.isLaunch, start.kept === null || typeof start.kept, isOnline.value, isSlowed.value],
+      ['boolean', start.kept === null || 'string', true, false],
+    );
+  },
   'a dropped request rejects': async () => {
     const controller = new AbortController();
     const answer = port.tile('map', 4, 0, 0, controller.signal).then(

@@ -59,6 +59,19 @@ test('E01-REQ-02: the map follows the finger', async ({ sunshine }) => {
   await expect(sunshine.coordinates).toHaveText('46.8652° N, 8.0902° E');
 });
 
+test('E01-REQ-29: a swipe that the system takes for itself, such as to leave the app, leaves the map as it was', async ({ sunshine }) => {
+  await sunshine.openMap();
+  await sunshine.fingers([(t) => [100 + 200 * t, 400 + 100 * t]]);
+  const view = '46.8652° N, 8.0902° E';
+  await expect(sunshine.coordinates).toHaveText(view);
+  await sunshine.fingers([(t) => [195, 840 - 100 * t]], 12, 0, 'pointercancel');
+  await expect(sunshine.coordinates).toHaveText(view);
+  // Not even the zoom of two fingers stays.
+  await sunshine.fingers([(t) => [150 - 50 * t, 500], (t) => [250 + 50 * t, 500]], 12, 0, 'pointercancel');
+  await expect(sunshine.coordinates).toHaveText(view);
+  expect(await sunshine.zoom()).toBeCloseTo(10, 1);
+});
+
 test('E01-REQ-02: a quick drag glides on, slower and slower, and rests within 300 ms', async ({ sunshine }) => {
   await sunshine.openMap();
   const recorded = await record(sunshine);

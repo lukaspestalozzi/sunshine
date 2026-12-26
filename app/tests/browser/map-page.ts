@@ -211,10 +211,10 @@ export class MapPage {
    * Moves fingers on the map, one step in each frame: `paths[i](t)` is the place of finger i in the
    * window at t from 0 to 1. The fingers rest before they lift, so that nothing glides on.
    */
-  async fingers(paths: ((t: number) => [number, number])[], steps = 12, restMs = 80): Promise<void> {
+  async fingers(paths: ((t: number) => [number, number])[], steps = 12, restMs = 80, end = 'pointerup'): Promise<void> {
     const places = Array.from({ length: steps + 1 }, (_, i) => paths.map((path) => path(steps ? i / steps : 1)));
     await this.map.evaluate(
-      async (map, [allPlaces, rest]) => {
+      async (map, [allPlaces, rest, last]) => {
         const send = (type: string, points: [number, number][] = []) =>
           points.forEach(([clientX, clientY], i) => {
             map.dispatchEvent(
@@ -227,9 +227,9 @@ export class MapPage {
           send('pointermove', points);
         }
         if (rest) await new Promise((resolve) => setTimeout(resolve, rest));
-        send('pointerup', allPlaces.at(-1));
+        send(last, allPlaces.at(-1));
       },
-      [places, restMs] as const,
+      [places, restMs, end] as const,
     );
   }
 

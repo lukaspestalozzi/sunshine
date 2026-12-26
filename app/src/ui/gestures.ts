@@ -32,6 +32,8 @@ export function listen(map: HTMLElement, crosshair: () => Offset): void {
   const fingers = new Map<number, Finger>();
   /** What the fingers hold: this position stays between them, and their distance sets the zoom. */
   let held: { position: Position; spread: number; zoom: number } | null = null;
+  /** The view when the first finger went down. */
+  let before = camera.peek();
   let moved = false;
   let trail: { offset: Offset; time: number }[] = [];
   let firstTap: { offset: Offset; timer: number } | null = null;
@@ -97,6 +99,7 @@ export function listen(map: HTMLElement, crosshair: () => Offset): void {
     const offset = offsetOf(event);
     moved = fingers.size > 0;
     if (moved) forgetFirstTap();
+    else before = camera.peek();
     fingers.set(event.pointerId, { offset, down: offset, since: event.timeStamp });
     hold();
   });
@@ -129,7 +132,9 @@ export function listen(map: HTMLElement, crosshair: () => Offset): void {
     }
     held = null;
     if (event.type === 'pointercancel') {
+      // The system took the gesture for itself, such as a swipe that leaves the app: it was not for the map.
       forgetFirstTap();
+      jumpTo(before);
     } else if (moved) {
       const velocity = velocityOf(trail, event.timeStamp);
       if (velocity) glide(velocity);

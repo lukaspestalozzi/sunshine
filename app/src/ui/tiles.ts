@@ -1,5 +1,5 @@
 import type { AddProtocolAction, Map as MapLibre, RasterTileSource } from 'maplibre-gl';
-import type { Tiles } from '../platform/port';
+import type { TileAnswer, Tiles } from '../platform/port';
 
 type Tile = Parameters<RasterTileSource['loadTile']>[0];
 
@@ -21,6 +21,8 @@ export class MapTiles {
   /** The map's failed tiles, on the screen and off it. */
   private readonly failed = new Set<Tile>();
   private readonly loading = new Map<Tile, Promise<void>>();
+  /** Drops the requests that are under way, because they may hang. */
+  private startAgain = new AbortController();
 
   constructor(port: Tiles, missing: string) {
     this.port = port;
@@ -30,7 +32,7 @@ export class MapTiles {
   /** The answers to the map's requests. */
   readonly answer: AddProtocolAction = async ({ url }, { signal }) => {
     const [z, x, y] = url.split('/').slice(-3).map(Number) as [number, number, number];
-    const answer = await this.port.tile('map', z, x, y, signal);
+    const answer = await this.get(z, x, y, signal);
     const picture =
       answer.kind === 'tile' ? await createImageBitmap(new Blob([answer.data])).catch(() => null) : null;
     const data = picture ?? (await blank(this.missing));
@@ -43,6 +45,16 @@ export class MapTiles {
     this.failures.set(url, failed + 1);
     return { data, expires: new Date(Date.now() + FIRST_WAIT_MS * 2 ** failed) };
   };
+
+  private async get(z: number, x: number, y: number, signal: AbortSignal): Promise<TileAnswer> {
+    const again = this.startAgain.signal;
+    try {
+      return await this.port.tile('map', z, x, y, AbortSignal.any([signal, again]));
+    } catch (error) {
+      if (signal.aborted || !again.aborted) throw error;
+      return this.get(z, x, y, signal);
+    }
+  }
 
   /** Follows the tiles of the map's source, to know the failed ones and to drop requests that MapLibre would keep. */
   follow(source: RasterTileSource): void {
@@ -69,8 +81,14 @@ export class MapTiles {
     };
   }
 
-  /** Asks at once for the failed tiles on the screen, and for the others when they are back on it (STATE-2). */
+  /**
+   * The network has returned: asks at once for the tiles on the screen that failed, or whose requests may hang, and
+   * for the others when they are back on it (STATE-2).
+   */
   retry(map: MapLibre, source: string): void {
+    const { startAgain } = this;
+    this.startAgain = new AbortController();
+    startAgain.abort();
     this.failures.clear();
     // A tile that MapLibre keeps off the screen is asked for again once it is back and has expired.
     for (const tile of this.failed) tile.expirationTime = Date.now() - 1;

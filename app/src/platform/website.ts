@@ -22,16 +22,19 @@ export function website(): Port {
   }
   return {
     tile: (source, z, x, y, signal) => gates[source].get(ADDRESSES[source](`${z}/${x}/${y}`), signal),
-    start: { isLaunch: true, kept: whereAllowed(() => localStorage.getItem(STATE)) ?? null },
+    start: { isLaunch: true, kept: whereAllowed(() => localStorage?.getItem(STATE)) ?? null },
     keep: (state) => {
-      whereAllowed(() => localStorage.setItem(STATE, state));
+      whereAllowed(() => localStorage?.setItem(STATE, state));
     },
     isOnline,
     isSlowed: computed(() => gates.map.isSlowed.value || gates.elevation.isSlowed.value),
   };
 }
 
-/** A browser may refuse the storage, or have no room left. The website then works without it (STATE-4). */
+/**
+ * A browser may refuse the storage, have no room left, or give no storage at all, as a web view in another app. The
+ * website then works without it (STATE-4).
+ */
 function whereAllowed<T>(use: () => T): T | undefined {
   try {
     return use();

@@ -314,6 +314,13 @@ button.information {
   }
 }
 
+/* In a window that is wide but low, the notice ends at the left of the altitude. */
+@container (width >= calc(240px + 17rem)) and (height < calc(165px + 22.5rem)) {
+  .notice {
+    max-width: var(--left-half);
+  }
+}
+
 .card p + p {
   margin-top: var(--spacing-2);
 }
@@ -354,10 +361,17 @@ button.information {
     min-height: 0;
   }
 
+  /* As low as it can be with all of its text. */
   .notice {
     align-items: flex-start;
+    padding-block: 2px;
+    line-height: 1.15;
     overflow-y: auto;
     pointer-events: auto;
+  }
+
+  .notice svg {
+    display: none;
   }
 }
 

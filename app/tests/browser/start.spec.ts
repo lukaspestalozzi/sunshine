@@ -51,20 +51,22 @@ test('E01-REQ-28, STATE-4: damaged storage opens the Alps overview', async ({ su
   }
 });
 
-test('E01-REQ-28, STATE-4: without storage the website works, too', async ({ sunshine }) => {
-  await sunshine.page.addInitScript(() => {
-    Object.defineProperty(window, 'localStorage', {
-      get: () => {
-        throw new DOMException('The user forbids it', 'SecurityError');
-      },
-    });
+for (const [how, get] of Object.entries({
+  'that refuses storage': (): never => {
+    throw new DOMException('The user forbids it', 'SecurityError');
+  },
+  // As the web view in another app does.
+  'that has no storage': (): null => null,
+})) {
+  test(`E01-REQ-28, STATE-4: in a browser ${how} the website works, too`, async ({ sunshine }) => {
+    await sunshine.page.addInitScript(`Object.defineProperty(window, 'localStorage', { get: ${get} })`);
+    const errors: Error[] = [];
+    sunshine.page.on('pageerror', (error) => errors.push(error));
+    await sunshine.openMap();
+    await sunshine.fingers([(t) => [300 - 200 * t, 500]]);
+    await sunshine.rest();
+    await expect(sunshine.coordinates).not.toHaveText(ALPS);
+    expect(errors).toEqual([]);
+    expect(await sunshine.colourAt(180, 330)).toEqual(tileColour(11, 1071, 721));
   });
-  const errors: Error[] = [];
-  sunshine.page.on('pageerror', (error) => errors.push(error));
-  await sunshine.openMap();
-  await sunshine.fingers([(t) => [300 - 200 * t, 500]]);
-  await sunshine.rest();
-  await expect(sunshine.coordinates).not.toHaveText(ALPS);
-  expect(errors).toEqual([]);
-  expect(await sunshine.colourAt(180, 330)).toEqual(tileColour(11, 1071, 721));
-});
+}

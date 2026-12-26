@@ -82,6 +82,25 @@ test('E01-REQ-25: tiles and height that failed are there again within 5 s of the
   expect(asked.length).toBeLessThanOrEqual(15);
 });
 
+test('E01-REQ-25: requests that hang without network are sent again as soon as it returns', async ({ sunshine }) => {
+  await sunshine.openMap();
+  await sunshine.page.context().setOffline(true);
+  sunshine.maps.answer = () => ({ hang: true });
+  sunshine.elevation.answer = () => ({ hang: true });
+  const before = sunshine.maps.requests.length;
+  await sunshine.fingers([(t) => [195, 100 + 700 * t]]);
+  await sunshine.fingers([(t) => [195, 100 + 700 * t]]);
+  await sunshine.rest();
+  expect(sunshine.maps.requests.length).toBeGreaterThan(before);
+  await sunshine.goOnline();
+  await expect(sunshine.altitude).toHaveText(/\d+ m$/, { timeout: 2000 });
+  await expect.poll(() => sunshine.colourAt(180, 330), { timeout: 2000 }).not.toEqual(FOG);
+  await sunshine.tilesArrive();
+  // Nothing hangs on, and nothing was asked for three times.
+  const asked = sunshine.maps.requests.slice(before).map(({ z, x, y }) => `${z}/${x}/${y}`);
+  for (const tile of asked) expect(asked.filter((one) => one === tile).length).toBeLessThanOrEqual(2);
+});
+
 test('E01-REQ-25: a tile that failed and left the screen is asked for as soon as it is back on it', async ({ sunshine }) => {
   await sunshine.openMap();
   await sunshine.goOffline();
@@ -101,22 +120,26 @@ test('E01-REQ-25: a tile that failed and left the screen is asked for as soon as
   await expect.poll(() => sunshine.colourAt(180, 330), { timeout: 2000 }).not.toEqual(FOG);
 });
 
-test('E01-REQ-27: the website says when its own limits slow it down, and offline wins', async ({ sunshine }) => {
-  test.setTimeout(90_000);
-  // A window with more tiles than 10 s allow.
-  await sunshine.page.setViewportSize({ width: 3400, height: 3400 });
-  await sunshine.open();
-  await expect(sunshine.notice).toHaveText(SLOWED, { timeout: 8000 });
-  expect(sunshine.maps.requests.length).toBe(150);
-  await sunshine.page.context().setOffline(true);
-  await expect(sunshine.notice).toHaveText(OFFLINE);
-  await sunshine.page.context().setOffline(false);
-  await expect(sunshine.notice).toHaveText(SLOWED);
-  // It goes with the last tile that had to wait.
-  await expect(sunshine.notice).toHaveCount(0, { timeout: 30_000 });
-  await sunshine.tilesArrive();
-  expect(sunshine.maps.requests.length).toBeGreaterThan(170);
-  const starts = sunshine.maps.requests.map(({ start }) => start);
-  expect((starts[150] as number) - (starts[0] as number)).toBeGreaterThanOrEqual(9500);
-  expect(await sunshine.colourAt(1690, 1380)).toEqual(tileColour(11, 1070, 721));
+test.describe('E01-REQ-27', () => {
+  test.use({ deviceScaleFactor: 0.25 });
+
+  test('the website says when its own limits slow it down, and offline wins', async ({ sunshine }) => {
+    test.setTimeout(90_000);
+    // A window with more tiles than 10 s allow. With so few pixels even a slow computer asks for them in time.
+    await sunshine.page.setViewportSize({ width: 3400, height: 3400 });
+    await sunshine.open();
+    await expect(sunshine.notice).toHaveText(SLOWED, { timeout: 8000 });
+    expect(sunshine.maps.requests.length).toBe(150);
+    await sunshine.page.context().setOffline(true);
+    await expect(sunshine.notice).toHaveText(OFFLINE);
+    await sunshine.page.context().setOffline(false);
+    await expect(sunshine.notice).toHaveText(SLOWED);
+    // It goes with the last tile that had to wait.
+    await expect(sunshine.notice).toHaveCount(0, { timeout: 30_000 });
+    await sunshine.tilesArrive();
+    expect(sunshine.maps.requests.length).toBeGreaterThan(170);
+    const starts = sunshine.maps.requests.map(({ start }) => start);
+    expect((starts[150] as number) - (starts[0] as number)).toBeGreaterThanOrEqual(9500);
+    expect(await sunshine.colourAt(1690, 1380)).toEqual(tileColour(11, 1070, 721));
+  });
 });
