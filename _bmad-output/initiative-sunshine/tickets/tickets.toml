@@ -1,0 +1,63 @@
+# The epics of the plan's epic map, in build order. An epic's folder is created when it is its turn.
+
+[[epic]]
+id = 1
+slug = "epic-map-and-height"
+title = "Map and height"
+description = "A user opens Sunshine, moves the map, and reads the coordinates and the height under the crosshair."
+covers = ["CAP-1"]
+okrs = ["OKR-4"]
+
+[[epic]]
+id = 2
+slug = "epic-settings-and-debug"
+title = "Settings and debug"
+description = "A user changes how Sunshine shows things, and Q sees what it does inside."
+covers = ["CAP-2"]
+okrs = ["OKR-4"]
+after = [{ epic = 1, needs = "the map screen and the port to the platform" }]
+
+[[epic]]
+id = 3
+slug = "epic-sun-at-one-place"
+title = "Sun at one place"
+description = "A user picks a day and reads when the sun shines at the crosshair, with the terrain counted."
+covers = ["CAP-3"]
+okrs = ["OKR-1", "OKR-2", "OKR-4"]
+after = [{ epic = 1, needs = "the elevation tiles and the height at the crosshair" }]
+
+[[epic]]
+id = 4
+slug = "epic-sun-and-shade-map"
+title = "Sun and shade map"
+description = "A user sees which slopes are in the sun, and moves through the day."
+covers = ["CAP-4"]
+okrs = ["OKR-1", "OKR-3", "OKR-4"]
+after = [{ epic = 2, needs = "the settings and the debug box" }, { epic = 3, needs = "the horizon and the selected time" }]
+
+[[epic]]
+id = 5
+slug = "epic-place-search"
+title = "Place search"
+description = "A user finds a place by name or coordinates, and the map goes there."
+covers = ["CAP-5"]
+okrs = ["OKR-1", "OKR-4"]
+after = [{ epic = 1, needs = "the map screen and the gate for requests" }]
+
+[[epic]]
+id = 6
+slug = "epic-my-location"
+title = "My location"
+description = "A user sees their position on the map and centres on it."
+covers = ["CAP-6"]
+okrs = ["OKR-2", "OKR-4"]
+after = [{ epic = 1, needs = "the map screen and the port to the platform" }]
+
+[[epic]]
+id = 7
+slug = "epic-offline-maps"
+title = "Offline maps"
+description = "A user downloads an area on Android or iPhone and uses Sunshine there without a connection."
+covers = ["CAP-7"]
+okrs = ["OKR-4"]
+after = [{ epic = 4, needs = "the terrain that the overlay reads" }]

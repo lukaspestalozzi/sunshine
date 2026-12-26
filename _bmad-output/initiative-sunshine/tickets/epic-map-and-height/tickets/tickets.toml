@@ -1,0 +1,52 @@
+# The stories of E01, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "The map moves without pauses on all three platforms"
+description = "A user moves the map on Android, on iPhone and in the browser and reads the coordinates under the crosshair. Q allows the branch to publish the website, uninstalls the old Android app and reads the longest pause on the phone."
+verify = "On Q's phone, a minute that begins with a pinch and a double tap leaves a longest pause of at most 100 ms, in the app and in Chrome."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04", "E01-REQ-05", "E01-REQ-06", "E01-REQ-07", "E01-REQ-08", "E01-REQ-09", "E01-REQ-10", "E01-REQ-11", "E01-REQ-12", "E01-REQ-13", "E01-REQ-14", "E01-REQ-15", "E01-REQ-26", "E01-REQ-30", "E01-REQ-31", "E01-REQ-32", "E01-REQ-34", "E01-REQ-35", "E01-REQ-36"]
+okrs = ["OKR-4"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "spec/cases/README.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/1-days.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/5-web.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-1 to AD-5, AD-8)"]
+after = []
+hitl = true
+risk = "high"
+refine = true
+done_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "The crosshair shows the height"
+description = "A user reads the ground height under the crosshair, sees when it is unknown, and finds out where the map and the heights come from."
+verify = "At the points of ref-31 to ref-33, all three platforms show 4148 to 4159 m for the Jungfrau, 3957 to 3968 m for the Eiger and 4263 to 4274 m for the Finsteraarhorn."
+covers = ["E01-REQ-16", "E01-REQ-17", "E01-REQ-18", "E01-REQ-19", "E01-REQ-20", "E01-REQ-21", "E01-REQ-26", "E01-REQ-34"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "spec/cases/README.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/3-zoomed-out-first-start-information-search.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-4, AD-5, AD-6, AD-9)"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+done_checkpoint = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "The map copes without network and after a restart"
+description = "A user keeps the map in flight mode where they have been before, gets everything back when the network returns, and finds the last view after a restart."
+verify = "On Q's phone in flight mode, an area seen before still shows its map and heights; after closing and opening the app, the same view is there."
+covers = ["E01-REQ-22", "E01-REQ-23", "E01-REQ-24", "E01-REQ-25", "E01-REQ-26", "E01-REQ-27", "E01-REQ-28", "E01-REQ-29", "E01-REQ-33", "E01-REQ-34", "E01-REQ-37"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/2-night-details-loading-offline.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-4, AD-10, AD-11)"]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true
+done_checkpoint = true
