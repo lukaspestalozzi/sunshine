@@ -30,8 +30,7 @@ export function MapView({ port }: { port: Port }) {
 }
 
 function showMap(element: HTMLElement, container: HTMLElement, port: Port): void {
-  const fog = getComputedStyle(element).getPropertyValue('--fog');
-  const tiles = new MapTiles(port, fog);
+  const tiles = new MapTiles(port);
   addProtocol('tile', tiles.answer);
   const map = new MapLibre({
     container,
@@ -41,10 +40,8 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port): void
         // 256 px: the map shows tile zoom min(17, z + 1 rounded half up) of EARTH-4.
         map: { type: 'raster', tiles: ['tile://{z}/{x}/{y}'], tileSize: 256, maxzoom: MAX_ZOOM },
       },
-      layers: [
-        { id: 'fog', type: 'background', paint: { 'background-color': fog } },
-        { id: 'map', type: 'raster', source: 'map', paint: { 'raster-fade-duration': 0 } },
-      ],
+      // Where the map draws nothing, the page behind it shows Fog.
+      layers: [{ id: 'map', type: 'raster', source: 'map', paint: { 'raster-fade-duration': 0 } }],
     },
     interactive: false,
     attributionControl: false,

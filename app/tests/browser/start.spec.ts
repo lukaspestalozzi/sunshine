@@ -51,6 +51,24 @@ test('E01-REQ-28, STATE-4: damaged storage opens the Alps overview', async ({ su
   }
 });
 
+test('E01-REQ-01: the map is there when the look of the page arrives after its code', async ({ sunshine }) => {
+  // The iPhone does it by itself, about once in forty starts.
+  const links: string[] = [];
+  await sunshine.page.route('**/next/', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/<link rel="stylesheet"[^>]*href="([^"]+)">/, (_, address) => {
+      links.push(address);
+      return '';
+    });
+    await route.fulfill({ response, body });
+  });
+  await sunshine.open();
+  await expect(sunshine.coordinates).toHaveText(ALPS);
+  await sunshine.page.addStyleTag({ url: links[0] as string });
+  await sunshine.tilesArrive();
+  expect(await sunshine.colourAt(180, 330)).toEqual(tileColour(11, 1070, 721));
+});
+
 for (const [how, get] of Object.entries({
   'that refuses storage': (): never => {
     throw new DOMException('The user forbids it', 'SecurityError');

@@ -10,12 +10,11 @@ const FIRST_WAIT_MS = 1000;
 const NEVER = new Date(8.64e15);
 
 /**
- * The map's tiles. One that is not available becomes a tile in the colour of missing tiles (VIEW-6). One
- * that failed also expires, and then the map asks for it again if it still shows it.
+ * The map's tiles. One that is not available becomes an empty tile, behind which the page shows Fog (VIEW-6).
+ * One that failed also expires, and then the map asks for it again if it still shows it.
  */
 export class MapTiles {
   private readonly port: Tiles;
-  private readonly missing: string;
   /** How often each tile has failed since it last arrived, by its address. */
   private readonly failures = new Map<string, number>();
   /** The map's failed tiles, on the screen and off it. */
@@ -24,9 +23,8 @@ export class MapTiles {
   /** Drops the requests that are under way, because they may hang. */
   private startAgain = new AbortController();
 
-  constructor(port: Tiles, missing: string) {
+  constructor(port: Tiles) {
     this.port = port;
-    this.missing = missing;
   }
 
   /** The answers to the map's requests. */
@@ -35,7 +33,7 @@ export class MapTiles {
     const answer = await this.get(z, x, y, signal);
     const picture =
       answer.kind === 'tile' ? await createImageBitmap(new Blob([answer.data])).catch(() => null) : null;
-    const data = picture ?? (await blank(this.missing));
+    const data = picture ?? (await empty());
     if (picture || answer.kind === 'not published') {
       this.failures.delete(url);
       // Without a time of its own, a tile that expired before would go on expiring without end.
@@ -96,11 +94,6 @@ export class MapTiles {
   }
 }
 
-function blank(colour: string): Promise<ImageBitmap> {
-  const canvas = new OffscreenCanvas(1, 1);
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('No 2D canvas');
-  context.fillStyle = colour;
-  context.fillRect(0, 0, 1, 1);
-  return createImageBitmap(canvas);
+function empty(): Promise<ImageBitmap> {
+  return createImageBitmap(new ImageData(1, 1));
 }
