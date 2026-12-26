@@ -10,23 +10,56 @@ set -euo pipefail
 sdk=$ANDROID_HOME
 adb=$sdk/platform-tools/adb
 
+export ANDROID_AVD_HOME=$HOME/.android/avd
+
+fail() {
+  echo "phone.sh: $*" >&2
+  exit 1
+}
+
+# Waits until the command succeeds, as long as the simulator runs, at most 15 min.
+await() {
+  local end=$((SECONDS + 900))
+  until "$@" > /dev/null 2>&1; do
+    if ! kill -0 "$simulator" 2> /dev/null; then tail -n 40 "$log" >&2; fail "the simulator ended"; fi
+    if ((SECONDS > end)); then tail -n 40 "$log" >&2; fail "still waiting for: $*"; fi
+    sleep 2
+  done
+}
+booted() { [ "$("$adb" shell getprop sys.boot_completed)" = 1 ]; }
+# Apps can be started only once the user is unlocked, a while after the start of the system.
+unlocked() { "$adb" shell am get-started-user-state 0 | grep -q RUNNING_UNLOCKED; }
+
 case $1 in
   start)
     package="system-images;$2;x86_64"
     name=${2//;/-}
-    [ -d "$sdk/${package//;//}" ] || { yes || true; } | "$sdk/cmdline-tools/latest/bin/sdkmanager" --install emulator "$package" > /dev/null
+    log=${RUNNER_TEMP:-/tmp}/phone-$name.log
+    if ! [ -x "$sdk/emulator/emulator" ] || ! [ -d "$sdk/${package//;//}" ]; then
+      { yes || true; } 2> /dev/null | "$sdk/cmdline-tools/latest/bin/sdkmanager" --install emulator "$package" > /dev/null
+    fi
+    mkdir -p "$ANDROID_AVD_HOME"
     echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name "$name" --package "$package" --device pixel_5 > /dev/null
-    # Without KVM (in a cloud session), the phone is slow, but it runs.
-    [ -w /dev/kvm ] || export ANDROID_I_WANT_MY_TCG=yes
-    acceleration=$([ -w /dev/kvm ] && echo on || echo off)
-    nohup "$sdk/emulator/emulator" -avd "$name" -accel "$acceleration" -gpu swiftshader_indirect -memory 3072 -cores 4 \
-      -no-window -no-audio -no-boot-anim -no-snapshot > "/tmp/phone-$name.log" 2>&1 &
-    timeout 900 "$adb" wait-for-device
-    timeout 900 bash -c "until [ \"\$('$adb' shell getprop sys.boot_completed 2>/dev/null)\" = 1 ]; do sleep 2; done"
+    acceleration=on
+    if ! [ -w /dev/kvm ]; then
+      [ -z "${CI:-}" ] || fail "no KVM"
+      # Without KVM, as in a cloud session, the phone is slow, but it runs.
+      export ANDROID_I_WANT_MY_TCG=yes
+      acceleration=off
+    fi
+    # With GLAsyncSwap the phone hangs during its start now and then (found on GitHub in 2026).
+    nohup "$sdk/emulator/emulator" -avd "$name" -accel $acceleration -gpu swiftshader_indirect -feature -GLAsyncSwap \
+      -memory 3072 -cores 4 -no-window -no-audio -no-boot-anim -no-snapshot > "$log" 2>&1 < /dev/null &
+    simulator=$!
+    await booted
     "$adb" root
     "$adb" wait-for-device
-    # Apps can be started only once the user is unlocked, a while after the start of the system.
-    timeout 900 bash -c "until '$adb' shell am get-started-user-state 0 | grep -q RUNNING_UNLOCKED; do sleep 2; done"
+    if [ "$("$adb" shell getprop ro.build.version.sdk)" = 29 ]; then
+      # Android 10 gives its apps 16 MB of memory when it reads the limit too early. Its second start is in time.
+      "$adb" shell "stop && setprop sys.boot_completed 0 && start"
+      await booted
+    fi
+    await unlocked
     # The images for tests ("atd") draw nothing without this.
     "$adb" shell setprop debug.hwui.drawing_enabled 1
     ;;

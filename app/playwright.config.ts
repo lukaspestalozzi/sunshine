@@ -21,7 +21,15 @@ export default defineConfig({
       },
     },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 390, height: 844 } } },
+    {
+      name: 'firefox',
+      use: {
+        ...devices['Desktop Firefox'],
+        viewport: { width: 390, height: 844 },
+        // Firefox gives a computer without a graphics chip no WebGL by itself.
+        launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } },
+      },
+    },
   ],
   webServer: [
     { command: 'vite preview --port 4173 --strictPort --base /sunshine/next/', port: 4173 },
