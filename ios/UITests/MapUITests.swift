@@ -234,6 +234,8 @@ final class MapUITests: XCTestCase {
         drag(from: place(50, 100), to: place(-50, 60))
         try await tilesArrive()
         XCTAssertTrue(altitude.waitForExistence(timeout: 20))
+        // The tests' tiles are darker than what the map shows without one.
+        for _ in 0..<20 where colours().contains(where: { $0[0] > 220 }) { sleep(1) }
         let (view, height, map) = (coordinates, altitude.label, colours())
         XCTAssertGreaterThan(Set(map).count, 1)
         leaveAndEnd()

@@ -42,74 +42,72 @@ actor TileStore {
 
     /// The tile, if it is kept. It then counts as used.
     func find(_ id: TileId) -> KeptTile? {
+        var found: (row: Int64, tile: KeptTile)?
         attempt { database in
-            var found: (row: Int64, tile: KeptTile)?
             try database.run("SELECT rowid, fresh_until, etag, last_modified, data FROM tile \(Self.place)", id.key) { row in
                 let freshUntil = Date(timeIntervalSince1970: Double(row.number(1)) / 1000)
                 found = (row.number(0), KeptTile(data: row.data(4), freshUntil: freshUntil, etag: row.text(2), lastModified: row.text(3)))
                 return false
             }
-            guard let found else { return nil }
+        }
+        guard let found else { return nil }
+        // On a full phone this fails, and the tile is there all the same.
+        attempt { database in
             uses += 1
             try database.run("UPDATE tile SET used = ? WHERE rowid = ?", [.number(uses), .number(found.row)])
-            return found.tile
         }
+        return found.tile
     }
 
     /// Keeps a tile in place of the one before, and removes the least recently used ones beyond the limit (REG-7).
+    ///
+    /// Each statement stands for itself: when one fails, the store is right as it is then.
     func keep(_ id: TileId, _ tile: KeptTile) {
         attempt { database in
             let bytes = Int64(tile.data?.count ?? 0)
-            var after = size + bytes
-            // An error closes the database, which takes everything back since here.
-            try database.run("BEGIN IMMEDIATE")
-            after -= try remove(database, "SELECT rowid, size FROM tile \(Self.place)", id.key) { _ in true }
-            after -= try remove(database, "SELECT rowid, size FROM tile ORDER BY used", []) { removed in after - removed > limitBytes }
+            // The rows of a table begin at 1.
+            let (replaced, replacedBytes) = try place(database, "SELECT rowid, size FROM tile \(Self.place)", id.key) ?? (0, 0)
+            let more = bytes - replacedBytes
+            while size + more > limitBytes,
+                let (oldest, bytes) = try place(database, "SELECT rowid, size FROM tile WHERE rowid != ? ORDER BY used LIMIT 1", [.number(replaced)])
+            {
+                try database.run("DELETE FROM tile WHERE rowid = ?", [.number(oldest)])
+                size -= bytes
+            }
             uses += 1
             try database.run(
                 """
-                INSERT INTO tile (z, x, y, size, used, fresh_until, etag, last_modified, data)
+                INSERT OR REPLACE INTO tile (z, x, y, size, used, fresh_until, etag, last_modified, data)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 id.key + [
                     .number(bytes), .number(uses), .number(Int64(tile.freshUntil.timeIntervalSince1970 * 1000)),
                     .text(tile.etag), .text(tile.lastModified), .data(tile.data),
                 ])
-            try database.run("COMMIT")
-            size = after
+            size += more
         }
     }
 
-    /// Removes the tiles of the query as long as `goOn` says so for the bytes removed until then. Gives those bytes.
-    private func remove(
-        _ database: Database, _ query: String, _ key: [Database.Value], while goOn: (Int64) -> Bool
-    ) throws -> Int64 {
-        var removed: Int64 = 0
-        var rows: [Int64] = []
-        if goOn(removed) {
-            try database.run(query, key) { row in
-                rows.append(row.number(0))
-                removed += row.number(1)
-                return goOn(removed)
-            }
+    /// The first tile of the query, with its bytes.
+    private func place(_ database: Database, _ query: String, _ key: [Database.Value]) throws -> (row: Int64, bytes: Int64)? {
+        var first: (Int64, Int64)?
+        try database.run(query, key) { row in
+            first = (row.number(0), row.number(1))
+            return false
         }
-        for row in rows { try database.run("DELETE FROM tile WHERE rowid = ?", [.number(row)]) }
-        return removed
+        return first
     }
 
-    @discardableResult
-    private func attempt<T>(_ use: (Database) throws -> T?) -> T? {
+    private func attempt(_ use: (Database) throws -> Void) {
         do {
             let database = try database ?? open()
             self.database = database
-            return try use(database)
+            try use(database)
         } catch {
+            guard let failure = error as? Database.Failure, failure.isDamage else { return }
+            // The next use begins a new one.
             database = nil
-            if let failure = error as? Database.Failure, failure.isDamage {
-                // The next use begins a new one.
-                for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: file.path(percentEncoded: false) + end) }
-            }
-            return nil
+            for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: file.path(percentEncoded: false) + end) }
         }
     }
 

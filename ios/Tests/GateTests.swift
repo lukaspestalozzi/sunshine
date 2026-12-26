@@ -204,7 +204,9 @@ final class GateTests: XCTestCase {
 
     /// NETW-6: on a failure the kept tile is used whatever its age, else the tile is unavailable.
     func testAFailureKeepsNothingAndUsesTheKeptTile() async throws {
-        let failures: [TileServer.Rule] = [.init(status: 500), .init(status: 403), .init(body: "no picture"), .init(delay: -1)]
+        let failures: [TileServer.Rule] = [
+            .init(status: 500), .init(status: 403), .init(body: "no picture"), .init(body: "half a picture"), .init(delay: -1),
+        ]
         for failure in failures {
             try await TileServer.setRule(failure)
             assertUnavailable(await ask(TileId(z: 11, x: 1, y: 1)), "\(failure)")
@@ -216,7 +218,14 @@ final class GateTests: XCTestCase {
             assertTile(kept, await ask(), "\(failure)")
         }
         let log = try await TileServer.log()
-        XCTAssertEqual(log.count, 9)
+        XCTAssertEqual(log.count, 11)
+    }
+
+    /// NETW-6: the heights' pictures say their length.
+    func testAPictureThatWasCutOffIsNone() {
+        let picture = Data("RIFF".utf8) + Data([8, 1, 0, 0]) + Data("WEBP".utf8) + Data(count: 260)
+        XCTAssertTrue(Server.elevation.isPicture(picture))
+        XCTAssertFalse(Server.elevation.isPicture(picture.dropLast()))
     }
 
     /// E01-REQ-24

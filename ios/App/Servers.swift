@@ -20,11 +20,18 @@ enum Server: String, CaseIterable {
         }
     }
 
-    /// Whether the server's answer begins as its tiles do. An answer that isn't readable is a failure (NETW-6).
+    /// Whether the server's answer is a whole picture. One that isn't readable is a failure (NETW-6), and is not kept.
     func isPicture(_ data: Data) -> Bool {
         switch self {
-        case .map: data.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
-        case .elevation: data.count >= 12 && data.starts(with: Data("RIFF".utf8)) && data.dropFirst(8).starts(with: Data("WEBP".utf8))
+        case .map:
+            // From the signature to the last block with its checksum.
+            return data.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+                && data.range(of: Data([0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82]), options: .backwards) != nil
+        case .elevation:
+            guard data.count >= 12, data.starts(with: Data("RIFF".utf8)), data.dropFirst(8).starts(with: Data("WEBP".utf8)) else { return false }
+            // The file says its length, less the first 8 bytes.
+            let length = data.dropFirst(4).prefix(4).reversed().reduce(0) { $0 << 8 | Int($1) }
+            return data.count >= length + 8
         }
     }
 

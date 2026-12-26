@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 
 @testable import Sunshine
@@ -91,6 +92,40 @@ final class TileStoreTests: XCTestCase {
         await store.keep(id(1), tile(300))
         let both = await there(2, in: store)
         XCTAssertEqual(both, [true, false])
+    }
+
+    /// KEEP-2: SQLite finds damage in the middle of the file only when it comes there, such as while it removes tiles.
+    func testDamageInTheMiddleStopsNothing() async throws {
+        do {
+            let before = store(10_000_000)
+            for x in 1...100 { await before.keep(id(x), tile(20_000)) }
+        }
+        let length = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))[.size] as? Int)
+        XCTAssertGreaterThan(length, 2_000_000)
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seek(toOffset: UInt64(length * 2 / 5))
+        try handle.write(contentsOf: Data(repeating: 0x55, count: length / 5))
+        try handle.close()
+        let store = store(1_000_000)
+        for x in 101...160 { await store.keep(id(x), tile(20_000)) }
+        let kept = await store.find(id(160))
+        XCTAssertEqual(kept?.data, tile(20_000).data)
+    }
+
+    /// REG-1: when nothing can be written, as on a full phone, the kept tiles are still there.
+    func testATileIsFoundWhileNothingCanBeWritten() async {
+        let store = store()
+        await store.keep(id(1), tile(300))
+        var other: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(file.path(percentEncoded: false), &other), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(other, "BEGIN IMMEDIATE", nil, nil, nil), SQLITE_OK)
+        await store.keep(id(2), tile(300))
+        let meanwhile = await there(2, in: store)
+        XCTAssertEqual(meanwhile, [true, false])
+        sqlite3_close(other)
+        await store.keep(id(2), tile(300))
+        let after = await there(2, in: store)
+        XCTAssertEqual(after, [true, true])
     }
 
     /// REG-1: a tile that can't be stored is used without being kept, and nothing fails.
