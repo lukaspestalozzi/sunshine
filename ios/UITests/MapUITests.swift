@@ -138,13 +138,17 @@ final class MapUITests: XCTestCase {
         let together = log.map { one in log.filter { $0.start <= one.start && ($0.end ?? .infinity) > one.start }.count }
         XCTAssertLessThanOrEqual(together.max()!, 20)
         XCTAssertGreaterThan(log.count, 60)
+        // The way leads ever further to the south-east, so that every elevation tile is needed once at most.
+        let elevation = try await TileServer.elevationLog()
+        XCTAssertEqual(Set(elevation.map(\.path)).count, elevation.count)
+        XCTAssertGreaterThan(elevation.count, 3)
     }
 
     /// E01-REQ-32
     func testTheLargestTextCanBeReadInFull() {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         launch()
-        sleep(1)
+        XCTAssertTrue(altitude.waitForExistence(timeout: 20))
         add(picture("largest-text"))
         let coordinates = app.staticTexts["46.8182° N, 8.2275° E"].frame
         let sources = app.buttons["Map information"].frame
@@ -156,6 +160,12 @@ final class MapUITests: XCTestCase {
         app.buttons["Map information"].tap()
         XCTAssertTrue(app.links["OpenStreetMap"].waitForExistence(timeout: 10))
         add(picture("largest-text-card"))
+        XCTAssertFalse(app.links["OpenStreetMap"].frame.intersects(altitude.frame))
+        // The card scrolls to its last line.
+        let last = app.links["Mapterhorn"]
+        for _ in 0..<4 { drag(from: place(0, 400), to: place(0, 150)) }
+        add(picture("largest-text-card-end"))
+        XCTAssertTrue(last.isHittable, "\(last.frame)")
     }
 
     /// What VoiceOver hears of the height, as one piece.

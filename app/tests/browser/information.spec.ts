@@ -84,48 +84,84 @@ test('E01-REQ-21, VIEW-2: each link opens its address in a new tab, and the app 
   await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2275° E');
 });
 
-for (const [width, height] of [[390, 844], [844, 390], [1280, 800], [390, 480]] as const) {
-  for (const percent of [100, 200]) {
+/** Windows with the edges that a phone covers: at the top, at both sides and at the bottom. */
+const WINDOWS = [
+  { width: 390, height: 844, percents: [100, 200] },
+  { width: 844, height: 390, percents: [100, 200] },
+  { width: 1280, height: 800, percents: [100, 200] },
+  { width: 390, height: 480, percents: [100, 200] },
+  { width: 640, height: 360, percents: [100, 200] },
+  // An iPhone 17 and an iPhone SE with some of Apple's sizes of text, up to the largest one.
+  { width: 402, height: 874, covered: [62, 0, 34], percents: [100, 160, 194, 235, 312] },
+  { width: 874, height: 402, covered: [0, 62, 21], percents: [100, 235, 312] },
+  { width: 375, height: 667, covered: [20, 0, 0], percents: [100, 194, 312] },
+];
+
+for (const { width, height, covered = [0, 0, 0], percents } of WINDOWS) {
+  for (const percent of percents) {
     test(`E01-REQ-21, VIEW-11: the card at ${width} × ${height} and ${percent} % covers nothing and can be read`, async ({ sunshine }) => {
       await sunshine.page.setViewportSize({ width, height });
       await sunshine.openMap();
       await expect(sunshine.altitude).toHaveText(/ m$/);
-      await sunshine.page.evaluate((size) => document.documentElement.style.setProperty('font-size', `${size}%`), percent);
+      const [top, side, bottom] = covered as [number, number, number];
+      await sunshine.page.evaluate((style) => {
+        for (const [name, value] of Object.entries(style)) document.documentElement.style.setProperty(name, value);
+      }, {
+        'font-size': `${percent}%`,
+        '--inset-top': `${top}px`,
+        '--inset-right': `${side}px`,
+        '--inset-bottom': `${bottom}px`,
+        '--inset-left': `${side}px`,
+      });
       const crosshair = await boxOf(sunshine.page.locator('.crosshair'));
       const free = async () => {
-        const altitude = await boxOf(sunshine.altitude);
-        const others = [sunshine.coordinates, sunshine.information, sunshine.card, sunshine.pause];
         const boxes: Box[] = [];
-        for (const other of others) if (await other.isVisible()) boxes.push(await boxOf(other));
-        for (const box of [altitude, ...boxes]) {
-          expect(overlap(box, crosshair)).toBe(false);
-          expect(box.x >= 0 && box.y >= 0 && box.right <= width && box.bottom <= height).toBe(true);
+        for (const part of [sunshine.altitude, sunshine.coordinates, sunshine.information, sunshine.card, sunshine.pause]) {
+          if (await part.isVisible()) boxes.push(await boxOf(part));
         }
-        for (const box of boxes) expect(overlap(box, altitude)).toBe(false);
+        for (const [i, box] of boxes.entries()) {
+          expect(box.x >= side && box.y >= top && box.right <= width - side && box.bottom <= height - bottom).toBe(true);
+          for (const other of boxes.slice(0, i)) expect(overlap(box, other)).toBe(false);
+          // Beyond 200 % the pill and the line need the place of the crosshair themselves.
+          if (percent <= 200) expect(overlap(box, crosshair)).toBe(false);
+        }
         return boxes.length;
       };
-      expect(await free()).toBeGreaterThanOrEqual(2);
+      expect(await free()).toBeGreaterThanOrEqual(3);
       await sunshine.information.click();
-      expect(await free()).toBe(3);
+      expect(await free()).toBe(4);
 
-      const lines = sunshine.card.locator('p');
-      const readable = await sunshine.card.evaluate((card) => {
-        const { fontSize } = getComputedStyle(card);
-        return card.clientHeight >= 2 * 1.6 * Number.parseFloat(fontSize) && card.scrollWidth <= card.clientWidth;
+      const readable = await sunshine.sources.evaluate((sources) => {
+        const line = 1.6 * Number.parseFloat(getComputedStyle(sources).fontSize);
+        return { lines: (sources.clientHeight - 6) / line, fits: sources.scrollWidth <= sources.clientWidth };
       });
-      expect(readable).toBe(true);
+      expect(readable.fits).toBe(true);
+      expect(readable.lines).toBeGreaterThanOrEqual(percent <= 200 ? 2 : 1);
       const seen = async (part: Locator) => {
         await part.scrollIntoViewIfNeeded();
-        const [box, card] = [await boxOf(part), await boxOf(sunshine.card)];
-        expect(box.y).toBeGreaterThanOrEqual(card.y - 1);
-        expect(box.bottom).toBeLessThanOrEqual(card.bottom + 1);
+        const [box, sources] = [await boxOf(part), await boxOf(sunshine.sources)];
+        expect(box.y).toBeGreaterThanOrEqual(sources.y - 1);
+        expect(Math.min(box.bottom, box.y + box.height)).toBeLessThanOrEqual(sources.bottom + 1);
       };
-      for (const link of await lines.getByRole('link').all()) await seen(link);
-      await sunshine.card.evaluate((card) => card.scrollTo(0, card.scrollHeight));
-      expect((await boxOf(lines.last())).bottom).toBeLessThanOrEqual((await boxOf(sunshine.card)).bottom + 1);
+      for (const link of await sunshine.card.getByRole('link').all()) await seen(link);
+      await sunshine.sources.evaluate((sources) => sources.scrollTo(0, sources.scrollHeight));
+      expect((await boxOf(sunshine.card.locator('p').last())).bottom).toBeLessThanOrEqual((await boxOf(sunshine.sources)).bottom + 1);
     });
   }
 }
+
+test('E01-REQ-21, VIEW-13: a tap on the upper edge of a link opens the link, also when the card is scrolled', async ({ sunshine, context }) => {
+  await context.route((url) => url.hostname !== 'localhost', (route) => route.fulfill({ contentType: 'text/html', body: 'Our page' }));
+  await sunshine.page.setViewportSize({ width: 390, height: 480 });
+  await sunshine.openMap();
+  await sunshine.page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
+  await sunshine.information.click();
+  const link = sunshine.card.getByRole('link', { name: 'OpenTopoMap' });
+  await link.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  const [tab] = await Promise.all([context.waitForEvent('page'), link.click({ position: { x: 20, y: 2 } })]);
+  await expect(tab).toHaveURL(LINKS.OpenTopoMap);
+  await expect(sunshine.card).toBeVisible();
+});
 
 test('E01-REQ-34: the altitude and the card look as DESIGN.md says', async ({ sunshine }) => {
   await sunshine.openMap();

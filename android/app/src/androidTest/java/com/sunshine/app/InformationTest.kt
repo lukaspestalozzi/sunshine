@@ -30,6 +30,7 @@ class InformationTest : PhoneTest() {
                 "Elevation: © Mapterhorn and its sources",
             card,
         )
+        phone.rest()
         phone.picture("card")
         assertTrue(phone.box(".card", "bottom") < phone.box(".altitude", "top"))
 

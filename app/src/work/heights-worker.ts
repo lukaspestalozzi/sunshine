@@ -1,7 +1,7 @@
-import decode from '@jsquash/webp/decode';
+import decode, { init } from '@jsquash/webp/decode';
 import { type Heights, heightsOf } from '../core/terrain';
 
-/** Reads elevation tiles, one after the other, with a decoder of our own (AD-6). */
+/** Reads elevation tiles, one after the other, with a decoder of our own (AD-6), which is the first message. */
 export interface HeightsJob {
   readonly id: number;
   readonly data: ArrayBuffer;
@@ -13,7 +13,12 @@ export interface HeightsAnswer {
   readonly heights: Heights | null;
 }
 
-self.onmessage = async ({ data: { id, data } }: MessageEvent<HeightsJob>) => {
+self.onmessage = async ({ data: message }: MessageEvent<WebAssembly.Module | HeightsJob>) => {
+  if (message instanceof WebAssembly.Module) {
+    init(message);
+    return;
+  }
+  const { id, data } = message;
   const picture = await decode(data).catch((error: Error) => {
     if (error.message === 'Decoding error') return null;
     throw error;

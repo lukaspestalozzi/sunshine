@@ -97,25 +97,21 @@ class HeightTest : PhoneTest() {
     /** E01-REQ-26, NETW-9 */
     @Test
     fun aPauseOfTheElevationServerHoldsBackItsTilesAlone() {
+        TileServer.rule("path" to "webp$", "status" to 503, "retryAfter" to "10")
         launchMap()
-        height()
-        val (maps, elevation) = TileServer.log().size to TileServer.elevationLog().size
-        TileServer.rule("path" to "webp$", "status" to 503, "retryAfter" to "5")
-        val y = phone.height * 0.6
-        fun move() {
-            phone.fingers({ 340 - 300 * it to y })
-            phone.rest()
-        }
-        move()
-        waitUntil("the 503") { TileServer.elevationLog().size > elevation }
-        val asked = TileServer.elevationLog()[elevation].start
-        TileServer.rule("status" to 200)
         waitUntil("the height is unknown") { phone.altitude == "Altitude unknown" }
-        move()
+        TileServer.rule("status" to 200)
+        val maps = TileServer.log().size
+        val y = phone.height * 0.6
+        phone.fingers({ 340 - 300 * it to y })
+        phone.rest()
+        // A wait for the server's pause is no failure.
         assertEquals("Altitude …", phone.altitude)
-        assertTrue(TileServer.log().size > maps)
+        waitUntil("new map tiles") { TileServer.log().size > maps }
+        assertEquals(1, TileServer.elevationLog().size)
         height()
-        val later = TileServer.elevationLog().drop(elevation + 1)
-        assertTrue("${later.map { it.start - asked }}", later.isNotEmpty() && later.all { it.start > asked + 4900 })
+        val log = TileServer.elevationLog()
+        assertEquals(2, log.size)
+        assertTrue("${log[1].start - log[0].start}", log[1].start - log[0].start >= 9900)
     }
 }

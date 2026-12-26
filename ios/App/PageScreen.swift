@@ -12,6 +12,8 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = self
         view.uiDelegate = self
+        // A long press on a link would show the other website in here.
+        view.allowsLinkPreview = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.isScrollEnabled = false
         #if TESTING

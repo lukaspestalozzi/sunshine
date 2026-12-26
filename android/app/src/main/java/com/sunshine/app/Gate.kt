@@ -11,7 +11,9 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Connection
 import okhttp3.Dispatcher
+import okhttp3.EventListener
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import okio.Buffer
@@ -39,6 +41,7 @@ class Gate(private val userAgent: String, private val limits: Limits) {
         internal var call: Call? = null
         internal var silence: ScheduledFuture<*>? = null
         @Volatile internal var heardAt = 0L
+        @Volatile internal var isConnected = false
 
         /** Drops the request when it is no longer needed. One that still waits is never sent. */
         fun drop() {
@@ -66,6 +69,13 @@ class Gate(private val userAgent: String, private val limits: Limits) {
             // All tiles share one connection. When the phone changes its network, the old one is dead, and only a
             // ping without an answer makes the client open a new one.
             .pingInterval(10, TimeUnit.SECONDS)
+            .eventListener(
+                object : EventListener() {
+                    override fun connectionAcquired(call: Call, connection: Connection) {
+                        call.request().tag(Request::class.java)!!.isConnected = true
+                    }
+                },
+            )
             // No request goes to a server that the gate does not know.
             .followRedirects(false)
             // The client repeats a 503 with this header by itself. For the gate, it is the same as none.
@@ -99,7 +109,14 @@ class Gate(private val userAgent: String, private val limits: Limits) {
     }
 
     private fun send(request: Request) {
-        val call = client.newCall(okhttp3.Request.Builder().url(request.url).header("User-Agent", userAgent).build())
+        val call =
+            client.newCall(
+                okhttp3.Request.Builder()
+                    .url(request.url)
+                    .header("User-Agent", userAgent)
+                    .tag(Request::class.java, request)
+                    .build(),
+            )
         request.call = call
         request.heardAt = System.nanoTime()
         inProgress += request
@@ -145,9 +162,10 @@ class Gate(private val userAgent: String, private val limits: Limits) {
         return true
     }
 
-    /** Fails the request when nothing is heard for too long. */
+    /** Fails the request when nothing is heard for too long, or when it gets no connection. */
     private fun watch(request: Request) {
-        val left = request.heardAt + TimeUnit.SECONDS.toNanos(limits.silenceSeconds) - System.nanoTime()
+        val limit = if (request.isConnected) limits.silenceSeconds else CONNECT_SECONDS
+        val left = request.heardAt + TimeUnit.SECONDS.toNanos(limit) - System.nanoTime()
         if (left <= 0) request.call?.cancel()
         else request.silence = thread.schedule({ watch(request) }, left, TimeUnit.NANOSECONDS)
     }
@@ -173,6 +191,9 @@ class Gate(private val userAgent: String, private val limits: Limits) {
     }
 
     private companion object {
+        /** NETW-6: a request fails when it has no connection after this long. */
+        const val CONNECT_SECONDS = 10L
+
         /** NETW-9: the pause after a 429 without `Retry-After`. */
         val DEFAULT_PAUSE_NANOS = TimeUnit.SECONDS.toNanos(5)
 

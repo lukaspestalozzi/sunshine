@@ -211,3 +211,14 @@ test('E01-REQ-16, INV-3: the map goes on without a pause while tiles are read', 
   expect(sunshine.elevation.requests.length - before).toBeGreaterThanOrEqual(4);
   expect(await sunshine.longestPause()).toBeLessThanOrEqual(100);
 });
+
+for (const [what, file] of [['decoder', '**/webp_dec-*.wasm'], ['worker', '**/heights-worker-*.js']] as const) {
+  test(`E01-REQ-18, AD-9: without its ${what} the height is unknown, and it comes back`, async ({ sunshine }) => {
+    await sunshine.page.route(file, (route) => route.abort());
+    await sunshine.openMap();
+    await expect(sunshine.altitude).toHaveText('Altitude unknown');
+    await sunshine.page.unroute(file);
+    await sunshine.fingers([(t) => [300 - 130 * t, 600]]);
+    await expect(sunshine.altitude).toHaveText(/^Altitude \d+ m$/);
+  });
+}

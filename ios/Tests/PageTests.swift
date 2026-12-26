@@ -121,7 +121,8 @@ final class PageTests: XCTestCase {
         _ = try await screen.webView.callAsyncJavaScript("document.querySelector('.information').click()", contentWorld: .page)
         try await Task.sleep(for: .milliseconds(500))
         for i in 0..<4 {
-            screen.webView.evaluateJavaScript("document.querySelectorAll('.card a')[\(i)].click()")
+            _ = try await screen.webView.callAsyncJavaScript(
+                "document.querySelectorAll('.card a')[\(i)].click()", contentWorld: .page)
             try await eventually("link \(i)") { opened.count == i + 1 }
         }
         XCTAssertEqual(

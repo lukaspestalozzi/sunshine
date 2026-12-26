@@ -4,8 +4,10 @@ import { elevationSources, type LinkText, mapSources } from './texts';
 export function MapInformation() {
   return (
     <div class="card">
-      <Line parts={mapSources} />
-      <Line parts={elevationSources} />
+      <div class="sources">
+        <Line parts={mapSources} />
+        <Line parts={elevationSources} />
+      </div>
     </div>
   );
 }

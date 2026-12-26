@@ -69,15 +69,36 @@ final class GateTests: XCTestCase {
 
     /// NETW-6
     func testARequestFailsAfterItsTimeOfSilence() async throws {
-        try await TileServer.setRule(.init(delay: -1))
         for (server, seconds) in [(Server.map, 10.0), (.elevation, 20)] {
-            let start = ContinuousClock.now
-            var answer: TileAnswer?
-            _ = get(1, 1, from: server) { answer = $0 }
-            try await eventually("the answer") { answer != nil }
-            guard case .unavailable = answer else { return XCTFail("\(answer!)") }
-            let waited = ContinuousClock.now - start
+            // The server answers, and so there is a connection to it.
+            try await TileServer.reset()
+            var first: TileAnswer?
+            _ = get(1, 1, from: server) { first = $0 }
+            try await eventually("the first answer") { first != nil }
+            try await TileServer.setRule(.init(delay: -1))
+            let waited = try await timeToFail { self.get(2, 1, from: server, answer: $0) }
             XCTAssertTrue(waited >= .seconds(seconds - 0.1) && waited < .seconds(seconds + 4), "\(waited)")
         }
+    }
+
+    /// NETW-6: the elevation server has 20 s for its answer, but only 10 s for a connection. This gate has never heard
+    /// of its server, and so there is no connection as far as it knows.
+    func testARequestWithoutAConnectionFailsAfter10Seconds() async throws {
+        try await TileServer.setRule(.init(delay: -1))
+        let gate = Gate(userAgent: "Sunshine", limits: Limits(inProgress: 5, silence: .seconds(20)))
+        let waited = try await timeToFail { gate.get(Server.elevation.tile(z: 10, x: 1, y: 1), answer: $0) }
+        XCTAssertTrue(waited >= .seconds(9.9) && waited < .seconds(14), "\(waited)")
+    }
+
+    private func timeToFail(_ ask: (@escaping (TileAnswer) -> Void) -> Gate.Request) async throws -> Duration {
+        let start = ContinuousClock.now
+        var answer: TileAnswer?
+        _ = ask { answer = $0 }
+        try await eventually("the answer") { answer != nil }
+        guard case .unavailable = answer else {
+            XCTFail("\(answer!)")
+            return .zero
+        }
+        return ContinuousClock.now - start
     }
 }

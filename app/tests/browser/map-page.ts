@@ -127,6 +127,11 @@ export class MapPage {
     return this.page.locator('.card');
   }
 
+  /** The lines in the card, which scroll. */
+  get sources() {
+    return this.page.locator('.sources');
+  }
+
   get map() {
     return this.page.getByRole('application', { name: 'Map' });
   }

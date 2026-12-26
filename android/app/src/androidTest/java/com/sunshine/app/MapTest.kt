@@ -184,18 +184,26 @@ class MapTest : PhoneTest() {
         phone.picture("largest-text")
         for (text in listOf(".pill", ".information", ".altitude")) {
             assertTrue(text, phone.box(text, "left") >= 0 && phone.box(text, "right") <= phone.width)
-            assertEquals(text, true, phone.page("{ const e = document.querySelector('$text'); e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1 }"))
+            val inside =
+                "{ const box = document.querySelector('$text').getBoundingClientRect(); const range = document.createRange(); " +
+                    "range.selectNodeContents(document.querySelector('$text')); const written = range.getBoundingClientRect(); " +
+                    "written.left > box.left - 1 && written.right < box.right + 1 && " +
+                    "written.top > box.top - 1 && written.bottom < box.bottom + 1 }"
+            assertEquals(text, true, phone.page(inside))
         }
         assertTrue(phone.box(".information", "top") >= phone.box(".pill", "bottom"))
         assertTrue(phone.box(".altitude", "top") >= phone.box(".information", "bottom"))
 
         phone.tapOn(".information")
         waitUntil("the card") { phone.page("document.querySelector('.card') !== null") == true }
+        phone.rest()
         phone.picture("largest-text-card")
-        assertTrue(phone.box(".card", "bottom") <= phone.box(".altitude", "top"))
-        assertTrue(phone.box(".card", "right") <= phone.width)
+        assertTrue(phone.box(".card", "top") >= phone.box(".information", "bottom"))
+        assertTrue(phone.box(".card", "right") <= phone.width && phone.box(".card", "bottom") <= phone.height)
+        val isApart = phone.box(".card", "bottom") <= phone.box(".altitude", "top") || phone.box(".card", "top") >= phone.box(".altitude", "bottom")
+        assertTrue("The card leaves the height free", isApart)
         // The last line comes into view when the card scrolls.
-        phone.page("document.querySelector('.card').scrollTo(0, 10000)")
+        phone.page("document.querySelector('.sources').scrollTo(0, 10000)")
         assertTrue(phone.box(".card p:last-child", "bottom") <= phone.box(".card", "bottom"))
     }
 
@@ -276,7 +284,8 @@ class MapTest : PhoneTest() {
         waitUntil("four requests") { failing().size == 4 }
         val waits = failing().zipWithNext { a, b -> b.start - a.start }
         report("WAITS $waits")
-        assertTrue("$waits", waits[0] >= 1000 && waits[1] > waits[0] && waits[2] > waits[1])
+        // A slow phone can only make them longer.
+        assertTrue("$waits", waits[0] >= 1000 && waits[1] >= 2000 && waits[2] >= 4000)
     }
 
     @Test

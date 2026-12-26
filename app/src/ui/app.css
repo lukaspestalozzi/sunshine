@@ -31,14 +31,22 @@ body {
 
 main {
   --edge: var(--edge-phone);
+  --top-edge: max(var(--edge), var(--inset-top) + var(--spacing-2));
   --bottom-edge: max(var(--edge), var(--inset-bottom) + var(--spacing-2));
-  /* From the crosshair to 8 pt beyond the altitude, which is one line high. */
-  --altitude-reach: calc(19px + 1.25rem);
+  --left-edge: calc(var(--inset-left) + var(--edge));
   /* From the left edge to 24 pt before the crosshair. */
-  --left-half: calc(50cqw - var(--spacing-6) - var(--edge) - var(--inset-left));
+  --left-half: calc(50vw - var(--spacing-6) - var(--left-edge));
+  /* From the crosshair to 8 pt beyond the altitude in one line. */
+  --altitude-reach: calc(19px + 1.25rem);
   position: absolute;
   inset: 0;
   container-type: size;
+  /*
+   * Moves nothing, as everything in here has its place in the window. But the container queries measure
+   * the box inside it: the window less what its edges take from the room above the crosshair, which is
+   * 41 % of the height.
+   */
+  padding: calc(var(--top-edge) / 0.41) var(--inset-right) 0 var(--inset-left);
 }
 
 main.wide {
@@ -95,11 +103,12 @@ main.wide {
   stroke: none;
 }
 
-/* The search pill, the attribution line and the notices (DESIGN.md, Layout). */
+/* The search pill, the attribution line and the notices (DESIGN.md, Layout), the altitude and the card. */
 .top {
   position: absolute;
-  top: max(var(--edge), var(--inset-top) + var(--spacing-2));
-  left: calc(var(--inset-left) + var(--edge));
+  top: var(--top-edge);
+  bottom: var(--bottom-edge);
+  left: var(--left-edge);
   right: calc(var(--inset-right) + var(--edge));
   display: flex;
   flex-direction: column;
@@ -110,6 +119,20 @@ main.wide {
 
 .top > * {
   flex-shrink: 0;
+}
+
+.head {
+  /* The altitude comes first for a screen reader. */
+  order: -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+}
+
+.pill,
+.card,
+.top button {
   pointer-events: auto;
 }
 
@@ -151,7 +174,8 @@ button.information {
 .information::after {
   content: '';
   position: absolute;
-  inset: -8px 0 -21px;
+  inset: -8px 0 0;
+  min-height: var(--spacing-touch);
 }
 
 /* On its side, the line ends at the left of the crosshair. */
@@ -159,32 +183,25 @@ button.information {
   max-width: var(--left-half);
 }
 
-/*
- * The altitude and the card have their places at the upper right of the crosshair and under the line.
- * In a window without room for that, both are under the crosshair.
- */
 .altitude {
-  position: absolute;
-  top: calc(var(--crosshair-top) + 9px);
-  left: calc(50% + 15px);
+  /* At the right of the crosshair, or as far to the left of that as very large text needs. */
+  margin-left: min(50vw + 15px - var(--left-edge), 100% - 5em);
   padding: 1px 8px;
+  white-space: nowrap;
   font: var(--small);
   font-variant-numeric: tabular-nums;
   background: var(--paper);
   border-radius: var(--rounded-md);
   box-shadow: var(--shadow);
-  pointer-events: none;
 }
 
+/* The edge around the scrolling lines stays empty, because the line of sources takes taps on its upper 13 pt. */
 .card {
-  position: fixed;
-  top: calc(var(--crosshair-top) + var(--altitude-reach));
-  left: calc(var(--inset-left) + var(--edge));
-  width: min(320px, 100% - 60px);
-  max-height: calc(100% - var(--crosshair-top) - var(--altitude-reach) - var(--bottom-edge));
-  padding: var(--spacing-4) var(--spacing-5);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  display: flex;
+  flex-shrink: 1;
+  min-height: 0;
+  width: min(20rem, 100%);
+  padding: 13px 14px;
   font: var(--secondary);
   /* Higher than the type's own lines, so that links have room for 24 pt each (LOOK-5). */
   line-height: 1.6;
@@ -193,47 +210,68 @@ button.information {
   box-shadow: var(--shadow);
 }
 
-/* High enough for a few lines of the card above the altitude. */
-@container (height >= calc(300px + 13rem)) {
-  .altitude {
-    top: auto;
-    bottom: calc(100% - var(--crosshair-top) + 9px);
+.sources {
+  flex: 1;
+  min-width: 0;
+  /* Room for the focus ring of a link. */
+  padding: 3px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/*
+ * The altitude stands at the upper right of the crosshair, and the card under the line of sources. That takes
+ * a window high enough for two lines of the card above the altitude, or wide enough for the card at the left
+ * of the crosshair.
+ *
+ * Else the altitude is at the lower right of the crosshair with the card under it, and both give way downwards
+ * when very large text needs the room. On a phone on its side they have the right half.
+ */
+@container not ((height >= calc(165px + 22.5rem)) or (width >= calc(240px + 17rem))) {
+  .upright .head {
+    min-height: calc(var(--crosshair-top) + 1px - var(--top-edge));
   }
 
+  .side .altitude {
+    position: absolute;
+    top: calc(var(--crosshair-top) + 9px - var(--top-edge));
+  }
+
+  .side .card {
+    --card-top: calc(var(--crosshair-top) + var(--altitude-reach) - var(--top-edge));
+    position: absolute;
+    top: var(--card-top);
+    left: calc(50vw + 15px - var(--left-edge));
+    right: 0;
+    width: auto;
+    max-height: calc(100% - var(--card-top));
+  }
+}
+
+@container (height >= calc(165px + 22.5rem)) or (width >= calc(240px + 17rem)) {
+  .altitude {
+    position: absolute;
+    bottom: calc(100% - var(--crosshair-top) + 9px + var(--top-edge));
+  }
+}
+
+@container (height >= calc(165px + 22.5rem)) {
   .top:has(.card) {
     bottom: calc(100% - var(--crosshair-top) + var(--altitude-reach));
   }
 
   .card {
-    position: static;
-    flex-shrink: 1;
-    max-height: none;
+    width: min(320px, 100% - 60px);
   }
 }
 
-/* Wide enough for the card at the left of the crosshair. */
 @container (width >= calc(240px + 17rem)) {
-  .altitude {
-    top: auto;
-    bottom: calc(100% - var(--crosshair-top) + 9px);
-  }
-
   .top:has(.card) {
     bottom: var(--bottom-edge);
   }
 
   .card {
-    position: static;
-    flex-shrink: 1;
     width: min(320px, var(--left-half));
-    max-height: none;
-  }
-}
-
-/* Else the debug line would be in the way of the altitude, and it gives way first (VIEW-11). */
-@container not ((height >= calc(300px + 13rem)) or (width >= calc(240px + 17rem))) {
-  .upright .pause {
-    display: none;
   }
 }
 
@@ -242,9 +280,14 @@ button.information {
 }
 
 .card a {
-  padding: 3px 0;
+  /* A link breaks only when it is longer than a line. */
+  display: inline-block;
+  max-width: 100%;
+  /* A little more than the line's 24 pt, which are the least for a finger (LOOK-5). */
+  margin: -1px 0;
+  padding: 1px 0;
+  overflow-wrap: anywhere;
   color: var(--link);
-  white-space: nowrap;
 }
 
 .pause {
@@ -256,8 +299,12 @@ button.information {
   margin-top: 13px;
 }
 
-/* For assistive technology alone. The map has no zoom buttons (VIEW-10); they are seen while focused. */
-.unseen,
+/* For assistive technology alone. As it stays a part of the line, a screen reader hears the line in one piece. */
+.unseen {
+  font-size: 0;
+}
+
+/* For assistive technology alone (VIEW-10), and seen while focused. */
 .zoom:not(:focus-visible) {
   position: absolute;
   width: 1px;

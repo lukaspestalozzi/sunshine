@@ -18,6 +18,10 @@ struct Limits {
 /// the same gate in `app/src/platform/gate.ts`, and Android in `Gate.kt`.
 @MainActor
 final class Gate: NSObject {
+    /// NETW-6: a request fails when it has no connection after this long.
+    private static let connecting = Duration.seconds(10)
+    /// So long after the server's last word the phone still has a connection to it.
+    private static let connectionKept = Duration.seconds(30)
     /// NETW-9: the pause after a 429 without `Retry-After`.
     private static let defaultPause = Duration.seconds(5)
 
@@ -52,6 +56,8 @@ final class Gate: NSObject {
     private var inProgress: [Int: Request] = [:]
     private var pausedUntil = ContinuousClock.now
     private var wakeUp: Task<Void, Never>?
+    /// The last word of the server: its certificate, or a part of an answer.
+    private var heardAt: ContinuousClock.Instant?
 
     private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.default
@@ -96,11 +102,16 @@ final class Gate: NSObject {
         }
     }
 
-    /// Fails the request when nothing is heard for too long.
+    /// Fails the request when nothing is heard for too long, or when it gets no connection. The phone doesn't say when
+    /// a request has one. But a new connection starts with the server's certificate, and an old one is known from the
+    /// answers before.
     private func watch(_ request: Request) {
         request.silence?.cancel()
-        request.silence = Task { [limits] in
-            try? await Task.sleep(for: limits.silence)
+        request.silence = Task {
+            try? await Task.sleep(for: Self.connecting)
+            if let heardAt, heardAt + Self.connectionKept + Self.connecting > .now {
+                try? await Task.sleep(for: limits.silence - Self.connecting)
+            }
             if !Task.isCancelled { request.task?.cancel() }
         }
     }
@@ -114,11 +125,13 @@ final class Gate: NSObject {
     }
 
     private func heard(_ id: Int, _ response: HTTPURLResponse) {
+        heardAt = .now
         obeyPause(response)
         if let request = inProgress[id] { watch(request) }
     }
 
     private func heard(_ id: Int, _ data: Data) {
+        heardAt = .now
         guard let request = inProgress[id] else { return }
         request.data.append(data)
         watch(request)
@@ -153,6 +166,15 @@ final class Gate: NSObject {
 }
 
 extension Gate: URLSessionDataDelegate {
+    /// The server shows its certificate.
+    nonisolated func urlSession(
+        _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        MainActor.assumeIsolated { heardAt = .now }
+        completionHandler(.performDefaultHandling, nil)
+    }
+
     nonisolated func urlSession(
         _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
