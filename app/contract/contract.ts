@@ -47,9 +47,12 @@ function expect(actual: unknown, expected: unknown): string | undefined {
   return a === b ? undefined : `${a} in place of ${b}`;
 }
 
+const NO_ANSWER_MS = 8000;
+
 const results: Record<string, string> = {};
 for (const [name, check] of Object.entries(checks)) {
-  results[name] = (await check().catch(String)) ?? 'pass';
+  const noAnswer = new Promise<string>((resolve) => setTimeout(resolve, NO_ANSWER_MS, 'no answer'));
+  results[name] = (await Promise.race([check().catch(String), noAnswer])) ?? 'pass';
 }
 document.title = 'done';
 document.body.textContent = JSON.stringify(results);

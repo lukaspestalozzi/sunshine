@@ -24,5 +24,5 @@ export function measurePauses(): void {
 
 export function restartLongestPause(): void {
   longestPause.value = 0;
-  lastFrame = null;
+  lastFrame = performance.now();
 }

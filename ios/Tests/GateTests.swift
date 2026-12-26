@@ -23,7 +23,7 @@ final class GateTests: XCTestCase {
         for x in 0..<80 { requests.append(gate.get(tile(x, 1)) { _ in answers += 1 }) }
         // The first 20 are on their way, the last 20 still wait.
         for request in requests.suffix(20) { gate.drop(request) }
-        try await wait("60 answers") { answers == 60 }
+        try await eventually("60 answers") { answers == 60 }
         let log = try await TileServer.log()
         XCTAssertEqual(Set(log.map(\.path)), Set((0..<60).map { "/10/\($0)/1.png" }))
         let together = log.map { one in log.filter { $0.start <= one.start && $0.end! > one.start }.count }
@@ -36,12 +36,12 @@ final class GateTests: XCTestCase {
         try await TileServer.setRule(["status": 503, "retryAfter": "5"])
         var first: TileAnswer?
         _ = gate.get(tile(1, 1)) { first = $0 }
-        try await wait("the first answer") { first != nil }
+        try await eventually("the first answer") { first != nil }
         guard case .unavailable = first else { return XCTFail("\(first!)") }
         try await TileServer.setRule(["status": 200])
         var second: TileAnswer?
         _ = gate.get(tile(2, 2)) { second = $0 }
-        try await wait("the second answer") { second != nil }
+        try await eventually("the second answer") { second != nil }
         guard case .tile = second else { return XCTFail("\(second!)") }
         let log = try await TileServer.log()
         XCTAssertEqual(log.count, 2)
@@ -54,7 +54,7 @@ final class GateTests: XCTestCase {
         let start = ContinuousClock.now
         var answer: TileAnswer?
         _ = gate.get(tile(1, 1)) { answer = $0 }
-        try await wait("the answer") { answer != nil }
+        try await eventually("the answer") { answer != nil }
         guard case .unavailable = answer else { return XCTFail("\(answer!)") }
         let waited = ContinuousClock.now - start
         XCTAssertTrue(waited >= .seconds(9.9) && waited < .seconds(14), "\(waited)")

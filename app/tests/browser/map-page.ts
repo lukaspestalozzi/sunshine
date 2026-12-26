@@ -140,29 +140,33 @@ export class MapPage {
     }, picture.toString('base64'));
   }
 
-  /** Moves fingers on the map: `paths[i](t)` is the place of finger i in the window at t from 0 to 1. */
-  async fingers(paths: ((t: number) => [number, number])[], steps = 12): Promise<void> {
-    const at = (t: number) => paths.map((path) => path(t));
-    const send = (type: string, places: [number, number][]) =>
-      this.map.evaluate(
-        (map, [kind, points]) => {
+  /**
+   * Moves fingers on the map, one step in each frame: `paths[i](t)` is the place of finger i in the
+   * window at t from 0 to 1. The fingers rest before they lift, so that nothing glides on.
+   */
+  async fingers(paths: ((t: number) => [number, number])[], steps = 12, restMs = 80): Promise<void> {
+    const places = Array.from({ length: steps + 1 }, (_, i) => paths.map((path) => path(steps ? i / steps : 1)));
+    await this.map.evaluate(
+      async (map, [allPlaces, rest]) => {
+        const send = (type: string, points: [number, number][] = []) =>
           points.forEach(([clientX, clientY], i) => {
             map.dispatchEvent(
-              new PointerEvent(kind, { pointerId: 100 + i, pointerType: 'touch', isPrimary: i === 0, clientX, clientY, bubbles: true }),
+              new PointerEvent(type, { pointerId: 100 + i, pointerType: 'touch', isPrimary: i === 0, clientX, clientY, bubbles: true }),
             );
           });
-          return new Promise((resolve) => requestAnimationFrame(resolve));
-        },
-        [type, places] as const,
-      );
-    await send('pointerdown', at(0));
-    for (let i = 1; i <= steps; i++) await send('pointermove', at(i / steps));
-    // The fingers rest before they lift: nothing glides on.
-    await this.page.waitForTimeout(80);
-    await send('pointerup', at(1));
+        send('pointerdown', allPlaces[0]);
+        for (const points of allPlaces.slice(1)) {
+          await new Promise(requestAnimationFrame);
+          send('pointermove', points);
+        }
+        if (rest) await new Promise((resolve) => setTimeout(resolve, rest));
+        send('pointerup', allPlaces.at(-1));
+      },
+      [places, restMs] as const,
+    );
   }
 
   async tap(x: number, y: number): Promise<void> {
-    await this.fingers([() => [x, y]], 0);
+    await this.fingers([() => [x, y]], 0, 0);
   }
 }

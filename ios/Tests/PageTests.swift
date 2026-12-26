@@ -11,11 +11,11 @@ final class PageTests: XCTestCase {
         let scene = UIApplication.shared.connectedScenes.first as! UIWindowScene
         let screen = scene.windows.first!.rootViewController as! PageScreen
         screen.webView.load(URLRequest(url: URL(string: "about:blank")!))
-        try await wait("the empty page") { screen.webView.url?.scheme == "about" && !screen.webView.isLoading }
+        try await eventually("the empty page") { screen.webView.url?.scheme == "about" && !screen.webView.isLoading }
         try await TileServer.reset()
         if let rule { try await TileServer.setRule(rule) }
         screen.webView.load(URLRequest(url: address))
-        try await wait("the page") { screen.webView.url == address && !screen.webView.isLoading }
+        try await eventually("the page") { screen.webView.url == address && !screen.webView.isLoading }
         return screen
     }
 
@@ -26,7 +26,7 @@ final class PageTests: XCTestCase {
     /// AD-3, AD-4, AD-5: tiles through the shell, for the page and for one of our own workers.
     func testContractOfThePort() async throws {
         let screen = try await screen(showing: URL(string: "sunshine://app/dist-contract/contract/index.html")!)
-        try await wait("the contract page") { screen.webView.title == "done" }
+        try await eventually("the contract page") { screen.webView.title == "done" }
         let text = try await screen.webView.evaluateJavaScript("document.body.textContent") as! String
         let results = try JSONDecoder().decode([String: String].self, from: Data(text.utf8))
         print("CONTRACT", results)
@@ -37,7 +37,7 @@ final class PageTests: XCTestCase {
     /// E01-REQ-01, E01-REQ-13, E01-REQ-35
     func testTheMapGetsItsTilesThroughTheShell() async throws {
         let screen = try await screen()
-        try await wait("tiles of zoom 11") {
+        try await eventually("tiles of zoom 11") {
             try await TileServer.log().filter { $0.path.hasPrefix("/11/") && $0.status == 200 }.count >= 6
         }
         for entry in try await TileServer.log() {
@@ -52,7 +52,7 @@ final class PageTests: XCTestCase {
     /// AD-4: the page itself reaches no server.
     func testThePageCannotAskAServer() async throws {
         let screen = try await screen()
-        try await wait("the map") { try await !TileServer.log().isEmpty }
+        try await eventually("the map") { try await !TileServer.log().isEmpty }
         let result = try await screen.webView.callAsyncJavaScript(
             "return await fetch('http://127.0.0.1:8123/10/1/1.png').then(() => 'reached', () => 'refused')",
             contentWorld: .page)
@@ -64,7 +64,7 @@ final class PageTests: XCTestCase {
     /// E01-REQ-11
     func testTheLongestPauseIsShown() async throws {
         let screen = try await screen()
-        try await wait("the map") { try await !TileServer.log().isEmpty }
+        try await eventually("the map") { try await !TileServer.log().isEmpty }
         try await Task.sleep(for: .seconds(3))
         func run(_ script: String) async throws -> Any? {
             try await screen.webView.callAsyncJavaScript(script, contentWorld: .page)
@@ -90,7 +90,7 @@ final class PageTests: XCTestCase {
         func failing() async throws -> [TileServer.Entry] {
             try await TileServer.log().filter { $0.path == "/11/1070/721.png" }
         }
-        try await wait("four requests") { try await failing().count == 4 }
+        try await eventually("four requests") { try await failing().count == 4 }
         let starts = try await failing().map(\.start)
         let waits = zip(starts, starts.dropFirst()).map { $1 - $0 }
         print("WAITS", waits)

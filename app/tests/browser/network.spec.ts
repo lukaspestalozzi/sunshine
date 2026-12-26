@@ -113,7 +113,7 @@ test('E01-REQ-26, NETW-9: nothing is sent during a pause that the server asks fo
 test('AD-3: the website keeps the contract of the port', async ({ sunshine }) => {
   sunshine.answer = (z, x) => (z !== 4 ? {} : x === 4 ? { status: 404 } : x === 5 ? { status: 500 } : { hang: true });
   await sunshine.open('http://localhost:4174/');
-  await expect(sunshine.page).toHaveTitle('done');
+  await expect(sunshine.page).toHaveTitle('done', { timeout: 20_000 });
   const results = JSON.parse(await sunshine.page.locator('body').innerText());
   expect(Object.keys(results).length).toBeGreaterThanOrEqual(5);
   for (const [check, result] of Object.entries(results)) expect(result, check).toBe('pass');

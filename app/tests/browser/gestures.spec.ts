@@ -62,10 +62,7 @@ test('E01-REQ-02: the map follows the finger', async ({ sunshine }) => {
 test('E01-REQ-02: a quick drag glides on, slower and slower, and rests within 300 ms', async ({ sunshine }) => {
   await sunshine.openMap();
   const recorded = await record(sunshine);
-  await sunshine.page.mouse.move(300, 500);
-  await sunshine.page.mouse.down();
-  await sunshine.page.mouse.move(150, 500, { steps: 6 });
-  await sunshine.page.mouse.up();
+  await sunshine.fingers([(t) => [300 - 150 * t, 500]], 6, 0);
   await sunshine.page.waitForTimeout(600);
   const { last, texts } = await recorded();
   expect(texts.length).toBeGreaterThan(2);
@@ -140,13 +137,10 @@ test('E01-REQ-02, LOOK-4: a double tap ends within 300 ms, and at once with redu
 test('E01-REQ-02: with reduced motion a quick drag stops with the finger', async ({ sunshine }) => {
   await sunshine.page.emulateMedia({ reducedMotion: 'reduce' });
   await sunshine.openMap();
-  const recorded = await record(sunshine);
-  await sunshine.page.mouse.move(300, 500);
-  await sunshine.page.mouse.down();
-  await sunshine.page.mouse.move(150, 500, { steps: 6 });
-  await sunshine.page.mouse.up();
-  await sunshine.page.waitForTimeout(400);
-  expect((await recorded()).texts).toEqual([]);
+  await sunshine.fingers([(t) => [300 - 150 * t, 500]], 6, 0);
+  await sunshine.rest();
+  // 150 pt and no more.
+  await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.3305° E');
 });
 
 test('E01-REQ-03: a notch of the wheel zooms about the pointer, by at most one level', async ({ sunshine }) => {
