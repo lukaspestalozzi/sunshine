@@ -91,7 +91,8 @@ class HeightTest : PhoneTest() {
         assertTrue("$together", together <= 5)
         assertTrue("${log.size}", log.size > 5)
         // The way leads ever further to the south-east, so that every tile is needed once.
-        assertEquals(log.size, log.map { it.path }.toSet().size)
+        val again = log.groupBy({ it.path }, { "${it.start} to ${it.end}" }).filterValues { it.size > 1 }
+        assertEquals(emptyMap<String, List<String>>(), again)
     }
 
     /** E01-REQ-26, NETW-9 */

@@ -111,10 +111,12 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         send(MotionEvent.ACTION_DOWN, 1, 0.0)
         if (paths.size == 2) send(second(MotionEvent.ACTION_POINTER_DOWN), 2, 0.0)
         while (ms > 0) {
+            // From two places less than 20 ms apart, Android guesses where the finger is by now. The simulated phone
+            // stalls between two steps now and then, and the guess goes far beyond the finger's way.
+            Thread.sleep(25)
             val t = minOf(1.0, (SystemClock.uptimeMillis() - down) / ms.toDouble())
             send(MotionEvent.ACTION_MOVE, paths.size, t)
             if (t == 1.0) break
-            Thread.sleep(8)
         }
         if (ms > 0) {
             // The fingers rest before they lift, so that nothing glides on.
