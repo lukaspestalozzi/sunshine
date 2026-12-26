@@ -10,8 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  # TEMPORARY: every phone and browser several times at once, to find tests that fail now and then.
-  group: build-copies-${{ github.ref }}
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -49,7 +48,7 @@ jobs:
             app/dist-contract
 
   browser:
-    name: Browser (${{ matrix.engine }}, ${{ matrix.copy }})
+    name: Browser (${{ matrix.engine }})
     needs: page
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -57,7 +56,6 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit, firefox]
-        copy: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -74,7 +72,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: browser-${{ matrix.engine }}-${{ matrix.copy }}
+          name: browser-${{ matrix.engine }}
           path: app/test-results
 
   android:
@@ -103,14 +101,13 @@ jobs:
   # Android 10 comes with web view 74. It gets the web view of the newest Android, as a phone gets it
   # from the store.
   android-phone:
-    name: Android phone (${{ matrix.phone.name }}, ${{ matrix.copy }})
+    name: Android phone (${{ matrix.phone.name }})
     needs: [page, android]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        copy: [1, 2, 3]
         phone:
           - { name: "Android 17", image: "android-37.2;aosp_atd", picture: true }
           - { name: "Android 15, oldest web view", image: "android-35;aosp_atd" }
@@ -121,7 +118,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: page, path: app }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: matrix.phone.picture && matrix.copy == 1
+        if: matrix.phone.picture
         with: { name: android-app }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: "${{ env.NODE_VERSION }}" }
@@ -155,7 +152,7 @@ jobs:
         if: "!matrix.phone.tests"
         run: android/restarts.sh android/app/build/outputs/apk/checked/app-checked.apk
       - name: Take a picture of the app as it is delivered
-        if: matrix.phone.picture && matrix.copy == 1
+        if: matrix.phone.picture
         run: android/phone.sh picture app-release.apk "$RUNNER_TEMP/delivered.png"
       - name: Say what the tests saw
         if: always()
@@ -176,14 +173,10 @@ jobs:
   # The Mac needs an Apple chip: on GitHub's Intel Macs every program that draws with Metal crashes, the
   # Mac's own as well (December 2026), and so the map stays empty there.
   iphone:
-    name: iPhone app (${{ matrix.copy }})
+    name: iPhone app
     needs: page
     runs-on: macos-26
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        copy: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -209,7 +202,6 @@ jobs:
           chmod +x "$RUNNER_TEMP/tests"
       # First, because the app for the tests would leave its last view and its tiles to this one.
       - name: Take pictures of the app with the real map (E01-REQ-15)
-        if: matrix.copy == 1
         run: |
           "$RUNNER_TEMP/tests" pictures -scheme Sunshine -destination 'platform=iOS Simulator,name=iPhone 17'
       - name: Start the tile server
@@ -232,7 +224,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: iphone-pictures-${{ matrix.copy }}
+          name: iphone-pictures
           path: |
             ${{ runner.temp }}/pictures
             ~/Library/Logs/DiagnosticReports
