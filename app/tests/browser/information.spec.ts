@@ -1,0 +1,229 @@
+import type { Locator } from '@playwright/test';
+import { colour, size, styles } from './design.ts';
+import { expect, test } from './test.ts';
+
+/** SRC-2, word for word. */
+const LINES = [
+  'Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)',
+  'Elevation: © Mapterhorn and its sources',
+];
+const LINKS = {
+  OpenStreetMap: 'https://www.openstreetmap.org/copyright',
+  OpenTopoMap: 'https://opentopomap.org/',
+  'CC-BY-SA': 'https://creativecommons.org/licenses/by-sa/3.0/',
+  Mapterhorn: 'https://mapterhorn.com/attribution/',
+};
+
+const boxOf = async (locator: Locator) => {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error(`Not on the screen: ${locator}`);
+  return { ...box, right: box.x + box.width, bottom: box.y + box.height };
+};
+type Box = Awaited<ReturnType<typeof boxOf>>;
+const overlap = (a: Box, b: Box) => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom;
+
+test('E01-REQ-21: a tap on the line opens the card with the sources, another one closes it', async ({ sunshine }) => {
+  await sunshine.openMap();
+  await expect(sunshine.card).toHaveCount(0);
+  await expect(sunshine.information).toHaveAttribute('aria-expanded', 'false');
+  await sunshine.information.click();
+  await expect(sunshine.card.locator('p')).toHaveText(LINES);
+  await expect(sunshine.information).toHaveAttribute('aria-expanded', 'true');
+  await sunshine.card.click({ position: { x: 150, y: 125 } });
+  await sunshine.card.getByText('contributors').click({ position: { x: 5, y: 5 } });
+  await sunshine.rest();
+  await expect(sunshine.card).toBeVisible();
+  await sunshine.information.click();
+  await expect(sunshine.card).toHaveCount(0);
+  await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2275° E');
+});
+
+test('E01-REQ-21: a tap on the map closes the card and leaves the map where it is; the next one moves it', async ({ sunshine }) => {
+  await sunshine.openMap();
+  await sunshine.information.click();
+  await sunshine.tap(300, 600);
+  await expect(sunshine.card).toHaveCount(0);
+  await sunshine.rest();
+  await sunshine.rest();
+  await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2275° E');
+  await sunshine.tap(300, 600);
+  await sunshine.rest();
+  await sunshine.rest();
+  await expect(sunshine.coordinates).not.toHaveText('46.8182° N, 8.2275° E');
+});
+
+test('E01-REQ-21: moving the map leaves the card open; a double tap still zooms', async ({ sunshine }) => {
+  await sunshine.openMap();
+  await sunshine.information.click();
+  await sunshine.fingers([(t) => [300 - 100 * t, 500]]);
+  await expect(sunshine.card).toBeVisible();
+  await sunshine.fingers([(t) => [200 + 100 * t, 500]]);
+  await sunshine.tap(195, 346);
+  await sunshine.tap(195, 346);
+  await sunshine.rest();
+  await sunshine.rest();
+  expect(await sunshine.zoom()).toBeCloseTo(11, 1);
+  await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2275° E');
+});
+
+test('E01-REQ-21, VIEW-2: each link opens its address in a new tab, and the app stays as it was', async ({ sunshine, context }) => {
+  // No test asks a real server.
+  await context.route((url) => url.hostname !== 'localhost', (route) => route.fulfill({ contentType: 'text/html', body: 'Our page' }));
+  await sunshine.openMap();
+  const address = sunshine.page.url();
+  await sunshine.information.click();
+  await expect(sunshine.card.getByRole('link')).toHaveText(Object.keys(LINKS));
+  for (const [name, to] of Object.entries(LINKS)) {
+    const [tab] = await Promise.all([context.waitForEvent('page'), sunshine.card.getByRole('link', { name }).click()]);
+    await expect(tab).toHaveURL(to);
+    expect(await tab.evaluate(() => window.opener)).toBeNull();
+    await tab.close();
+  }
+  expect(sunshine.page.url()).toBe(address);
+  await expect(sunshine.card).toBeVisible();
+  await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2275° E');
+});
+
+for (const [width, height] of [[390, 844], [844, 390], [1280, 800], [390, 480]] as const) {
+  for (const percent of [100, 200]) {
+    test(`E01-REQ-21, VIEW-11: the card at ${width} × ${height} and ${percent} % covers nothing and can be read`, async ({ sunshine }) => {
+      await sunshine.page.setViewportSize({ width, height });
+      await sunshine.openMap();
+      await expect(sunshine.altitude).toHaveText(/ m$/);
+      await sunshine.page.evaluate((size) => document.documentElement.style.setProperty('font-size', `${size}%`), percent);
+      const crosshair = await boxOf(sunshine.page.locator('.crosshair'));
+      const free = async () => {
+        const altitude = await boxOf(sunshine.altitude);
+        const others = [sunshine.coordinates, sunshine.information, sunshine.card, sunshine.pause];
+        const boxes: Box[] = [];
+        for (const other of others) if (await other.isVisible()) boxes.push(await boxOf(other));
+        for (const box of [altitude, ...boxes]) {
+          expect(overlap(box, crosshair)).toBe(false);
+          expect(box.x >= 0 && box.y >= 0 && box.right <= width && box.bottom <= height).toBe(true);
+        }
+        for (const box of boxes) expect(overlap(box, altitude)).toBe(false);
+        return boxes.length;
+      };
+      expect(await free()).toBeGreaterThanOrEqual(2);
+      await sunshine.information.click();
+      expect(await free()).toBe(3);
+
+      const lines = sunshine.card.locator('p');
+      const readable = await sunshine.card.evaluate((card) => {
+        const { fontSize } = getComputedStyle(card);
+        return card.clientHeight >= 2 * 1.6 * Number.parseFloat(fontSize) && card.scrollWidth <= card.clientWidth;
+      });
+      expect(readable).toBe(true);
+      const seen = async (part: Locator) => {
+        await part.scrollIntoViewIfNeeded();
+        const [box, card] = [await boxOf(part), await boxOf(sunshine.card)];
+        expect(box.y).toBeGreaterThanOrEqual(card.y - 1);
+        expect(box.bottom).toBeLessThanOrEqual(card.bottom + 1);
+      };
+      for (const link of await lines.getByRole('link').all()) await seen(link);
+      await sunshine.card.evaluate((card) => card.scrollTo(0, card.scrollHeight));
+      expect((await boxOf(lines.last())).bottom).toBeLessThanOrEqual((await boxOf(sunshine.card)).bottom + 1);
+    });
+  }
+}
+
+test('E01-REQ-34: the altitude and the card look as DESIGN.md says', async ({ sunshine }) => {
+  await sunshine.openMap();
+  await expect(sunshine.altitude).toHaveText(/ m$/);
+  await sunshine.information.click();
+  const looks = ['font-family', 'color', 'background-color', 'box-shadow', 'font-size', 'font-weight', 'border-radius'];
+  const surface = {
+    'font-family': expect.stringContaining('Atkinson Hyperlegible Next'),
+    color: colour('ink'),
+    'background-color': colour('paper'),
+    'box-shadow': 'rgba(20, 32, 43, 0.28) 0px 1px 4px 0px',
+  };
+  expect(await styles(sunshine.altitude, [...looks, 'line-height', 'font-variant-numeric'])).toEqual({
+    ...surface,
+    'font-size': size('small', 'fontSize'),
+    'font-weight': size('small', 'fontWeight'),
+    'line-height': size('small', 'lineHeight'),
+    'border-radius': '12px',
+    'font-variant-numeric': 'tabular-nums',
+  });
+  expect(await styles(sunshine.card, looks)).toEqual({
+    ...surface,
+    'font-size': size('secondary', 'fontSize'),
+    'font-weight': size('secondary', 'fontWeight'),
+    'border-radius': '20px',
+  });
+  expect(await styles(sunshine.card.getByRole('link').first(), ['color', 'text-decoration-line'])).toEqual({
+    color: colour('link'),
+    'text-decoration-line': 'underline',
+  });
+
+  // At the upper right of the ring, without touching it.
+  const crosshair = await boxOf(sunshine.page.locator('.crosshair'));
+  const [centreX, centreY] = [crosshair.x + 12, crosshair.y + 12];
+  const altitude = await boxOf(sunshine.altitude);
+  expect(altitude.x - centreX).toBeCloseTo(15, 0);
+  expect(centreY - altitude.bottom).toBeCloseTo(9, 0);
+  const [line, card] = [await boxOf(sunshine.information), await boxOf(sunshine.card)];
+  expect([card.x, card.y - line.bottom]).toEqual([line.x, 8]);
+});
+
+test('E01-REQ-34, LOOK-5: the line can be tapped on 48 × 48 pt and a link on 24 × 24 pt', async ({ sunshine }) => {
+  await sunshine.openMap();
+  /** How far up and down from its middle a control takes taps. */
+  const reach = (control: Locator) =>
+    control.evaluate((element) => {
+      const { left, right, top, bottom } = element.getClientRects()[0] as DOMRect;
+      const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+      const count = (dx: number, dy: number) => {
+        let pt = 0;
+        while (element.contains(document.elementFromPoint(x + dx * (pt + 0.5), y + dy * (pt + 0.5)))) pt += 0.5;
+        return pt;
+      };
+      return { width: count(1, 0) + count(-1, 0), height: count(0, 1) + count(0, -1) };
+    });
+  for (const open of [false, true]) {
+    if (open) await sunshine.information.click();
+    const { width, height } = await reach(sunshine.information);
+    expect(width).toBeGreaterThanOrEqual(48);
+    expect(height).toBeGreaterThanOrEqual(48);
+  }
+  for (const link of await sunshine.card.getByRole('link').all()) {
+    const { width, height } = await reach(link);
+    expect(width).toBeGreaterThanOrEqual(24);
+    expect(height).toBeGreaterThanOrEqual(24);
+  }
+});
+
+test('E01-REQ-34, INV-6: the card works with the keyboard, and a screen reader hears it and the altitude', async ({ sunshine }) => {
+  await sunshine.openMap();
+  await expect(sunshine.altitude).toHaveText('Altitude 1446 m');
+  await expect(sunshine.page.locator('main')).toMatchAriaSnapshot(`
+    - application "Map"
+    - paragraph: Altitude 1446 m
+    - paragraph: 46.8182° N, 8.2275° E
+    - button "Map information" [expanded=false]
+  `);
+  await sunshine.page.keyboard.press('Tab');
+  await sunshine.page.keyboard.press('Tab');
+  await expect(sunshine.information).toBeFocused();
+  await sunshine.page.keyboard.press('Enter');
+  await expect(sunshine.page.locator('main')).toMatchAriaSnapshot(`
+    - button "Map information" [expanded]
+    - paragraph:
+      - link "OpenStreetMap"
+      - link "OpenTopoMap"
+      - link "CC-BY-SA"
+    - paragraph:
+      - link "Mapterhorn"
+  `);
+  for (const name of Object.keys(LINKS)) {
+    await sunshine.page.keyboard.press('Tab');
+    const link = sunshine.card.getByRole('link', { name });
+    await expect(link).toBeFocused();
+    expect(await styles(link, ['outline-style', 'outline-width'])).toEqual({ 'outline-style': 'solid', 'outline-width': '3px' });
+  }
+  for (let i = 0; i < 4; i++) await sunshine.page.keyboard.press('Shift+Tab');
+  await expect(sunshine.information).toBeFocused();
+  await sunshine.page.keyboard.press('Space');
+  await expect(sunshine.card).toHaveCount(0);
+});

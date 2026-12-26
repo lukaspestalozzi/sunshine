@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { Gate, MAP_LIMITS } from '../../src/platform/gate';
+import { Gate, LIMITS } from '../../src/platform/gate';
 import type { TileAnswer } from '../../src/platform/port';
 
 /** A server that answers when the test says so. */
@@ -40,40 +40,46 @@ function most(ms: number): number {
 }
 
 describe('NETW-4', () => {
-  test('at most 20 requests in progress; the next starts when one ends', async () => {
-    const gate = new Gate(MAP_LIMITS);
-    for (let i = 0; i < 30; i++) void gate.get(`t${i}`, never);
-    expect(calls.length).toBe(20);
+  test.each([
+    ['map', 20],
+    ['elevation', 5],
+  ] as const)('%s: at most %i requests in progress; the next starts when one ends', async (source, limit) => {
+    const gate = new Gate(LIMITS[source]);
+    for (let i = 0; i < limit + 10; i++) void gate.get(`t${i}`, never);
+    expect(calls.length).toBe(limit);
     calls[3]?.answer(tile());
     await settle();
-    expect(calls.length).toBe(21);
-    expect(calls[20]?.url).toBe('t20');
+    expect(calls.length).toBe(limit + 1);
+    expect(calls[limit]?.url).toBe(`t${limit}`);
   });
 
-  test('at most 150 starts in any 10 s and 3000 in any hour, over two hours of quick panning', async () => {
-    const gate = new Gate(MAP_LIMITS);
+  test.each([
+    ['map', 150, 3000],
+    ['elevation', 400, 2000],
+  ] as const)('%s: at most %i starts in any 10 s and %i in any hour, over two hours of quick panning', async (source, in10s, inHour) => {
+    const gate = new Gate(LIMITS[source]);
     let wanted = 0;
     let answered = 0;
     for (let ms = 0; ms < 2 * 3_600_000; ms += 1000) {
-      // 40 new tiles a second, each needed for 5 s: far more than the limits allow.
+      // 50 new tiles a second, each needed for 5 s: far more than the limits allow.
       const controller = new AbortController();
-      for (let i = 0; i < 40; i++) gate.get(`t${wanted++}`, controller.signal).catch(() => undefined);
+      for (let i = 0; i < 50; i++) gate.get(`t${wanted++}`, controller.signal).catch(() => undefined);
       setTimeout(() => controller.abort(), 5000);
-      for (let i = 0; i < 4; i++) {
-        await vi.advanceTimersByTimeAsync(250);
+      for (let i = 0; i < 10; i++) {
+        await vi.advanceTimersByTimeAsync(100);
         for (; answered < calls.length; answered++) calls[answered]?.answer(tile());
       }
       if (ms === 29_000) {
-        expect(calls.length).toBeGreaterThanOrEqual(450);
-        expect(most(10_000)).toBe(150);
+        expect(calls.length).toBeGreaterThanOrEqual(3 * in10s);
+        expect(most(10_000)).toBe(in10s);
       }
     }
-    expect(most(3_600_000)).toBe(3000);
-    expect(calls.length).toBe(6000);
+    expect(most(3_600_000)).toBe(inHour);
+    expect(calls.length).toBe(2 * inHour);
   }, 40_000);
 
   test('a request that is dropped while it waits is never sent', async () => {
-    const gate = new Gate(MAP_LIMITS);
+    const gate = new Gate(LIMITS.map);
     for (let i = 0; i < 20; i++) void gate.get(`t${i}`, never);
     const controller = new AbortController();
     const dropped = gate.get('dropped', controller.signal);
@@ -88,7 +94,7 @@ describe('NETW-4', () => {
   });
 
   test('dropping a request in progress stops it and makes room', async () => {
-    const gate = new Gate(MAP_LIMITS);
+    const gate = new Gate(LIMITS.map);
     const controller = new AbortController();
     const dropped = gate.get('first', controller.signal);
     for (let i = 0; i < 20; i++) void gate.get(`t${i}`, never);
@@ -110,31 +116,34 @@ describe('NETW-6', () => {
     [500, 'unavailable'],
     [503, 'unavailable'],
   ])('status %i means %s', async (status, kind) => {
-    const answer = new Gate(MAP_LIMITS).get('t', never);
+    const answer = new Gate(LIMITS.map).get('t', never);
     calls[0]?.answer(new Response('x', { status }));
     expect((await answer).kind).toBe(kind);
   });
 
   test('the tile arrives unchanged', async () => {
-    const answer = new Gate(MAP_LIMITS).get('t', never);
+    const answer = new Gate(LIMITS.map).get('t', never);
     calls[0]?.answer(tile());
     expect(await answer).toEqual({ kind: 'tile', data: new Uint8Array([1, 2, 3]).buffer });
   });
 
-  test('fails when nothing has arrived for 10 s, and not before', async () => {
-    const answer = new Gate(MAP_LIMITS).get('t', never);
+  test.each([
+    ['map', 10_000],
+    ['elevation', 20_000],
+  ] as const)('%s: fails when nothing has arrived for %i ms, and not before', async (source, silence) => {
+    const answer = new Gate(LIMITS[source]).get('t', never);
     let done = false;
     void answer.then(() => {
       done = true;
     });
-    await vi.advanceTimersByTimeAsync(9999);
+    await vi.advanceTimersByTimeAsync(silence - 1);
     expect(done).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     expect((await answer).kind).toBe('unavailable');
   });
 
   test('a slow tile goes on as long as something arrives', async () => {
-    const answer = new Gate(MAP_LIMITS).get('t', never);
+    const answer = new Gate(LIMITS.map).get('t', never);
     let body: ReadableStreamDefaultController<Uint8Array> | undefined;
     calls[0]?.answer(new Response(new ReadableStream({ start: (controller) => { body = controller; } })));
     for (let i = 0; i < 4; i++) {
@@ -148,7 +157,7 @@ describe('NETW-6', () => {
 
   test('no network is a failure, not a missing tile', async () => {
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
-    expect((await new Gate(MAP_LIMITS).get('t', never)).kind).toBe('unavailable');
+    expect((await new Gate(LIMITS.map).get('t', never)).kind).toBe('unavailable');
   });
 });
 
@@ -159,7 +168,7 @@ describe('NETW-9', () => {
     [429, {}, 5000],
     [503, {}, 0],
   ])('after %i with %o the server gets no request for %i ms', async (status, headers, pause) => {
-    const gate = new Gate(MAP_LIMITS);
+    const gate = new Gate(LIMITS.map);
     const first = gate.get('first', never);
     calls[0]?.answer(new Response('x', { status, headers: headers as Record<string, string> }));
     await first;
@@ -174,7 +183,7 @@ describe('NETW-9', () => {
 
   test('a date in Retry-After', async () => {
     vi.setSystemTime(new Date('2026-12-26T10:00:00Z'));
-    const gate = new Gate(MAP_LIMITS);
+    const gate = new Gate(LIMITS.map);
     const first = gate.get('first', never);
     calls[0]?.answer(new Response('x', { status: 503, headers: { 'Retry-After': 'Sat, 26 Dec 2026 10:00:20 GMT' } }));
     await first;

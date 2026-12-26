@@ -1,5 +1,6 @@
 import { connect } from '../src/platform/connect';
 import type { TileAnswer } from '../src/platform/port';
+import { startReadingHeights } from '../src/work/heights';
 
 /*
  * The contract of the port (AD-3). The same page runs on the website and in both shells, against the
@@ -7,6 +8,7 @@ import type { TileAnswer } from '../src/platform/port';
  */
 
 const port = connect();
+const readHeights = startReadingHeights();
 const never = new AbortController().signal;
 
 const checks: Record<string, () => Promise<string | undefined>> = {
@@ -17,8 +19,20 @@ const checks: Record<string, () => Promise<string | undefined>> = {
     const image = await createImageBitmap(new Blob([bytes]));
     return expect([bytes[1], bytes[2], bytes[3], image.width, image.height], [0x50, 0x4e, 0x47, 256, 256]);
   },
+  'an elevation tile arrives whole': async () => {
+    const answer = await port.tile('elevation', 12, 2138, 1448, never);
+    if (answer.kind !== 'tile') return answer.kind;
+    const heights = await readHeights(answer.data);
+    // Two of the pixels around the summit of the Jungfrau (REF-42).
+    return expect([heights?.[186 * 512 + 304], heights?.[187 * 512 + 305]], [4142, 4154.5]);
+  },
   'a 404 means not published': async () => expect((await port.tile('map', 4, 4, 4, never)).kind, 'not published'),
   'a 500 means unavailable': async () => expect((await port.tile('map', 4, 5, 0, never)).kind, 'unavailable'),
+  'both answers for an elevation tile': async () =>
+    expect(
+      [(await port.tile('elevation', 4, 4, 4, never)).kind, (await port.tile('elevation', 4, 5, 0, never)).kind],
+      ['not published', 'unavailable'],
+    ),
   'a dropped request rejects': async () => {
     const controller = new AbortController();
     const answer = port.tile('map', 4, 0, 0, controller.signal).then(

@@ -1,24 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import type { Locator } from '@playwright/test';
+import { colour, size, styles } from './design.ts';
 import { expect, test } from './test.ts';
-
-const design = readFileSync(
-  new URL('../../../_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md', import.meta.url),
-  'utf8',
-);
-/** A value of the head of DESIGN.md, such as `paper` or `attribution`. */
-const value = (name: string) => new RegExp(`^  '?${name}'?: (.+)$`, 'm').exec(design)?.[1] as string;
-const colour = (name: string) => {
-  const hex = value(name).replace(/['#]/g, '');
-  return `rgb(${[0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
-};
-const size = (name: string, part: string) => new RegExp(`${part}: ([\\w.]+)`).exec(value(name))?.[1];
-
-const styles = (locator: Locator, names: string[]) =>
-  locator.evaluate((element, wanted) => {
-    const style = getComputedStyle(element);
-    return Object.fromEntries(wanted.map((name) => [name, style.getPropertyValue(name)]));
-  }, names);
 
 const LABEL = '© OpenStreetMap, OpenTopoMap, Mapterhorn';
 
@@ -61,7 +43,8 @@ for (const [viewport, edge] of [
       expect([pill.x, pill.y, pill.height]).toEqual([edge, edge, 48]);
       expect(line.x).toBe(edge);
       expect(line.y - (pill.y + pill.height)).toBe(8);
-      expect(pause.y - (line.y + line.height)).toBe(8);
+      // The line takes taps as far down as this.
+      expect(pause.y - (line.y + line.height)).toBe(21);
 
       const crosshair = await sunshine.page.locator('.crosshair').boundingBox();
       const top = Math.min(pill.y, line.y);
@@ -70,7 +53,7 @@ for (const [viewport, edge] of [
     });
 
     test('E01-REQ-06: the sources are named in every state, and nothing covers the line', async ({ sunshine }) => {
-      sunshine.answer = (_z, x) => (x % 2 ? { status: 500 } : { hang: x % 4 === 0 });
+      sunshine.maps.answer = (_z, x) => (x % 2 ? { status: 500 } : { hang: x % 4 === 0 });
       await sunshine.open();
       const line = sunshine.page.getByText(LABEL, { exact: true });
       const uncovered = async () => {
@@ -101,7 +84,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
   test(`E01-REQ-32: every text can be read at 200 % in ${viewport.width} × ${viewport.height}`, async ({ sunshine }) => {
     await sunshine.page.setViewportSize(viewport);
     await sunshine.openMap();
-    const texts = [sunshine.coordinates, sunshine.page.getByText(LABEL), sunshine.pause.locator('.label')];
+    const texts = [sunshine.coordinates, sunshine.information, sunshine.pause.locator('.label')];
     const before = await Promise.all(texts.map((text) => styles(text, ['font-size'])));
     await sunshine.page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
     let bottom = 0;
@@ -140,8 +123,7 @@ test('E01-REQ-09: `Zoom in` and `Zoom out` are there for assistive technology, a
 
 test('E01-REQ-11, INV-6: the longest pause is a control that can be reached and seen', async ({ sunshine }) => {
   await sunshine.openMap();
-  await sunshine.page.keyboard.press('Tab');
-  await sunshine.page.keyboard.press('Tab');
+  for (let i = 0; i < 3; i++) await sunshine.page.keyboard.press('Tab');
   await expect(sunshine.pause).toBeFocused();
   expect((await styles(sunshine.pause, ['outline-style', 'outline-width']))).toEqual({ 'outline-style': 'solid', 'outline-width': '3px' });
   const box = await sunshine.pause.boundingBox();

@@ -1,5 +1,5 @@
 import { cameraShowing, type Offset, type Position, positionAt } from '../core/map';
-import { camera } from '../state/view';
+import { camera, informationOpen } from '../state/view';
 import { glide, jumpTo, panBy, stop, zoomBy } from './motion';
 
 /** How far a finger or the mouse may stray and still tap, in pt. */
@@ -76,9 +76,12 @@ export function listen(map: HTMLElement, crosshair: () => Offset): void {
       return;
     }
     forgetFirstTap();
+    // A tap that closes the card does nothing else (VIEW-13).
+    const closes = informationOpen.peek();
+    informationOpen.value = false;
     const timer = window.setTimeout(() => {
       firstTap = null;
-      panBy(offset);
+      if (!closes) panBy(offset);
     }, DOUBLE_TAP_MS);
     firstTap = { offset, timer };
   };

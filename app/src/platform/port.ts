@@ -1,5 +1,5 @@
 /** The servers of tiles (SRC-1). */
-export type TileSource = 'map';
+export type TileSource = 'map' | 'elevation';
 
 export type TileAnswer =
   | { readonly kind: 'tile'; readonly data: ArrayBuffer }

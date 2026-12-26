@@ -1,4 +1,4 @@
-import type { TileAnswer } from './port';
+import type { TileAnswer, TileSource } from './port';
 
 export interface Limits {
   readonly inProgress: number;
@@ -8,14 +8,24 @@ export interface Limits {
   readonly silenceMs: number;
 }
 
-/** NETW-4, for the website */
-export const MAP_LIMITS: Limits = {
-  inProgress: 20,
-  rates: [
-    { count: 150, ms: 10_000 },
-    { count: 3000, ms: 3_600_000 },
-  ],
-  silenceMs: 10_000,
+/** NETW-4 and NETW-6, for the website */
+export const LIMITS: Record<TileSource, Limits> = {
+  map: {
+    inProgress: 20,
+    rates: [
+      { count: 150, ms: 10_000 },
+      { count: 3000, ms: 3_600_000 },
+    ],
+    silenceMs: 10_000,
+  },
+  elevation: {
+    inProgress: 5,
+    rates: [
+      { count: 400, ms: 10_000 },
+      { count: 2000, ms: 3_600_000 },
+    ],
+    silenceMs: 20_000,
+  },
 };
 
 /** A 429 without `Retry-After` pauses the server for this long (NETW-9). */

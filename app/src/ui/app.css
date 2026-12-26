@@ -29,6 +29,22 @@ body {
   outline-offset: 2px;
 }
 
+main {
+  --edge: var(--edge-phone);
+  --bottom-edge: max(var(--edge), var(--inset-bottom) + var(--spacing-2));
+  /* From the crosshair to 8 pt beyond the altitude, which is one line high. */
+  --altitude-reach: calc(19px + 1.25rem);
+  /* From the left edge to 24 pt before the crosshair. */
+  --left-half: calc(50cqw - var(--spacing-6) - var(--edge) - var(--inset-left));
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+
+main.wide {
+  --edge: var(--edge-web);
+}
+
 .map,
 .map-canvas {
   position: absolute;
@@ -58,6 +74,7 @@ body {
 
 .crosshair {
   position: absolute;
+  top: var(--crosshair-top);
   left: 50%;
   width: 24px;
   height: 24px;
@@ -80,7 +97,6 @@ body {
 
 /* The search pill, the attribution line and the notices (DESIGN.md, Layout). */
 .top {
-  --edge: var(--edge-phone);
   position: absolute;
   top: max(var(--edge), var(--inset-top) + var(--spacing-2));
   left: calc(var(--inset-left) + var(--edge));
@@ -92,11 +108,8 @@ body {
   pointer-events: none;
 }
 
-.top.wide {
-  --edge: var(--edge-web);
-}
-
 .top > * {
+  flex-shrink: 0;
   pointer-events: auto;
 }
 
@@ -122,10 +135,116 @@ body {
 
 button {
   color: inherit;
+  text-align: inherit;
   background: none;
   border: 0;
   padding: 0;
   cursor: pointer;
+}
+
+/* It can be tapped on the height of a finger: above the line and, over the card's empty edge, below. */
+button.information {
+  position: relative;
+  z-index: 1;
+}
+
+.information::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0 -21px;
+}
+
+/* On its side, the line ends at the left of the crosshair. */
+.side .information {
+  max-width: var(--left-half);
+}
+
+/*
+ * The altitude and the card have their places at the upper right of the crosshair and under the line.
+ * In a window without room for that, both are under the crosshair.
+ */
+.altitude {
+  position: absolute;
+  top: calc(var(--crosshair-top) + 9px);
+  left: calc(50% + 15px);
+  padding: 1px 8px;
+  font: var(--small);
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+  border-radius: var(--rounded-md);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+.card {
+  position: fixed;
+  top: calc(var(--crosshair-top) + var(--altitude-reach));
+  left: calc(var(--inset-left) + var(--edge));
+  width: min(320px, 100% - 60px);
+  max-height: calc(100% - var(--crosshair-top) - var(--altitude-reach) - var(--bottom-edge));
+  padding: var(--spacing-4) var(--spacing-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font: var(--secondary);
+  /* Higher than the type's own lines, so that links have room for 24 pt each (LOOK-5). */
+  line-height: 1.6;
+  background: var(--paper);
+  border-radius: var(--rounded-lg);
+  box-shadow: var(--shadow);
+}
+
+/* High enough for a few lines of the card above the altitude. */
+@container (height >= calc(300px + 13rem)) {
+  .altitude {
+    top: auto;
+    bottom: calc(100% - var(--crosshair-top) + 9px);
+  }
+
+  .top:has(.card) {
+    bottom: calc(100% - var(--crosshair-top) + var(--altitude-reach));
+  }
+
+  .card {
+    position: static;
+    flex-shrink: 1;
+    max-height: none;
+  }
+}
+
+/* Wide enough for the card at the left of the crosshair. */
+@container (width >= calc(240px + 17rem)) {
+  .altitude {
+    top: auto;
+    bottom: calc(100% - var(--crosshair-top) + 9px);
+  }
+
+  .top:has(.card) {
+    bottom: var(--bottom-edge);
+  }
+
+  .card {
+    position: static;
+    flex-shrink: 1;
+    width: min(320px, var(--left-half));
+    max-height: none;
+  }
+}
+
+/* Else the debug line would be in the way of the altitude, and it gives way first (VIEW-11). */
+@container not ((height >= calc(300px + 13rem)) or (width >= calc(240px + 17rem))) {
+  .upright .pause {
+    display: none;
+  }
+}
+
+.card p + p {
+  margin-top: var(--spacing-2);
+}
+
+.card a {
+  padding: 3px 0;
+  color: var(--link);
+  white-space: nowrap;
 }
 
 .pause {
@@ -133,9 +252,12 @@ button {
   align-items: flex-start;
   min-width: var(--spacing-touch);
   min-height: var(--spacing-touch);
+  /* Below the area where a tap opens the card. */
+  margin-top: 13px;
 }
 
-/* The map has no zoom buttons (VIEW-10). These are for assistive technology, and seen while focused. */
+/* For assistive technology alone. The map has no zoom buttons (VIEW-10); they are seen while focused. */
+.unseen,
 .zoom:not(:focus-visible) {
   position: absolute;
   width: 1px;

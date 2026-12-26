@@ -1,0 +1,64 @@
+import { parse } from 'smol-toml';
+import manifest from '../../spec/testdata/manifest.csv?raw';
+import { connect } from '../src/platform/connect';
+import type { Port } from '../src/platform/port';
+import { compare } from './compare';
+import { kinds, msForOneHeight } from './kinds';
+
+/*
+ * The approved cases of `spec/cases` (INV-2), as its README says, with the code of the app. The same
+ * page runs in the browsers and in both shells. The tiles come through the port of the platform, and
+ * the tests' own server answers with the pinned ones.
+ */
+
+const files = import.meta.glob<string>('../../spec/cases/*/case.toml', { query: '?raw', import: 'default', eager: true });
+
+/** `z/x/y` of the pinned tiles, with the sets that hold them. */
+const setsOfTile = new Map(
+  manifest
+    .trim()
+    .split('\n')
+    .slice(1)
+    .map((line) => {
+      const [z, x, y, , , , sets] = line.split(',') as [string, string, string, string, string, string, string];
+      return [`${z}/${x}/${y}`, sets.trim().split(' ')];
+    }),
+);
+
+const port = connect();
+
+/** What is wrong with the result of a case, or `pass`. */
+async function run(text: string): Promise<string> {
+  const { kind, dem, input, expected, tolerance } = parse(text) as unknown as {
+    kind: string;
+    dem: string[];
+    input: Record<string, unknown>;
+    expected: Record<string, unknown>;
+    tolerance: Record<string, number>;
+  };
+  const compute = kinds[kind];
+  if (!compute) return `No code for the kind ${kind}`;
+  const strays: string[] = [];
+  const pinned: Port = {
+    tile: async (source, z, x, y, signal) => {
+      const key = `${z}/${x}/${y}`;
+      if (source === 'elevation' && dem.some((set) => setsOfTile.get(key)?.includes(set))) {
+        return port.tile(source, z, x, y, signal);
+      }
+      strays.push(`${source} ${key}`);
+      return { kind: 'unavailable' };
+    },
+  };
+  const computed = await compute({ input, dem, port: pinned });
+  const wrong = [...strays.map((tile) => `read ${tile}, which is not in ${dem}`), ...compare(computed, expected, tolerance)];
+  return wrong.join('; ') || 'pass';
+}
+
+const results: Record<string, string> = {};
+for (const [path, text] of Object.entries(files)) {
+  const name = path.split('/').at(-2) as string;
+  results[name] = await run(text).catch(String);
+}
+document.body.textContent = JSON.stringify(results);
+document.body.dataset.msForOneHeight = String(await msForOneHeight());
+document.title = 'done';

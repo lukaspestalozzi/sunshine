@@ -20,12 +20,12 @@ for (const { width, height, crosshair } of WINDOWS) {
       expect((box?.x ?? 0) + 12).toBeCloseTo(width / 2, 0);
       expect((box?.y ?? 0) + 12).toBeCloseTo(crosshair, 0);
 
-      expect(new Set(sunshine.requests.map(({ z }) => z))).toEqual(new Set([11]));
+      expect(new Set(sunshine.maps.requests.map(({ z }) => z))).toEqual(new Set([11]));
       // 46.8182° N, 8.2275° E is at x 1070.8053, y 721.8492 in the tiles of zoom 11 of 256 pt.
       const tileAt = (x: number, y: number) =>
         [Math.floor(1070.8053 + (x - width / 2) / 256), Math.floor(721.8492 + (y - crosshair) / 256)] as const;
       for (const [x, y] of [
-        [width / 2 + 16, crosshair + 16],
+        [width / 2 - 16, crosshair + 16],
         [2, height - 2],
         [width - 2, 2],
         [width - 2, height - 2],
@@ -43,11 +43,11 @@ test('E01-REQ-01: the zoom stops at 5 and 17', async ({ sunshine }) => {
   for (let i = 0; i < 7; i++) await sunshine.page.keyboard.press('-');
   expect(await sunshine.zoom()).toBeCloseTo(5, 1);
   // So many tiles in so little time can reach the limit of 150 in 10 s.
-  await expect.poll(() => sunshine.requests.some(({ z }) => z === 6), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => sunshine.maps.requests.some(({ z }) => z === 6), { timeout: 15_000 }).toBe(true);
   for (let i = 0; i < 14; i++) await sunshine.page.keyboard.press('+');
   expect(await sunshine.zoom()).toBeCloseTo(17, 1);
-  await expect.poll(() => sunshine.requests.some(({ z }) => z === 17), { timeout: 15_000 }).toBe(true);
-  expect(sunshine.requests.every(({ z }) => z >= 6 && z <= 17)).toBe(true);
+  await expect.poll(() => sunshine.maps.requests.some(({ z }) => z === 17), { timeout: 15_000 }).toBe(true);
+  expect(sunshine.maps.requests.every(({ z }) => z >= 6 && z <= 17)).toBe(true);
 });
 
 test('E01-REQ-01: the latitude stops at 85.0511°, and nothing is asked beyond it', async ({ sunshine }) => {
@@ -58,7 +58,7 @@ test('E01-REQ-01: the latitude stops at 85.0511°, and nothing is asked beyond i
   for (let i = 0; i < 40; i++) await sunshine.page.keyboard.press('ArrowUp');
   await expect(sunshine.coordinates).toHaveText('85.0511° N, 8.2275° E');
   await sunshine.tilesArrive();
-  expect(sunshine.requests.every(({ x, y, z }) => y >= 0 && x >= 0 && y < 2 ** z && x < 2 ** z)).toBe(true);
+  expect(sunshine.maps.requests.every(({ x, y, z }) => y >= 0 && x >= 0 && y < 2 ** z && x < 2 ** z)).toBe(true);
   // Beyond the edge of the world there is Fog.
   expect(await sunshine.colourAt(195, 200)).toEqual([0xe1, 0xe6, 0xeb]);
 });
@@ -78,21 +78,21 @@ for (const [zoom, tiles] of [[9.4, 10], [9.5, 11], [16.2, 17]] as const) {
     }
     await sunshine.page.keyboard.up('Control');
     await sunshine.rest();
-    sunshine.requests.length = 0;
+    sunshine.maps.requests.length = 0;
     expect(await sunshine.zoom()).toBeCloseTo(zoom, 1);
     await sunshine.tilesArrive();
-    expect(new Set(sunshine.requests.map(({ z }) => z))).toEqual(new Set([tiles]));
+    expect(new Set(sunshine.maps.requests.map(({ z }) => z))).toEqual(new Set([tiles]));
   });
 }
 
 test('E01-REQ-07: a tile that is not available is Fog, the others stay', async ({ sunshine }) => {
   // The crosshair is in the tile 11/1070/721.
-  sunshine.answer = (_z, x, y) => (x === 1070 && y === 721 ? { status: 404 } : x === 1070 && y === 722 ? { status: 500 } : {});
+  sunshine.maps.answer = (_z, x, y) => (x === 1070 && y === 721 ? { status: 404 } : x === 1070 && y === 722 ? { status: 500 } : {});
   await sunshine.openMap();
   const fog = [0xe1, 0xe6, 0xeb];
   expect(await sunshine.colourAt(180, 330)).toEqual(fog);
   expect(await sunshine.colourAt(180, 420)).toEqual(fog);
-  expect(await sunshine.colourAt(280, 330)).toEqual(tileColour(11, 1071, 721));
+  expect(await sunshine.colourAt(320, 380)).toEqual(tileColour(11, 1071, 721));
   expect(await sunshine.colourAt(180, 100)).toEqual(tileColour(11, 1070, 720));
 });
 

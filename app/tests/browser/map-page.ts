@@ -1,4 +1,5 @@
 import { expect, type Page, type Request } from '@playwright/test';
+import { elevationTile } from '../height-tile.ts';
 import { tilePicture } from '../tile-picture.ts';
 
 export interface TileRequest {
@@ -17,14 +18,33 @@ export interface Answer {
   readonly hang?: boolean;
   /** Milliseconds before the answer. */
   readonly delay?: number;
+  /** In place of the tile. */
+  readonly body?: Buffer;
+  /** Hang up without an answer. */
+  readonly hangUp?: boolean;
 }
 
-/** Sunshine in a browser, with our own answers in place of OpenTopoMap's. */
-export class MapPage {
+/** Our answers in place of a server of tiles. */
+class Server {
   readonly requests: TileRequest[] = [];
+  answer: (z: number, x: number, y: number) => Answer = () => ({});
+  readonly type: string;
+  readonly tile: (z: number, x: number, y: number) => Buffer;
+
+  constructor(type: string, tile: (z: number, x: number, y: number) => Buffer) {
+    this.type = type;
+    this.tile = tile;
+  }
+}
+
+const TILE_PATH = /^\/(\d+)\/(\d+)\/(\d+)\.(?:png|webp)$/;
+
+/** Sunshine in a browser, with our own answers in place of OpenTopoMap's and Mapterhorn's. */
+export class MapPage {
+  readonly maps = new Server('image/png', tilePicture);
+  readonly elevation = new Server('image/webp', elevationTile);
   /** Every other address that the page asked. */
   readonly others: string[] = [];
-  answer: (z: number, x: number, y: number) => Answer = () => ({});
   readonly page: Page;
 
   constructor(page: Page) {
@@ -32,6 +52,10 @@ export class MapPage {
   }
 
   async open(address = './'): Promise<void> {
+    const servers: Record<string, Server> = {
+      'https://tile.opentopomap.org': this.maps,
+      'https://tiles.mapterhorn.com': this.elevation,
+    };
     const onItsWay = new Map<Request, TileRequest>();
     // The page may drop a request.
     this.page.on('requestfailed', (request) => {
@@ -40,24 +64,26 @@ export class MapPage {
     });
     await this.page.route((url) => url.hostname !== 'localhost', async (route) => {
       const url = new URL(route.request().url());
-      if (url.origin !== 'https://tile.opentopomap.org') {
+      const server = servers[url.origin];
+      const [z, x, y] = (TILE_PATH.exec(url.pathname) ?? []).slice(1).map(Number) as [number, number, number];
+      if (!server || y === undefined) {
         this.others.push(url.href);
         return route.abort();
       }
-      const [z, x, y] = url.pathname.match(/\d+/g)?.map(Number) as [number, number, number];
       const request: TileRequest = { z, x, y, start: Date.now(), headers: await route.request().allHeaders() };
-      this.requests.push(request);
+      server.requests.push(request);
       onItsWay.set(route.request(), request);
-      const { status = 200, headers = {}, hang, delay = 0 } = this.answer(z, x, y);
+      const { status = 200, headers = {}, hang, hangUp, delay = 0, body = server.tile(z, x, y) } = server.answer(z, x, y);
       if (hang) return;
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
       request.end ??= Date.now();
+      if (hangUp) return route.abort();
       await route
         .fulfill({
           status,
-          contentType: 'image/png',
+          contentType: server.type,
           headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store', ...headers },
-          body: status === 200 ? tilePicture(z, x, y) : '',
+          body: status === 200 ? body : '',
         })
         // The page may have dropped the request in the meantime.
         .catch(() => undefined);
@@ -76,8 +102,8 @@ export class MapPage {
   async tilesArrive(): Promise<void> {
     let before = 0;
     await expect(async () => {
-      const count = this.requests.length;
-      const quiet = count > 0 && count === before && this.requests.every(({ end }) => end);
+      const count = this.maps.requests.length;
+      const quiet = count > 0 && count === before && this.maps.requests.every(({ end }) => end);
       before = count;
       expect(quiet).toBe(true);
     }).toPass({ intervals: [200] });
@@ -86,6 +112,19 @@ export class MapPage {
 
   get coordinates() {
     return this.page.locator('.pill');
+  }
+
+  get altitude() {
+    return this.page.locator('.altitude');
+  }
+
+  /** The line of sources, which opens and closes the card. */
+  get information() {
+    return this.page.getByRole('button', { name: 'Map information' });
+  }
+
+  get card() {
+    return this.page.locator('.card');
   }
 
   get map() {
@@ -170,6 +209,31 @@ export class MapPage {
       },
       [places, restMs] as const,
     );
+  }
+
+  /** Brings a position under the crosshair, to within a metre, and the map to zoom 17. From the first view. */
+  async goTo(lat: number, lon: number): Promise<void> {
+    const point = (at: { lat: number; lon: number }, zoom: number) => {
+      const north = Math.asinh(Math.tan((at.lat * Math.PI) / 180));
+      const world = 512 * 2 ** zoom;
+      return { x: ((at.lon + 180) / 360) * world, y: ((1 - north / Math.PI) / 2) * world };
+    };
+    await this.page.emulateMedia({ reducedMotion: 'reduce' });
+    let left = { x: 0, y: 0 };
+    for (const zoom of [10, 17]) {
+      const [from, to] = [point({ lat: 46.8182, lon: 8.2275 }, zoom), point({ lat, lon }, zoom)];
+      if (zoom === 10) {
+        left = { x: to.x - from.x, y: to.y - from.y };
+      } else {
+        await this.map.focus();
+        for (let i = 0; i < 7; i++) await this.page.keyboard.press('+');
+        left = { x: left.x * 128, y: left.y * 128 };
+      }
+      const pt = { x: Math.round(left.x), y: Math.round(left.y) };
+      await this.fingers([(t) => [195 - t * pt.x, 346 - t * pt.y]], 3);
+      left = { x: left.x - pt.x, y: left.y - pt.y };
+    }
+    await this.rest();
   }
 
   async tap(x: number, y: number): Promise<void> {

@@ -4,15 +4,22 @@
   --paper: #ffffff;
   --ink: #14202b;
   --fog: #e1e6eb;
+  --link: #1d4a7a;
 
   --font: 'Atkinson Hyperlegible Next Variable', sans-serif;
   --row: 400 1.0625rem / calc(22 / 17) var(--font);
+  --secondary: 400 0.9375rem / calc(20 / 15) var(--font);
+  --small: 400 0.875rem / calc(20 / 14) var(--font);
   --attribution: 400 0.75rem / calc(17 / 12) var(--font);
 
   --rounded-sm: 6px;
+  --rounded-md: 12px;
+  --rounded-lg: 20px;
   --rounded-full: 9999px;
 
   --spacing-2: 8px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
   --spacing-6: 24px;
   --spacing-touch: 48px;
   --edge-phone: 12px;

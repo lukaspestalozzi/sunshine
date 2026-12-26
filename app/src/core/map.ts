@@ -42,7 +42,7 @@ export function metresPerPt(lat: number, zoom: number): number {
 }
 
 /** Web Mercator's northward coordinate on the unit sphere. */
-const northing = (lat: number) => Math.asinh(Math.tan(lat * RADIANS));
+export const northing = (lat: number) => Math.asinh(Math.tan(lat * RADIANS));
 const latitudeAt = (north: number) => Math.atan(Math.sinh(north)) / RADIANS;
 
 /** The position that `camera` shows at `offset`. */
