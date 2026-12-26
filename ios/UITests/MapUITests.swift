@@ -28,18 +28,6 @@ final class MapUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 20))
     }
 
-    /// Waits until every request is answered and none has followed for a while, at most 60 s.
-    private func tilesArrive() async throws {
-        var before = 0
-        for _ in 0..<60 {
-            sleep(1)
-            let log = try await TileServer.log()
-            if !log.isEmpty, log.count == before, log.allSatisfy({ $0.end != nil }) { return }
-            before = log.count
-        }
-        XCTFail("Still waiting for the tiles")
-    }
-
     private var coordinates: String {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS '° N'")).firstMatch.label
     }
@@ -73,7 +61,7 @@ final class MapUITests: XCTestCase {
     /// E01-REQ-01, E01-REQ-08, E01-REQ-30, E01-REQ-34
     func testStartsWithTheAlpsOverviewUprightAndOnItsSide() async throws {
         launch()
-        try await tilesArrive()
+        try await TileServer.mapTilesArrive()
         add(picture("upright"))
         let zooms = try await TileServer.log().map { $0.path.split(separator: "/")[0] }
         XCTAssertEqual(Set(zooms), ["11"])
@@ -148,8 +136,8 @@ final class MapUITests: XCTestCase {
             log = try await TileServer.log()
         }
         let together = log.map { one in log.filter { $0.start <= one.start && ($0.end ?? .infinity) > one.start }.count }
-        XCTAssertLessThanOrEqual(together.max()!, 20)
         XCTAssertGreaterThan(log.count, 60)
+        XCTAssertLessThanOrEqual(together.max() ?? 0, 20)
         // The way leads ever further to the south-east, so that every elevation tile is needed once at most.
         let elevation = try await TileServer.elevationLog()
         XCTAssertEqual(Set(elevation.map(\.path)).count, elevation.count)
@@ -232,7 +220,7 @@ final class MapUITests: XCTestCase {
         try await TileServer.setRule(.init(headers: ["Cache-Control": "max-age=0"]))
         launch()
         drag(from: place(50, 100), to: place(-50, 60))
-        try await tilesArrive()
+        try await TileServer.mapTilesArrive()
         XCTAssertTrue(altitude.waitForExistence(timeout: 20))
         // The tests' tiles are darker than what the map shows without one.
         for _ in 0..<20 where colours().contains(where: { $0[0] > 220 }) { sleep(1) }

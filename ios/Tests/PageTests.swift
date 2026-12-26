@@ -268,6 +268,8 @@ final class PageTests: XCTestCase {
         let screen = try await screen(rule: .init(headers: ["Cache-Control": "max-age=0"]))
         defer { screen.internet.set(true) }
         try await eventually("the height") { try await altitude(screen) == "Altitude 1446 m" }
+        // Only a tile that has arrived is there without network.
+        try await TileServer.mapTilesArrive()
         let before = try await notice(screen)
         XCTAssertNil(before)
 

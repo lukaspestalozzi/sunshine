@@ -1,4 +1,5 @@
 import Foundation
+import XCTest
 
 /// The tests' own tile server, `app/tests/tile-server.ts`.
 enum TileServer {
@@ -37,6 +38,18 @@ enum TileServer {
     static func everything() async throws -> [Entry] {
         let (data, _) = try await URLSession.shared.data(from: address.appending(path: "log"))
         return try JSONDecoder().decode([Entry].self, from: data)
+    }
+
+    /// Waits until every request for a map tile is answered and none has followed for a second, at most 60 s.
+    static func mapTilesArrive() async throws {
+        var before = 0
+        for _ in 0..<60 {
+            try await Task.sleep(for: .seconds(1))
+            let log = try await Self.log()
+            if !log.isEmpty, log.count == before, log.allSatisfy({ $0.end != nil }) { return }
+            before = log.count
+        }
+        XCTFail("Still waiting for the map tiles")
     }
 
     /// Empties the log and drops the rule.
