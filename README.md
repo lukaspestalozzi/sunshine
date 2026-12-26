@@ -9,8 +9,9 @@ when the sun clears it.
 
 ## What is here
 
-This branch restarts the work from the specification. So far the app shows the map and the coordinates
-under its crosshair.
+This branch restarts the work from the specification. So far the app shows the map with the coordinates
+and the height under its crosshair. The phone apps keep the tiles and work without network where you have
+been before.
 
 | Path | What |
 |------|------|
@@ -44,6 +45,7 @@ android/gradlew -p android :app:assembleRelease
 android/phone.sh start "android-37.2;aosp_atd"
 node app/tests/tile-server.ts &
 android/gradlew -p android :app:connectedCheckedAndroidTest
+android/restarts.sh android/app/build/outputs/apk/checked/app-checked.apk
 ```
 
 For the iPhone you need Xcode 26 and XcodeGen, which writes the Xcode project from `ios/project.yml`.
