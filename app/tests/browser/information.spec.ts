@@ -115,16 +115,20 @@ for (const { width, height, covered = [0, 0, 0], percents } of WINDOWS) {
       });
       const crosshair = await boxOf(sunshine.page.locator('.crosshair'));
       const free = async () => {
-        const boxes: Box[] = [];
-        for (const part of [sunshine.altitude, sunshine.coordinates, sunshine.information, sunshine.card, sunshine.pause]) {
-          if (await part.isVisible()) boxes.push(await boxOf(part));
+        const { altitude, coordinates, information, card, pause } = sunshine;
+        const boxes: [string, Box][] = [];
+        for (const [name, part] of Object.entries({ altitude, coordinates, information, card, pause })) {
+          if (await part.isVisible()) boxes.push([name, await boxOf(part)]);
         }
-        for (const [i, box] of boxes.entries()) {
-          expect(box.x >= side && box.y >= top && box.right <= width - side && box.bottom <= height - bottom).toBe(true);
-          for (const other of boxes.slice(0, i)) expect(overlap(box, other)).toBe(false);
+        const wrong: unknown[] = [];
+        for (const [i, [name, box]] of boxes.entries()) {
+          const isInside = box.x >= side && box.y >= top && box.right <= width - side && box.bottom <= height - bottom;
+          if (!isInside) wrong.push([name, 'outside', box]);
+          for (const [other, otherBox] of boxes.slice(0, i)) if (overlap(box, otherBox)) wrong.push([name, box, other, otherBox]);
           // Beyond 200 % the pill and the line need the place of the crosshair themselves.
-          if (percent <= 200) expect(overlap(box, crosshair)).toBe(false);
+          if (percent <= 200 && overlap(box, crosshair)) wrong.push([name, box, 'crosshair', crosshair]);
         }
+        expect(wrong).toEqual([]);
         return boxes.length;
       };
       expect(await free()).toBeGreaterThanOrEqual(3);
@@ -212,7 +216,8 @@ test('E01-REQ-34, LOOK-5: the line can be tapped on 48 × 48 pt and a link on 24
       const [x, y] = [(left + right) / 2, (top + bottom) / 2];
       const count = (dx: number, dy: number) => {
         let pt = 0;
-        while (element.contains(document.elementFromPoint(x + dx * (pt + 0.5), y + dy * (pt + 0.5)))) pt += 0.5;
+        // The middle of the next half pt decides.
+        while (element.contains(document.elementFromPoint(x + dx * (pt + 0.25), y + dy * (pt + 0.25)))) pt += 0.5;
         return pt;
       };
       return { width: count(1, 0) + count(-1, 0), height: count(0, 1) + count(0, -1) };

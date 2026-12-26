@@ -66,8 +66,9 @@ jobs:
         with: { name: page, path: app }
       - run: pnpm --dir app install --frozen-lockfile
       - run: pnpm --dir app exec playwright install --with-deps ${{ matrix.engine }}
-      # Without a window, Firefox draws no WebGL on a computer without a graphics chip.
-      - run: xvfb-run -a -s "-screen 0 1400x1300x24" pnpm --dir app browser --project=${{ matrix.engine }} --trace off ${{ matrix.engine == 'firefox' && '--headed' || '' }}
+      # Without a window, Firefox draws no WebGL on a computer without a graphics chip. Several windows at the same time
+      # would cover each other, and a covered one gets its next frame only after 1 s, then 2 s, 4 s and so on.
+      - run: xvfb-run -a -s "-screen 0 1400x1300x24" pnpm --dir app browser --project=${{ matrix.engine }} --trace off ${{ matrix.engine == 'firefox' && '--headed --workers 1' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
