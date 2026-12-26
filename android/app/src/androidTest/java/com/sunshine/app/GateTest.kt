@@ -36,7 +36,7 @@ class GateTest {
     @Test
     fun aServerThatCannotBeReachedFailsAfter10Seconds() {
         // It takes no connection, and once two wait, the phone answers no other one.
-        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             val waiting = List(3) { Socket() }
             for (socket in waiting) {
                 try {
