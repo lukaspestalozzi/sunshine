@@ -145,3 +145,4 @@ What sections 2.1, 2.2, 2.6, 3.1 to 3.3, 3.10, 3.11 and 4 to 6 of the spec name,
 - Assumption: The design draws three window shapes. In between, a window lower than 480 pt takes the places of the phone on its side, a window at least 840 pt wide those of the wide layout, and every other window those of the upright phone. (GEN-3)
 - Assumption: On an Android phone whose web view is too old, the app says `Sunshine needs a newer version of Android System WebView.` Story 1 finds out which version is needed. (GEN-3)
 - Decision: 2026-12-26 — Q tried story 1 on the phone, in the app and in Chrome: the longest pause is always under 100 ms, mostly under 60 ms. The condition of the first line of `Done when` is met with story 1, so the phone apps stay web apps in small shells. It is read again at the end of the epic, with the heights.
+- Decision: 2026-12-26 — Q tried story 2 and wrote "works. go ahead". Story 3 is worked out and built next.
