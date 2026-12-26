@@ -67,7 +67,8 @@ moved=$(view)
 [ -n "$moved" ] && [ "$moved" != "$alps" ] || fail "the map did not move"
 button=$(screen | control 'Map information')
 [ -n "$button" ] || fail 'no button for the card'
-read -r left top right bottom <<< "$(sed 's/.*bounds=//' <<< "$button" | grep -oE '[0-9]+' | tr '\n' ' ')"
+bounds='.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*'
+read -r left top right bottom < <(sed -n "s/$bounds/\1 \2 \3 \4/p" <<< "$button")
 phone input tap $(((left + right) / 2)) $(((top + bottom) / 2))
 await card_is_open
 
