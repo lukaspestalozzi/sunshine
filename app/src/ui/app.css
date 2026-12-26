@@ -40,13 +40,6 @@ main {
   --altitude-reach: calc(19px + 1.25rem);
   position: absolute;
   inset: 0;
-  container-type: size;
-  /*
-   * Moves nothing, as everything in here has its place in the window. But the container queries measure
-   * the box inside it: the window less what its edges take from the room above the crosshair, which is
-   * 41 % of the height.
-   */
-  padding: calc(var(--top-edge) / 0.41) var(--inset-right) 0 var(--inset-left);
 }
 
 main.wide {
@@ -103,18 +96,27 @@ main.wide {
   stroke: none;
 }
 
+/*
+ * What the container queries measure: the window less what its edges take from the room above the crosshair,
+ * which is 41 % of the height. A box of this size, because Firefox (162) doesn't ask the queries again when only
+ * the padding of a box changes.
+ */
+.room {
+  --less-high: calc(var(--top-edge) / 0.41);
+  position: absolute;
+  inset: 0 var(--inset-right) var(--less-high) var(--inset-left);
+  container-type: size;
+  pointer-events: none;
+}
+
 /* The search pill, the attribution line and the notices (DESIGN.md, Layout), the altitude and the card. */
 .top {
   position: absolute;
-  top: var(--top-edge);
-  bottom: var(--bottom-edge);
-  left: var(--left-edge);
-  right: calc(var(--inset-right) + var(--edge));
+  inset: var(--top-edge) var(--edge) calc(var(--bottom-edge) - var(--less-high));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--spacing-2);
-  pointer-events: none;
 }
 
 .top > * {
@@ -267,7 +269,7 @@ button.information {
 
 @container (width >= calc(240px + 17rem)) {
   .top:has(.card) {
-    bottom: var(--bottom-edge);
+    bottom: calc(var(--bottom-edge) - var(--less-high));
   }
 
   .card {

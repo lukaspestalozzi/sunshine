@@ -31,36 +31,38 @@ export function App({ port, altitude }: { port: Port; altitude: ReadonlySignal<R
         <circle r="9" />
         <circle class="dot" r="2" />
       </svg>
-      <div class="top">
-        <p class="altitude" {...oneText}>
-          <span class="unseen">{texts.altitude} </span>
-          {height}
-        </p>
-        <div class="head">
-          <p class="pill">{coordinates}</p>
-          <button
-            type="button"
-            class="information label"
-            aria-label={texts.mapInformation}
-            aria-expanded={informationOpen}
-            onClick={toggleInformation}
-          >
-            {texts.attribution}
+      <div class="room">
+        <div class="top">
+          <p class="altitude" {...oneText}>
+            <span class="unseen">{texts.altitude} </span>
+            {height}
+          </p>
+          <div class="head">
+            <p class="pill">{coordinates}</p>
+            <button
+              type="button"
+              class="information label"
+              aria-label={texts.mapInformation}
+              aria-expanded={informationOpen}
+              onClick={toggleInformation}
+            >
+              {texts.attribution}
+            </button>
+          </div>
+          {informationOpen.value ? (
+            <MapInformation />
+          ) : (
+            <button type="button" class="pause" onClick={restartLongestPause}>
+              <span class="label">{pause}</span>
+            </button>
+          )}
+          <button type="button" class="zoom" onClick={() => zoomBy(1)}>
+            {texts.zoomIn}
+          </button>
+          <button type="button" class="zoom" onClick={() => zoomBy(-1)}>
+            {texts.zoomOut}
           </button>
         </div>
-        {informationOpen.value ? (
-          <MapInformation />
-        ) : (
-          <button type="button" class="pause" onClick={restartLongestPause}>
-            <span class="label">{pause}</span>
-          </button>
-        )}
-        <button type="button" class="zoom" onClick={() => zoomBy(1)}>
-          {texts.zoomIn}
-        </button>
-        <button type="button" class="zoom" onClick={() => zoomBy(-1)}>
-          {texts.zoomOut}
-        </button>
       </div>
     </main>
   );
