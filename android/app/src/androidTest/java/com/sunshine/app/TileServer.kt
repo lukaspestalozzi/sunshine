@@ -8,7 +8,15 @@ import org.json.JSONObject
 /** The tests' own tile server, `app/tests/tile-server.ts`, on the computer that runs the simulated phone (`phone.sh`). */
 object TileServer {
     /** Times in ms; no [end] while the request is in progress. */
-    class Entry(val path: String, val userAgent: String, val start: Long, val end: Long?, val status: Int?) {
+    class Entry(
+        val path: String,
+        val userAgent: String,
+        val ifNoneMatch: String,
+        val ifModifiedSince: String,
+        val start: Long,
+        val end: Long?,
+        val status: Int?,
+    ) {
         val zoom = path.split('/')[1].toInt()
         val column = path.split('/')[2].toInt()
     }
@@ -26,6 +34,8 @@ object TileServer {
             Entry(
                 one.getString("path"),
                 one.optString("userAgent"),
+                one.optString("ifNoneMatch"),
+                one.optString("ifModifiedSince"),
                 one.getLong("start"),
                 if (one.has("end")) one.getLong("end") else null,
                 if (one.has("status")) one.getInt("status") else null,

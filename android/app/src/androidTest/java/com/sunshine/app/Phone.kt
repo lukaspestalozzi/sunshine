@@ -2,6 +2,8 @@ package com.sunshine.app
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
@@ -216,6 +218,21 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         fun shell(command: String): String {
             val out = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
             return ParcelFileDescriptor.AutoCloseInputStream(out).use { it.readBytes().decodeToString() }
+        }
+
+        /** Switches the phone's networks off, as in flight mode. The tests' tile server can still be reached. */
+        fun disconnect() = switchNetworks("disable", isThere = false)
+
+        fun connect() = switchNetworks("enable", isThere = true)
+
+        private fun switchNetworks(how: String, isThere: Boolean) {
+            shell("svc wifi $how")
+            shell("svc data $how")
+            val networks = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(ConnectivityManager::class.java)
+            waitUntil("the network to be ${how}d", 90) {
+                val capabilities = networks.getNetworkCapabilities(networks.activeNetwork)
+                (capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true) == isThere
+            }
         }
 
         fun turn(rotation: Int) = check(InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(rotation))

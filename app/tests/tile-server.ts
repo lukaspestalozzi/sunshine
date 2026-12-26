@@ -24,11 +24,17 @@ interface Rule {
   readonly retryAfter?: string;
   /** Milliseconds before the answer; -1 for never. */
   readonly delay?: number;
+  /** In place of `Cache-Control: max-age=604800`, which both real servers send. The answers to conditional requests follow them. */
+  readonly headers?: Record<string, string>;
+  /** The content is the tile of this address, such as `/11/5/5.png`, or `no picture`. */
+  readonly body?: string;
 }
 
 interface Entry {
   readonly path: string;
   readonly userAgent: string | undefined;
+  readonly ifNoneMatch: string | undefined;
+  readonly ifModifiedSince: string | undefined;
   readonly start: number;
   /** When the answer was sent or the app hung up. */
   end?: number;
@@ -69,29 +75,42 @@ createServer(async (request, response) => {
     return;
   }
 
-  const entry: Entry = { path, userAgent: request.headers['user-agent'], start: Date.now() };
+  const {
+    'user-agent': userAgent,
+    'if-none-match': ifNoneMatch,
+    'if-modified-since': ifModifiedSince,
+  } = request.headers;
+  const entry: Entry = { path, userAgent, ifNoneMatch, ifModifiedSince, start: Date.now() };
   log.push(entry);
   response.on('close', () => {
     entry.end = Date.now();
   });
-  const { status = 200, retryAfter, delay = 0 } = [...contractRules, rule].find(
-    (one) => one.path === undefined || new RegExp(one.path).test(path),
-  ) ?? {};
+  const found = [...contractRules, rule].find((one) => one.path === undefined || new RegExp(one.path).test(path)) ?? {};
+  const { retryAfter, delay = 0, headers = { 'Cache-Control': 'max-age=604800' }, body } = found;
+  const isUnchanged =
+    ifNoneMatch === undefined
+      ? ifModifiedSince !== undefined && ifModifiedSince === headers['Last-Modified']
+      : ifNoneMatch === headers.ETag;
+  const status = found.status ?? (isUnchanged ? 304 : 200);
   if (delay < 0) return;
   await new Promise((resolve) => setTimeout(resolve, delay));
   if (response.destroyed) return;
   entry.status = status;
-  const tile = /^\/(\d+)\/(\d+)\/(\d+)\.(png|webp)$/.exec(path);
-  if (!tile) throw new Error(`Not a tile: ${path}`);
-  const [z, x, y] = tile.slice(1, 4).map(Number) as [number, number, number];
-  const type = TYPES[tile[4] as keyof typeof TYPES];
+  const type = TYPES[path.split('.')[1] as keyof typeof TYPES];
   response.writeHead(status, {
     'Content-Type': type.name,
-    'Cache-Control': 'no-store',
+    ...headers,
     ...(retryAfter === undefined ? {} : { 'Retry-After': retryAfter }),
   });
-  response.end(status === 200 ? type.tile(z, x, y) : undefined);
+  if (status !== 200) response.end();
+  else response.end(body === 'no picture' ? body : type.tile(...numbersOf(body ?? path)));
 }).listen(port, () => console.log(`Tiles at http://localhost:${port}`));
+
+function numbersOf(path: string): [z: number, x: number, y: number] {
+  const numbers = /^\/(\d+)\/(\d+)\/(\d+)\.(png|webp)$/.exec(path);
+  if (!numbers) throw new Error(`Not a tile: ${path}`);
+  return numbers.slice(1, 4).map(Number) as [number, number, number];
+}
 
 function json(response: ServerResponse, value: unknown): void {
   response.setHeader('Content-Type', 'application/json');

@@ -2,6 +2,7 @@ package com.sunshine.app
 
 import android.app.UiAutomation
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import com.sunshine.app.Phone.Companion.shell
 import com.sunshine.app.Phone.Companion.waitUntil
 import kotlin.math.abs
@@ -18,6 +19,11 @@ abstract class PhoneTest {
     @Before
     fun start() {
         TileServer.reset()
+        // A fresh install. The process is fresh, too (`build.gradle.kts`), so that nothing has opened these files yet.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.noBackupFilesDir.resolve("tiles").deleteRecursively()
+        context.deleteSharedPreferences("settings")
+        Phone.connect()
         Phone.turn(UiAutomation.ROTATION_FREEZE_0)
         shell("settings put system font_scale 1.0")
         shell("settings put global animator_duration_scale 1")
@@ -29,10 +35,10 @@ abstract class PhoneTest {
         shell("settings put system font_scale 1.0")
     }
 
-    protected fun launch() {
+    protected fun launch(view: String = ALPS) {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         phone = Phone(scenario)
-        waitUntil("the Alps overview") { phone.coordinates == ALPS }
+        waitUntil("the view $view") { phone.coordinates == view }
         assertTrue("The phone is upright", phone.width < phone.height)
     }
 

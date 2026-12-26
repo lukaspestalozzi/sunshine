@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup.LayoutParams
@@ -15,15 +16,20 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.TextView
+import android.window.OnBackInvokedDispatcher
+import android.window.SystemOnBackInvokedCallbacks
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.edit
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
+import org.json.JSONObject
 
 /** The one screen of the shell: the page over the whole window. */
 class MainActivity : ComponentActivity() {
@@ -31,26 +37,54 @@ class MainActivity : ComponentActivity() {
     var web: WebView? = null
         private set
 
-    private val tiles = Tiles()
+    private val tiles by lazy { Tiles(sunshine.gates) }
+    /** The phone's backup includes this file, and nothing else (`res/xml/backup.xml`). */
+    private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
+    /** How the app started, for the page. */
+    private lateinit var start: String
     private var insets: Insets? = null
     private var startScript: ScriptHandler? = null
+    private val tellInternet = { runOnUiThread { web?.let { tell(it, "sunshineonline") } } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val clear = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(clear, clear)
+        leaveWithBack()
+        // Android gives the state back after it has ended the app, and only then (ANDROID-3).
+        val isLaunch = savedInstanceState == null
+        start = "{ isLaunch: $isLaunch, kept: ${settings.getString("state", null)?.let(JSONObject::quote)} }"
         if (webViewIsNewEnough()) showPage() else showTooOld()
     }
 
     override fun onDestroy() {
-        tiles.dropAll()
-        web?.destroy()
+        web?.let {
+            sunshine.internet.listeners -= tellInternet
+            tiles.dropAll()
+            it.destroy()
+        }
         super.onDestroy()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        web?.let(::tellWindow)
+        web?.let { tell(it, "sunshinewindow") }
+    }
+
+    /**
+     * Back closes the screen, so that the next start is a launch on every Android (ANDROID-3). By itself, Android 12 and
+     * newer would only put the app aside.
+     */
+    private fun leaveWithBack() {
+        if (Build.VERSION.SDK_INT >= 36) {
+            // With the system's own animation while the finger swipes.
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                SystemOnBackInvokedCallbacks.finishAndRemoveTaskCallback(this),
+            )
+        } else {
+            onBackPressedDispatcher.addCallback(this) { finishAndRemoveTask() }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled", "RequiresFeature")
@@ -66,31 +100,40 @@ class MainActivity : ComponentActivity() {
         web.isHorizontalScrollBarEnabled = false
         web.webViewClient = PageFiles()
         WebViewCompat.addWebMessageListener(web, "sunshineTiles", setOf(ORIGIN), tiles)
+        WebViewCompat.addWebMessageListener(web, "sunshineState", setOf(ORIGIN)) { _, message, _, _, _ ->
+            settings.edit { putString("state", message.data) }
+        }
+        sunshine.internet.listeners += tellInternet
         setContentView(web)
         ViewCompat.setOnApplyWindowInsetsListener(web) { _, all ->
             val now = all.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val first = insets == null
             if (now != insets) {
                 insets = now
-                tellWindow(web)
+                tell(web, "sunshinewindow")
             }
             if (first) web.loadUrl(PAGE)
             WindowInsetsCompat.CONSUMED
         }
     }
 
-    /** Tells the page what covers the window and how large text is (`app/src/platform/shell.ts`). */
+    /**
+     * Tells the page how the app started, whether there is internet, what covers the window and how large text is
+     * (`app/src/platform/shell.ts`), and then sends it the event.
+     */
     @SuppressLint("RequiresFeature")
-    private fun tellWindow(web: WebView) {
+    private fun tell(web: WebView, event: String) {
         val covered = insets ?: return
         val density = resources.displayMetrics.density
         val (top, right, bottom, left) = listOf(covered.top, covered.right, covered.bottom, covered.left).map { it / density }
         val script =
             "window.sunshineWindow = { textScale: ${resources.configuration.fontScale}, " +
-                "insets: { top: $top, right: $right, bottom: $bottom, left: $left } }"
+                "insets: { top: $top, right: $right, bottom: $bottom, left: $left } }; " +
+                "window.sunshineOnline = ${sunshine.internet.isThere}; " +
+                "window.sunshineStart = $start"
         startScript?.remove()
         startScript = WebViewCompat.addDocumentStartJavaScript(web, script, setOf(ORIGIN))
-        web.evaluateJavascript("$script; dispatchEvent(new Event('sunshinewindow'))", null)
+        web.evaluateJavascript("$script; dispatchEvent(new Event('$event'))", null)
     }
 
     private fun showTooOld() {

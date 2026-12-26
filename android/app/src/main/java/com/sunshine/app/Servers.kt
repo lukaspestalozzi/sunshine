@@ -1,14 +1,15 @@
 package com.sunshine.app
 
-/** How the app introduces itself (NETW-2). */
-private const val USER_AGENT = "Sunshine/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.APPLICATION_ID})"
+/** The servers of tiles (SRC-1) with their limits (NETW-4, NETW-6). */
+enum class Server(val type: String, val limits: Limits) {
+    MAP("png", Limits(inProgress = 20, silenceSeconds = 10)) {
+        override fun isPicture(data: ByteArray) = String(data, 0, minOf(8, data.size), Charsets.ISO_8859_1) == "\u0089PNG\r\n\u001a\n"
+    },
+    ELEVATION("webp", Limits(inProgress = 5, silenceSeconds = 20)) {
+        override fun isPicture(data: ByteArray) =
+            data.size >= 12 && String(data, 0, 4, Charsets.ISO_8859_1) == "RIFF" && String(data, 8, 4, Charsets.ISO_8859_1) == "WEBP"
+    };
 
-/** The servers of tiles (SRC-1), each with the one gate to it (AD-4) and its limits (NETW-4, NETW-6). */
-enum class Server(private val address: String, private val type: String, limits: Limits) {
-    MAP(BuildConfig.MAP_SERVER, "png", Limits(inProgress = 20, silenceSeconds = 10)),
-    ELEVATION(BuildConfig.ELEVATION_SERVER, "webp", Limits(inProgress = 5, silenceSeconds = 20));
-
-    val gate = Gate(USER_AGENT, limits)
-
-    fun tile(z: Int, x: Int, y: Int) = "$address/$z/$x/$y.$type"
+    /** Whether the server's answer begins as its tiles do. An answer that isn't readable is a failure (NETW-6). */
+    abstract fun isPicture(data: ByteArray): Boolean
 }
