@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.17, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brings the screens in line with the design that Q approved on 25 December 2026.
+Draft 0.18, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brought the screens in line with the design that Q approved on 25 December 2026. Draft 0.18 makes the button for sun and shade a switch, as Q decided on 26 December 2026.
 
 ## 0 About this spec
 
@@ -167,7 +167,7 @@ The hemisphere letter follows the rounded value; a value that rounds to 0 gets N
 - the attribution line (VIEW-13), always.
 - the notices, all in one place under the attribution line: the overlay's notice while `Sun & shade` is on, the offline notice (STATE-2), short notices such as those of the location button; web: the slowed notice.
 - a card in the same place: the first-run hint (VIEW-12) or the map information (VIEW-13).
-- the overlay button (OVL-1) and the location button (3.6), always.
+- the overlay switch (OVL-1) and the location button (3.6), always.
 - the altitude at the crosshair (INFO-1).
 - the debug box, while a debug switch is on (CFG-4).
 - the information panel (3.4).
@@ -225,7 +225,7 @@ It ends in a sun symbol, a disc with an Ink edge, so that the line explains itse
 
 ### 3.5 Sun & shade overlay
 
-**OVL-1 Toggle.** One button, named `Sun and shade`, switches the overlay `Sun & shade` on and off, and shows which of the two holds. The overlay is off at the first launch and then stays as the user left it (STATE-4). While it is off there is no overlay, no notice of it and no work or tile request for it.
+**OVL-1 Switch.** A switch named `Sun and shade` turns the overlay `Sun & shade` on and off. A tap anywhere on it is enough. It shows which of the two holds, and shows it to assistive technology as a switch. The overlay is off at the first launch and then stays as the user left it (STATE-4). While it is off there is no overlay, no notice of it and no work or tile request for it.
 
 **OVL-2 Zoom.** Below map zoom 11, `Sun & shade` draws and computes nothing, and the overlay's notice says `Zoom in to see sun and shade`.
 
@@ -370,7 +370,7 @@ The sizes and the look of each part are in the approved design, `_bmad-output/in
 
 **LOOK-3 Unknown hatching.** One pattern of diagonal Hatch stripes on Fog means unknown everywhere: on the map, the ridge and the legend. On the map it is fixed to the terrain, continuous across cells and steps, and always distinguishable from shade.
 
-**LOOK-4 Motion.** Motion happens only in answer to the user: expanding the details, the ridge taking its new shape, tap to centre, zooming by double tap (web: also the wheel), page transitions, and the waiting pulse of the location button. Each ends within 300 ms, except the pulse. With reduced motion on, all of them happen at once and the pulse becomes a steady, dimmed icon. Drags follow the finger.
+**LOOK-4 Motion.** Motion happens only in answer to the user: expanding the details, the ridge taking its new shape, tap to centre, zooming by double tap (web: also the wheel), page transitions, the sun of the overlay switch rising and setting, and the waiting pulse of the location button. Each ends within 300 ms, except the pulse. With reduced motion on, all of them happen at once and the pulse becomes a steady, dimmed icon. Drags follow the finger.
 
 **LOOK-5 Accessibility.** Touch targets are at least 48 × 48 pt; links inside text at least 24 × 24 pt. Text contrast is at least 7:1, except the destructive red, placeholders and disabled labels, and white on Shade, which are at least 5:1. A control without visible text has a fixed accessible name, such as `Settings`, `My location`, `Map information`, `Search places`, `Show details`, `Back`, `Clear` or `Delete region`. Status messages are announced without moving the focus. The map offers `Zoom in` and `Zoom out` actions. Text follows the system text size up to each platform's limit (section 6); layouts grow, wrap or scroll and never cut text.
 

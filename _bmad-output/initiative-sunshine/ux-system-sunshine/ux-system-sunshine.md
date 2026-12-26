@@ -1,10 +1,10 @@
 ---
 title: "Sunshine"
 template: ux-system
-version: 1.0.0
+version: 1.1.0
 status: final
 created: "2026-12-25"
-updated: "2026-12-25"
+updated: "2026-12-26"
 companions: [DESIGN.md]
 sources:
   - _bmad-output/initiative-sunshine/design-direction-sunshine/design-direction-sunshine.md
@@ -17,8 +17,12 @@ The design of the three apps, approved by Q on 25 December 2026.
 
 - [DESIGN.md](DESIGN.md) holds the look: colours, type, sizes and the parts.
 - The [spec](../../../spec/SPEC.md) holds the behaviour: screens (3.1, 3.2), time and sun information (3.4), states (3.10) and accessibility (3.11). There is no EXPERIENCE.md, because it would say the same things a second time.
-- [mockups](mockups/) holds pictures of the 20 approved screens. Map: © OpenStreetMap contributors, SRTM; map style: © OpenTopoMap (CC-BY-SA); elevation: © Mapterhorn and its sources.
+- [mockups](mockups/) holds pictures of the 20 approved screens. They still show the round button for sun and shade. The switch in its place is in [7-overlay-switch.svg](mockups/7-overlay-switch.svg), and on the phone on its side in [8-overlay-switch-phone-on-its-side.png](mockups/8-overlay-switch-phone-on-its-side.png). Map: © OpenStreetMap contributors, SRTM; map style: © OpenTopoMap (CC-BY-SA); elevation: © Mapterhorn and its sources.
 - The [design direction](../design-direction-sunshine/design-direction-sunshine.md) says how Q got there.
+
+## Changes
+
+- 26 December 2026: a switch replaces the round button for sun and shade. Q chose C, "Sunrise, upright", from three on the [logo canvas](https://claude.ai/artifact/XE614LZyV8ajcWt8RvSwim#play-Switch-C-on-the-map) (private to Q). The idea came from logo 65. The switch is 36 pt higher than the button, so on the phone on its side the Settings button moves into the search pill.
 
 ## Open questions
 

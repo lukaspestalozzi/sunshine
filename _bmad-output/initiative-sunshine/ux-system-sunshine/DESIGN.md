@@ -8,8 +8,11 @@ colors:
   sun: '#FFC400'
   sun-tint: '#FFF0B8'
   shade: '#3A6496'
+  shade-far: '#8FB4DA'
   night: '#0E1B2C'
   fog: '#E1E6EB'
+  off-far: '#C0CAD4'
+  off-near: '#98A5B2'
   hatch: '#66717D'
   here: '#D42A20'
   stale: '#8A949E'
@@ -43,14 +46,16 @@ components:
   sun-disc: { background: '{colors.sun}', border: '{colors.ink}', size: 20px }
   search-pill: { background: '{colors.paper}', typography: '{typography.row}', rounded: '{rounded.full}', height: '{spacing.touch}' }
   round-button: { background: '{colors.paper}', rounded: '{rounded.full}', size: '{spacing.touch}' }
-  round-button-on: { background: '{colors.sun-tint}' }
+  overlay-switch: { background: '{colors.paper}', rounded: '{rounded.full}', width: '{spacing.touch}', height: 84px, inset: 4px }
+  overlay-switch-on: { sky: '{colors.sun-tint}', sun: '{colors.sun}', far: '{colors.shade-far}', near: '{colors.shade}' }
+  overlay-switch-off: { sky: '{colors.fog}', sun: '{colors.paper}', far: '{colors.off-far}', near: '{colors.off-near}' }
   notice: { background: '{colors.paper}', typography: '{typography.secondary}', rounded: '{rounded.lg}' }
   primary-button: { background: '{colors.sun}', border: '{colors.ink}', rounded: '{rounded.full}', height: 52px }
 ---
 
 # Sunshine
 
-Q approved this design on 25 December 2026. The [spec](../../../spec/SPEC.md) says what each part does; this file says how it looks. The pictures are in [mockups](mockups/), and the [canvas](https://claude.ai/artifact/Dmqiu3qnmPu2LAep2NXn34) (private to Q) holds the same screens with a sun that can be dragged. Where a picture and this file disagree, this file wins.
+Q approved this design on 25 December 2026, and chose the switch for sun and shade on 26 December 2026. The [spec](../../../spec/SPEC.md) says what each part does; this file says how it looks. The pictures are in [mockups](mockups/), and the [canvas](https://claude.ai/artifact/Dmqiu3qnmPu2LAep2NXn34) (private to Q) holds the same screens with a sun that can be dragged. Where a picture and this file disagree, this file wins.
 
 Sizes are in pt at the default text size.
 
@@ -60,8 +65,9 @@ The map is the product, and everything else stays light. White surfaces, thin li
 
 ## Colors
 
-- `{colors.sun}` is for the sun, the sunny parts of its path and the one primary action, always with an edge or text in `{colors.ink}`. `{colors.sun-tint}` marks a round button that is on.
+- `{colors.sun}` is for the sun, the sunny parts of its path and the one primary action, always with an edge or text in `{colors.ink}`. `{colors.sun-tint}` is the sky in the switch when it is on.
 - `{colors.shade}` tints the shade on the map, at the opacity from the settings (60 % by default).
+- `{colors.shade-far}`, `{colors.off-far}` and `{colors.off-near}` are for the ridges in the switch only.
 - `{colors.night}` fills the sun at night. `{colors.fog}` fills it while computing, and fills map tiles that are missing.
 - The hatching for unknown is `{colors.hatch}` on `{colors.fog}`: stripes 2.5 pt wide, 8 pt apart, at 45°.
 - `{colors.here}` is for the user's own position and for destructive actions, `{colors.stale}` for an old position.
@@ -85,7 +91,7 @@ Digits are tabular, so that times don't jump while the sun is dragged. The wide 
 
 - With the details open, the zero line moves up by 200 pt on the upright phone, and ridge and path rise by at most 90 pt.
 - The ridge runs to both edges of the window. The path keeps 14 pt from each.
-- The search pill, the attribution line and the notices stand at the top left, 8 pt apart. The round buttons stand in a column at the top right, 10 pt apart. On the upright phone the Settings button is inside the pill.
+- The search pill, the attribution line and the notices stand at the top left, 8 pt apart. The switch and the round buttons stand in a column at the top right, 10 pt apart. On the phone, upright and on its side, the Settings button is inside the pill, because the column would otherwise reach down to the ridge on a phone on its side.
 - With large text the panel grows, and ridge and path get lower (80 pt at 200 %). Hours thin out, and the row with date and time wraps.
 
 ## Elevation & Depth
@@ -105,7 +111,7 @@ The pill and the round buttons are fully rounded, cards and notices have `{round
 - **Headline row.** The headline, and at its right a chevron that opens the details. The sun periods stand below in `{typography.secondary}` and `{colors.slate}`.
 - **Date, time, `Now`.** Text buttons without a surface, 48 pt high.
 - **Details.** Two columns of label and value with hairlines in `{colors.fog}`; the time zone takes a whole row.
-- **Overlay button.** A mountain with a sun. When it is on, the mountain is blue, the sun yellow and the button `{colors.sun-tint}`.
+- **Overlay switch.** Upright, as wide as the round buttons, 48 × 84 pt. Inside a white edge of 4 pt, two ridges stand before a sun of 26 pt with an edge of 1.8 pt in `{colors.ink}`. On, the sun stands in the sky, its centre 25 pt from the top. Off, it has set behind the ridges, at 60 pt, and everything is grey. The sun moves in 260 ms, at once with reduced motion. While `Computing sun and shade …` shows, the sun is `{colors.fog}` with a dashed edge. The colours change together with the sun. The shapes are in [the drawing](mockups/7-overlay-switch.svg).
 - **Pages.** Rows at least 56 pt high with hairlines, section titles in `{typography.secondary}` at 600. On wide windows, settings are a panel of 400 pt at the right, and search grows out of the pill to 400 pt.
 
 ## Do's and Don'ts

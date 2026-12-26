@@ -39,7 +39,7 @@ The second purpose is a trial of BMad: does it give a very good product with lit
 
 This is a new build. The earlier apps on `main` are neither a source nor a baseline.
 
-**What binds, and what guides.** For the look and the operation of the app, the approved design wins: [DESIGN.md](../ux-system-sunshine/DESIGN.md). Draft 0.17 of the spec agrees with it, and is corrected where the two still differ. The spec binds in everything else: the calculations (section 2), what the app can do, honest results (PRIN-2), performance, the limits towards the servers, privacy, and the platform rules.
+**What binds, and what guides.** For the look and the operation of the app, the approved design wins: [DESIGN.md](../ux-system-sunshine/DESIGN.md). Draft 0.18 of the spec agrees with it, and is corrected where the two still differ. The spec binds in everything else: the calculations (section 2), what the app can do, honest results (PRIN-2), performance, the limits towards the servers, privacy, and the platform rules.
 
 ## OKRs
 
