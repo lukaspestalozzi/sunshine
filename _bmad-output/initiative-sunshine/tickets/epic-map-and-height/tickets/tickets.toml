@@ -33,6 +33,7 @@ hitl = false
 risk = "medium"
 refine = true
 done_checkpoint = true
+notes = ["From story 1: elevation tiles are a second TileSource of the same Port (app/src/platform/port.ts). Each platform gives it its own gate and limits: website.ts, android/.../Gate.kt, ios/App/Gate.swift. The contract test (app/contract/contract.ts) already proves that a worker gets a tile through the port on all platforms, so the decoder can run there. Failed tiles are asked for again by app/src/ui/tiles.ts, not by the gates; elevation tiles need the same. Each Android test starts in a fresh process."]
 
 [[entry]]
 id = 3
