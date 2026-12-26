@@ -147,13 +147,7 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
 
     /** Does what a screen reader does when its user picks the control with this name. */
     fun pick(name: String) {
-        val control =
-            waitFor("the control $name") {
-                // This empties Android's store of what it has seen of the window. It can miss that the web view has
-                // only just said what the page holds.
-                automation.serviceInfo = automation.serviceInfo
-                find(automation.rootInActiveWindow, name)
-            }
+        val control = waitFor("the control $name") { find(automation.rootInActiveWindow, name) }
         check(control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "$name can't be picked" }
     }
 

@@ -47,6 +47,9 @@ android {
         }
     }
     testBuildType = "checked"
+    // Every test gets a fresh process, as the app has after a normal start. When the app opens for a second time in one
+    // process, the web view now and then hides the page's controls from a screen reader (web views 124 and 149).
+    testOptions.execution = "ANDROIDX_TEST_ORCHESTRATOR"
     buildFeatures {
         buildConfig = true
     }
@@ -72,4 +75,5 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")
+    androidTestUtil("androidx.test:orchestrator:1.6.1")
 }

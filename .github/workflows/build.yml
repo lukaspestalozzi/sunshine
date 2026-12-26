@@ -5,13 +5,12 @@ name: Build
 on:
   push:
     branches: [claude/project-thread-ooasfw]
-    paths-ignore: [".github/**", "android/app/src/androidTest/**"]
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}-diagnosis-3
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -147,7 +146,7 @@ jobs:
         run: |
           node app/tests/tile-server.ts &
           android/gradlew -p android :app:connectedCheckedAndroidTest \
-            "-Pandroid.testInstrumentationRunnerArguments.${{ matrix.phone.tests || 'notClass=com.sunshine.app.OldWebViewTest,com.sunshine.app.DiagTest' }}"
+            "-Pandroid.testInstrumentationRunnerArguments.${{ matrix.phone.tests || 'notClass=com.sunshine.app.OldWebViewTest' }}"
       - name: Take a picture of the app as it is delivered
         if: matrix.phone.picture
         run: android/phone.sh picture app-release.apk "$RUNNER_TEMP/delivered.png"
