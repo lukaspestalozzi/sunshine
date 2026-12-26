@@ -10,6 +10,8 @@ export default defineConfig({
   forbidOnly: true,
   reporter: 'list',
   workers: 3,
+  // Firefox draws the map without a graphics chip, and slowly.
+  timeout: 60_000,
   use: { baseURL: 'http://localhost:4173/sunshine/next/', viewport: { width: 390, height: 844 } },
   projects: [
     {

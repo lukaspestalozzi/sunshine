@@ -194,7 +194,8 @@ class MapTest {
         phone.page("{ const end = performance.now() + 600; while (performance.now() < end); }")
         phone.rest()
         val pause = phone.longestPause
-        assertTrue("$pause", pause in 590..900)
+        // The first of its frames may already be under way when the page stops.
+        assertTrue("$pause", pause in 560..900)
 
         phone.page("window.before = 'the same page'")
         shell("input keyevent KEYCODE_HOME")
@@ -242,17 +243,22 @@ class MapTest {
 
     @Test
     fun aTileThatLeftTheViewWhileItWaitedIsNeverRequested() {
-        TileServer.rule("delay" to 4000)
-        launch()
-        waitUntil("20 requests or all of them") { TileServer.log().size >= 12 }
-        // Five levels further out, none of the tiles that wait is needed.
-        repeat(5) { phone.pick("Zoom out"); Thread.sleep(300) }
-        phone.rest()
-        TileServer.rule("delay" to 0)
+        launchMap()
+        TileServer.reset()
+        TileServer.rule("status" to 503, "retryAfter" to "5")
+        val y = phone.height * 0.6
+        phone.fingers({ 340 - 300 * it to y }, ms = 100)
+        waitUntil("the 503") { TileServer.log().any { it.end != null } }
+        TileServer.rule("status" to 200)
+        // During the pause the map goes on: the tiles on its way begin to wait and leave the view again.
+        repeat(5) { phone.fingers({ 340 - 300 * it to y }, ms = 100) }
+        val pause = TileServer.log().first().start + 4900
+        waitUntil("the end of the pause") { TileServer.log().any { it.start > pause } }
         tilesArrive()
-        val late = TileServer.log().filter { it.zoom > 6 && it.start > TileServer.log().first().start + 4000 }
-        assertEquals(emptyList<String>(), late.map { it.path })
-        assertTrue(TileServer.log().any { it.zoom == 6 })
+        val late = TileServer.log().filter { it.start > pause }.map { it.column }
+        val centre = (phone.longitude + 180) / 360 * 2048
+        val half = phone.width / 2 / 256
+        assertEquals((centre - half).toInt()..(centre + half).toInt(), late.min()..late.max())
     }
 
     @Test
@@ -274,8 +280,8 @@ class MapTest {
             phone.fingers({ 300 - 200 * it to phone.height * 0.6 }, ms = 100)
             look()
         }
-        // 10.0.2.2:8123, backwards and in hexadecimal digits.
-        assertEquals(setOf("0202000A:1FBB"), asked)
+        // 127.0.0.1:8123, backwards and in hexadecimal digits.
+        assertEquals(setOf("0100007F:1FBB"), asked)
         assertEquals(
             setOf("Sunshine/${BuildConfig.VERSION_NAME} (Android; com.sunshine.app)"),
             TileServer.log().map { it.userAgent }.toSet(),
@@ -290,7 +296,7 @@ class MapTest {
 
     @Test
     fun aTileThatFailsIsAskedForAgainEverLater() {
-        TileServer.rule("path" to "^/11/1070/721", "status" to 500)
+        TileServer.rule("path" to "^/11/1070/721", "status" to 503, "retryAfter" to "0")
         launch()
         fun failing() = TileServer.log().filter { it.path == "/11/1070/721.png" }
         waitUntil("four requests") { failing().size == 4 }

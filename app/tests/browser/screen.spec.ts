@@ -103,7 +103,6 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     await sunshine.openMap();
     const texts = [sunshine.coordinates, sunshine.page.getByText(LABEL), sunshine.pause.locator('.label')];
     const before = await Promise.all(texts.map((text) => styles(text, ['font-size'])));
-    await sunshine.page.addStyleTag({ content: ':root { font-size: 200% }' }).catch(() => undefined);
     await sunshine.page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
     let bottom = 0;
     for (const [i, text] of texts.entries()) {

@@ -8,16 +8,18 @@ final class GateTests: XCTestCase {
     private let gate = Gate(userAgent: Servers.userAgent)
 
     override func setUp() async throws {
+        // The app that carries the tests must ask for no tiles of its own.
+        _ = try await emptyScreen()
         try await TileServer.reset()
     }
 
     private func tile(_ x: Int, _ y: Int) -> URL {
-        Servers.tile(source: "map", z: 10, x: x, y: y)!
+        Servers.tile(source: "map", z: 10, x: x, y: y)
     }
 
     /// NETW-4
     func testAtMost20RequestsAtOnceAndADroppedOneIsNeverSent() async throws {
-        try await TileServer.setRule(["delay": 300])
+        try await TileServer.setRule(.init(delay: 300))
         var answers = 0
         var requests: [Gate.Request] = []
         for x in 0..<80 { requests.append(gate.get(tile(x, 1)) { _ in answers += 1 }) }
@@ -33,12 +35,12 @@ final class GateTests: XCTestCase {
 
     /// NETW-9
     func testNothingIsSentWhileTheServerAsksForAPause() async throws {
-        try await TileServer.setRule(["status": 503, "retryAfter": "5"])
+        try await TileServer.setRule(.init(status: 503, retryAfter: "5"))
         var first: TileAnswer?
         _ = gate.get(tile(1, 1)) { first = $0 }
         try await eventually("the first answer") { first != nil }
         guard case .unavailable = first else { return XCTFail("\(first!)") }
-        try await TileServer.setRule(["status": 200])
+        try await TileServer.setRule(.init(status: 200))
         var second: TileAnswer?
         _ = gate.get(tile(2, 2)) { second = $0 }
         try await eventually("the second answer") { second != nil }
@@ -50,7 +52,7 @@ final class GateTests: XCTestCase {
 
     /// NETW-6
     func testARequestFailsAfter10SecondsOfSilence() async throws {
-        try await TileServer.setRule(["delay": -1])
+        try await TileServer.setRule(.init(delay: -1))
         let start = ContinuousClock.now
         var answer: TileAnswer?
         _ = gate.get(tile(1, 1)) { answer = $0 }

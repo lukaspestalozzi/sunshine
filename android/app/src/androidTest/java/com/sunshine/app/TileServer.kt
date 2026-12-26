@@ -5,11 +5,12 @@ import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The tests' own tile server, `app/tests/tile-server.ts`, on the computer that runs the simulated phone. */
+/** The tests' own tile server, `app/tests/tile-server.ts`, on the computer that runs the simulated phone (`phone.sh`). */
 object TileServer {
     /** Times in ms; no [end] while the request is in progress. */
     class Entry(val path: String, val userAgent: String, val start: Long, val end: Long?, val status: Int?) {
         val zoom = path.split('/')[1].toInt()
+        val column = path.split('/')[2].toInt()
     }
 
     fun log(): List<Entry> {

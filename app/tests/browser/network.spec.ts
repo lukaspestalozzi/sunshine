@@ -15,7 +15,6 @@ test('E01-REQ-10, INV-3: the map follows the finger while every request hangs', 
 });
 
 test('E01-REQ-12: 30 s of quick panning stay within the limits', async ({ sunshine }) => {
-  test.setTimeout(60_000);
   sunshine.answer = () => ({ delay: 400 });
   await sunshine.page.emulateMedia({ reducedMotion: 'reduce' });
   await sunshine.openMap();
@@ -72,7 +71,6 @@ test('E01-REQ-35, AD-4: the page can ask no other server', async ({ sunshine }) 
 });
 
 test('E01-REQ-26, NETW-8: a tile that fails is asked for again after 1 s and then ever later', async ({ sunshine }) => {
-  test.setTimeout(45_000);
   sunshine.answer = (_z, x, y) => (x === 1070 && y === 721 ? { status: 500 } : {});
   await sunshine.openMap();
   const failing = () => sunshine.requests.filter(({ x, y }) => x === 1070 && y === 721);
@@ -90,6 +88,37 @@ test('E01-REQ-26, NETW-8: a tile that fails is asked for again after 1 s and the
   await sunshine.page.waitForTimeout(3000);
   expect(failing().length).toBe(5);
   expect(await sunshine.colourAt(180, 330)).toEqual(tileColour(11, 1070, 721));
+});
+
+test('E01-REQ-26, NETW-8: a tile that fails and then turns out not to be published is left alone', async ({ sunshine }) => {
+  let asked = 0;
+  sunshine.answer = (_z, x, y) => (x === 1070 && y === 721 ? { status: asked++ ? 404 : 500 } : {});
+  await sunshine.openMap();
+  await expect.poll(() => asked).toBe(2);
+  await sunshine.page.waitForTimeout(1500);
+  expect(asked).toBe(2);
+});
+
+test('E01-REQ-12: a repeat is dropped, too, when its tile leaves the view', async ({ sunshine }) => {
+  await sunshine.page.setViewportSize({ width: 1280, height: 800 });
+  await sunshine.page.emulateMedia({ reducedMotion: 'reduce' });
+  sunshine.answer = () => ({ status: 500 });
+  await sunshine.open();
+  await sunshine.tilesArrive();
+  const first = sunshine.requests.length;
+  expect(first).toBeGreaterThan(20);
+  sunshine.answer = () => ({ delay: 1500 });
+  await expect.poll(() => sunshine.requests.length - first, { intervals: [50] }).toBe(20);
+  // Some repeats still wait. In a single step the map moves so far that all these tiles leave the view.
+  await sunshine.map.evaluate((map) => {
+    for (let i = 0; i < 30; i++) map.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  });
+  await sunshine.tilesArrive();
+  const name = ({ z, x, y }: (typeof sunshine.requests)[number]) => `${z}/${x}/${y}`;
+  const left = new Set(sunshine.requests.slice(0, first).map(name));
+  const later = sunshine.requests.slice(first + 20).map(name);
+  expect(later.length).toBeGreaterThan(20);
+  expect(later.filter((tile) => left.has(tile))).toEqual([]);
 });
 
 test('E01-REQ-26, NETW-9: nothing is sent during a pause that the server asks for', async ({ sunshine }) => {

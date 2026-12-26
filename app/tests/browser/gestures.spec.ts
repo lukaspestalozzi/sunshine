@@ -117,6 +117,25 @@ test('E01-REQ-02: a double tap zooms in by one level about the point', async ({ 
   expect(await sunshine.zoom()).toBeCloseTo(11, 1);
 });
 
+test('SITE-4: a click with Ctrl, which opens the menu on a Mac, leaves the map alone', async ({ sunshine }) => {
+  await sunshine.openMap();
+  await sunshine.page.keyboard.down('Control');
+  await sunshine.page.mouse.click(300, 500);
+  await sunshine.page.keyboard.up('Control');
+  await sunshine.page.waitForTimeout(700);
+  await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2275° E');
+});
+
+test('E01-REQ-02: a tap just before two fingers does not make a later tap a double tap', async ({ sunshine }) => {
+  await sunshine.openMap();
+  await sunshine.tap(195, 500);
+  await sunshine.fingers([() => [150, 500], () => [250, 500]], 2);
+  await sunshine.rest();
+  await sunshine.tap(195, 500);
+  await sunshine.page.waitForTimeout(700);
+  expect(await sunshine.zoom()).toBeCloseTo(10, 1);
+});
+
 test('E01-REQ-02, LOOK-4: a double tap ends within 300 ms, and at once with reduced motion', async ({ sunshine }) => {
   await sunshine.openMap();
   const recorded = await record(sunshine);

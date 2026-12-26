@@ -10,6 +10,14 @@ enum TileServer {
         let status: Int?
     }
 
+    /// What the server answers, as `Rule` in `app/tests/tile-server.ts` says.
+    struct Rule: Encodable {
+        var path: String?
+        var status: Int?
+        var retryAfter: String?
+        var delay: Int?
+    }
+
     static let address = URL(string: "http://127.0.0.1:8123")!
 
     static func log() async throws -> [Entry] {
@@ -24,10 +32,10 @@ enum TileServer {
         _ = try await URLSession.shared.data(for: request)
     }
 
-    static func setRule(_ rule: [String: Any]) async throws {
+    static func setRule(_ rule: Rule) async throws {
         var request = URLRequest(url: address.appending(path: "rule"))
         request.httpMethod = "PUT"
-        request.httpBody = try JSONSerialization.data(withJSONObject: rule)
+        request.httpBody = try JSONEncoder().encode(rule)
         _ = try await URLSession.shared.data(for: request)
     }
 }

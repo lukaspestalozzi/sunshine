@@ -47,13 +47,23 @@ class Gate(private val userAgent: String) {
 
     private val client =
         OkHttpClient.Builder()
-            .dispatcher(Dispatcher().apply { maxRequestsPerHost = IN_PROGRESS_LIMIT })
+            // More than the gate lets through, so that the gate alone sets the limit.
+            .dispatcher(Dispatcher().apply { maxRequestsPerHost = 2 * IN_PROGRESS_LIMIT })
             // Only a backstop: the gate watches the time itself.
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            // All tiles share one connection. When the phone changes its network, the old one is dead, and only a
+            // ping without an answer makes the client open a new one.
+            .pingInterval(10, TimeUnit.SECONDS)
             // No request goes out that the gate does not count, or to a server that it does not know.
             .retryOnConnectionFailure(false)
             .followRedirects(false)
+            // The client repeats a 503 with this header by itself. For the gate, it is the same as none.
+            .addNetworkInterceptor { chain ->
+                val response = chain.proceed(chain.request())
+                if (response.header("Retry-After") != "0") response
+                else response.newBuilder().removeHeader("Retry-After").build()
+            }
             .build()
 
     /** Gets a tile as soon as the limits allow it. [answer] is called once, unless the request is dropped. */

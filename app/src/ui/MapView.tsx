@@ -1,5 +1,5 @@
 import { effect } from '@preact/signals';
-import { addProtocol, Map as MapLibre, setMaxParallelImageRequests, setWorkerCount, setWorkerUrl } from 'maplibre-gl';
+import { addProtocol, Map as MapLibre, type RasterTileSource, setMaxParallelImageRequests, setWorkerCount, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { MAX_ZOOM } from '../core/map';
@@ -8,7 +8,7 @@ import { camera } from '../state/view';
 import { listen } from './gestures';
 import { layout, layoutOf } from './layout';
 import { texts } from './texts';
-import { mapTiles } from './tiles';
+import { dropRepeats, mapTiles } from './tiles';
 
 setWorkerUrl(workerUrl);
 // The map has picture tiles only: the workers have nothing to do.
@@ -20,7 +20,7 @@ export function MapView({ port }: { port: Port }) {
   const element = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (element.current && canvas.current) return showMap(element.current, canvas.current, port);
+    if (element.current && canvas.current) showMap(element.current, canvas.current, port);
   }, [port]);
   return (
     <div class="map" ref={element} tabIndex={0} role="application" aria-label={texts.map}>
@@ -29,7 +29,7 @@ export function MapView({ port }: { port: Port }) {
   );
 }
 
-function showMap(element: HTMLElement, container: HTMLElement, port: Port): () => void {
+function showMap(element: HTMLElement, container: HTMLElement, port: Port): void {
   const fog = getComputedStyle(element).getPropertyValue('--fog');
   addProtocol('tile', mapTiles(port, fog));
   const map = new MapLibre({
@@ -51,6 +51,7 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port): () =
     // `core` keeps the camera within its limits. The crosshair may reach the edge of the world.
     transformConstrain: (center, zoom) => ({ center, zoom }),
   });
+  map.once('style.load', () => dropRepeats(map.getSource('map') as RasterTileSource));
 
   let width = element.clientWidth;
   listen(element, () => ({ x: width / 2, y: layout.peek().crosshairTop }));
@@ -65,17 +66,10 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port): () =
     map.setPadding({ top: Math.max(0, -below), bottom: Math.max(0, below), left: 0, right: 0 });
     map.redraw();
   };
-  const observer = new ResizeObserver(resize);
-  observer.observe(element);
+  new ResizeObserver(resize).observe(element);
 
-  const unfollow = effect(() => {
+  effect(() => {
     const { lat, lon, zoom } = camera.value;
     map.jumpTo({ center: [lon, lat], zoom });
   });
-
-  return () => {
-    unfollow();
-    observer.disconnect();
-    map.remove();
-  };
 }

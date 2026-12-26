@@ -119,7 +119,7 @@ final class MapUITests: XCTestCase {
 
     /// E01-REQ-12
     func testQuickPanningStaysWithinTheLimits() async throws {
-        try await TileServer.setRule(["delay": 400])
+        try await TileServer.setRule(.init(delay: 400))
         launch()
         let end = Date.now + 30
         while Date.now < end {

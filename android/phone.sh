@@ -52,7 +52,8 @@ case $1 in
       -memory 3072 -cores 4 -no-window -no-audio -no-boot-anim -no-snapshot > "$log" 2>&1 < /dev/null &
     simulator=$!
     await booted
-    "$adb" root
+    # Right after its start the phone sometimes still refuses this.
+    await "$adb" root
     "$adb" wait-for-device
     if [ "$("$adb" shell getprop ro.build.version.sdk)" = 29 ]; then
       # Android 10 gives its apps 16 MB of memory when it reads the limit too early. Its second start is in time.
@@ -62,6 +63,9 @@ case $1 in
     await unlocked
     # The images for tests ("atd") draw nothing without this.
     "$adb" shell setprop debug.hwui.drawing_enabled 1
+    # The tests' tile server on this computer becomes a server of the phone itself. An app for Android 17
+    # reaches the addresses of a local network only with a permission that this app doesn't need.
+    "$adb" reverse tcp:8123 tcp:8123
     ;;
   take-web-view)
     path=$("$adb" shell pm path com.android.webview)

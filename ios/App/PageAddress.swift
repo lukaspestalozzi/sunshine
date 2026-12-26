@@ -42,7 +42,7 @@ final class PageAddress: NSObject, WKURLSchemeHandler {
         let parts = Array(url.pathComponents.suffix(5))
         guard parts.first == "tiles" else { return nil }
         let numbers = parts[2...].compactMap { Int($0) }
-        guard numbers.count == 3 else { return nil }
+        precondition(numbers.count == 3, "Not a tile: \(url)")
         return Servers.tile(source: parts[1], z: numbers[0], x: numbers[1], y: numbers[2])
     }
 

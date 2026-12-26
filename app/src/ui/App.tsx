@@ -16,7 +16,7 @@ export function App({ port }: { port: Port }) {
       <MapView port={port} />
       <svg
         class="crosshair"
-        style={{ top: layout.value.crosshairTop }}
+        style={{ top: `${layout.value.crosshairTop}px` }}
         viewBox="-12 -12 24 24"
         aria-hidden="true"
       >

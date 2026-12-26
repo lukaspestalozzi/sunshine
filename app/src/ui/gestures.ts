@@ -84,7 +84,8 @@ export function listen(map: HTMLElement, crosshair: () => Offset): void {
   };
 
   map.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return;
+    // On a Mac, a click with Ctrl opens the browser's menu, and the button is never seen to go up.
+    if (event.button !== 0 || event.ctrlKey) return;
     // A finger stays with the element where it went down; the mouse does so only when captured.
     if (event.pointerType === 'mouse') map.setPointerCapture(event.pointerId);
     stop();
@@ -92,6 +93,7 @@ export function listen(map: HTMLElement, crosshair: () => Offset): void {
     if (firstTap) clearTimeout(firstTap.timer);
     const offset = offsetOf(event);
     moved = fingers.size > 0;
+    if (moved) forgetFirstTap();
     fingers.set(event.pointerId, { offset, down: offset, since: event.timeStamp });
     hold();
   });

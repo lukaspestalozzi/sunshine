@@ -2,9 +2,9 @@ import Foundation
 
 /// The servers of SRC-1, and how the app introduces itself to them (NETW-2).
 enum Servers {
-    static func tile(source: String, z: Int, x: Int, y: Int) -> URL? {
-        guard source == "map" else { return nil }
-        return URL(string: "\(map)/\(z)/\(x)/\(y).png")
+    static func tile(source: String, z: Int, x: Int, y: Int) -> URL {
+        precondition(source == "map", "Unknown source: \(source)")
+        return URL(string: "\(map)/\(z)/\(x)/\(y).png")!
     }
 
     #if TESTING

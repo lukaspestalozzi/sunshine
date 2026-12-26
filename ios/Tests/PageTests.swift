@@ -7,11 +7,8 @@ import XCTest
 @MainActor
 final class PageTests: XCTestCase {
     /// The app's own screen, with this page loaded anew. `rule` is for the tile server.
-    private func screen(showing address: URL = PageAddress.page, rule: [String: Any]? = nil) async throws -> PageScreen {
-        let scene = UIApplication.shared.connectedScenes.first as! UIWindowScene
-        let screen = scene.windows.first!.rootViewController as! PageScreen
-        screen.webView.load(URLRequest(url: URL(string: "about:blank")!))
-        try await eventually("the empty page") { screen.webView.url?.scheme == "about" && !screen.webView.isLoading }
+    private func screen(showing address: URL = PageAddress.page, rule: TileServer.Rule? = nil) async throws -> PageScreen {
+        let screen = try await emptyScreen()
         try await TileServer.reset()
         if let rule { try await TileServer.setRule(rule) }
         screen.webView.load(URLRequest(url: address))
@@ -86,7 +83,7 @@ final class PageTests: XCTestCase {
 
     /// E01-REQ-26, NETW-8
     func testATileThatFailsIsAskedForAgainEverLater() async throws {
-        _ = try await screen(rule: ["path": "^/11/1070/721", "status": 500])
+        _ = try await screen(rule: .init(path: "^/11/1070/721", status: 500))
         func failing() async throws -> [TileServer.Entry] {
             try await TileServer.log().filter { $0.path == "/11/1070/721.png" }
         }

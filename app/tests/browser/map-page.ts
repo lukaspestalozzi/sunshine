@@ -1,4 +1,4 @@
-import { type Page, expect } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 import { tilePicture } from '../tile-picture.ts';
 
 export interface TileRequest {
@@ -32,9 +32,14 @@ export class MapPage {
   }
 
   async open(address = './'): Promise<void> {
-    await this.page.route('**/*', async (route) => {
+    const onItsWay = new Map<Request, TileRequest>();
+    // The page may drop a request.
+    this.page.on('requestfailed', (request) => {
+      const dropped = onItsWay.get(request);
+      if (dropped) dropped.end ??= Date.now();
+    });
+    await this.page.route((url) => url.hostname !== 'localhost', async (route) => {
       const url = new URL(route.request().url());
-      if (url.hostname === 'localhost') return route.continue();
       if (url.origin !== 'https://tile.opentopomap.org') {
         this.others.push(url.href);
         return route.abort();
@@ -42,10 +47,11 @@ export class MapPage {
       const [z, x, y] = url.pathname.match(/\d+/g)?.map(Number) as [number, number, number];
       const request: TileRequest = { z, x, y, start: Date.now(), headers: await route.request().allHeaders() };
       this.requests.push(request);
+      onItsWay.set(route.request(), request);
       const { status = 200, headers = {}, hang, delay = 0 } = this.answer(z, x, y);
       if (hang) return;
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-      request.end = Date.now();
+      request.end ??= Date.now();
       await route
         .fulfill({
           status,
@@ -66,14 +72,14 @@ export class MapPage {
     await this.tilesArrive();
   }
 
-  /** Waits until no request for a tile has started or ended for a moment. */
+  /** Waits until every request for a tile has ended and no other has started for a moment. */
   async tilesArrive(): Promise<void> {
-    let before = '';
+    let before = 0;
     await expect(async () => {
-      const now = `${this.requests.length} ${this.requests.filter(({ end }) => end).length}`;
-      const same = now === before && this.requests.length > 0;
-      before = now;
-      expect(same).toBe(true);
+      const count = this.requests.length;
+      const quiet = count > 0 && count === before && this.requests.every(({ end }) => end);
+      before = count;
+      expect(quiet).toBe(true);
     }).toPass({ intervals: [200] });
     await this.frames(3);
   }

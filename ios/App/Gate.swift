@@ -41,7 +41,8 @@ final class Gate: NSObject {
     private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.default
         configuration.httpAdditionalHeaders = ["User-Agent": userAgent]
-        configuration.httpMaximumConnectionsPerHost = Self.inProgressLimit
+        // More than the gate lets through, so that the gate alone sets the limit.
+        configuration.httpMaximumConnectionsPerHost = 2 * Self.inProgressLimit
         // Only a backstop: the gate watches the time itself.
         configuration.timeoutIntervalForRequest = 30
         configuration.httpCookieStorage = nil
@@ -64,8 +65,8 @@ final class Gate: NSObject {
     func drop(_ request: Request) {
         waiting.removeAll { $0 === request }
         if let task = request.task {
-            end(task.taskIdentifier)
             task.cancel()
+            end(task.taskIdentifier)
         }
     }
 
@@ -105,6 +106,11 @@ final class Gate: NSObject {
         return request
     }
 
+    private func heard(_ id: Int, _ response: HTTPURLResponse) {
+        obeyPause(response)
+        if let request = inProgress[id] { watch(request) }
+    }
+
     private func heard(_ id: Int, _ data: Data) {
         guard let request = inProgress[id] else { return }
         request.data.append(data)
@@ -112,7 +118,6 @@ final class Gate: NSObject {
     }
 
     private func completed(_ id: Int, _ response: HTTPURLResponse?, failed: Bool) {
-        if let response { obeyPause(response) }
         guard let request = end(id) else { return }
         switch response?.statusCode {
         case 200 where !failed: request.answer(.tile(request.data))
@@ -141,6 +146,14 @@ final class Gate: NSObject {
 }
 
 extension Gate: URLSessionDataDelegate {
+    nonisolated func urlSession(
+        _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+        MainActor.assumeIsolated { heard(dataTask.taskIdentifier, response as! HTTPURLResponse) }
+        completionHandler(.allow)
+    }
+
     nonisolated func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         MainActor.assumeIsolated { heard(dataTask.taskIdentifier, data) }
     }

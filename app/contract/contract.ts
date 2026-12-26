@@ -3,7 +3,7 @@ import type { TileAnswer } from '../src/platform/port';
 
 /*
  * The contract of the port (AD-3). The same page runs on the website and in both shells, against the
- * tests' own tile server, which answers by the tile's zoom: see `tests/tile-server.mjs`.
+ * tests' own tile server, which answers by the tile's zoom: see `tests/tile-server.ts`.
  */
 
 const port = connect();

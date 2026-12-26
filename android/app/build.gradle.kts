@@ -42,7 +42,7 @@ android {
         create("checked") {
             initWith(getByName("release"))
             isDebuggable = true
-            buildConfigField("String", "MAP_SERVER", "\"http://10.0.2.2:8123\"")
+            buildConfigField("String", "MAP_SERVER", "\"http://127.0.0.1:8123\"")
             manifestPlaceholders["cleartext"] = "true"
         }
     }
