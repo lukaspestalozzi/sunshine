@@ -2,9 +2,9 @@
 title: "Architecture of Sunshine"
 template: arch-spine
 version: 1.0.0
-status: draft
+status: final
 created: "2026-12-25"
-updated: "2026-12-25"
+updated: "2026-12-26"
 sources:
   - spec/SPEC.md
   - _bmad-output/initiative-sunshine/prd-sunshine/prd-sunshine.md
@@ -25,7 +25,6 @@ sources:
 - [Contract index](#contract-index)
 - [Capability map](#capability-map)
 - [Explicitly deferred decisions](#explicitly-deferred-decisions)
-- [Open questions](#open-questions)
 
 ## Context and inherited invariants
 
@@ -138,7 +137,7 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 
 - **Binds:** E02, E05, E07
 - **Prevents:** saved places in a backup (PRIVACY-3), and data that the system throws away with the web view's own storage (KEEP-1).
-- **Rule:** The port has one box for settings, which backups include, and one for places and searches, which they don't. In the apps both are native storage, and the page keeps nothing in the web view. Settings are there before the first frame of the map (STATE-4). On the website, every stored name starts with `sunshine-next:`, because every website of Q's on GitHub Pages, the old Sunshine included, shares one storage.
+- **Rule:** The port has one box for settings, which backups include, and one for places and searches, which they don't. In the apps both are native storage, and the page keeps nothing in the web view. Settings are there before the first frame of the map (STATE-4). On the website, every stored name starts with `sunshine2:`, because the old website uses the same storage and its values must not be read by mistake.
 
 ### AD-11 — The shell decides what a launch is
 
@@ -201,11 +200,13 @@ Tests send no request to the real servers.
 
 **What Q gets for each story.** A link to the website, a link to the Android app when the story touches it, and pictures or a recording from the iPhone simulator.
 
-| | Proposal | Status |
-| --- | --- | --- |
-| Website (OQ-2) | GitHub Pages under `/sunshine/next/`, beside the old website. One workflow on this branch publishes both. Q allows the branch to publish once, in the repository's settings. A push to `main` publishes the old website alone, until the next push here. | Q decides |
-| Android (OQ-3) | A download link on GitHub, as with the trial. During development the app is called `Sunshine next` with the id `com.sunshine.app.next`, so that it installs beside the old app. It is signed with one fixed test key in the repository, so that each version installs over the last. | Q decides |
-| iPhone (OQ-3) | GitHub's hosted Macs build the app and run it in the simulator. No Apple account. | follows Q's decision of 24 December |
+Q decided the first two on 26 December 2026.
+
+| | How it gets there |
+| --- | --- |
+| Website (OQ-2) | GitHub Pages under `/sunshine/next/`, beside the old website, while the work is on its branch. Once it is on `main`, it takes the old website's place at `/sunshine/`. Until then, one workflow on the branch publishes both. Q allows the branch to publish once, in the repository's settings. A push to `main` publishes the old website alone, until the next push to the branch. |
+| Android (OQ-3) | A download link on GitHub, as with the trial. The app is called `Sunshine`, has the id `com.sunshine.app` (ANDROID-1) and replaces the old app, which Q uninstalls once. One fixed test key in the repository signs it, so that each version installs over the last. |
+| iPhone (OQ-3) | GitHub's hosted Macs build the app and run it in the simulator. No Apple account, as Q decided on 24 December. |
 
 The fixed test key is public, like the repository. Anyone could sign an app with it, so it is replaced before a public release (ANDROID-1).
 
@@ -243,10 +244,3 @@ The fixed test key is public, like the repository. Anyone could sign an app with
 | How the overlay is drawn on the map | E04 | its design |
 | How the overlay is computed within BUDGET-4 on a phone, and the memory bound of AD-7 | E04 | its design |
 | Format of the native tile storage. E01 keeps tiles for browsing, E07 adds regions to the same storage. | E01, E07 | E01's design, with E07 in view |
-
-## Open questions
-
-| Question | Who | Needed for |
-| --- | --- | --- |
-| Where is the new website published while the old one has the address? (OQ-2) | Q | first story of E01 |
-| Does the new Android app stand beside the old one or replace it? (OQ-3) | Q | first story of E01 |

@@ -4,7 +4,7 @@ template: prd
 version: 1.5.0
 status: draft
 created: "2026-12-25"
-updated: "2026-12-25"
+updated: "2026-12-26"
 sources:
   - spec/SPEC.md
   - spec/cases/README.md
@@ -152,7 +152,7 @@ E01 comes first, because everything else stands on it. Settings and debug come s
 - Spec: 3.1, 3.2, INFO-1, 2.1, TERR-1 to TERR-3, 2.6, 5, 6.
 - Check: all three platforms show the height of a known summit within the bounds of TERR-3.
 - Check: on Q's phone, no two frames are more than 100 ms apart while the map is panned, pinched or zoomed by a double tap. If that can't be reached, the phone apps switch to the evaluation's S2 before E02 starts.
-- Needs: OQ-2 and OQ-3. It sets up the build, the tests and the delivery for all three platforms.
+- Needs: nothing. It sets up the build, the tests and the delivery for all three platforms.
 
 Saved for this epic:
 
@@ -210,8 +210,8 @@ Saved for this epic:
 | ID | Question | Settled by | Needed |
 | --- | --- | --- | --- |
 | OQ-1 | Which stack? **Decided on 25 December 2026:** one web app for all three, in a small native shell on the phones ([decision](../tech-evaluation-stack/tech-evaluation-stack.md#decision)). | Q | done |
-| OQ-2 | Where is the website published while the old one still has the address? The [architecture](../arch-spine-sunshine/arch-spine-sunshine.md#structural-seed-and-operations) has a proposal. | Q | before the first story of E01 is finished |
-| OQ-3 | How does the Android build reach Q's phone, and where are the iPhone pictures made? | Q, on the [architect's proposal](../arch-spine-sunshine/arch-spine-sunshine.md#structural-seed-and-operations) | before the first story of E01 is finished |
+| OQ-2 | Where is the website published while the old one still has the address? **Decided on 26 December 2026:** beside the old one under `/sunshine/next/`; once the work is on `main`, it replaces the old one ([how](../arch-spine-sunshine/arch-spine-sunshine.md#structural-seed-and-operations)). | Q | done |
+| OQ-3 | How does the Android build reach Q's phone, and where are the iPhone pictures made? **Decided on 26 December 2026:** a download link on GitHub; the new app replaces the old one. The iPhone pictures come from the simulator on GitHub's Macs ([how](../arch-spine-sunshine/arch-spine-sunshine.md#structural-seed-and-operations)). | Q | done |
 
 | Risk | What is being done |
 | --- | --- |
