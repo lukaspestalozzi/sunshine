@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-diagnosis
   cancel-in-progress: true
 
 defaults:
