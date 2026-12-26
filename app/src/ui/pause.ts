@@ -7,8 +7,13 @@ let lastFrame: number | null = null;
 
 export function measurePauses(): void {
   const frame = (time: number) => {
-    if (lastFrame !== null) longestPause.value = Math.max(longestPause.peek(), time - lastFrame);
-    lastFrame = time;
+    if (lastFrame === null) {
+      // The first frame after a wait can carry a time from before it.
+      lastFrame = performance.now();
+    } else {
+      longestPause.value = Math.max(longestPause.peek(), time - lastFrame);
+      lastFrame = time;
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

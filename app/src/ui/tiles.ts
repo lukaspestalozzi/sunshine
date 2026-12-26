@@ -4,6 +4,9 @@ import type { Port } from '../platform/port';
 /** NETW-8: the first repeat of a failed tile; the wait doubles with each failure. */
 const FIRST_WAIT_MS = 1000;
 
+/** Beyond every timer of the map. */
+const NEVER = new Date(8.64e15);
+
 /**
  * Hands the map its tiles. A tile that is not available becomes a tile in the colour of missing
  * tiles (VIEW-6). One that failed also expires, and then the map asks for it again if it still
@@ -16,10 +19,8 @@ export function mapTiles(port: Port, missing: string): AddProtocolAction {
     const answer = await port.tile('map', z, x, y, signal);
     if (answer.kind === 'tile') {
       const data = await createImageBitmap(new Blob([answer.data])).catch(() => null);
-      if (data) {
-        failures.delete(url);
-        return { data };
-      }
+      // A tile that expired before would go on expiring if it did not get a new time.
+      if (data) return failures.delete(url) ? { data, expires: NEVER } : { data };
     }
     const data = await blank(missing);
     if (answer.kind === 'not published') return { data };

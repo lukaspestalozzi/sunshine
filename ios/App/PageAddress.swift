@@ -17,8 +17,7 @@ final class PageAddress: NSObject, WKURLSchemeHandler {
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         let url = task.request.url!
-        let parts = url.pathComponents.dropFirst()
-        if let tile = Self.tile(parts) {
+        if let tile = Self.tile(url) {
             requests[ObjectIdentifier(task)] = gate.get(tile) { [weak self] answer in
                 self?.requests[ObjectIdentifier(task)] = nil
                 switch answer {
@@ -38,10 +37,10 @@ final class PageAddress: NSObject, WKURLSchemeHandler {
         if let request = requests.removeValue(forKey: ObjectIdentifier(task)) { gate.drop(request) }
     }
 
-    /// `<folder>/tiles/<source>/<z>/<x>/<y>`
-    private static func tile(_ parts: ArraySlice<String>) -> URL? {
-        let parts = Array(parts.dropFirst())
-        guard parts.count == 5, parts[0] == "tiles" else { return nil }
+    /// `…/tiles/<source>/<z>/<x>/<y>`
+    private static func tile(_ url: URL) -> URL? {
+        let parts = Array(url.pathComponents.suffix(5))
+        guard parts.first == "tiles" else { return nil }
         let numbers = parts[2...].compactMap { Int($0) }
         guard numbers.count == 3 else { return nil }
         return Servers.tile(source: parts[1], z: numbers[0], x: numbers[1], y: numbers[2])

@@ -1,0 +1,120 @@
+import { tileColour } from '../tile-picture.ts';
+import { expect, test } from './test.ts';
+
+test('E01-REQ-10, INV-3: the map follows the finger while every request hangs', async ({ sunshine }) => {
+  sunshine.answer = () => ({ hang: true });
+  await sunshine.open();
+  await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2275° E');
+  await sunshine.page.waitForTimeout(500);
+  await sunshine.pause.click();
+  await sunshine.fingers([(t) => [145 - 50 * t, 346], (t) => [245 + 50 * t, 346]], 30);
+  await sunshine.fingers([(t) => [300 - 200 * t, 400]], 30);
+  expect(await sunshine.longestPause()).toBeLessThanOrEqual(100);
+  // 200 pt at zoom 11.
+  await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2962° E');
+});
+
+test('E01-REQ-12: 30 s of quick panning stay within the limits', async ({ sunshine }) => {
+  test.setTimeout(60_000);
+  sunshine.answer = () => ({ delay: 400 });
+  await sunshine.page.emulateMedia({ reducedMotion: 'reduce' });
+  await sunshine.openMap();
+  await sunshine.map.focus();
+  const end = Date.now() + 30_000;
+  for (let i = 0; Date.now() < end; i++) {
+    await sunshine.page.keyboard.press(i % 8 < 5 ? 'ArrowRight' : 'ArrowDown');
+    await sunshine.page.waitForTimeout(60);
+  }
+  const { requests } = sunshine;
+  const now = Date.now();
+  const together = requests.map(({ start }) => requests.filter((r) => r.start <= start && (r.end ?? now) > start).length);
+  expect(Math.max(...together)).toBeLessThanOrEqual(20);
+  // The test sees each request a little later than the page sends it.
+  const in10s = requests.map(({ start }) => requests.filter((r) => r.start >= start && r.start < start + 9_900).length);
+  expect(Math.max(...in10s)).toBeLessThanOrEqual(150);
+  expect(requests.length).toBeGreaterThan(300);
+});
+
+test('E01-REQ-12: a tile that left the view while it waited is never requested', async ({ sunshine }) => {
+  await sunshine.page.setViewportSize({ width: 1280, height: 800 });
+  await sunshine.page.emulateMedia({ reducedMotion: 'reduce' });
+  sunshine.answer = () => ({ delay: 1000 });
+  await sunshine.open();
+  await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2275° E');
+  await expect.poll(() => sunshine.requests.length).toBe(20);
+  // The window shows more than 20 tiles, so some wait. One level further out, none of them is needed.
+  await sunshine.map.focus();
+  await sunshine.page.keyboard.press('-');
+  await sunshine.tilesArrive();
+  const later = sunshine.requests.slice(20);
+  expect(later.length).toBeGreaterThanOrEqual(15);
+  expect(new Set(later.map(({ z }) => z))).toEqual(new Set([10]));
+});
+
+test('E01-REQ-13, E01-REQ-35: only the map server is asked, and the page says who it is', async ({ sunshine, browserName }) => {
+  await sunshine.openMap();
+  await sunshine.fingers([(t) => [300 - 200 * t, 400]]);
+  await sunshine.tilesArrive();
+  expect(sunshine.others).toEqual([]);
+  // What browsers send by themselves. Anything else would be a header of our own.
+  const usual = /^(:.*|accept(-.*)?|cache-control|connection|host|origin|pragma|priority|referer|sec-.*|te|user-agent)$/i;
+  for (const { headers } of sunshine.requests) {
+    expect(Object.keys(headers).filter((name) => !usual.test(name))).toEqual([]);
+    expect(headers.referer, browserName).toBe('http://localhost:4173/');
+  }
+});
+
+test('E01-REQ-35, AD-4: the page can ask no other server', async ({ sunshine }) => {
+  await sunshine.openMap();
+  const ask = (url: string) => fetch(url, { mode: 'no-cors' }).then(() => 'asked', () => 'refused');
+  expect(await sunshine.page.evaluate(ask, 'https://example.org/')).toBe('refused');
+  expect(sunshine.others).toEqual([]);
+});
+
+test('E01-REQ-26, NETW-8: a tile that fails is asked for again after 1 s and then ever later', async ({ sunshine }) => {
+  test.setTimeout(45_000);
+  sunshine.answer = (_z, x, y) => (x === 1070 && y === 721 ? { status: 500 } : {});
+  await sunshine.openMap();
+  const failing = () => sunshine.requests.filter(({ x, y }) => x === 1070 && y === 721);
+  await expect.poll(() => failing().length, { timeout: 12_000 }).toBe(4);
+  const starts = failing().map(({ start }) => start);
+  const waits = starts.slice(1).map((start, i) => start - (starts[i] as number));
+  expect(waits[0]).toBeGreaterThanOrEqual(1000);
+  expect(waits[1]).toBeGreaterThan(waits[0] as number);
+  expect(waits[2]).toBeGreaterThan(waits[1] as number);
+  // The other tiles were asked for once.
+  expect(sunshine.requests.length - failing().length).toBe(new Set(sunshine.requests.map(({ x, y }) => `${x}/${y}`)).size - 1);
+  sunshine.answer = () => ({});
+  await expect.poll(() => failing().length, { timeout: 12_000 }).toBe(5);
+  // From then on the tile is there, and nobody asks again.
+  await sunshine.page.waitForTimeout(3000);
+  expect(failing().length).toBe(5);
+  expect(await sunshine.colourAt(180, 330)).toEqual(tileColour(11, 1070, 721));
+});
+
+test('E01-REQ-26, NETW-9: nothing is sent during a pause that the server asks for', async ({ sunshine }) => {
+  let asked = 0;
+  sunshine.answer = () => {
+    if (asked) return {};
+    asked = Date.now();
+    return { status: 503, headers: { 'Retry-After': '5', 'Access-Control-Expose-Headers': 'Retry-After' } };
+  };
+  // Tiles that are already on their way when the pause begins don't count, so the window shows more than 20.
+  await sunshine.page.setViewportSize({ width: 1280, height: 800 });
+  await sunshine.open();
+  await expect.poll(() => sunshine.requests.length, { timeout: 12_000 }).toBeGreaterThan(20);
+  const during = sunshine.requests.filter(({ start }) => start > asked + 500 && start < asked + 4900);
+  expect(during).toEqual([]);
+  await sunshine.tilesArrive();
+  // At the end the map is whole.
+  expect(await sunshine.colourAt(1200, 700)).not.toEqual([0xe1, 0xe6, 0xeb]);
+});
+
+test('AD-3: the website keeps the contract of the port', async ({ sunshine }) => {
+  sunshine.answer = (z, x) => (z !== 4 ? {} : x === 4 ? { status: 404 } : x === 5 ? { status: 500 } : { hang: true });
+  await sunshine.open('http://localhost:4174/');
+  await expect(sunshine.page).toHaveTitle('done');
+  const results = JSON.parse(await sunshine.page.locator('body').innerText());
+  expect(Object.keys(results).length).toBeGreaterThanOrEqual(5);
+  for (const [check, result] of Object.entries(results)) expect(result, check).toBe('pass');
+});

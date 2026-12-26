@@ -85,7 +85,8 @@ export function listen(map: HTMLElement, crosshair: () => Offset): void {
 
   map.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
-    map.setPointerCapture(event.pointerId);
+    // A finger stays with the element where it went down; the mouse does so only when captured.
+    if (event.pointerType === 'mouse') map.setPointerCapture(event.pointerId);
     stop();
     // The first tap waits for the second one while the finger is down again.
     if (firstTap) clearTimeout(firstTap.timer);

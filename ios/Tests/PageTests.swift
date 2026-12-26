@@ -30,7 +30,7 @@ final class PageTests: XCTestCase {
 
     /// AD-3, AD-4, AD-5: tiles through the shell, for the page and for one of our own workers.
     func testContractOfThePort() async throws {
-        let screen = try await screen(showing: "sunshine://app/dist-contract/index.html")
+        let screen = try await screen(showing: "sunshine://app/dist-contract/contract/index.html")
         try await wait("the contract page") { screen.webView.title == "done" }
         let text = try await screen.webView.evaluateJavaScript("document.body.textContent") as! String
         let results = try JSONDecoder().decode([String: String].self, from: Data(text.utf8))
