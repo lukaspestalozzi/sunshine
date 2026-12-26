@@ -83,6 +83,7 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 - **Binds:** E01, E06, E07
 - **Prevents:** a framework that dictates the Xcode version and still leaves the hard parts to us.
 - **Rule:** Each shell is a native app with one web view, written in Kotlin or Swift against the system's own interfaces.
+- **Rule:** On Android the app needs web view 124 or newer. On an older one it says so instead of showing the map, because the older ones can't pass tiles to the page as bytes.
 - **Why:** The spec rules out Google Play services for the position (ANDROID-3) and asks for our own tile storage, request limits and background downloads. Those would be our own code under Capacitor too. Capacitor 9 needs Xcode 27, and GitHub's Macs with it were often not available in December 2026. Maintenance of Capacitor 8 ends in May 2027. The price is a bridge between page and shell that we write and test ourselves.
 
 ### AD-3 — One port to the outside
@@ -98,6 +99,7 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 - **Rule:** Each platform has one gate that sends every request and applies NETW-1 to NETW-9. On the website the gate is part of `platform`, one per tab. In the apps it is native and also owns the tile storage. MapLibre gets its tiles from the gate too. The gate answers a tile request with the tile, "not published" or "unavailable", and nothing else.
 - **Rule:** A content security policy enforces the gate. It allows the website the three servers of SRC-1 and allows the page in the apps no server at all.
 - **Why native in the apps:** a download goes on after the system has stopped the page.
+- **Rule:** In the apps, the tiles of each server are in one SQLite database, outside every backup, and REG-7 limits its size. Every change to it is a single statement, so a failure on the way (damage, a full phone) leaves a storage that works. E07 adds its regions here; their tiles never make room for others.
 
 ### AD-5 — Calculations exist once
 
@@ -143,7 +145,7 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 
 - **Binds:** E01 and every epic that adds a page
 - **Prevents:** a lost view after the system stopped the app, or an old view after a real launch (VIEW-4, VIEW-5).
-- **Rule:** The page hands the shell a snapshot of its state when the map comes to rest and after every other change. At the start the shell hands back either "launch" or the last snapshot. A crash of the web view counts as a return with the last snapshot, not as a launch.
+- **Rule:** The page hands the shell a snapshot of its state when the map comes to rest and after every other change. At the start the shell says whether it is a launch and hands back the last snapshot in both cases. After a launch the page takes only the view from it (VIEW-5) and leaves the card closed (STATE-3). A crash of the web view counts as a return with the last snapshot, not as a launch.
 
 ## Consistency conventions
 
@@ -239,8 +241,5 @@ The fixed test key is public, like the repository. Anyone could sign an app with
 
 | What | Epic | Decided when |
 | --- | --- | --- |
-| Whether the iPhone's web view runs our workers and gets its tiles from the shell as planned. Android's does: the trial ran that way on Q's phone. If not, the shell hands tiles over through messages. | E01 | first story |
-| The oldest Android web view that works, and what the app says on an older one | E01 | first story |
 | How the overlay is drawn on the map | E04 | its design |
 | How the overlay is computed within BUDGET-4 on a phone, and the memory bound of AD-7 | E04 | its design |
-| Format of the native tile storage. E01 keeps tiles for browsing, E07 adds regions to the same storage. | E01, E07 | E01's design, with E07 in view |
