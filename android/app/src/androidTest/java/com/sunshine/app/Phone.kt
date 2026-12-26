@@ -151,6 +151,13 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         check(control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "$name can't be picked" }
     }
 
+    fun nodes(node: AccessibilityNodeInfo? = automation.rootInActiveWindow): String {
+        if (node == null) return "-"
+        val box = android.graphics.Rect().also(node::getBoundsInScreen)
+        return "[${node.className} '${node.text}' '${node.contentDescription}' $box ${node.isClickable} ${node.isVisibleToUser} ${node.actionList.map { it.id }} " +
+            (0 until node.childCount).joinToString("") { nodes(node.getChild(it)) } + "]"
+    }
+
     fun find(node: AccessibilityNodeInfo?, name: String): AccessibilityNodeInfo? {
         if (node == null) return null
         if (node.isClickable && (node.text?.toString() == name || node.contentDescription?.toString() == name)) return node

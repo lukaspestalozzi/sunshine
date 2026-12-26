@@ -173,8 +173,12 @@ class MapTest {
     @Test
     fun aScreenReaderCanZoom() {
         launchMap()
+        // DIAGNOSIS
+        phone.page("{ window.seen = []; for (const type of ['pointerdown', 'pointerup', 'click', 'focusin', 'keydown', 'touchstart', 'mousedown', 'pointercancel']) addEventListener(type, (e) => seen.push(type + ' ' + (e.target.className || e.target.tagName) + ' ' + Math.round(e.clientX) + ',' + Math.round(e.clientY) + ' ' + e.pointerType + ' ' + e.detail), true); 1 }")
+        report("NODES " + phone.nodes())
         phone.pick("Zoom in")
         phone.rest()
+        report("SEEN " + phone.page("JSON.stringify(seen)") + " " + phone.coordinates)
         assertNear(11.0, phone.zoom(), 0.06)
         phone.pick("Zoom out")
         phone.rest()
