@@ -105,7 +105,7 @@ final class PageTests: XCTestCase {
         let waits = zip(starts, starts.dropFirst()).map { $1 - $0 }
         print("WAITS", waits)
         // A slow Mac can only make them longer.
-        for (wait, least) in zip(waits, [1000, 2000, 4000]) { XCTAssertGreaterThanOrEqual(wait, least) }
+        for (wait, least) in zip(waits, [1000.0, 2000, 4000]) { XCTAssertGreaterThanOrEqual(wait, least) }
     }
 
     private var version: String {
