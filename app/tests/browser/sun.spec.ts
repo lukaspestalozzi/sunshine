@@ -160,6 +160,25 @@ test('E03-REQ-09: over the open sea, the sun shines from the line of 0° on', as
   expect(Math.abs((lit[0]?.[0]?.[0] as number) - (path[0]?.[0] as number))).toBeLessThan(1);
 });
 
+test('E03-REQ-09: on a summit whose horizon lies below 0°, the periods begin and end at 0°', async ({ sunshine }) => {
+  // At the southern edge of a tile 4000 m high, with nothing but the sea around it.
+  const row = 1446;
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * row) / 4096))) * 180) / Math.PI + 0.0002;
+  const isSummit = (z: number, x: number, y: number) =>
+    z >= 12 && y === row * 2 ** (z - 12) - 1 && x === Math.floor(((INTERLAKEN.lon + 180) / 360) * 2 ** z);
+  sunshine.elevation.answer = (z, x, y) => ({ body: heightTile(isSummit(z, x, y) ? 4000 : 0) });
+  await sunshine.openAt(NOON, { lat });
+  await expect(sunshine.altitude).toHaveText('Altitude 4000 m');
+  await expect(sunshine.periods).toHaveText(/^Sun 08:1\d–16:[34]\d$/);
+  const { ridge, path, lit } = await drawing(sunshine);
+  expect(lit).toHaveLength(1);
+  for (const [i, x] of [[0, path[0]?.[0]], [-1, path.at(-1)?.[0]]] as [number, number][]) {
+    expect(Math.abs((lit[0]?.at(i)?.[0] as number) - x)).toBeLessThan(1);
+    // DESIGN.md: the ridge is never drawn below 0°.
+    expect(heightAt(ridge, x)).toBe(0);
+  }
+});
+
 test('E03-REQ-10: the hours of the day stand below the path', async ({ sunshine }) => {
   await sunshine.openAt(NOON);
   const hours = await sunshine.ridge.locator('text').evaluateAll((all) =>
@@ -172,7 +191,7 @@ test('E03-REQ-10: the hours of the day stand below the path', async ({ sunshine 
 });
 
 test('E03-REQ-13, INFO-11: while the map moves, the sun and its line go along in every frame', async ({ sunshine }) => {
-  await sunshine.openAt(NOON, { zoom: 9 });
+  await sunshine.openAt(NOON, { zoom: 7 });
   await sunshine.page.evaluate(() => {
     const seen: string[] = [];
     Object.assign(window, { seen });
@@ -183,6 +202,7 @@ test('E03-REQ-13, INFO-11: while the map moves, the sun and its line go along in
     };
     requestAnimationFrame(look);
   });
+  // 109 km to the south.
   await sunshine.fingers([(t) => [40, 300 - 260 * t]], 20);
   const seen = await sunshine.page.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen)]);
   expect(seen.length).toBeGreaterThan(10);

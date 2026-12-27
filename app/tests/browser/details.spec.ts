@@ -164,6 +164,26 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
   });
 }
 
+for (const [width, height, percent] of [[1280, 800, 100], [1280, 800, 200], [840, 900, 100], [840, 900, 200], [1024, 500, 100]] as const) {
+  test(`E03-REQ-14, VIEW-11: the panel beside the open settings at ${width} × ${height} and ${percent} %`, async ({ sunshine }) => {
+    await sunshine.page.setViewportSize({ width, height });
+    await sunshine.openAt(NOON, { settings: { detailsOpen: true } });
+    await dress(sunshine, [0, 0, 0], percent);
+    await sunshine.settings.click();
+    await sunshine.page.waitForTimeout(500);
+    const { page, panel, date, time, now, headline, periods } = sunshine;
+    const settings = await boxOf(sunshine.front);
+    const crosshair = await boxOf(page.locator('.crosshair'));
+    expect(overlap(await boxOf(panel), settings)).toBe(false);
+    for (const part of [headline, periods, date, time, now, page.locator('.sun .time'), page.locator('.crosshair')]) {
+      const box = await boxOf(part);
+      expect([box.x >= 0, box.right <= width, overlap(box, settings)]).toEqual([true, true, false]);
+    }
+    expect(await isCut(panel.locator('h2, .answer p, .when button, dt, dd'))).toEqual([]);
+    for (const part of [panel.locator('.body'), page.locator('.sun .time')]) expect(overlap(await boxOf(part), crosshair)).toBe(false);
+  });
+}
+
 test('E03-REQ-36, VIEW-12: the hint of the first start stays until `Got it`', async ({ sunshine }) => {
   sunshine.knowsHint = false;
   await sunshine.openAt(NOON);

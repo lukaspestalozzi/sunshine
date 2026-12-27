@@ -125,7 +125,7 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 
 - **Binds:** all
 - **Prevents:** pauses while a finger moves the map (INV-3, BUDGET-3).
-- **Rule:** No piece of the app's own work on the main thread takes longer than 50 ms on Q's phone. Decoding, horizons, sun periods and overlays run in workers.
+- **Rule:** No piece of the app's own work on the main thread takes longer than 50 ms on Q's phone. Decoding, horizons and overlays run in workers. The sun periods of one place are the exception: from a finished horizon they take 1 to 3 ms, so they stay on the main thread and follow the date without a message to a worker (measured in E03).
 - **Rule:** Every job carries the input it belongs to. `state` drops an answer whose input is no longer current.
 - **Rule:** The app measures the longest time between two frames itself, as the trial did. E01's first story shows that number on the map, so that Q's phone tests the condition of 100 ms before much is built on it.
 
