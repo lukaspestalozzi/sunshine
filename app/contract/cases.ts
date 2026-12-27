@@ -4,6 +4,7 @@ import { connect } from '../src/platform/connect';
 import type { Tiles } from '../src/platform/port';
 import { compare } from './compare';
 import { kinds, msForOneHeight } from './kinds';
+import { instantOf } from './times';
 
 /*
  * The approved cases of `spec/cases` (INV-2), as its README says, with the code of the app. The same
@@ -49,8 +50,9 @@ async function run(text: string): Promise<string> {
       return { kind: 'unavailable' };
     },
   };
+  const instant = (time: string) => instantOf(time, input.date as string, input.zone as string);
   const computed = await compute({ input, dem, port: pinned });
-  const wrong = [...strays.map((tile) => `read ${tile}, which is not in ${dem}`), ...compare(computed, expected, tolerance)];
+  const wrong = [...strays.map((tile) => `read ${tile}, which is not in ${dem}`), ...compare(computed, expected, tolerance, instant)];
   return wrong.join('; ') || 'pass';
 }
 

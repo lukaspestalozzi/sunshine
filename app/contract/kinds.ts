@@ -1,12 +1,20 @@
 import encode from '@jsquash/webp/encode';
-import { effect } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { type CoordinateFormat, formatPosition, toSwissGrid } from '../src/core/coordinates';
+import { DIRECTIONS, heightBound, HorizonSearch, horizonAt, sunDirections } from '../src/core/horizon';
 import { metresPerPt, type Position } from '../src/core/map';
+import { apparentElevation, HORIZON_DEGREES, sunAt, sunEvents } from '../src/core/sun';
+import { type Skyline, sunPeriods, sunshine, sunshineAt } from '../src/core/sunshine';
 import { heightOfColour, spotAt, TILE_PX } from '../src/core/terrain';
+import { dayOf, stepCount } from '../src/core/time';
 import type { Tiles } from '../src/platform/port';
 import { ElevationTiles, elevationAt } from '../src/state/elevation';
+import { HorizonFinder } from '../src/state/horizon';
+import { ElevationRequests } from '../src/state/requests';
 import type { Result } from '../src/state/result';
 import { startReadingHeights } from '../src/work/heights';
+import { SyntheticTerrain, type TerrainInput } from './terrain';
+import { dateOf, instantOf } from './times';
 
 export interface Case {
   readonly input: Record<string, unknown>;
@@ -17,6 +25,11 @@ export interface Case {
 }
 
 export type Fields = Record<string, unknown>;
+
+interface DayInput extends Position {
+  readonly date: string;
+  readonly zone: string;
+}
 
 /** The kinds of cases that the app has code for (README 3). Each epic adds its own. */
 export const kinds: Record<string, (one: Case) => Promise<Fields>> = {
@@ -33,8 +46,7 @@ export const kinds: Record<string, (one: Case) => Promise<Fields>> = {
     if (!points) return compute({ lat: lat as number, lon: lon as number });
     const all: Fields[] = [];
     for (const [pointLat, pointLon] of points) all.push(await compute({ lat: pointLat, lon: pointLon }));
-    const names = Object.keys(all[0] as Fields);
-    return Object.fromEntries(names.map((name) => [name, all.map((fields) => fields[name])]));
+    return listed(all);
   },
 
   'map-scale': async ({ input }) => {
@@ -63,7 +75,115 @@ export const kinds: Record<string, (one: Case) => Promise<Fields>> = {
     const { lat, lon, format } = only<Position & { format: CoordinateFormat }>(input, 'lat', 'lon', 'format');
     return { text: formatPosition({ lat, lon }, format) };
   },
+
+  'sun-position': async ({ input }) => {
+    const { date, time, zone, ...position } = only<DayInput & { time: string }>(input, 'lat', 'lon', 'date', 'time', 'zone');
+    const { azimuth, elevation } = sunAt(instantOf(time, date, zone), position);
+    const apparent = apparentElevation(elevation);
+    return {
+      azimuth_deg: azimuth,
+      elevation_deg: apparent,
+      geometric_elevation_deg: elevation,
+      refraction_deg: apparent - elevation,
+      elevation_below_zero: apparent < 0,
+      above_horizon: elevation >= HORIZON_DEGREES,
+    };
+  },
+
+  'sun-events': async ({ input }) => {
+    const { date, zone, ...position } = only<DayInput>(input, 'lat', 'lon', 'date', 'zone');
+    const { civilDawn, sunrise, sunset, civilDusk, dayLength, wholeDay } = sunEvents(dayOf(dateOf(date), zone), position);
+    const events = { civil_dawn: civilDawn, sunrise, sunset, civil_dusk: civilDusk };
+    const present = Object.entries(events).filter((event): event is [string, number] => event[1] !== null);
+    return {
+      ...events,
+      day_length_minutes: dayLength / 60_000,
+      whole_day: wholeDay ?? 'neither',
+      order: present.sort(([, a], [, b]) => a - b).map(([name]) => name),
+    };
+  },
+
+  'day-steps': async ({ input }) => {
+    const { date, zone, step_minutes } = only<{ date: string; zone: string; step_minutes: number[] }>(
+      input, 'date', 'zone', 'step_minutes',
+    );
+    const day = dayOf(dateOf(date), zone);
+    return {
+      day_length_hours: (day.end - day.start) / 3_600_000,
+      step_counts: step_minutes.map((minutes) => stepCount(day, minutes * 60_000)),
+    };
+  },
+
+  'sun-periods': async ({ input, port }) => {
+    const { date, zone, horizon_deg, ...position } = only<DayInput & { horizon_deg?: number }>(
+      input, 'lat', 'lon', 'date', 'zone', 'horizon_deg',
+    );
+    const skyline = horizon_deg === undefined ? await skylineOf(position, port) : level(horizon_deg);
+    const periods = sunPeriods(dayOf(dateOf(date), zone), position, skyline);
+    return { periods, min_period_count: periods === 'unknown' ? periods : periods.length };
+  },
+
+  horizon: async ({ input }) => {
+    const { azimuth_deg, terrain, ...position } = only<Position & { azimuth_deg?: number | number[]; terrain: TerrainInput }>(
+      input, 'lat', 'lon', 'azimuth_deg', 'terrain',
+    );
+    const skyline = syntheticSkyline(position, terrain, [azimuth_deg ?? 0].flat());
+    if (skyline === 'no horizon') throw new Error('There is no horizon');
+    const at = (azimuth: number) => {
+      const { lower, upper } = horizonAt(skyline, azimuth);
+      return { angle_deg: lower, complete: upper <= lower, lower_deg: lower, upper_deg: upper };
+    };
+    if (azimuth_deg === undefined) return { eye_m: skyline.eye };
+    if (!Array.isArray(azimuth_deg)) return { eye_m: skyline.eye, ...at(azimuth_deg) };
+    return { eye_m: skyline.eye, ...listed(azimuth_deg.map(at)) };
+  },
+
+  'height-bound': async ({ input }) => {
+    const { lat, lon, points } = only<{ lat: number; lon: number; points?: [number, number][] }>(input, 'lat', 'lon', 'points');
+    if (!points) return { height_bound_m: heightBound({ lat, lon }) };
+    return { height_bound_m: points.map(([pointLat, pointLon]) => heightBound({ lat: pointLat, lon: pointLon })) };
+  },
+
+  'point-state': async ({ input, port }) => {
+    const { terrain, date, times, zone, sun_azimuth_deg, upper_edge_deg, ...position } = only<
+      DayInput & { times?: string[]; terrain?: TerrainInput; sun_azimuth_deg: number; upper_edge_deg: number[] }
+    >(input, 'lat', 'lon', 'terrain', 'date', 'times', 'zone', 'sun_azimuth_deg', 'upper_edge_deg');
+    const skyline = terrain ? syntheticSkyline(position, terrain, [sun_azimuth_deg]) : await skylineOf(position, port);
+    if (!times) return { states: upper_edge_deg.map((edge) => sunshine(sun_azimuth_deg, edge, skyline)) };
+    return { states: times.map((time) => sunshineAt(instantOf(time, date, zone), position, skyline)) };
+  },
 };
+
+/** A list for each field, from a list of fields. */
+const listed = (all: readonly Fields[]): Fields =>
+  Object.fromEntries(Object.keys(all[0] as Fields).map((name) => [name, all.map((fields) => fields[name])]));
+
+/** The horizon from the case's pinned tiles, on the same way as in the app. */
+const skylineOf = (position: Position, port: Tiles) =>
+  new Promise<Skyline>((resolve) => {
+    const finder = new HorizonFinder(requestsTo(port), (_, horizon) =>
+      resolve(horizon.kind === 'known' ? horizon.value : 'no horizon'),
+    );
+    finder.find(position);
+  });
+
+/** The horizon at these azimuths. Synthetic terrain is slow, so the other directions are left out. */
+function syntheticSkyline(position: Position, terrain: TerrainInput, azimuths: readonly number[]): Skyline {
+  const isNeighbour = (direction: number) =>
+    azimuths.some((azimuth) => Math.abs((((direction * 360) / DIRECTIONS - azimuth + 540) % 360) - 180) < 360 / DIRECTIONS);
+  const directions = sunDirections(position.lat).filter(isNeighbour);
+  const skyline = new HorizonSearch(position, new SyntheticTerrain(position, terrain), directions).advance();
+  if (!skyline) throw new Error('All of the terrain is there, but the horizon is not');
+  return skyline;
+}
+
+/** A horizon that stands at the same angle in every direction. */
+const level = (degrees: number): Skyline => {
+  const angles = new Float32Array(DIRECTIONS).fill(degrees);
+  return { lower: angles, upper: angles, eye: 0 };
+};
+
+const requestsTo = ({ tile }: Tiles) => new ElevationRequests({ tile, isOnline: signal(true) });
 
 /** Degrees, minutes and seconds of the input as degrees (README 2.1). */
 const degreesOf = ([degrees, minutes, seconds]: [number, number, number]) => degrees + minutes / 60 + seconds / 3600;
@@ -110,7 +230,7 @@ async function elevation(position: Position, source: ElevationInput, pinned: Til
   const sampled = samples && (await tilesOf(samples));
   const asked: string[] = [];
   const tiles = new ElevationTiles(
-    {
+    requestsTo({
       tile: async (from, z, x, y, signal) => {
         const key = `${z}/${x}/${y}`;
         asked.push(key);
@@ -120,7 +240,7 @@ async function elevation(position: Position, source: ElevationInput, pinned: Til
         const data = sampled.get(key);
         return data ? { kind: 'tile', from: 'network', data: data.slice(0) } : { kind: 'unavailable' };
       },
-    },
+    }),
     readHeights,
   );
   tiles.need(spot?.tiles ?? []);
@@ -171,7 +291,7 @@ async function heightsIn(samples: readonly Sample[], tiles?: Map<string, ArrayBu
 
 /** The time for one height with its tiles in memory: the median of three runs. */
 export async function msForOneHeight(): Promise<number> {
-  const tiles = new ElevationTiles({ tile: async () => ({ kind: 'not published' }) }, readHeights);
+  const tiles = new ElevationTiles(requestsTo({ tile: async () => ({ kind: 'not published' }) }), readHeights);
   const place = (i: number): Position => ({ lat: 46.55886 + (i % 100) * 1e-5, lon: 7.91016 + (i % 77) * 1e-5 });
   tiles.need(spotAt(place(0), 12)?.tiles ?? []);
   await new Promise((resolve) => setTimeout(resolve, 200));

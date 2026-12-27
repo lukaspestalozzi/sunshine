@@ -96,3 +96,99 @@ export function heightAt(spot: Spot, heightsOfTile: (tile: DemTile) => ArrayLike
   }
   return height;
 }
+
+/** Ground heights at the pixels of any DEM zoom, in metres. */
+export interface Terrain {
+  /** The height at these pixel coordinates (TERR-1): `NaN` where it is unknown, `Infinity` where its tile has yet to come. */
+  heightAt(z: number, x: number, y: number): number;
+}
+
+/** What is known of a tile's heights. */
+export type HeightsNow = Heights | 'unavailable' | 'to come';
+
+/** The terrain of the elevation tiles. A calculation reads it at a million places, so it knows the tile that it read last. */
+export class TileTerrain implements Terrain {
+  private readonly tileOf: (tile: DemTile) => HeightsNow;
+  private last: { readonly z: number; readonly x: number; readonly y: number; readonly heights: Heights | number } | null = null;
+
+  constructor(tileOf: (tile: DemTile) => HeightsNow) {
+    this.tileOf = tileOf;
+  }
+
+  heightAt(z: number, x: number, y: number): number {
+    const west = Math.floor(x);
+    const north = Math.floor(y);
+    const east = x - west;
+    const south = y - north;
+    const [tileX, tileY] = [Math.floor(west / TILE_PX), Math.floor(north / TILE_PX)];
+    const [column, row] = [west - tileX * TILE_PX, north - tileY * TILE_PX];
+    if (column < TILE_PX - 1 && row < TILE_PX - 1) {
+      let { last } = this;
+      if (last?.x !== tileX || last.y !== tileY || last.z !== z) {
+        const heights = this.heightsOf(z, tileX, tileY);
+        // It can be there the next time.
+        if (heights === Number.POSITIVE_INFINITY) return heights;
+        last = { z, x: tileX, y: tileY, heights };
+        this.last = last;
+      }
+      const { heights } = last;
+      if (typeof heights === 'number') return heights;
+      const pixel = row * TILE_PX + column;
+      const upper = (heights[pixel] as number) * (1 - east) + (heights[pixel + 1] as number) * east;
+      const lower = (heights[pixel + TILE_PX] as number) * (1 - east) + (heights[pixel + TILE_PX + 1] as number) * east;
+      return upper * (1 - south) + lower * south;
+    }
+    // The map ends in the north and in the south, half a pixel beyond the centres of its last pixels (EARTH-2).
+    const bottom = TILE_PX * 2 ** z - 1;
+    if (y < -0.5 || y > bottom + 0.5) return Number.NaN;
+    const [above, below] = [Math.max(0, north), Math.min(bottom, north + 1)];
+    const heights = [
+      this.pixelAt(z, west, above),
+      this.pixelAt(z, west + 1, above),
+      this.pixelAt(z, west, below),
+      this.pixelAt(z, west + 1, below),
+    ] as const;
+    if (heights.includes(Number.POSITIVE_INFINITY)) return Number.POSITIVE_INFINITY;
+    const upper = heights[0] * (1 - east) + heights[1] * east;
+    const lower = heights[2] * (1 - east) + heights[3] * east;
+    return upper * (1 - south) + lower * south;
+  }
+
+  private pixelAt(z: number, column: number, row: number): number {
+    const [tileX, tileY] = [Math.floor(column / TILE_PX), Math.floor(row / TILE_PX)];
+    const heights = this.heightsOf(z, tileX, tileY);
+    if (typeof heights === 'number') return heights;
+    return heights[(row - tileY * TILE_PX) * TILE_PX + column - tileX * TILE_PX] as number;
+  }
+
+  /** The heights of a tile, or what stands for the height of all its pixels. */
+  private heightsOf(z: number, x: number, y: number): Heights | number {
+    const across = 2 ** z;
+    if (y < 0 || y >= across) return Number.NaN;
+    // The world goes on beyond the 180° meridian.
+    const heights = this.tileOf({ z, x: (x + across) % across, y });
+    if (heights === 'unavailable') return Number.NaN;
+    return heights === 'to come' ? Number.POSITIVE_INFINITY : heights;
+  }
+}
+
+/** At this DEM zoom or a coarser one, a tile that isn't published means open sea (TERR-2). */
+export const SEA_ZOOM = 12;
+
+/**
+ * Heights in place of a tile that isn't published: those of the next coarser zoom at the centres of its pixels (TERR-2).
+ * Null while they have yet to come.
+ */
+export function heightsFromCoarser({ z, x, y }: DemTile, terrain: Terrain): Heights | null {
+  const at = (tile: number, pixel: number) => (tile * TILE_PX + pixel + 0.5) / 2 - 0.5;
+  const height = (column: number, row: number) => terrain.heightAt(z - 1, at(x, column), at(y, row));
+  const last = TILE_PX - 1;
+  // Every coarser tile that it needs lies under one of its corners.
+  const corners = [height(0, 0), height(last, 0), height(0, last), height(last, last)];
+  if (corners.includes(Number.POSITIVE_INFINITY)) return null;
+  const heights = new Float32Array(TILE_PX * TILE_PX);
+  for (let pixel = 0; pixel < heights.length; pixel++) {
+    heights[pixel] = height(pixel % TILE_PX, Math.floor(pixel / TILE_PX));
+  }
+  return heights;
+}

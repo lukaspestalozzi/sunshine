@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Port, TileAnswer } from '../../src/platform/port';
 import { followAltitude } from '../../src/state/altitude';
 import type { ElevationTiles } from '../../src/state/elevation';
+import { ElevationRequests } from '../../src/state/requests';
 import type { Result } from '../../src/state/result';
 import { camera } from '../../src/state/view';
 
@@ -51,7 +52,7 @@ beforeEach(() => {
       }),
   };
   moveTo(INTERLAKEN);
-  ({ altitude, tiles } = followAltitude(port, async (data) => {
+  ({ altitude, tiles } = followAltitude(port, new ElevationRequests(port), async (data) => {
     const [metres] = new Float32Array(data);
     return metres === undefined ? null : new Float32Array(512 * 512).fill(metres);
   }));

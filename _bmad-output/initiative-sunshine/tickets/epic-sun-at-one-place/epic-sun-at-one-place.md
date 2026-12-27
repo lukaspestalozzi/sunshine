@@ -116,7 +116,7 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 | **1** The panel says when the sun shines here today | Put the crosshair on a place outside the window, read when the sun comes and goes today, and compare | E03-REQ-01 to E03-REQ-23, E03-REQ-33, E03-REQ-37, E03-REQ-38 | INV-1, INV-2, INV-3, INV-4, INV-6, INV-7, INV-8 |
 | **2** Any day and any time | Drag the sun through the day, pick a date in February for a tour, open the details | E03-REQ-13, E03-REQ-14, E03-REQ-23 to E03-REQ-32, E03-REQ-34 to E03-REQ-37 | INV-1, INV-2, INV-3, INV-6, INV-7, INV-8 |
 
-Story 1 shows the date and the time as text beside `Now`. Story 2 turns them into buttons and lets the sun be dragged.
+Both stories are built and tried together, as version 0.9.0.
 
 ## Done when
 
@@ -156,6 +156,7 @@ Story 1 shows the date and the time as text beside `Now`. Story 2 turns them int
 - Decision: 2026-12-27 — No separate product or architecture document for this epic. The spec, the design and the architecture settle it.
 - Decision: 2026-12-27 — Two stories. The first holds the calculations, the new kind of panel and the many tiles, so it carries the risk, and it already answers Q's question for today. The second is about choosing: the sun as a handle, two pickers on three platforms, the details and the hint.
 - Decision: 2026-12-27 — Q approved this plan ("works, go,a."), and with it the picture `10-panel-dialogs-details.png`: the website's dialogs for date and time, the open details in a wide window and on a phone on its side, and the new lines of the debug box. DESIGN.md has the rules.
+- Decision: 2026-12-27 — Q asked for both stories together ("builg 0.8.0 and 0.9.0 together"). They are built as one, reviewed as one and published as version 0.9.0. Q tries them together.
 - Decision: 2026-12-27 — With the plan, Q approved one exception in the architecture: the pickers of the platform are the only screens that the shells show themselves.
 - Decision: 2026-12-27 — With the plan, Q approved three corrections of the spec (draft 0.20). INFO-6: the last place's ridge fades from the first movement on, because PRIN-2 allows no answer of another place. INFO-10: the sun line is as long as in the design. VIEW-11: beside an open page the panel is as wide as the map, so that the page doesn't cover the date, the time and `Now`.
 - Decision: 2026-12-27 — When the sun shines now but a missing tile hides until when, the headline is `Sun times unknown`, because INFO-7 has no other row for it. The sun and the sun line show the state of the moment, and the path is yellow where it is known.

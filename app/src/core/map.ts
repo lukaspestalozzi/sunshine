@@ -24,7 +24,8 @@ export const MAX_ZOOM = 17;
 /** VIEW-9 */
 export const ALPS_OVERVIEW: Camera = { lat: 46.8182, lon: 8.2275, zoom: 10 };
 
-const EARTH_RADIUS_M = 6_371_000;
+/** EARTH-3 */
+export const EARTH_RADIUS_M = 6_371_000;
 const RADIANS = Math.PI / 180;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));

@@ -1,0 +1,147 @@
+import { type ReadonlySignal, signal } from '@preact/signals';
+import type { DemTile } from '../core/terrain';
+import type { Port, TileAnswer } from '../platform/port';
+
+/** NETW-4. The gate has the same limit. It is kept here, too, because the gate can't let one request pass another. */
+const IN_PROGRESS = 5;
+/** So many tiles stay as they came, about 140 kB each, so that places around ask for none of them again. */
+const KEPT_TILES = 200;
+
+export type ElevationAnswer =
+  | { readonly kind: 'tile'; readonly from: 'network' | 'storage' | 'memory'; readonly data: ArrayBuffer }
+  | Exclude<TileAnswer, { readonly kind: 'tile' }>;
+
+/** Where the tiles came from that something needed (CFG-4). */
+export interface TileCounts {
+  readonly network: number;
+  readonly storage: number;
+  readonly memory: number;
+  readonly unavailable: number;
+}
+export const NO_TILES: TileCounts = { network: 0, storage: 0, memory: 0, unavailable: 0 };
+
+export const countOne = (counts: TileCounts, source: keyof TileCounts): TileCounts => ({ ...counts, [source]: counts[source] + 1 });
+
+export const keyOf = ({ z, x, y }: DemTile) => `${z}/${x}/${y}`;
+
+interface Reader {
+  readonly isFirst: boolean;
+  readonly resolve: (answer: ElevationAnswer) => void;
+  readonly reject: (error: unknown) => void;
+}
+
+interface Request {
+  readonly tile: DemTile;
+  readonly readers: Set<Reader>;
+  /** While it is in progress. */
+  controller: AbortController | null;
+}
+
+/** Every request for an elevation tile. One that several need at the same time is sent once (NETW-3). */
+export class ElevationRequests {
+  private readonly port: Pick<Port, 'tile'>;
+  /** The longest unused first. */
+  private readonly kept = new Map<string, Exclude<TileAnswer, { kind: 'unavailable' }>>();
+  private readonly open = new Map<string, Request>();
+  private readonly bytes = signal(0);
+
+  constructor(port: Pick<Port, 'tile' | 'isOnline'>) {
+    this.port = port;
+    port.isOnline.subscribe((isOnline) => {
+      if (isOnline) this.startAgain();
+    });
+  }
+
+  /** What the kept tiles take. */
+  get keptBytes(): ReadonlySignal<number> {
+    return this.bytes;
+  }
+
+  /** Reads a tile. The height at the crosshair comes before the horizon. `signal` drops the request, unless another needs it. */
+  read(tile: DemTile, need: 'height' | 'horizon', signal: AbortSignal): Promise<ElevationAnswer> {
+    const key = keyOf(tile);
+    const kept = this.kept.get(key);
+    if (kept) {
+      this.keep(key, kept);
+      return Promise.resolve(copyOf(kept, 'memory'));
+    }
+    return new Promise((resolve, reject) => {
+      signal.throwIfAborted();
+      const request = this.open.get(key) ?? { tile, readers: new Set(), controller: null };
+      this.open.set(key, request);
+      const reader: Reader = { isFirst: need === 'height', resolve, reject };
+      request.readers.add(reader);
+      signal.addEventListener(
+        'abort',
+        () => {
+          reject(signal.reason);
+          request.readers.delete(reader);
+          if (request.readers.size > 0 || this.open.get(key) !== request) return;
+          this.open.delete(key);
+          request.controller?.abort();
+          this.sendNext();
+        },
+        { once: true },
+      );
+      this.sendNext();
+    });
+  }
+
+  /** The tile was none (TERR-1). */
+  forget(tile: DemTile): void {
+    const key = keyOf(tile);
+    this.bytes.value -= sizeOf(this.kept.get(key));
+    this.kept.delete(key);
+  }
+
+  /** The network has returned: the requests on their way may hang (STATE-2). */
+  private startAgain(): void {
+    for (const request of this.open.values()) {
+      request.controller?.abort();
+      request.controller = null;
+    }
+    this.sendNext();
+  }
+
+  private sendNext(): void {
+    const all = [...this.open.values()];
+    const waiting = all.filter(({ controller }) => !controller);
+    const isFirst = ({ readers }: Request) => [...readers].some((reader) => reader.isFirst);
+    const inOrder = [...waiting.filter(isFirst), ...waiting.filter((request) => !isFirst(request))];
+    for (const request of inOrder.slice(0, Math.max(0, IN_PROGRESS - all.length + waiting.length))) this.send(request);
+  }
+
+  private async send(request: Request): Promise<void> {
+    const { tile, readers } = request;
+    const controller = new AbortController();
+    request.controller = controller;
+    try {
+      const answer = await this.port.tile('elevation', tile.z, tile.x, tile.y, controller.signal);
+      if (request.controller !== controller) return;
+      this.open.delete(keyOf(tile));
+      if (answer.kind !== 'unavailable') this.keep(keyOf(tile), answer);
+      for (const [i, reader] of [...readers].entries()) reader.resolve(i === 0 ? copyOf(answer) : copyOf(answer, 'memory'));
+      this.sendNext();
+    } catch (error) {
+      if (!controller.signal.aborted) throw error;
+    }
+  }
+
+  private keep(key: string, answer: Exclude<TileAnswer, { kind: 'unavailable' }>): void {
+    let bytes = this.bytes.peek() - sizeOf(this.kept.get(key)) + sizeOf(answer);
+    this.kept.delete(key);
+    this.kept.set(key, answer);
+    const [oldest] = this.kept.keys();
+    if (this.kept.size > KEPT_TILES && oldest) {
+      bytes -= sizeOf(this.kept.get(oldest));
+      this.kept.delete(oldest);
+    }
+    this.bytes.value = bytes;
+  }
+}
+
+const sizeOf = (answer?: TileAnswer) => (answer?.kind === 'tile' ? answer.data.byteLength : 0);
+
+/** A worker takes the bytes away, so each reader gets its own. */
+const copyOf = (answer: TileAnswer, from?: 'memory'): ElevationAnswer =>
+  answer.kind === 'tile' ? { kind: 'tile', from: from ?? answer.from, data: answer.data.slice(0) } : answer;

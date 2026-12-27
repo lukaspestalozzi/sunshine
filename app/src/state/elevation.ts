@@ -1,8 +1,8 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals';
 import type { Position } from '../core/map';
 import { type DemTile, type Heights, heightAt, spotAt, TILE_PX } from '../core/terrain';
-import type { Tiles } from '../platform/port';
 import type { ReadHeights } from '../work/heights';
+import { countOne, type ElevationRequests, keyOf, NO_TILES, type TileCounts } from './requests';
 import { LOADING, type Result, UNAVAILABLE } from './result';
 
 /** A tile takes 1 MiB. */
@@ -12,19 +12,9 @@ const NEEDED_MS = 100;
 
 const OPEN_SEA: Result<Heights> = { kind: 'known', value: new Float32Array(TILE_PX * TILE_PX) };
 
-/** Where the tiles came from that the height needed (CFG-4). */
-export interface TileCounts {
-  readonly network: number;
-  readonly storage: number;
-  readonly memory: number;
-  readonly unavailable: number;
-}
-
-const keyOf = ({ z, x, y }: DemTile) => `${z}/${x}/${y}`;
-
 /** The elevation tiles in memory, and the requests for those that are needed (INFO-1, NETW-3). */
 export class ElevationTiles {
-  private readonly port: Tiles;
+  private readonly requests: ElevationRequests;
   private readonly read: ReadHeights;
   /** The answers, the longest unused first. A tile is `loading` here while its heights are read. */
   private readonly kept = new Map<string, Result<Heights>>();
@@ -32,7 +22,7 @@ export class ElevationTiles {
   private readonly asked = new Map<string, AbortController>();
   private readonly changes = signal(0);
   private needed: readonly DemTile[] = [];
-  private readonly counted = signal<TileCounts>({ network: 0, storage: 0, memory: 0, unavailable: 0 });
+  private readonly counted = signal<TileCounts>(NO_TILES);
   /** What the heights in memory take. */
   readonly usedMiB: ReadonlySignal<number> = computed(() => {
     this.changes.value;
@@ -40,8 +30,8 @@ export class ElevationTiles {
     return [...heights].reduce((sum, one) => sum + (one?.byteLength ?? 0), 0) / 2 ** 20;
   });
 
-  constructor(port: Tiles, read: ReadHeights) {
-    this.port = port;
+  constructor(requests: ElevationRequests, read: ReadHeights) {
+    this.requests = requests;
     this.read = read;
   }
 
@@ -90,17 +80,6 @@ export class ElevationTiles {
     }
   }
 
-  /** The network has returned: asks for the needed tiles that failed, or whose requests may hang (STATE-2). */
-  startAgain(): void {
-    for (const tile of this.needed) {
-      const request = this.asked.get(keyOf(tile));
-      if (!request) continue;
-      request.abort();
-      this.ask(tile, 0);
-    }
-    this.retry();
-  }
-
   private async ask(tile: DemTile, waitMs: number): Promise<void> {
     const key = keyOf(tile);
     const request = new AbortController();
@@ -108,13 +87,14 @@ export class ElevationTiles {
     await new Promise((resolve) => setTimeout(resolve, waitMs));
     if (request.signal.aborted) return;
     try {
-      const answer = await this.port.tile('elevation', tile.z, tile.x, tile.y, request.signal);
+      const answer = await this.requests.read(tile, 'height', request.signal);
       this.asked.delete(key);
       if (answer.kind === 'tile') {
         this.keep(key, LOADING);
         const heights = await this.read(answer.data);
         this.keep(key, heights ? { kind: 'known', value: heights } : UNAVAILABLE);
         this.count(heights ? answer.from : 'unavailable');
+        if (!heights) this.requests.forget(tile);
       } else {
         // At zoom 12 or coarser, "not published" means open sea (TERR-2).
         this.keep(key, answer.kind === 'not published' ? OPEN_SEA : UNAVAILABLE);
@@ -127,8 +107,7 @@ export class ElevationTiles {
   }
 
   private count(source: keyof TileCounts): void {
-    const counts = this.counted.peek();
-    this.counted.value = { ...counts, [source]: counts[source] + 1 };
+    this.counted.value = countOne(this.counted.peek(), source);
   }
 
   private keep(key: string, answer: Result<Heights>): void {

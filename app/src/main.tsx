@@ -9,6 +9,7 @@ import { keepState, restore } from './state/kept';
 import { keepSettings, limitKeptTiles, restoreSettings } from './state/settings';
 import { App } from './ui/App';
 import { measurePauses } from './ui/pause';
+import { ElevationRequests } from './state/requests';
 import { startReadingHeights } from './work/heights';
 
 measurePauses();
@@ -18,4 +19,4 @@ keepSettings(port);
 limitKeptTiles(port);
 restore(port);
 keepState(port);
-render(<App port={port} {...followAltitude(port, startReadingHeights())} />, document.body);
+render(<App port={port} {...followAltitude(port, new ElevationRequests(port), startReadingHeights())} />, document.body);

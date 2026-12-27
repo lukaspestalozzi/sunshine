@@ -1,7 +1,7 @@
-import decode, { init } from '@jsquash/webp/decode';
-import { type Heights, heightsOf } from '../core/terrain';
+import type { Heights } from '../core/terrain';
+import { readTile, reportRejections, startDecoder } from './decoder';
 
-/** Reads elevation tiles, one after the other, with a decoder of our own (AD-6), which is the first message. */
+/** Reads elevation tiles, one after the other. */
 export interface HeightsJob {
   readonly id: number;
   readonly data: ArrayBuffer;
@@ -15,20 +15,12 @@ export interface HeightsAnswer {
 
 self.onmessage = async ({ data: message }: MessageEvent<WebAssembly.Module | HeightsJob>) => {
   if (message instanceof WebAssembly.Module) {
-    init(message);
+    startDecoder(message);
     return;
   }
-  const { id, data } = message;
-  const picture = await decode(data).catch((error: Error) => {
-    if (error.message === 'Decoding error') return null;
-    throw error;
-  });
-  const heights = picture && heightsOf(picture.data, picture.width, picture.height);
-  const answer: HeightsAnswer = { id, heights };
+  const heights = await readTile(message.data);
+  const answer: HeightsAnswer = { id: message.id, heights };
   self.postMessage(answer, { transfer: heights ? [heights.buffer] : [] });
 };
 
-// A rejection would stay in here, while an error reaches the page.
-self.onunhandledrejection = ({ reason }) => {
-  throw reason;
-};
+reportRejections();

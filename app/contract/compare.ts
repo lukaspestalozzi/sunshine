@@ -6,14 +6,109 @@ const FLOATING_POINT = 1e-9;
 /** The fields whose order doesn't matter (README 3). */
 const SETS = ['tiles'];
 
+const MINUTE_MS = 60_000;
+
+/** What a field's own comparison may use. */
+interface Means {
+  readonly computed: Fields;
+  /** The tolerance of this name, or 0. */
+  readonly allowed: (name: string) => number;
+  /** The instant of a time of the case. */
+  readonly instant: (time: string) => number;
+}
+
+type Own = (value: unknown, means: Means) => boolean;
+
+const isWithin = (value: number, from: number, to: number) => value >= from - FLOATING_POINT && value <= to + FLOATING_POINT;
+
+/** `sunrise = "05:34"`, `"present"` or `"absent"` (README 3.2) */
+const event =
+  (name: string): Own =>
+  (value, { computed, allowed, instant }) => {
+    const at = computed[name] as number | null;
+    if (value === 'absent') return at === null;
+    if (at === null) return false;
+    const most = allowed('event_minutes') * MINUTE_MS;
+    return value === 'present' || isWithin(at - instant(value as string), -most, most);
+  };
+
+const eventBetween =
+  (name: string): Own =>
+  (value, { computed, allowed, instant }) => {
+    const at = computed[name] as number | null;
+    const [from, to] = (value as [string, string]).map(instant) as [number, number];
+    const most = allowed('event_minutes') * MINUTE_MS;
+    return at !== null && isWithin(Math.round(at / MINUTE_MS) * MINUTE_MS, from - most, to + most);
+  };
+
+type Periods = readonly { readonly start: number; readonly end: number }[];
+
+/** README 3.4 */
+const periods: Own = (value, { computed, allowed, instant }) => {
+  const actual = computed.periods as Periods | 'unknown';
+  if (actual === 'unknown') return false;
+  const wanted = (value as [string, string][]).map(([start, end]) => ({ start: instant(start), end: instant(end) }));
+  const most = allowed('boundary_minutes') * MINUTE_MS + allowed('boundary_seconds') * 1000;
+  const sliver = allowed('sliver_minutes') * MINUTE_MS;
+  const isMatch = (a: Periods, b: Periods) =>
+    a.length === b.length &&
+    a.every(({ start, end }, i) => {
+      const other = b[i] as Periods[number];
+      return isWithin(start - other.start, -most, most) && isWithin(end - other.end, -most, most);
+    });
+  return withoutSlivers(actual, sliver).some((a) => withoutSlivers(wanted, sliver).some((b) => isMatch(a, b)));
+};
+
+/** The periods, and every list that comes from leaving out short periods and short gaps. */
+function withoutSlivers(all: Periods, sliver: number): Periods[] {
+  const shorter = all.flatMap((period, i) => {
+    const next = all[i + 1];
+    const lists: Periods[] = [];
+    if (period.end - period.start < sliver) lists.push(all.toSpliced(i, 1));
+    if (next && next.start - period.end < sliver) lists.push(all.toSpliced(i, 2, { start: period.start, end: next.end }));
+    return lists;
+  });
+  return [all, ...shorter.flatMap((list) => withoutSlivers(list, sliver))];
+}
+
+/** The fields that a kind compares in its own way (README 2.7). */
+const OWN: Readonly<Record<string, Own>> = {
+  azimuth_deg: (value, { computed, allowed }) => {
+    const apart = Math.abs((((computed.azimuth_deg as number) - (value as number) + 540) % 360) - 180);
+    return isWithin(apart, 0, allowed('azimuth_deg'));
+  },
+  ...Object.fromEntries(
+    ['civil_dawn', 'sunrise', 'sunset', 'civil_dusk'].flatMap((name) => [
+      [name, event(name)],
+      [`${name}_between`, eventBetween(name)],
+    ]),
+  ),
+  order: (value, { computed }) => {
+    const names = value as string[];
+    return String((computed.order as string[]).filter((name) => names.includes(name))) === String(names);
+  },
+  periods,
+  min_period_count: (value, { computed }) => (computed.min_period_count as number) >= (value as number),
+};
+
 /** What differs between the computed and the expected fields beyond the tolerance (README 2.7). */
-export function compare(computed: Fields, expected: Fields, tolerance: Record<string, number>): string[] {
+export function compare(
+  computed: Fields,
+  expected: Fields,
+  tolerance: Record<string, number>,
+  instant: (time: string) => number,
+): string[] {
   const unused = new Set(Object.keys(tolerance));
   const allowed = (name: string) => {
     unused.delete(name);
     return tolerance[name] ?? 0;
   };
   const wrong = Object.entries(expected).flatMap(([field, value]) => {
+    const own = OWN[field];
+    if (own) {
+      if (own(value, { computed, allowed, instant })) return [];
+      return [`${field}: ${JSON.stringify(computed)} in place of ${JSON.stringify(value)} within ${JSON.stringify(tolerance)}`];
+    }
     if (!(field in computed)) return [`${field} can't be computed`];
     const limits = {
       below: allowed(field) + allowed(`${field}_below`),
