@@ -4,9 +4,12 @@ import { ALPS_OVERVIEW } from '../../src/core/map';
 import type { Start, Trail } from '../../src/platform/port';
 import { keepState, restore } from '../../src/state/kept';
 import { settings } from '../../src/state/settings';
+import { selectedTime } from '../../src/state/time';
 import { camera, informationOpen } from '../../src/state/view';
 
 const EIGER = { lat: 46.5776, lon: 8.0053, zoom: 14.25 };
+const NOW = Date.UTC(2026, 11, 27, 11, 3);
+const NOON = Date.UTC(2025, 11, 21, 11);
 
 /** The pages, without a platform behind them. */
 function trailOf(...steps: string[]): Trail {
@@ -33,20 +36,23 @@ beforeEach(() => {
   camera.value = ALPS_OVERVIEW;
   informationOpen.value = false;
   settings.startAt.value = 'Last view';
+  selectedTime.value = NOW;
 });
 
 describe('restore', () => {
-  const kept = JSON.stringify({ view: EIGER, informationOpen: true, trail: ['settings', 'coordinates'] });
+  const kept = JSON.stringify({ view: EIGER, time: NOON, informationOpen: true, trail: ['settings', 'coordinates'] });
 
-  test('VIEW-5: a launch shows the last view with the card closed and without a page', () => {
+  test('VIEW-5, STATE-3: a launch shows the last view at the current time, with the card closed and without a page', () => {
     expect(start({ isLaunch: true, kept })).toEqual([]);
     expect(camera.value).toEqual(EIGER);
+    expect(selectedTime.value).toBe(NOW);
     expect(informationOpen.value).toBe(false);
   });
 
-  test('VIEW-4: a return shows the last view with the card, the page and the dialog open', () => {
+  test('VIEW-4, E03-REQ-33: a return shows the last view at the selected time, with the card, the page and the dialog open', () => {
     expect(start({ isLaunch: false, kept })).toEqual(['settings', 'coordinates']);
     expect(camera.value).toEqual(EIGER);
+    expect(selectedTime.value).toBe(NOON);
     expect(informationOpen.value).toBe(true);
   });
 
@@ -67,6 +73,10 @@ describe('restore', () => {
     [['settings', 'coordinates', 'sources'], ['settings', 'coordinates']],
     [['settings', 7], ['settings']],
     [['constructor'], []],
+    [['date'], ['date']],
+    [['time'], ['time']],
+    [['date', 'time'], ['date']],
+    [['settings', 'date'], ['settings']],
   ])('STATE-4: of the pages %j a return opens %j', (trail, open) => {
     expect(start({ isLaunch: false, kept: JSON.stringify({ trail }) })).toEqual(open);
   });
@@ -92,6 +102,11 @@ describe('restore', () => {
     start({ isLaunch: false, kept: wrong });
     expect(camera.value).toEqual(ALPS_OVERVIEW);
     expect(informationOpen.value).toBe(false);
+  });
+
+  test.each(['null', '"2025-12-21"', '1e999', '-1', '4134067200001'])('STATE-4: the time %s gives the current one', (time) => {
+    start({ isLaunch: false, kept: `{"time":${time}}` });
+    expect(selectedTime.value).toBe(NOW);
   });
 
   test('STATE-4: each value falls back on its own', () => {
@@ -127,7 +142,7 @@ describe('keepState', () => {
     }
     expect(kept).toEqual([]);
     vi.advanceTimersByTime(100);
-    const state = { view: { ...EIGER, lon: 8.099 }, informationOpen: false, trail: [] };
+    const state = { view: { ...EIGER, lon: 8.099 }, time: NOW, informationOpen: false, trail: [] };
     expect(kept.map((text) => JSON.parse(text))).toEqual([state]);
 
     informationOpen.value = true;
@@ -137,11 +152,12 @@ describe('keepState', () => {
     // The view is kept at the latest when a page opens (VIEW-9).
     camera.value = { ...EIGER, zoom: 9 };
     trail.open('settings');
-    expect(JSON.parse(kept[2] as string)).toEqual({ view: { ...EIGER, zoom: 9 }, informationOpen: true, trail: ['settings'] });
+    expect(JSON.parse(kept[2] as string)).toEqual({ view: { ...EIGER, zoom: 9 }, time: NOW, informationOpen: true, trail: ['settings'] });
 
     camera.value = EIGER;
+    selectedTime.value = NOON;
     page.visibilityState = 'hidden';
     page.dispatchEvent(new Event('visibilitychange'));
-    expect(JSON.parse(kept[3] as string)).toEqual({ view: EIGER, informationOpen: true, trail: ['settings'] });
+    expect(JSON.parse(kept[3] as string)).toEqual({ view: EIGER, time: NOON, informationOpen: true, trail: ['settings'] });
   });
 });

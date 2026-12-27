@@ -2,8 +2,11 @@ import {
   type DemTile, type Heights, type HeightsNow, heightsFromCoarser, SEA_ZOOM, TILE_PX, TileTerrain,
 } from '../core/terrain';
 
-/** At most so many tiles stay decoded, 1 MiB each. A horizon in the Alps reads up to about 50. */
-const KEPT_TILES = 64;
+/**
+ * At most so many tiles stay decoded, 1 MiB each, so that a place nearby needs none anew. A horizon reads up to about 50 of
+ * them in the Alps, 100 around Bern and 120 in the Jura.
+ */
+const KEPT_TILES = 128;
 
 const OPEN_SEA: Heights = new Float32Array(TILE_PX * TILE_PX);
 

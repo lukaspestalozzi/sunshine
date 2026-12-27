@@ -79,7 +79,8 @@ export class ElevationRequests {
           if (request.readers.size > 0 || this.open.get(key) !== request) return;
           this.open.delete(key);
           request.controller?.abort();
-          this.sendNext();
+          // After the other requests of the same signal are dropped, too.
+          queueMicrotask(() => this.sendNext());
         },
         { once: true },
       );
