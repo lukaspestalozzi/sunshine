@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   # TEMPORARY: every phone and browser several times at once, to find tests that fail now and then.
-  group: build-copies-${{ github.ref }}
+  group: build-copies-${{ github.run_id }}
   cancel-in-progress: true
 
 defaults:
