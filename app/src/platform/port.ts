@@ -18,6 +18,17 @@ export interface Start {
   readonly kept: string | null;
 }
 
+/**
+ * What is open above the map, from the bottom up: pages, and a dialog on top of them. The platform's own way back closes
+ * the last one, too, and leaves the app where there is none (VIEW-2).
+ */
+export interface Trail {
+  readonly steps: ReadonlySignal<readonly string[]>;
+  open(step: string): void;
+  /** Closes the last one. */
+  back(): void;
+}
+
 /** The only way from the app to the outside (AD-3). */
 export interface Port {
   /**
@@ -29,6 +40,16 @@ export interface Port {
   readonly start: Start;
   /** Keeps the state of the app for its next start. */
   keep(state: string): void;
+
+  /** What `keepSettings` got last. */
+  readonly settings: string | null;
+  /** Keeps the settings, which go into the phone's backup (AD-10). */
+  keepSettings(settings: string): void;
+
+  readonly trail: Trail;
+
+  /** Keeps the screen on while the app is in front. There is none where the platform can't (CFG-2). */
+  readonly keepScreenOn?: (isOn: boolean) => void;
 
   /** Whether there is working internet, as far as the platform knows (STATE-2). */
   readonly isOnline: ReadonlySignal<boolean>;

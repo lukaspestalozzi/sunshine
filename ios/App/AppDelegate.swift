@@ -33,7 +33,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
             // The tests' way to a fresh install.
             if ProcessInfo.processInfo.arguments.contains("--fresh") {
                 try? FileManager.default.removeItem(at: .applicationSupportDirectory.appending(path: "tiles"))
-                PageState.last = nil
+                for kept in Kept.allCases { kept.text = nil }
             }
             return true
         }
@@ -66,7 +66,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         screen.open(isLaunch: session.stateRestorationActivity == nil)
     }
 
-    /// Only a sign that the app was there. What it showed is in `PageState`.
+    /// Only a sign that the app was there. What it showed is in `Kept`.
     func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
         NSUserActivity(activityType: "com.sunshine.app.map")
     }

@@ -17,7 +17,7 @@ for (const [viewport, edge] of [
       const attribution = sunshine.page.getByText(LABEL);
       const text = ['font-family', 'font-size', 'font-weight', 'line-height', 'color'];
 
-      expect(await styles(sunshine.coordinates, [...text, 'background-color', 'box-shadow', 'font-variant-numeric'])).toEqual({
+      expect(await styles(sunshine.pill, [...text, 'background-color', 'box-shadow', 'font-variant-numeric'])).toEqual({
         'font-family': expect.stringContaining('Atkinson Hyperlegible Next'),
         'font-size': size('row', 'fontSize'),
         'font-weight': size('row', 'fontWeight'),
@@ -36,7 +36,7 @@ for (const [viewport, edge] of [
       });
       expect(await sunshine.page.evaluate(() => document.fonts.check('17px "Atkinson Hyperlegible Next Variable"', '46.8182°'))).toBe(true);
 
-      const pill = await sunshine.coordinates.boundingBox();
+      const pill = await sunshine.pill.boundingBox();
       const line = await attribution.boundingBox();
       const pause = await sunshine.pause.boundingBox();
       if (!pill || !line || !pause) throw new Error('Something is not on the screen');
@@ -72,7 +72,7 @@ for (const [viewport, edge] of [
       await sunshine.page.mouse.move(100, 340, { steps: 4 });
       await uncovered();
       await sunshine.page.mouse.up();
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 5; i++) {
         await sunshine.page.keyboard.press('Tab');
         await uncovered();
       }
@@ -123,7 +123,7 @@ test('E01-REQ-09: `Zoom in` and `Zoom out` are there for assistive technology, a
 
 test('E01-REQ-11, INV-6: the longest pause is a control that can be reached and seen', async ({ sunshine }) => {
   await sunshine.openMap();
-  for (let i = 0; i < 3; i++) await sunshine.page.keyboard.press('Tab');
+  for (let i = 0; i < 4; i++) await sunshine.page.keyboard.press('Tab');
   await expect(sunshine.pause).toBeFocused();
   expect((await styles(sunshine.pause, ['outline-style', 'outline-width']))).toEqual({ 'outline-style': 'solid', 'outline-width': '3px' });
   const box = await sunshine.pause.boundingBox();

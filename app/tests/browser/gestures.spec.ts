@@ -11,7 +11,7 @@ const ALPS = '46.8182° N, 8.2275° E';
 /** How the coordinates change from now on, with the time of each change in ms after `begin`. */
 async function record(sunshine: MapPage): Promise<() => Promise<{ last: number; texts: string[] }>> {
   await sunshine.page.evaluate(() => {
-    const pill = document.querySelector('.pill') as HTMLElement;
+    const pill = document.querySelector('.coordinates') as HTMLElement;
     const seen: [number, string][] = [];
     Object.assign(window, { seen });
     new MutationObserver(() => seen.push([performance.now(), pill.innerText])).observe(pill, {
@@ -44,7 +44,7 @@ test('E01-REQ-02, E01-REQ-05: a drag of 200 pt at zoom 12 moves the coordinates 
     await sunshine.page.mouse.move(100 + pt, 500);
     // At zoom 12, 1 pt is 360° / 512 / 2^12 of longitude.
     const text = await sunshine.page.evaluate(
-      () => new Promise<string>((done) => requestAnimationFrame(() => done((document.querySelector('.pill') as HTMLElement).innerText))),
+      () => new Promise<string>((done) => requestAnimationFrame(() => done((document.querySelector('.coordinates') as HTMLElement).innerText))),
     );
     const lon = Number(/([\d.]+)° E/.exec(text)?.[1]);
     expect(Math.abs(lon - (8.2275 - pt * 0.000171661))).toBeLessThan(0.0001);

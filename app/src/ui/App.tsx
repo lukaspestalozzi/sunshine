@@ -1,21 +1,30 @@
-import { type ReadonlySignal, useComputed } from '@preact/signals';
-import { formatDecimal } from '../core/coordinates';
-import type { Port } from '../platform/port';
+import { type ReadonlySignal, useComputed, useSignalEffect } from '@preact/signals';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { formatPosition } from '../core/coordinates';
+import type { Port, Trail } from '../platform/port';
 import type { Result } from '../state/result';
+import { settings } from '../state/settings';
+import { topPage } from '../state/trail';
 import { camera, informationOpen } from '../state/view';
-import { layout } from './layout';
+import { Icon } from './Icon';
+import { layout, layoutOf } from './layout';
 import { MapInformation } from './MapInformation';
 import { MapView } from './MapView';
 import { zoomBy } from './motion';
 import { Notice } from './Notice';
 import { longestPause, restartLongestPause } from './pause';
+import { Settings } from './Settings';
+import { Sources } from './Sources';
 import { texts } from './texts';
 
 /** With this role VoiceOver on the iPhone reads a line in one piece. No standard has it, and other browsers pass over it. */
 const oneText = { role: 'text' } as object;
 
 export function App({ port, altitude }: { port: Port; altitude: ReadonlySignal<Result<number>> }) {
-  const coordinates = useComputed(() => formatDecimal(camera.value));
+  const { trail, keepScreenOn } = port;
+  const coordinates = useComputed(() => formatPosition(camera.value, settings.coordinates.value).split(/(?<=,) /));
+  const first = useComputed(() => coordinates.value[0]);
+  const second = useComputed(() => coordinates.value[1]);
   const height = useComputed(() => {
     const result = altitude.value;
     return result.kind === 'known' ? texts.metres(result.value) : texts[result.kind];
@@ -25,48 +34,116 @@ export function App({ port, altitude }: { port: Port; altitude: ReadonlySignal<R
     informationOpen.value = !informationOpen.value;
   };
   const { shape, height: windowHeight, crosshairTop } = layout.value;
+  const isPaged = topPage(trail.steps.value) !== undefined;
+  // In the wide layout a page is a panel beside the map (VIEW-1).
+  const isCovered = isPaged && shape !== 'wide';
+  const window = useRef<HTMLElement>(null);
+  useLayoutEffect(() => followSize(window.current as HTMLElement), []);
+  useSignalEffect(() => {
+    const isInFront = topPage(trail.steps.value) === undefined || layout.value.shape === 'wide';
+    keepScreenOn?.(settings.keepScreenOn.value && isInFront);
+  });
+  useWaysBack(trail);
+  // Beside the panel the button is still there. It leads back to the settings then.
+  const openSettings = () => {
+    if (!isPaged) trail.open('settings');
+    else if (topPage(trail.steps.value) !== 'settings') trail.back();
+  };
+  const settingsButton = (
+    <button type="button" class="open-settings" aria-label={texts.settings} data-opens="settings" onClick={openSettings}>
+      <Icon name="tune" />
+    </button>
+  );
   return (
-    <main class={shape} style={{ '--window-height': `${windowHeight}px`, '--crosshair-top': `${crosshairTop}px` }}>
-      <MapView port={port} />
-      <svg class="crosshair" viewBox="-12 -12 24 24" aria-hidden="true">
-        <circle class="halo" r="9" />
-        <circle r="9" />
-        <circle class="dot" r="2" />
-      </svg>
-      <div class="room">
-        <div class="top">
-          <p class="altitude" {...oneText}>
-            <span class="unseen">{texts.altitude} </span>
-            {height}
-          </p>
-          <div class="head">
-            <p class="pill">{coordinates}</p>
-            <button
-              type="button"
-              class="information label"
-              aria-label={texts.mapInformation}
-              aria-expanded={informationOpen}
-              onClick={toggleInformation}
-            >
-              {texts.attribution}
+    <main
+      ref={window}
+      class={shape}
+      data-paged={isPaged}
+      style={{ '--window-height': `${windowHeight}px`, '--crosshair-top': `${crosshairTop}px` }}
+    >
+      <div class="screen" inert={isCovered}>
+        <MapView port={port} />
+        <svg class="crosshair" viewBox="-12 -12 24 24" aria-hidden="true">
+          <circle class="halo" r="9" />
+          <circle r="9" />
+          <circle class="dot" r="2" />
+        </svg>
+        <div class="room">
+          <div class="top">
+            <p class="altitude" {...oneText}>
+              <span class="unseen">{texts.altitude} </span>
+              {height}
+            </p>
+            <div class="head">
+              <div class="pill">
+                <p class="coordinates" {...oneText}>
+                  <span>{first}</span> <span>{second}</span>
+                </p>
+                {shape !== 'wide' && settingsButton}
+              </div>
+              {shape === 'wide' && settingsButton}
+              <button
+                type="button"
+                class="information label"
+                aria-label={texts.mapInformation}
+                aria-expanded={informationOpen}
+                onClick={toggleInformation}
+              >
+                {texts.attribution}
+              </button>
+              <Notice port={port} />
+            </div>
+            {informationOpen.value ? (
+              <MapInformation />
+            ) : (
+              <button type="button" class="pause" onClick={restartLongestPause}>
+                <span class="label">{pause}</span>
+              </button>
+            )}
+            <button type="button" class="zoom" onClick={() => zoomBy(1)}>
+              {texts.zoomIn}
             </button>
-            <Notice port={port} />
+            <button type="button" class="zoom" onClick={() => zoomBy(-1)}>
+              {texts.zoomOut}
+            </button>
           </div>
-          {informationOpen.value ? (
-            <MapInformation />
-          ) : (
-            <button type="button" class="pause" onClick={restartLongestPause}>
-              <span class="label">{pause}</span>
-            </button>
-          )}
-          <button type="button" class="zoom" onClick={() => zoomBy(1)}>
-            {texts.zoomIn}
-          </button>
-          <button type="button" class="zoom" onClick={() => zoomBy(-1)}>
-            {texts.zoomOut}
-          </button>
         </div>
       </div>
+      <Settings port={port} />
+      <Sources trail={trail} />
     </main>
   );
 }
+
+/** The layout follows the size of the window. A panel beside the map doesn't change it. */
+function followSize(window: HTMLElement): () => void {
+  const observer = new ResizeObserver(() => {
+    layout.value = layoutOf(window.clientWidth, window.clientHeight);
+  });
+  observer.observe(window);
+  return () => observer.disconnect();
+}
+
+/** Escape goes back (SITE-4), and the focus follows: into the page that opens, and back to what opened it. */
+function useWaysBack(trail: Trail): void {
+  useEffect(() => {
+    const escape = ({ key }: KeyboardEvent) => {
+      // A dialog closes by itself.
+      if (key === 'Escape' && !document.querySelector('dialog[open]')) trail.back();
+    };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [trail]);
+
+  const steps = trail.steps.value;
+  const before = useRef(steps);
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = steps;
+    const isDialog = topPage(steps) !== steps.at(-1);
+    if (steps.length < was.length) focus(`[data-opens=${was[steps.length]}]`);
+    else if (steps.length > was.length && !isDialog) focus('.page:not([inert]) h1');
+  }, [steps]);
+}
+
+const focus = (selector: string) => document.querySelector<HTMLElement>(selector)?.focus();

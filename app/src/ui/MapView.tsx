@@ -6,7 +6,7 @@ import { MAX_ZOOM } from '../core/map';
 import type { Port } from '../platform/port';
 import { camera } from '../state/view';
 import { listen } from './gestures';
-import { layout, layoutOf } from './layout';
+import { layout } from './layout';
 import { texts } from './texts';
 import { MapTiles } from './tiles';
 
@@ -61,15 +61,14 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port): void
 
   const resize = () => {
     width = element.clientWidth;
-    const height = element.clientHeight;
-    layout.value = layoutOf(width, height);
     map.resize();
     // The map's centre is the middle of what the padding leaves, and that is the crosshair.
-    const below = height - 2 * layout.peek().crosshairTop;
+    const below = element.clientHeight - 2 * layout.value.crosshairTop;
     map.setPadding({ top: Math.max(0, -below), bottom: Math.max(0, below), left: 0, right: 0 });
     map.redraw();
   };
   new ResizeObserver(resize).observe(element);
+  effect(resize);
 
   effect(() => {
     const { lat, lon, zoom } = camera.value;

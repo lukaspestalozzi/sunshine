@@ -215,7 +215,8 @@ jobs:
           xcrun simctl shutdown all
           xcrun simctl bootstatus 'iPad (A16)' -b
           "$RUNNER_TEMP/tests" ipad -scheme SunshineTesting -destination 'platform=iOS Simulator,name=iPad (A16)' \
-            -only-testing:SunshineUITests/MapUITests/testStartsWithTheAlpsOverviewUprightAndOnItsSide
+            -only-testing:SunshineUITests/MapUITests/testStartsWithTheAlpsOverviewUprightAndOnItsSide \
+            -only-testing:SunshineUITests/SettingsUITests/testTheSwipeBesideThePanelLeavesTheMapAsItIs
       - name: Take the pictures and the log out of the results
         if: always()
         run: |

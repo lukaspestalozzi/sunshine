@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup.LayoutParams
+import android.view.WindowManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -54,9 +55,12 @@ class MainActivity : ComponentActivity() {
         leaveWithBack()
         // Android gives the state back after it has ended the app, and only then (ANDROID-3).
         val isLaunch = savedInstanceState == null
-        start = "{ isLaunch: $isLaunch, kept: ${settings.getString("state", null)?.let(JSONObject::quote)} }"
+        start = "{ isLaunch: $isLaunch, kept: ${kept("state")}, settings: ${kept("settings")} }"
         if (webViewIsNewEnough()) showPage() else showTooOld()
     }
+
+    /** A text that the page has kept, as JavaScript. */
+    private fun kept(name: String): String? = settings.getString(name, null)?.let(JSONObject::quote)
 
     override fun onDestroy() {
         web?.let {
@@ -101,8 +105,16 @@ class MainActivity : ComponentActivity() {
         web.isHorizontalScrollBarEnabled = false
         web.webViewClient = PageFiles()
         WebViewCompat.addWebMessageListener(web, "sunshineTiles", setOf(ORIGIN), tiles)
-        WebViewCompat.addWebMessageListener(web, "sunshineState", setOf(ORIGIN)) { _, message, _, _, _ ->
-            settings.edit { putString("state", message.data) }
+        fun listen(name: String, take: (String) -> Unit) =
+            WebViewCompat.addWebMessageListener(web, name, setOf(ORIGIN)) { _, message, _, _, _ -> take(message.data!!) }
+        listen("sunshineState") { settings.edit { putString("state", it) } }
+        listen("sunshineSettings") { settings.edit { putString("settings", it) } }
+        // While a page is open, it comes before `leaveWithBack`.
+        val back = onBackPressedDispatcher.addCallback(this, enabled = false) { web.evaluateJavascript(event("sunshineback"), null) }
+        listen("sunshineBack") { back.isEnabled = it.toBooleanStrict() }
+        listen("sunshineScreenOn") {
+            val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            window.setFlags(if (it.toBooleanStrict()) flag else 0, flag)
         }
         sunshine.internet.listeners += tellInternet
         setContentView(web)
@@ -136,8 +148,10 @@ class MainActivity : ComponentActivity() {
                 "window.sunshineStart = $start"
         startScript?.remove()
         startScript = WebViewCompat.addDocumentStartJavaScript(web, script, setOf(ORIGIN))
-        web.evaluateJavascript("$script; dispatchEvent(new Event('$event'))", null)
+        web.evaluateJavascript("$script; ${event(event)}", null)
     }
+
+    private fun event(name: String) = "dispatchEvent(new Event('$name'))"
 
     private fun showTooOld() {
         val text = TextView(this)

@@ -25,7 +25,7 @@ class OfflineTest : PhoneTest() {
      * last page may end between two.
      */
     private val newCoordinates: String?
-        get() = phone.page("window.before === undefined ? document.querySelector('.pill')?.textContent : null") as? String
+        get() = phone.page("window.before === undefined ? document.querySelector('.coordinates')?.textContent : null") as? String
 
     private val fog = listOf(0xe1, 0xe6, 0xeb)
 

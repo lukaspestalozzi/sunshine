@@ -1,4 +1,7 @@
 import groovy.json.JsonSlurper
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 
 plugins {
     id("com.android.application")
@@ -68,6 +71,24 @@ androidComponents {
         if (variant.buildType == "checked") variant.sources.assets?.addStaticSourceDirectory(contract.path)
     }
 }
+
+/** Every library in the app has its notice on the page `Sources and licences` (CFG-3, `app/licences.ts`). */
+val checkNotices = tasks.register("checkNotices") {
+    val known = (JsonSlurper().parse(rootDir.resolve("libraries.json")) as Map<*, *>).keys.map { it as String }
+    val groups = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }.map { app ->
+        val seen = mutableSetOf<ResolvedComponentResult>()
+        fun visit(component: ResolvedComponentResult) {
+            if (seen.add(component)) component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { visit(it.selected) }
+        }
+        visit(app)
+        seen.mapNotNull { (it.id as? ModuleComponentIdentifier)?.group }.toSet()
+    }
+    doLast {
+        val missing = groups.get().filterNot { it in known || it.startsWith("androidx.") }
+        check(missing.isEmpty()) { "No notice for $missing in android/libraries.json" }
+    }
+}
+tasks.named("preBuild") { dependsOn(checkNotices) }
 
 dependencies {
     implementation("androidx.activity:activity:1.13.1")

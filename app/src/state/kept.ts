@@ -1,6 +1,9 @@
 import { effect } from '@preact/signals';
 import { type Camera, MAX_LATITUDE, MAX_ZOOM, MIN_ZOOM } from '../core/map';
-import type { Port, Start } from '../platform/port';
+import type { Port } from '../platform/port';
+import { settings } from './settings';
+import { isRecord, recordIn } from './stored';
+import { restoreTrail } from './trail';
 import { camera, informationOpen } from './view';
 
 /** The map rests, or nothing else has changed, for this long. */
@@ -10,42 +13,40 @@ const REST_MS = 100;
 interface State {
   readonly view: Camera;
   readonly informationOpen: boolean;
+  /** The open pages. */
+  readonly trail: readonly string[];
 }
 
 /** Brings back what the last start left. A value that is missing or wrong keeps its default (STATE-4). */
-export function restore({ isLaunch, kept }: Start): void {
-  const state = parse(kept);
-  if (isCamera(state.view)) camera.value = state.view;
-  // A launch closes the card (STATE-3).
-  if (!isLaunch) informationOpen.value = state.informationOpen === true;
+export function restore({ start, trail }: Pick<Port, 'start' | 'trail'>): void {
+  const state = recordIn(start.kept);
+  const isView = !start.isLaunch || settings.startAt.peek() === 'Last view';
+  if (isView && isCamera(state.view)) camera.value = state.view;
+  // A launch opens the map without a page and with the card closed (VIEW-5, STATE-3).
+  if (start.isLaunch) return;
+  informationOpen.value = state.informationOpen === true;
+  restoreTrail(trail, state.trail);
 }
 
-/** Keeps the state whenever the map rests, after every other change, and when the app leaves the screen (AD-11). */
-export function keepState(port: Port): void {
-  let state: State;
+/**
+ * Keeps the state whenever the map rests, after every other change, and when the app leaves the screen (AD-11). A page
+ * opens or closes only after the state is kept (VIEW-9).
+ */
+export function keepState(port: Pick<Port, 'keep' | 'trail'>): void {
+  let state: State | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const keep = () => port.keep(JSON.stringify(state));
   effect(() => {
-    state = { view: camera.value, informationOpen: informationOpen.value };
+    const before = state?.trail;
+    state = { view: camera.value, informationOpen: informationOpen.value, trail: port.trail.steps.value };
     clearTimeout(timer);
-    timer = setTimeout(keep, REST_MS);
+    if (before && before !== state.trail) keep();
+    else timer = setTimeout(keep, REST_MS);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') keep();
   });
 }
-
-function parse(kept: string | null): Record<string, unknown> {
-  let value: unknown;
-  try {
-    value = JSON.parse(kept ?? '{}');
-  } catch {
-    // Something else wrote there.
-  }
-  return isRecord(value) ? value : {};
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 const isWithin = (value: unknown, min: number, max: number) => typeof value === 'number' && value >= min && value <= max;
 

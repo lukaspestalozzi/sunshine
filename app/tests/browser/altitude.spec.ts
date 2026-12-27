@@ -45,7 +45,7 @@ test('E01-REQ-16: the height changes in the same frame as the coordinates', asyn
           send('pointermove', x);
           await new Promise(requestAnimationFrame);
           if (rest) await new Promise((resolve) => setTimeout(resolve, rest));
-          const [coordinates, altitude] = ['.pill', '.altitude'].map((name) => document.querySelector(name)?.textContent);
+          const [coordinates, altitude] = ['.coordinates', '.altitude'].map((name) => document.querySelector(name)?.textContent);
           seen[coordinates as string] = altitude as string;
         }
         await new Promise((resolve) => setTimeout(resolve, 100));

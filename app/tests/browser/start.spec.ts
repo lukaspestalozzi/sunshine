@@ -20,7 +20,7 @@ test('E01-REQ-28: a new visit opens the last view with the card closed', async (
     const seen = new Set<string>();
     Object.assign(window, { seen });
     const look = () => {
-      const now = document.querySelector('.pill')?.textContent;
+      const now = document.querySelector('.coordinates')?.textContent;
       if (now) seen.add(now);
       requestAnimationFrame(look);
     };

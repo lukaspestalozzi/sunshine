@@ -99,13 +99,31 @@ const WINDOWS = [
   { width: 375, height: 667, covered: [20, 0, 0], percents: [100, 194, 312] },
 ];
 
-for (const { width, height, covered = [0, 0, 0], percent, isOnline } of WINDOWS.flatMap((window) =>
-  window.percents.flatMap((percent) => [true, false].map((isOnline) => ({ ...window, percent, isOnline }))),
-)) {
-  const state = isOnline ? '' : ', offline,';
-  test(`E01-REQ-21, E01-REQ-22, VIEW-11: the card at ${width} × ${height} and ${percent} %${state} covers nothing and can be read`, async ({ sunshine }) => {
+/** The longest text in the pill (EARTH-5). */
+const LONGEST = {
+  settings: { coordinates: 'Degrees, minutes, seconds' },
+  view: { lat: -46.81819, lon: -179.98765, zoom: 10 },
+};
+
+const STATES = [
+  { state: '', isOnline: true, isLongest: false },
+  { state: ', offline,', isOnline: false, isLongest: false },
+  { state: ', offline and with the longest coordinates,', isOnline: false, isLongest: true },
+];
+
+for (const { width, height, covered = [0, 0, 0], percent, state, isOnline, isLongest } of WINDOWS.flatMap((window) =>
+  window.percents.flatMap((percent) => STATES.map((state) => ({ ...window, percent, ...state }))),
+  // With the iPhone's largest text, degrees, minutes and seconds leave no room for everything else.
+).filter(({ percent, isLongest }) => !(percent === 312 && isLongest))) {
+  test(`E01-REQ-21, E01-REQ-22, E02-REQ-10, VIEW-11: the card at ${width} × ${height} and ${percent} %${state} covers nothing and can be read`, async ({ sunshine }) => {
     await sunshine.page.setViewportSize({ width, height });
-    await sunshine.openMap();
+    if (isLongest) {
+      await sunshine.remember(LONGEST);
+      await sunshine.open();
+      await expect(sunshine.coordinates).toHaveText('46°49′05.5″ S, 179°59′15.5″ W');
+    } else {
+      await sunshine.openMap();
+    }
     await expect(sunshine.altitude).toHaveText(/ m$/);
     const [top, side, bottom] = covered as [number, number, number];
     await sunshine.page.evaluate((style) => {
@@ -121,9 +139,9 @@ for (const { width, height, covered = [0, 0, 0], percent, isOnline } of WINDOWS.
     await expect(sunshine.notice).toHaveCount(isOnline ? 0 : 1);
     const crosshair = await boxOf(sunshine.page.locator('.crosshair'));
     const free = async () => {
-      const { altitude, coordinates, information, notice, card, pause } = sunshine;
+      const { altitude, coordinates, settings, information, notice, card, pause } = sunshine;
       const boxes: [string, Box][] = [];
-      for (const [name, part] of Object.entries({ altitude, coordinates, information, notice, card, pause })) {
+      for (const [name, part] of Object.entries({ altitude, coordinates, settings, information, notice, card, pause })) {
         if (await part.isVisible()) boxes.push([name, await boxOf(part)]);
       }
       const wrong: unknown[] = [];
@@ -143,9 +161,9 @@ for (const { width, height, covered = [0, 0, 0], percent, isOnline } of WINDOWS.
       expect(wrong).toEqual([]);
       return boxes.length;
     };
-    expect(await free()).toBeGreaterThanOrEqual(isOnline ? 3 : 4);
+    expect(await free()).toBeGreaterThanOrEqual(isOnline ? 4 : 5);
     await sunshine.information.click();
-    expect(await free()).toBe(isOnline ? 4 : 5);
+    expect(await free()).toBe(isOnline ? 5 : 6);
 
     const readable = await sunshine.sources.evaluate((sources) => {
       const line = 1.6 * Number.parseFloat(getComputedStyle(sources).fontSize);
@@ -253,10 +271,10 @@ test('E01-REQ-34, INV-6: the card works with the keyboard, and a screen reader h
     - application "Map"
     - paragraph: Altitude 1446 m
     - paragraph: 46.8182° N, 8.2275° E
+    - button "Settings"
     - button "Map information" [expanded=false]
   `);
-  await sunshine.page.keyboard.press('Tab');
-  await sunshine.page.keyboard.press('Tab');
+  for (let i = 0; i < 3; i++) await sunshine.page.keyboard.press('Tab');
   await expect(sunshine.information).toBeFocused();
   await sunshine.page.keyboard.press('Enter');
   await expect(sunshine.page.locator('main')).toMatchAriaSnapshot(`

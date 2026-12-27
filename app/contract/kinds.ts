@@ -1,5 +1,6 @@
 import encode from '@jsquash/webp/encode';
 import { effect } from '@preact/signals';
+import { type CoordinateFormat, formatPosition, toSwissGrid } from '../src/core/coordinates';
 import { metresPerPt, type Position } from '../src/core/map';
 import { heightOfColour, spotAt, TILE_PX } from '../src/core/terrain';
 import type { Tiles } from '../src/platform/port';
@@ -43,7 +44,29 @@ export const kinds: Record<string, (one: Case) => Promise<Fields>> = {
     const metres = metresPerPt(lat, zoom);
     return { m_per_pt: metres, width_km: (metres * width_pt) / 1000 };
   },
+
+  'wgs84-to-lv95': async ({ input }) => {
+    const { lat, lon, lat_dms, lon_dms, points } = only<{
+      lat: number;
+      lon: number;
+      lat_dms?: [number, number, number];
+      lon_dms?: [number, number, number];
+      points?: [number, number][];
+    }>(input, 'lat', 'lon', 'lat_dms', 'lon_dms', 'points');
+    if (points) return { defined: points.map(([pointLat, pointLon]) => toSwissGrid({ lat: pointLat, lon: pointLon }) !== null) };
+    const position = lat_dms && lon_dms ? { lat: degreesOf(lat_dms), lon: degreesOf(lon_dms) } : { lat, lon };
+    const grid = toSwissGrid(position);
+    return { defined: grid !== null, e_m: grid?.east, n_m: grid?.north };
+  },
+
+  'coordinate-text': async ({ input }) => {
+    const { lat, lon, format } = only<Position & { format: CoordinateFormat }>(input, 'lat', 'lon', 'format');
+    return { text: formatPosition({ lat, lon }, format) };
+  },
 };
+
+/** Degrees, minutes and seconds of the input as degrees (README 2.1). */
+const degreesOf = ([degrees, minutes, seconds]: [number, number, number]) => degrees + minutes / 60 + seconds / 3600;
 
 /** A field of the input that the kind doesn't know fails the case (README 2.8). */
 function only<T>(input: Record<string, unknown>, ...names: string[]): T {

@@ -52,7 +52,7 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         }
 
     val coordinates: String
-        get() = page("document.querySelector('.pill')?.textContent") as? String ?: ""
+        get() = page("document.querySelector('.coordinates')?.textContent") as? String ?: ""
 
     val latitude: Double
         get() = coordinates.split(' ')[0].dropLast(1).toDouble()

@@ -1,0 +1,10 @@
+{
+  "androidx": "AndroidX",
+  "com.google.guava": "Guava ListenableFuture",
+  "com.squareup.okhttp3": "OkHttp",
+  "com.squareup.okio": "Okio",
+  "org.jetbrains": "JetBrains annotations",
+  "org.jetbrains.kotlin": "Kotlin",
+  "org.jetbrains.kotlinx": "Kotlin coroutines",
+  "org.jspecify": "JSpecify"
+}

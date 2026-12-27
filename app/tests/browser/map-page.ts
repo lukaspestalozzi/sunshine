@@ -91,6 +91,16 @@ export class MapPage {
     await this.page.goto(address);
   }
 
+  /** What an earlier visit left. The page finds it at its first start. */
+  async remember({ settings, view }: { settings?: Record<string, unknown>; view?: { lat: number; lon: number; zoom: number } }): Promise<void> {
+    const texts = Object.entries({ settings, state: view && { view } }).flatMap(([name, value]) =>
+      value ? [[`sunshine2:${name}`, JSON.stringify(value)] as const] : [],
+    );
+    await this.page.addInitScript((all) => {
+      for (const [name, text] of all) if (localStorage.getItem(name) === null) localStorage.setItem(name, text);
+    }, texts);
+  }
+
   /** Opens the page and waits until the map shows its tiles. */
   async openMap(): Promise<void> {
     await this.open();
@@ -124,7 +134,38 @@ export class MapPage {
   }
 
   get coordinates() {
+    return this.page.locator('.coordinates');
+  }
+
+  /** The surface with the coordinates and, on a phone, the button of the settings. */
+  get pill() {
     return this.page.locator('.pill');
+  }
+
+  get settings() {
+    return this.page.getByRole('button', { name: 'Settings', exact: true });
+  }
+
+  /** The page in front, `Settings` or `Sources and licences`. The ones under it can't be reached. */
+  get front() {
+    return this.page.locator('.page:not([inert])');
+  }
+
+  /** The button in front that leads back. */
+  get back() {
+    return this.front.getByRole('button', { name: /^(Back|Close)$/ });
+  }
+
+  /** An entry of the settings. Its name goes on with its value. */
+  entry(name: string) {
+    return this.front.getByRole('button', { name: new RegExp(`^${name}`) });
+  }
+
+  /** Chooses a value of a setting, with the settings open. */
+  async choose(name: string, value: string): Promise<void> {
+    await this.entry(name).click();
+    await this.page.getByRole('radio', { name: value }).click();
+    await expect(this.entry(name)).toHaveText(`${name}${value}`);
   }
 
   get altitude() {

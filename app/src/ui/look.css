@@ -4,10 +4,14 @@
   --paper: #ffffff;
   --ink: #14202b;
   --fog: #e1e6eb;
+  --slate: #4a5866;
+  --sun: #ffc400;
   --link: #1d4a7a;
 
   --font: 'Atkinson Hyperlegible Next Variable', sans-serif;
+  --headline: 600 1.25rem / calc(26 / 20) var(--font);
   --row: 400 1.0625rem / calc(22 / 17) var(--font);
+  --body: 400 1rem / calc(22 / 16) var(--font);
   --secondary: 400 0.9375rem / calc(20 / 15) var(--font);
   --small: 400 0.875rem / calc(20 / 14) var(--font);
   --attribution: 400 0.75rem / calc(17 / 12) var(--font);

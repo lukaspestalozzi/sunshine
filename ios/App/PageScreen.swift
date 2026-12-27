@@ -2,7 +2,7 @@ import UIKit
 import WebKit
 
 /// The one screen of the shell: the page over the whole window.
-final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
+final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate {
     /// Links open in the phone's browser. The tests put something else in its place.
     var openLink: @MainActor (URL) -> Void = { UIApplication.shared.open($0) }
 
@@ -11,10 +11,28 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
     /// A launch begins anew with the last view, a return restores everything (VIEW-4, VIEW-5).
     private var isLaunch = true
 
+    /// What the page sends (`app/src/platform/shell.ts`).
+    private var inboxes: [String: @MainActor (String) -> Void] {
+        [
+            "sunshineState": { Kept.state.text = $0 },
+            "sunshineSettings": { Kept.settings.text = $0 },
+            "sunshineBack": { [weak self] in self?.backSwipe.isEnabled = $0 == "true" },
+            "sunshineScreenOn": { UIApplication.shared.isIdleTimerDisabled = $0 == "true" },
+        ]
+    }
+
+    /// The iPhone's own way back, only while a page is open (APPLE-3).
+    private lazy var backSwipe: UIScreenEdgePanGestureRecognizer = {
+        let swipe = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(goBack))
+        swipe.edges = .left
+        swipe.delegate = self
+        return swipe
+    }()
+
     private(set) lazy var webView: WKWebView = {
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(address, forURLScheme: PageAddress.scheme)
-        configuration.userContentController.add(PageState(), name: "sunshineState")
+        for (name, take) in inboxes { configuration.userContentController.add(Inbox(take), name: name) }
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = self
         view.uiDelegate = self
@@ -38,12 +56,13 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
         fatalError("The app has no storyboard")
     }
 
-    override func loadView() {
-        view = webView
-    }
-
     override func viewDidLoad() {
         super.viewDidLoad()
+        webView.frame = view.bounds
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(webView)
+        // Not at the web view, which holds back every gesture of its own until the page has looked at the touch.
+        view.addGestureRecognizer(backSwipe)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (screen: PageScreen, _) in
             screen.tell("sunshinewindow")
         }
@@ -53,6 +72,8 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
     /// Starts the page anew.
     func open(isLaunch: Bool) {
         self.isLaunch = isLaunch
+        backSwipe.isEnabled = false
+        UIApplication.shared.isIdleTimerDisabled = false
         setStartScripts()
         webView.load(URLRequest(url: PageAddress.page))
     }
@@ -71,20 +92,36 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
         return nil
     }
 
+    @objc private func goBack(_ swipe: UIScreenEdgePanGestureRecognizer) {
+        switch swipe.state {
+        case .began: send("sunshineswipe")
+        // A finger that turns round before it lifts leaves the page open, as in every other app.
+        case .ended where swipe.velocity(in: view).x >= 0: send("sunshineback")
+        default: break
+        }
+    }
+
+    /// The web view's own gestures don't stop the swipe.
+    func gestureRecognizer(_ swipe: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        true
+    }
+
     /// What the shell tells the page (`app/src/platform/shell.ts`). The web view itself tells it the safe area.
     private var script: String {
         let size = UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: traitCollection)
-        // A text in JSON is one in JavaScript, too.
-        let kept = PageState.last.map { String(decoding: try! JSONEncoder().encode($0), as: UTF8.self) }
         return """
             window.sunshineWindow = { textScale: \(size / 100) };
             window.sunshineOnline = \(internet.isThere);
-            window.sunshineStart = { isLaunch: \(isLaunch), kept: \(kept ?? "null") };
+            window.sunshineStart = { isLaunch: \(isLaunch), kept: \(Kept.state.script), settings: \(Kept.settings.script) };
             """
     }
 
     private func tell(_ event: String) {
         setStartScripts()
+        send(event, after: script)
+    }
+
+    private func send(_ event: String, after script: String = "") {
         webView.evaluateJavaScript("\(script) dispatchEvent(new Event('\(event)'))")
     }
 
@@ -97,5 +134,18 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
                 WKUserScript(source: try! String(contentsOf: uniforms, encoding: .utf8), injectionTime: .atDocumentStart, forMainFrameOnly: true))
         #endif
         scripts.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
+}
+
+/// Takes the texts that the page sends under one name.
+private final class Inbox: NSObject, WKScriptMessageHandler {
+    private let take: @MainActor (String) -> Void
+
+    init(_ take: @escaping @MainActor (String) -> Void) {
+        self.take = take
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        take(message.body as! String)
     }
 }

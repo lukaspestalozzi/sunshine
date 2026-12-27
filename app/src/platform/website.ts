@@ -1,6 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import { Gate, LIMITS } from './gate';
-import type { Port, TileSource } from './port';
+import type { Port, TileSource, Trail } from './port';
 
 /** SRC-1 */
 const ADDRESSES: Record<TileSource, (tile: string) => string> = {
@@ -10,6 +10,7 @@ const ADDRESSES: Record<TileSource, (tile: string) => string> = {
 
 /** The old website uses the same storage (AD-10). */
 const STATE = 'sunshine2:state';
+const SETTINGS = 'sunshine2:settings';
 
 /** The website sends its requests itself, through one gate per server and tab (AD-4). */
 export function website(): Port {
@@ -22,14 +23,71 @@ export function website(): Port {
   }
   return {
     tile: (source, z, x, y, signal) => gates[source].get(ADDRESSES[source](`${z}/${x}/${y}`), signal),
-    start: { isLaunch: true, kept: whereAllowed(() => localStorage?.getItem(STATE)) ?? null },
-    keep: (state) => {
-      whereAllowed(() => localStorage?.setItem(STATE, state));
-    },
+    start: { isLaunch: true, kept: read(STATE) },
+    keep: (state) => write(STATE, state),
+    settings: read(SETTINGS),
+    keepSettings: (settings) => write(SETTINGS, settings),
+    trail: historyTrail(),
+    keepScreenOn: navigator.wakeLock && screenLock(navigator.wakeLock),
     isOnline,
     isSlowed: computed(() => gates.map.isSlowed.value || gates.elevation.isSlowed.value),
   };
 }
+
+/** The pages are entries of the browser's history, so that the browser's back closes them (SITE-3). */
+function historyTrail(): Trail {
+  const steps = signal<readonly string[]>([]);
+  let isGoingBack = false;
+  window.addEventListener('popstate', ({ state }) => {
+    isGoingBack = false;
+    steps.value = state ?? [];
+  });
+  // After a reload, which is a launch, the browser still stands at the page that was open.
+  if (history.state?.length) history.go(-history.state.length);
+  return {
+    steps,
+    open: (step) => {
+      steps.value = [...steps.peek(), step];
+      history.pushState(steps.peek(), '');
+    },
+    // The browser takes a moment. A second tap in it must not leave the website.
+    back: () => {
+      if (isGoingBack || steps.peek().length === 0) return;
+      isGoingBack = true;
+      history.back();
+    },
+  };
+}
+
+/**
+ * The browser ends the lock whenever the page is hidden, or for reasons of its own. It is asked again when the page is
+ * seen again. It may also refuse the lock, and Safari does so until the first tap or key. Then the next one asks again.
+ */
+function screenLock(wakeLock: WakeLock): (isOn: boolean) => void {
+  let isWanted = false;
+  let lock: Promise<WakeLockSentinel | undefined> | undefined;
+  const update = () => {
+    if (isWanted && document.visibilityState === 'visible') {
+      lock ??= wakeLock.request('screen').catch(() => {
+        lock = undefined;
+        return undefined;
+      });
+    } else {
+      lock?.then((held) => held?.release());
+      lock = undefined;
+    }
+  };
+  for (const moment of ['visibilitychange', 'pointerup', 'keydown']) document.addEventListener(moment, update);
+  return (isOn) => {
+    isWanted = isOn;
+    update();
+  };
+}
+
+const read = (name: string) => whereAllowed(() => localStorage?.getItem(name)) ?? null;
+const write = (name: string, value: string) => {
+  whereAllowed(() => localStorage?.setItem(name, value));
+};
 
 /**
  * A browser may refuse the storage, have no room left, or give no storage at all, as a web view in another app. The

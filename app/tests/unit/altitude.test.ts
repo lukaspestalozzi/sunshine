@@ -36,11 +36,8 @@ beforeEach(() => {
   const mine: Call[] = [];
   calls = mine;
   isOnline.value = true;
-  const port: Port = {
-    start: { isLaunch: true, kept: null },
-    keep: () => undefined,
+  const port: Pick<Port, 'tile' | 'isOnline'> = {
     isOnline,
-    isSlowed: signal(false),
     tile: (source, z, x, y, signal) =>
       new Promise((resolve, reject) => {
         signal.addEventListener('abort', () => reject(signal.reason));

@@ -6,12 +6,15 @@ import XCTest
 /// The page inside the shell's web view.
 @MainActor
 final class PageTests: XCTestCase {
-    /// The app's own screen as after a fresh install, with this page loaded anew. `rule` is for the tile server.
-    private func screen(showing address: URL = PageAddress.page, rule: TileServer.Rule? = nil) async throws -> PageScreen {
+    /// The app's own screen as after a fresh install, with this page loaded anew. `rule` is for the tile server, `kept`
+    /// is what an earlier start has left.
+    private func screen(
+        showing address: URL = PageAddress.page, rule: TileServer.Rule? = nil, kept: [Kept: String] = [:]
+    ) async throws -> PageScreen {
         let screen = try await emptyScreen()
         let app = UIApplication.shared.delegate as! AppDelegate
         screen.address.gates = app.newGates(in: .temporaryDirectory.appending(path: UUID().uuidString))
-        PageState.last = nil
+        for one in Kept.allCases { one.text = kept[one] }
         try await TileServer.reset()
         if let rule { try await TileServer.setRule(rule) }
         if address == PageAddress.page {
@@ -34,7 +37,7 @@ final class PageTests: XCTestCase {
 
     /// The coordinates, as soon as the page is another one than the last. While it is being replaced, it says nothing.
     private func newCoordinates(_ screen: PageScreen) async throws -> String? {
-        let script = "window.before === undefined ? document.querySelector('.pill')?.textContent ?? null : null"
+        let script = "window.before === undefined ? document.querySelector('.coordinates')?.textContent ?? null : null"
         return try? await screen.webView.evaluateJavaScript(script) as? String
     }
 
@@ -44,7 +47,7 @@ final class PageTests: XCTestCase {
     }
 
     private func coordinates(_ screen: PageScreen) async throws -> String? {
-        try await screen.webView.evaluateJavaScript("document.querySelector('.pill')?.textContent ?? null") as? String
+        try await screen.webView.evaluateJavaScript("document.querySelector('.coordinates')?.textContent ?? null") as? String
     }
 
     /// AD-3, AD-4, AD-5: tiles through the shell, for the page and for one of our own workers.
@@ -59,7 +62,7 @@ final class PageTests: XCTestCase {
     func testTheApprovedCases() async throws {
         let results = try await results(of: "cases.html").filter { !$0.value.hasPrefix("No code for the kind") }
         print("CASES", results.count, "run,", results.values.filter { $0 == "pass" }.count, "pass")
-        XCTAssertEqual(results.count, 24)
+        XCTAssertEqual(results.count, 29)
         for (name, result) in results { XCTAssertEqual(result, "pass", name) }
     }
 
@@ -158,6 +161,9 @@ final class PageTests: XCTestCase {
                 "https://www.openstreetmap.org/copyright", "https://opentopomap.org/",
                 "https://creativecommons.org/licenses/by-sa/3.0/", "https://mapterhorn.com/attribution/",
             ])
+        // E02-REQ-17
+        try await run("document.querySelector('a[href*=LICENSE]').click()", on: screen)
+        try await eventually("the licence") { opened.last == "https://www.apache.org/licenses/LICENSE-2.0" }
         XCTAssertEqual(screen.webView.url, PageAddress.page)
         let card = try await screen.webView.evaluateJavaScript("document.querySelector('.card') !== null") as? Bool
         XCTAssertEqual(card, true)
@@ -326,6 +332,115 @@ final class PageTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(500))
         let afterLaunch = try await cardIsOpen(screen)
         XCTAssertFalse(afterLaunch)
+    }
+
+    private func tap(_ selector: String, on screen: PageScreen) async throws {
+        try await run("document.querySelector('\(selector)').click()", on: screen)
+        // The page tells the shell where back leads, and whether the screen stays on.
+        try await Task.sleep(for: .milliseconds(500))
+    }
+
+    /// The title of the dialog or the page that the user sees, or `Map`.
+    private func front(_ screen: PageScreen) async throws -> String? {
+        let script = "(document.querySelector('dialog h2') ?? document.querySelector('.page:not([inert]) h1'))?.textContent ?? 'Map'"
+        return try? await screen.webView.evaluateJavaScript(script) as? String
+    }
+
+    /// The Alps overview in the Swiss grid.
+    private let swissGrid = "2'660'201, 1'185'530"
+
+    /// E02-REQ-05, E02-REQ-14, E02-REQ-15
+    func testAReturnRestoresTheDialogAndALaunchOnlyTheSettings() async throws {
+        let screen = try await screen()
+        try await tap(".open-settings", on: screen)
+        try await tap("[data-opens=coordinates]", on: screen)
+        try await tap("dialog .row:nth-child(3)", on: screen)
+        try await eventually("the Swiss grid") { try await coordinates(screen) == swissGrid }
+        try await tap("[data-opens=startAt]", on: screen)
+
+        try await reopen(screen, isLaunch: false, at: swissGrid)
+        try await eventually("the dialog") { try await front(screen) == "Start at" }
+        try await run("window.dispatchEvent(new Event('sunshineback'))", on: screen)
+        try await eventually("the settings") { try await front(screen) == "Settings" }
+
+        // The iPhone ends the page alone when it needs the memory.
+        try await run("window.before = 'the last page'", on: screen)
+        screen.webView.perform(NSSelectorFromString("_killWebContentProcess"))
+        try await eventually("the view after the end of the page") { try await newCoordinates(screen) == swissGrid }
+        try await eventually("the settings after the end of the page") { try await front(screen) == "Settings" }
+
+        try await reopen(screen, isLaunch: true, at: swissGrid)
+        try await Task.sleep(for: .milliseconds(500))
+        let title = try await front(screen)
+        XCTAssertEqual(title, "Map")
+    }
+
+    /// E02-REQ-12
+    func testTheScreenStaysOnWhileTheMapIsInFront() async throws {
+        let screen = try await screen()
+        func isOn() -> Bool { UIApplication.shared.isIdleTimerDisabled }
+        XCTAssertFalse(isOn())
+        try await tap(".open-settings", on: screen)
+        try await tap("[role=switch]", on: screen)
+        XCTAssertFalse(isOn(), "behind the page")
+        try await tap(".page:not([inert]) .back", on: screen)
+        XCTAssertTrue(isOn(), "on the map")
+        try await reopen(screen, isLaunch: true, at: "46.8182° N, 8.2275° E")
+        try await eventually("the setting after a restart") { isOn() }
+        try await tap(".open-settings", on: screen)
+        XCTAssertFalse(isOn(), "behind the page again")
+        try await tap("[role=switch]", on: screen)
+        try await tap(".page:not([inert]) .back", on: screen)
+        XCTAssertFalse(isOn(), "switched off")
+    }
+
+    /// E02-REQ-15, E02-REQ-16: what version 0.5.0 has kept, and what is damaged.
+    func testWhatIsKeptFromBeforeIsUsedAsFarAsItIsRight() async throws {
+        let old = #"{"view":{"lat":46.7,"lon":8.3,"zoom":12},"informationOpen":true}"#
+        let updated = try await screen(kept: [.state: old])
+        let view = try await coordinates(updated)
+        XCTAssertEqual(view, "46.7000° N, 8.3000° E")
+        let settings = #"{"coordinates":"Swiss grid LV95","keepScreenOn":"yes","startAt":"My \"location\""}"#
+        let partly = try await screen(kept: [.settings: settings])
+        let place = try await coordinates(partly)
+        XCTAssertEqual(place, swissGrid)
+        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
+        let damaged = try await screen(kept: [.settings: #"nonsense \ " '"#])
+        let start = try await coordinates(damaged)
+        XCTAssertEqual(start, "46.8182° N, 8.2275° E")
+    }
+
+    /// E02-REQ-27, INV-6: with the iPhone's largest text everything can be brought into view, in full.
+    func testNothingIsCutOffWithTheLargestText() async throws {
+        let screen = try await screen()
+        screen.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        defer { screen.traitOverrides.remove(UITraitPreferredContentSizeCategory.self) }
+        try await eventually("the larger text") {
+            try await run("return parseFloat(getComputedStyle(document.documentElement).fontSize) > 40", on: screen) as? Bool == true
+        }
+        func cutOff() async throws -> String {
+            try await run(
+                """
+                const parts = document.querySelectorAll('.page:not([inert]) :is(button, a, p, h1, h2), dialog :is(button, h2)');
+                return [...parts].filter((part) => {
+                  if (!part.checkVisibility()) return false;
+                  part.scrollIntoView({ block: 'center' });
+                  const { left, right, top, bottom, height } = part.getBoundingClientRect();
+                  const isInside = left >= 0 && right <= innerWidth && (height > innerHeight / 2 || (top >= 0 && bottom <= innerHeight));
+                  return !isInside || (part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).display !== 'inline');
+                }).map((part) => part.textContent).join();
+                """, on: screen) as! String
+        }
+        try await tap(".open-settings", on: screen)
+        let inSettings = try await cutOff()
+        XCTAssertEqual(inSettings, "")
+        try await tap("[data-opens=coordinates]", on: screen)
+        let inDialog = try await cutOff()
+        XCTAssertEqual(inDialog, "")
+        try await tap(".cancel", on: screen)
+        try await tap("[data-opens=sources]", on: screen)
+        let inSources = try await cutOff()
+        XCTAssertEqual(inSources, "")
     }
 
     private var version: String {

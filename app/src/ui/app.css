@@ -34,8 +34,12 @@ main {
   --top-edge: max(var(--edge), var(--inset-top) + var(--spacing-2));
   --bottom-edge: max(var(--edge), var(--inset-bottom) + var(--spacing-2));
   --left-edge: calc(var(--inset-left) + var(--edge));
+  /* What a page takes from the map's width. */
+  --panel: 0px;
+  /* From the left edge of the window to the crosshair. */
+  --half: calc((100vw - var(--panel)) / 2);
   /* From the left edge to 24 pt before the crosshair. */
-  --left-half: calc(50vw - var(--spacing-6) - var(--left-edge));
+  --left-half: calc(var(--half) - var(--spacing-6) - var(--left-edge));
   /* From the crosshair to 8 pt beyond the altitude in one line. */
   --altitude-reach: calc(19px + 1.25rem);
   position: absolute;
@@ -44,6 +48,24 @@ main {
 
 main.wide {
   --edge: var(--edge-web);
+}
+
+.wide[data-paged='true'] {
+  --panel: calc(400px + var(--inset-right));
+  background: var(--paper);
+}
+
+/* The map and what floats on it. */
+.screen {
+  position: absolute;
+  inset: 0 var(--panel) 0 0;
+  background: var(--fog);
+  /* Nothing on it comes before a page. */
+  isolation: isolate;
+}
+
+.wide[data-paged='true'] .screen {
+  --inset-right: 0px;
 }
 
 .map,
@@ -149,12 +171,79 @@ main.wide {
   display: flex;
   align-items: center;
   min-height: var(--spacing-touch);
-  padding: 0 var(--spacing-6);
+  max-width: 100%;
   font: var(--row);
   font-variant-numeric: tabular-nums;
   background: var(--paper);
-  border-radius: var(--rounded-full);
+  /* Fully rounded as long as the text has one line. */
+  border-radius: calc(var(--spacing-touch) / 2);
   box-shadow: var(--shadow);
+}
+
+.coordinates {
+  min-width: 0;
+  padding: 2px var(--spacing-6);
+  overflow-wrap: anywhere;
+}
+
+/* Large text breaks between the two coordinates, not inside one of them. */
+.coordinates span {
+  white-space: nowrap;
+}
+
+/* In the pill, the space before the button is a part of the button. */
+.pill:has(.open-settings) .coordinates {
+  padding-right: 0;
+}
+
+.open-settings {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: var(--spacing-touch);
+  border-radius: var(--rounded-full);
+}
+
+/*
+ * Large text on a narrow phone needs the space around it, and may have to break inside a coordinate, too. These boxes are
+ * only for here, because Android's screen reader gets the text of such boxes in pieces.
+ */
+@container (width < 12rem) {
+  .coordinates span {
+    display: inline-block;
+    white-space: normal;
+  }
+
+  .pill:has(.open-settings) .coordinates {
+    padding-left: 8px;
+  }
+
+  .pill .open-settings {
+    width: var(--spacing-touch);
+  }
+}
+
+/* A round button in the column at the right (DESIGN.md, Layout), which the pill leaves free. */
+.wide .pill {
+  max-width: calc(100% - var(--spacing-touch) - var(--spacing-2));
+}
+
+.wide .open-settings {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--spacing-touch);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.icon {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: var(--ink);
 }
 
 .label {
@@ -215,16 +304,14 @@ button.information {
   max-width: var(--left-half);
 }
 
-.notice svg {
-  flex: none;
+.notice .icon {
   width: 1.25rem;
   height: 1.25rem;
-  fill: var(--ink);
 }
 
 .altitude {
   /* At the right of the crosshair, or as far to the left of that as very large text needs. */
-  margin-left: min(50vw + 15px - var(--left-edge), 100% - 5em);
+  margin-left: min(var(--half) + 15px - var(--left-edge), 100% - 5em);
   padding: 1px 8px;
   white-space: nowrap;
   font: var(--small);
@@ -267,7 +354,7 @@ button.information {
  * when very large text needs the room. On a phone on its side they have the right half.
  */
 @container not ((height >= calc(165px + 22.5rem)) or (width >= calc(240px + 17rem))) {
-  .upright .head {
+  main:not(.side) .head {
     min-height: calc(var(--crosshair-top) + 1px - var(--top-edge));
   }
 
@@ -280,7 +367,7 @@ button.information {
     --card-top: calc(var(--crosshair-top) + var(--altitude-reach) - var(--top-edge));
     position: absolute;
     top: var(--card-top);
-    left: calc(50vw + 15px - var(--left-edge));
+    left: calc(var(--half) + 15px - var(--left-edge));
     right: 0;
     width: auto;
     max-height: calc(100% - var(--card-top));
@@ -343,11 +430,11 @@ button.information {
   }
 
   /* Upright, the altitude stands below, and with the card two lines of that. */
-  .upright .head:has(.notice) {
+  main:not(.side) .head:has(.notice) {
     max-height: calc(100% - 10px - 1.5rem);
   }
 
-  .upright .top:has(.card) .head:has(.notice) {
+  main:not(.side) .top:has(.card) .head:has(.notice) {
     max-height: calc(100% - 44px - 4.5rem);
   }
 
@@ -370,7 +457,7 @@ button.information {
     pointer-events: auto;
   }
 
-  .notice svg {
+  .notice .icon {
     display: none;
   }
 }
@@ -405,4 +492,224 @@ button.information {
   font: var(--row);
   background: var(--paper);
   border-radius: var(--rounded-full);
+}
+
+/* A page fills the window. In the wide layout it is a panel beside the map (DESIGN.md, Pages). */
+.page {
+  position: absolute;
+  inset: 0;
+  padding: 0 calc(var(--spacing-5) + var(--inset-right)) calc(var(--spacing-5) + var(--inset-bottom))
+    calc(var(--spacing-5) + var(--inset-left));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  /* Nothing that gets the focus hides under the header or the phone's own bar. In a low window the header has one line. */
+  scroll-padding: min(var(--inset-top) + 4.5rem, 40%) 0 var(--inset-bottom);
+  font: var(--body);
+  background: var(--paper);
+  /* Visible at once, because a hidden page takes no focus. */
+  transition:
+    opacity 200ms,
+    translate 200ms ease-out;
+}
+
+.page[data-open='false'] {
+  visibility: hidden;
+  transition-property: visibility, opacity, translate;
+  opacity: 0;
+  translate: 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page {
+    transition: none;
+  }
+}
+
+.wide .page {
+  left: auto;
+  width: calc(400px + var(--inset-right));
+  padding-inline: var(--spacing-6) calc(var(--spacing-6) + var(--inset-right));
+  border-left: 1px solid var(--fog);
+}
+
+.page header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  padding-top: var(--inset-top);
+  background: var(--paper);
+}
+
+/* The arrow stands above the texts, and its area for the finger reaches into the edge. */
+.back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  margin-left: -12px;
+}
+
+.wide .page header {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  padding-top: calc(var(--inset-top) + 12px);
+}
+
+.wide .back {
+  margin: 0 -12px 0 0;
+}
+
+.page h1,
+dialog h2 {
+  font: var(--headline);
+}
+
+.page h2 {
+  padding: 18px 0 4px;
+  font: var(--secondary);
+  font-weight: 600;
+  color: var(--slate);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 7px 0;
+  font: var(--row);
+}
+
+.page .row {
+  justify-content: space-between;
+}
+
+.page .row + .row,
+.page details + details {
+  border-top: 1px solid var(--fog);
+}
+
+summary .icon {
+  rotate: 90deg;
+}
+
+[open] > summary .icon {
+  rotate: -90deg;
+}
+
+.row small {
+  display: block;
+  font: var(--secondary);
+  color: var(--slate);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border: 1.8px solid var(--ink);
+  border-radius: var(--rounded-full);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  background: var(--paper);
+  border: 1.8px solid var(--ink);
+  border-radius: var(--rounded-full);
+}
+
+[aria-checked='true'] .switch {
+  background: var(--sun);
+}
+
+[aria-checked='true'] .switch::after {
+  left: 24px;
+  background: var(--ink);
+}
+
+.page p {
+  padding: 3px 0;
+}
+
+.page a {
+  display: inline-block;
+  padding: 1px 0;
+  color: var(--link);
+}
+
+/* The choice behind a setting (DESIGN.md). */
+dialog {
+  width: min(400px, 100% - 2 * var(--spacing-6));
+  max-height: calc(100% - 2 * max(var(--spacing-6), var(--inset-top), var(--inset-bottom)));
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  color: inherit;
+  background: var(--paper);
+  border: 0;
+  border-radius: var(--rounded-lg);
+  box-shadow: var(--shadow);
+}
+
+dialog::backdrop {
+  background: rgb(20 32 43 / 40%);
+}
+
+.choice {
+  padding: 22px 22px 10px;
+}
+
+.choice h2 {
+  padding-bottom: 8px;
+}
+
+.choice .row {
+  gap: 14px;
+}
+
+.ring {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1.8px solid var(--ink);
+  border-radius: var(--rounded-full);
+}
+
+[aria-checked='true'] .ring {
+  background: var(--sun);
+}
+
+[aria-checked='true'] .ring::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--ink);
+  border-radius: var(--rounded-full);
+}
+
+.cancel {
+  display: block;
+  min-width: var(--spacing-touch);
+  min-height: var(--spacing-touch);
+  margin-left: auto;
+  padding: 0 6px;
+  font: var(--row);
+  font-weight: 600;
 }

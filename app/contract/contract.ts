@@ -41,6 +41,33 @@ const checks: Record<string, () => Promise<string | undefined>> = {
       ['boolean', start.kept === null || 'string', true, false],
     );
   },
+  'the settings': async () => {
+    const { settings } = port;
+    port.keepSettings(settings ?? '{}');
+    port.keepScreenOn?.(true);
+    port.keepScreenOn?.(false);
+    return expect(settings === null || typeof settings, settings === null || 'string');
+  },
+  'pages open and close': async () => {
+    const { trail } = port;
+    const seen: unknown[] = [trail.steps.value];
+    const closed = () =>
+      new Promise<void>((resolve) => {
+        const count = trail.steps.peek().length;
+        trail.steps.subscribe((steps) => steps.length < count && resolve());
+      });
+    trail.open('settings');
+    trail.open('sources');
+    seen.push(trail.steps.value);
+    for (let i = 0; i < 2; i++) {
+      const isClosed = closed();
+      trail.back();
+      await isClosed;
+      seen.push(trail.steps.value);
+    }
+    trail.back();
+    return expect([...seen, trail.steps.value], [[], ['settings', 'sources'], ['settings'], [], []]);
+  },
   'a dropped request rejects': async () => {
     const controller = new AbortController();
     const answer = port.tile('map', 4, 0, 0, controller.signal).then(

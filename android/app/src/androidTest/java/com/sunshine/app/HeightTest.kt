@@ -21,7 +21,7 @@ class HeightTest : PhoneTest() {
         val results = resultsOf("cases.html").filterValues { !it.startsWith("No code for the kind") }
         report("CASES ${results.values.groupingBy { it }.eachCount()}")
         assertEquals(emptyMap<String, String>(), results.filterValues { it != "pass" })
-        assertEquals(24, results.size)
+        assertEquals(29, results.size)
     }
 
     @Test

@@ -33,6 +33,7 @@ await() {
 }
 shows() { [ "$(view)" = "$1" ]; }
 card_is_open() { [ -n "$(screen | control Mapterhorn)" ]; }
+settings_are_open() { [ -n "$(screen | control 'Keep screen on')" ]; }
 is_gone() { [ -z "$(phone pidof $app || true)" ]; }
 
 # Ends the app's process as Android does when it needs the memory.
@@ -43,9 +44,17 @@ kill_app() {
 }
 
 # As a tap on the app's icon.
+tap_icon() { phone am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $app/.MainActivity > /dev/null; }
 start() {
-  phone am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $app/.MainActivity > /dev/null
+  tap_icon
   await shows "$1"
+}
+tap() {
+  local button left top right bottom bounds='.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*'
+  button=$(screen | control "$1")
+  [ -n "$button" ] || fail "no button $1"
+  read -r left top right bottom < <(sed -n "s/$bounds/\1 \2 \3 \4/p" <<< "$button")
+  phone input tap $(((left + right) / 2)) $(((top + bottom) / 2))
 }
 expect_card() {
   sleep 2
@@ -65,11 +74,7 @@ phone input swipe $((width * 7 / 10)) $((height * 6 / 10)) $((width * 3 / 10)) $
 sleep 3
 moved=$(view)
 [ -n "$moved" ] && [ "$moved" != "$alps" ] || fail "the map did not move"
-button=$(screen | control 'Map information')
-[ -n "$button" ] || fail 'no button for the card'
-bounds='.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*'
-read -r left top right bottom < <(sed -n "s/$bounds/\1 \2 \3 \4/p" <<< "$button")
-phone input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+tap 'Map information'
 await card_is_open
 
 phone input keyevent KEYCODE_HOME
@@ -77,14 +82,26 @@ kill_app
 start "$moved"
 expect_card open 'Android ended the app in the background'
 
+tap Settings
+await settings_are_open
+phone input keyevent KEYCODE_HOME
+kill_app
+tap_icon
+await settings_are_open
+phone input keyevent KEYCODE_BACK
+await shows "$moved"
+expect_card open 'Android ended the app behind the settings, and Back led to the map'
+
 phone input keyevent KEYCODE_BACK
 kill_app
 start "$moved"
 expect_card closed 'Back'
 
+tap Settings
+await settings_are_open
 phone am force-stop $app
 await is_gone
 start "$moved"
-expect_card closed 'Force stop'
+expect_card closed 'Force stop with the settings open'
 
 "$adb" uninstall $app > /dev/null

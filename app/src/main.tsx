@@ -5,12 +5,15 @@ import { render } from 'preact';
 import { connect } from './platform/connect';
 import { followAltitude } from './state/altitude';
 import { keepState, restore } from './state/kept';
+import { keepSettings, restoreSettings } from './state/settings';
 import { App } from './ui/App';
 import { measurePauses } from './ui/pause';
 import { startReadingHeights } from './work/heights';
 
 measurePauses();
 const port = connect();
-restore(port.start);
+restoreSettings(port.settings);
+keepSettings(port);
+restore(port);
 keepState(port);
 render(<App port={port} altitude={followAltitude(port, startReadingHeights())} />, document.body);

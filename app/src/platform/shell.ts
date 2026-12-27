@@ -1,5 +1,5 @@
 import { type ReadonlySignal, signal } from '@preact/signals';
-import type { Start, TileAnswer } from './port';
+import type { Port, Start, TileAnswer, Trail } from './port';
 
 /*
  * What a phone app's shell and the page say to each other (AD-2). Both shells keep to this file.
@@ -16,9 +16,17 @@ import type { Start, TileAnswer } from './port';
  * with one ArrayBuffer: the id and the kind as 32-bit little-endian numbers, and after them the tile.
  * (Android's web view would hold a thread for each fetch that waits in the shell's gate.)
  *
- * Start and state. Before the page runs, the shell sets `window.sunshineStart`. The page sends its state
- * for the next start as a text to the object `sunshineState`, on the iPhone to the message handler of
- * this name.
+ * Start, state and settings. Before the page runs, the shell sets `window.sunshineStart`.
+ *
+ * The page sends texts to these objects, on the iPhone to the message handlers of these names:
+ * - `sunshineState`: its state for the next start;
+ * - `sunshineSettings`: the settings, whenever one has changed;
+ * - `sunshineBack`: whether the way back leads through the page, `true` or `false`. While it does, the
+ *   shell answers the phone's own way back with the event `sunshineback` to the window. Else it leaves
+ *   the app as the phone does. At the start it doesn't. The iPhone's way back is a swipe: when it begins,
+ *   the shell sends the event `sunshineswipe`.
+ * - `sunshineScreenOn`: whether the screen stays on while the app is in front, `true` or `false`. At the
+ *   start it doesn't.
  *
  * Network. Before the page runs, the shell sets `window.sunshineOnline`. At every change it sets it again
  * and sends the event `sunshineonline` to the window.
@@ -37,19 +45,17 @@ export interface ShellTiles {
   onmessage: ((event: MessageEvent<ArrayBuffer>) => void) | null;
 }
 
-/** Both phones' object for the state. */
-interface ShellState {
-  postMessage(message: string): void;
-}
+/** The names of the objects on both phones that take texts from the page. */
+type ShellInbox = 'sunshineState' | 'sunshineSettings' | 'sunshineBack' | 'sunshineScreenOn';
+type ShellInboxes = { readonly [Name in ShellInbox]: { postMessage(message: string): void } };
 
 declare global {
-  interface Window {
+  interface Window extends Partial<ShellInboxes> {
     sunshineWindow?: ShellWindow;
     sunshineTiles?: ShellTiles;
-    sunshineStart?: Start;
+    sunshineStart?: Start & Pick<Port, 'settings'>;
     sunshineOnline?: boolean;
-    sunshineState?: ShellState;
-    webkit?: { readonly messageHandlers: { readonly sunshineState: ShellState } };
+    webkit?: { readonly messageHandlers: ShellInboxes };
   }
 }
 
@@ -76,6 +82,46 @@ export function followShellNetwork(): ReadonlySignal<boolean> {
     isOnline.value = window.sunshineOnline as boolean;
   });
   return isOnline;
+}
+
+/** Sends a text to the shell. */
+export function tellShell(inbox: ShellInbox, text: string): void {
+  const object = window[inbox] ?? window.webkit?.messageHandlers[inbox];
+  if (!object) throw new Error(`The shell has no ${inbox}`);
+  object.postMessage(text);
+}
+
+/** The pages, with the phone's own way back. */
+export function shellTrail(): Trail {
+  const steps = signal<readonly string[]>([]);
+  const change = (now: readonly string[]) => {
+    steps.value = now;
+    tellShell('sunshineBack', String(now.length > 0));
+  };
+  const back = () => {
+    if (steps.peek().length > 0) change(steps.peek().slice(0, -1));
+  };
+  window.addEventListener('sunshineback', back);
+  dropFingerThatSwipes();
+  return { steps, open: (step) => change([...steps.peek(), step]), back };
+}
+
+/**
+ * A browser ends the page's touch when it takes a swipe for itself, and so does Android. Beside a panel, the iPhone's
+ * swipe back begins on the map, and WebKit would go on to tell the map about the finger.
+ */
+function dropFingerThatSwipes(): void {
+  let last: PointerEvent | undefined;
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      last = event;
+    },
+    true,
+  );
+  window.addEventListener('sunshineswipe', () => {
+    last?.target?.dispatchEvent(new PointerEvent('pointercancel', { pointerId: last.pointerId, bubbles: true }));
+  });
 }
 
 export type GetTile = (path: string, signal: AbortSignal) => Promise<TileAnswer>;

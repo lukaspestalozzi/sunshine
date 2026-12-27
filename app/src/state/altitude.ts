@@ -13,7 +13,7 @@ const REST_MS = 100;
 const isSame = (a: Position | null, b: Position | null) => a?.lat === b?.lat && a?.lon === b?.lon;
 
 /** The altitude at the selected location. It follows the location at once and gets the tiles it needs (INFO-1). */
-export function followAltitude(port: Port, read: ReadHeights): ReadonlySignal<Result<number>> {
+export function followAltitude(port: Pick<Port, 'tile' | 'isOnline'>, read: ReadHeights): ReadonlySignal<Result<number>> {
   const tiles = new ElevationTiles(port, read);
   port.isOnline.subscribe((isOnline) => {
     if (isOnline) tiles.startAgain();

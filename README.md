@@ -10,8 +10,8 @@ when the sun clears it.
 ## What is here
 
 This branch restarts the work from the specification. So far the app shows the map with the coordinates
-and the height under its crosshair. The phone apps keep the tiles and work without network where you have
-been before.
+and the height under its crosshair. The settings offer three formats for the coordinates, among them the
+Swiss grid. The phone apps keep the tiles and work without network where you have been before.
 
 | Path | What |
 |------|------|
