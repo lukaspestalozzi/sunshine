@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.19, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brought the screens in line with the design that Q approved on 25 December 2026. Draft 0.18 makes the button for sun and shade a switch, as Q decided on 26 December 2026. Draft 0.19 gives the sources and licences their own page and adds the longest pause and the tiles of the altitude to the debug box, as Q approved on 27 December 2026.
+Draft 0.20, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brought the screens in line with the design that Q approved on 25 December 2026. Draft 0.18 makes the button for sun and shade a switch, as Q decided on 26 December 2026. Draft 0.19 gives the sources and licences their own page and adds the longest pause and the tiles of the altitude to the debug box, as Q approved on 27 December 2026. Draft 0.20 fades the last ridge as soon as the map moves, takes the length of the sun line from the design, makes the information panel as wide as the map beside an open page, and measures the longest pause only while its switch is on, as Q approved on the same day.
 
 ## 0 About this spec
 
@@ -174,7 +174,7 @@ The hemisphere letter follows the rounded value; a value that rounds to 0 gets N
 
 There are no zoom buttons, compass, scale bar or provider logo. Notices never block the map.
 
-**VIEW-11 Layout.** The information panel is docked to the bottom edge and as wide as the window. All other controls stand at the top, because the panel's upper edge changes with the place and the day: the search pill, the notices and the cards at the left, the buttons in a column at the right. The crosshair and a margin around it are kept clear. When room runs short, elements give way in this order: the debug lines, then a card scrolls, then the first-run hint hides. The search pill, the buttons and the offline notice never give way; only in a very low window may they come close to the crosshair. Text wraps and is never cut off. A hidden card keeps its state.
+**VIEW-11 Layout.** The information panel is docked to the bottom edge and as wide as the window, or as the map while a page is open beside it (VIEW-1). All other controls stand at the top, because the panel's upper edge changes with the place and the day: the search pill, the notices and the cards at the left, the buttons in a column at the right. The crosshair and a margin around it are kept clear. When room runs short, elements give way in this order: the debug lines, then a card scrolls, then the first-run hint hides. The search pill, the buttons and the offline notice never give way; only in a very low window may they come close to the crosshair. Text wraps and is never cut off. A hidden card keeps its state.
 
 **VIEW-12 First-run hint.** From the first launch until the user taps `Got it`, a card shows `Drag the map to choose a place. Drag the sun to choose the time.` and `Got it`. It is not modal. `Got it` dismisses it for good.
 
@@ -196,7 +196,7 @@ There are no zoom buttons, compass, scale bar or provider logo. Notices never bl
 
 The sun stands on its path at the selected time, with the time as a label `HH:mm`. Dragging it selects the step nearest to it, and a tap on the panel's upper part selects the step nearest the tapped point. A time between steps is shown at its exact position. A time outside the shown span, at night, puts the sun at the nearer end; the clock picker reaches every time of the day. For assistive technology the sun is one adjustable control, `Time of day`, with the value `HH:mm` and the actions `Earlier` and `Later`, one step each, which also reach the night. The step is 5 min with the overlay off, and the resolution's step (OVL-9) with `Sun & shade`. While `Sun & shade` is on, the selected time is always on a step.
 
-**INFO-6 Loading and unknown.** While the camera moves, the ridge of the last resting place stays. At rest at a new location it turns faded, and the path is dotted throughout, until the new ridge is ready. A change of date or time alone never does this, because the horizon is known. In directions where the horizon is missing or incomplete (TERR-5), a flat band with the hatching (LOOK-3) stands in place of the ridge.
+**INFO-6 Loading and unknown.** From the moment the camera leaves the last resting place until the horizon of the new one is ready, the ridge of the last place is faded and the path is dotted throughout. After a launch there is no ridge until then. A change of zoom, date or time alone never does this, because the horizon is known. In directions where the horizon is missing or incomplete (TERR-5), a flat band with the hatching (LOOK-3) stands in place of the ridge.
 
 **INFO-7 Headline.** The headline says what holds at the crosshair at the selected time, and until when:
 
@@ -213,11 +213,11 @@ The sun stands on its path at the selected time, with the time as a label `HH:mm
 
 It wraps and is never cut off. A time carries its UTC offset when that differs from the selected time's.
 
-**INFO-8 Sun periods.** Below the headline stand the day's sun periods at the crosshair: `Sun 10:09–14:51, 15:11–15:52`, or `No sun on this day`. The line stays the same while only the time changes. It is empty while computing, and says `The height data for this place is missing.` when the periods are unknown. A period that runs to the end of the day ends at `00:00`. A time carries its UTC offset when that differs from the selected time's. The line updates at rest, on a change of date, and when the network returns after an unknown or incomplete result. It wraps, never inside a period, and is never cut off.
+**INFO-8 Sun periods.** Below the headline stand the day's sun periods at the crosshair: `Sun 10:09–14:51, 15:11–15:52`, or `No sun on this day`. The line stays the same while only the time changes. It is empty while the location changes and while computing, and says `The height data for this place is missing.` when the periods are unknown. A period that runs to the end of the day ends at `00:00`. A time carries its UTC offset when that differs from the selected time's. The line updates at rest, on a change of date, and when the network returns after an unknown or incomplete result. It wraps, never inside a period, and is never cut off.
 
 **INFO-9 Details.** The details show, as label and value: `Sun in total`, the sum of the sun periods, and `Day length` (`<h> h <m> min`), `Sun height` (the apparent elevation, one decimal: `23.4°`), `Direction` (the azimuth in whole degrees, 360 shown as 0, and the 8-point compass direction: `127° SE`), `Sunrise`, `Sunset`, `First light` and `Last light` (the civil dawn and dusk; `HH:mm`, with the UTC offset where it differs from the selected time's, or `none this day`), then `Sun above the horizon all day` or `Sun below the horizon all day` where neither sunrise nor sunset occurs, then `Time zone` with the zone's IANA id. All but `Sun in total` are astronomical (SKY-3), for the crosshair and the selected day and time. The details are collapsed at the first launch and remember their state.
 
-**INFO-10 Sun line.** A line from the crosshair points towards the sun's azimuth, north up, about two ninths of the map's shorter side long, stopping before any control. At night there is none. It is solid in sun, dashed in shade, and dotted when unknown or not computed yet.
+**INFO-10 Sun line.** A line from the crosshair points towards the sun's azimuth, north up, 88 pt long (120 pt on wide windows, 52 pt on a phone on its side), stopping before any control. At night there is none. It is solid in sun, dashed in shade, and dotted when unknown or not computed yet.
 
 It ends in a sun symbol, a disc with an Ink edge, so that the line explains itself. The disc, here and on the sun's path, is filled Sun in sun, empty in shade, filled Night at night, hatched (LOOK-3) when unknown and Fog when not computed yet.
 
@@ -331,7 +331,7 @@ Each change cancels the previous one's work and request, so at most one request 
 
 **CFG-4 Debug.** The four debug switches exist in every build, releases included. While one is on, the map screen shows a debug box with its group of lines, each the latest value since launch:
 
-- `Timings`: the longest time between two frames since the last tap on that line, or since launch, without the time in the background; the duration of the last horizon (with the part spent on tiles), sun periods, overlay and whole day;
+- `Timings`: the longest time between two frames, measured only while the switch is on: since the last tap on that line, the launch or the switching on, whichever came last, without the time in the background; the duration of the last horizon (with the part spent on tiles), sun periods, overlay and whole day;
 - `Tiles`: per data source (network, storage, memory, unavailable), the tiles read for the altitude, for the overlay and for the horizon, and the memory used (web: the network and the browser's cache as one source);
 - `Day state`: the steps ready of the day, the cell and step, the area and zoom, the share of reused cells, and the kept days;
 - `Agreement check`: once per shown overlay, in the background, the share of at least 50 random cells that agree with LIGHT-1 at their point.

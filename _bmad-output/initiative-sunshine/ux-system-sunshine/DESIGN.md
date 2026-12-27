@@ -55,7 +55,7 @@ components:
 
 # Sunshine
 
-Q approved this design on 25 December 2026, chose the switch for sun and shade on 26 December 2026, and approved the choice behind a setting and the debug box on 27 December 2026. The [spec](../../../spec/SPEC.md) says what each part does; this file says how it looks. The pictures are in [mockups](mockups/), and the [canvas](https://claude.ai/artifact/Dmqiu3qnmPu2LAep2NXn34) (private to Q) holds the same screens with a sun that can be dragged. Where a picture and this file disagree, this file wins.
+Q approved this design on 25 December 2026, chose the switch for sun and shade on 26 December 2026, and approved the choice behind a setting, the debug box, the website's dialogs for date and time, and the open details in wide windows on 27 December 2026. The [spec](../../../spec/SPEC.md) says what each part does; this file says how it looks. The pictures are in [mockups](mockups/), and the [canvas](https://claude.ai/artifact/Dmqiu3qnmPu2LAep2NXn34) (private to Q) holds the same screens with a sun that can be dragged. Where a picture and this file disagree, this file wins.
 
 Sizes are in pt at the default text size.
 
@@ -89,7 +89,8 @@ Digits are tabular, so that times don't jump while the sun is dragged. The wide 
 | Sun line | 88 | 120 | 52 |
 | Hour labels | every hour, in summer every second | every hour | every hour |
 
-- With the details open, the zero line moves up by 200 pt on the upright phone, and ridge and path rise by at most 90 pt.
+- With the details open, the zero line moves up by 200 pt on the upright phone, by 124 pt in wide windows and by 112 pt on the phone on its side. Ridge and path then rise by at most 90, 170 and 40 pt, and on the phone on its side the sun line is 42 pt long.
+- With a page open beside the map, the panel ends at the page's edge, so that the page covers nothing of it. Where headline, sun periods, date, time and `Now` don't fit in one row, the row wraps.
 - The ridge runs to both edges of the window. The path keeps 14 pt from each.
 - The search pill, the attribution line and the notices stand at the top left, 8 pt apart. The switch and the round buttons stand in a column at the top right, 10 pt apart. On the phone, upright and on its side, the Settings button is inside the pill, because the column would otherwise reach down to the ridge on a phone on its side.
 - With large text the panel grows, and ridge and path get lower (80 pt at 200 %). Hours thin out, and the row with date and time wraps.
@@ -104,22 +105,24 @@ The pill and the round buttons are fully rounded, cards and notices have `{round
 
 ## Components
 
-- **Ridge.** White below, a 1.2 pt line in `{colors.ink}` at 60 % on top. While computing, the line is dashed and in `{colors.hatch}`. Unknown is a flat hatched band 26 pt high.
+- **Ridge.** White below, a 1.2 pt line in `{colors.ink}` at 60 % on top. It is never drawn below 0°. From the first movement of the map until the new ridge is there, the line is dashed and in `{colors.hatch}`. Unknown is a flat hatched band 26 pt high.
 - **Sun's path.** Dotted, 1.5 pt, in `{colors.slate}`, with a white halo 5 pt wide so that it can be read on the map. Sunny parts as in `sun-path-lit`.
 - **Sun.** A disc of 20 pt on the path, with a thin line down to the hours. Its time stands above it in a white label, and above the ridge where the ridge is higher. In shade the disc is white with a dashed edge.
 - **Crosshair.** A ring of 18 pt with a dot, in `{colors.ink}` with a white halo. The altitude stands at its upper right in a white label. The sun line runs from it and ends in a small sun of 16 pt.
 - **Headline row.** The headline, and at its right a chevron that opens the details. The sun periods stand below in `{typography.secondary}` and `{colors.slate}`.
 - **Date, time, `Now`.** Text buttons without a surface, 48 pt high.
-- **Details.** Two columns of label and value with hairlines in `{colors.fog}`; the time zone takes a whole row.
+- **Details.** Two columns of label and value with hairlines in `{colors.fog}`; the time zone takes a whole row. Four columns in wide windows (rows of 38 pt) and on a phone on its side (rows of 32 pt).
+- **Date dialog (website).** A card like the choice behind a setting, 366 pt wide. Under the title `Date` stand an arrow for the month before, the month and the year with a chevron each, which open a list, and an arrow for the next month. The week starts on Monday. The days stand 48 pt apart; the selected one is a disc of 42 pt in `{colors.sun}` with an edge of 1.8 pt in `{colors.ink}`, and today has a line of 16 pt under it. `Cancel` and `OK` stand at the lower right as text.
+- **Time dialog (website).** The same card, 296 pt wide, with the title `Time`. Hour and minute are two fields of 88 × 64 pt with digits of 32 pt at 600, a colon between them, and an arrow above and below each. They can be typed.
 - **Overlay switch.** Upright, as wide as the round buttons, 48 × 84 pt. Inside a white edge of 4 pt, two ridges stand before a sun of 26 pt with an edge of 1.8 pt in `{colors.ink}`. On, the sun stands in the sky, its centre 25 pt from the top. Off, it has set behind the ridges, at 60 pt, and everything is grey. The sun moves in 260 ms, at once with reduced motion. While `Computing sun and shade …` shows, the sun is `{colors.fog}` with a dashed edge. The colours change together with the sun. The shapes are in [the drawing](mockups/7-overlay-switch.svg).
 - **Pages.** Rows at least 56 pt high with hairlines, section titles in `{typography.secondary}` at 600. The first row of a section has no hairline above it. The title stands in `{typography.headline}` beside the back arrow; in a panel it stands at the left and the close button at the right. On wide windows, settings are a panel of 400 pt at the right with a hairline in `{colors.fog}` at its left, and search grows out of the pill to 400 pt. The map's own controls move to the edge of the panel.
 - **Switch in a row.** 48 × 28 pt, fully rounded, with an edge of 1.8 pt in `{colors.ink}` and a knob of 16 pt. Off, the knob is white with the same edge and stands at the left. On, the switch is `{colors.sun}` and the knob is `{colors.ink}` and stands at the right.
 - **Choice behind a setting.** A white card with 20 pt corners in the middle of the window, 24 pt from its edges and at most 400 pt wide; the page behind it is dimmed with `{colors.ink}` at 40 %. The title is in `{typography.headline}`. Each value is a row with a ring of 24 pt at the left; the chosen one is filled with `{colors.sun}` and has a dot in `{colors.ink}`. Under a coordinate format stands the crosshair's position in that format, in `{typography.secondary}` and `{colors.slate}`. `Cancel` stands at the lower right as text. A tap on a value chooses it and closes the card.
-- **Debug box.** White at 92 % with `{rounded.md}`, under the attribution line and the notices. Text of 13 pt on lines of 17 pt in the Mono cut, names at the left and values at the right.
+- **Debug box.** White at 92 % with `{rounded.md}`, under the attribution line and the notices. Text of 13 pt on lines of 17 pt in the Mono cut, names at the left and values at the right. The tiles are a table with a column each for `height` and `horizon`.
 
 ## Do's and Don'ts
 
 - Do keep the lower part of the map free of controls: the ridge has a new shape at every place.
 - Do use the platform's own date and clock pickers on Android and iPhone.
 - Don't add filled buttons or tinted surfaces to the panel. The first sketch had them and was too heavy for Q.
-- Don't draw a ridge or a yellow path that belongs to another place or is not yet computed.
+- Don't show the ridge of another place as if it were the answer: it is faded from the first movement on. Don't draw a yellow path that belongs to another place or is not yet computed.

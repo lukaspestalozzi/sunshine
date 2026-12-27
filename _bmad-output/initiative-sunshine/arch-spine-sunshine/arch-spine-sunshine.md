@@ -67,7 +67,7 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 | `state` | Selected location, time and day, settings, results | Draw |
 | `ui` | Screens, MapLibre, everything the user sees | Calculate |
 | `platform` | The port and its website version | Decide what the app does |
-| Shells | Requests, tile storage, downloads, position, stored data, permissions, back, start and return | Calculate, or show screens of their own |
+| Shells | Requests, tile storage, downloads, position, stored data, permissions, back, start and return | Calculate, or show screens of their own, except the platform's date and clock pickers (INFO-4) |
 
 ## Invariants and decisions
 
@@ -220,7 +220,7 @@ The fixed test key is public, like the repository. Anyone could sign an app with
 
 | Contract | Status | Owning epic | Path |
 | --- | --- | --- | --- |
-| Port to the platform | to be written | E01, extended by E02 and E05 to E07 | `app/src/platform/port.ts` |
+| Port to the platform | to be written | E01, extended by E02, E03 and E05 to E07 | `app/src/platform/port.ts` |
 | Page and shell: the messages between them | to be written | E01 | `app/src/platform/shell.ts` |
 | Results: loading, unknown, known | to be written | E01 | `app/src/state/result.ts` |
 | Tile ranges of a region | to be written | E07 | `app/src/core/region.ts` |
@@ -231,7 +231,7 @@ The fixed test key is public, like the repository. Anyone could sign an app with
 | --- | --- | --- |
 | E01 Map and height | all parts, both shells | AD-1 to AD-9, AD-11 |
 | E02 Settings and debug | `state`, `ui`, both shells for storage | AD-3, AD-10, AD-11 |
-| E03 Sun at one place | `core`, `work`, `ui` | AD-5 to AD-9 |
+| E03 Sun at one place | `core`, `work`, `state`, `ui`, both shells for the time zone and the pickers | AD-3 to AD-9, AD-11 |
 | E04 Sun and shade map | `core`, `work`, `ui` | AD-5 to AD-9 |
 | E05 Place search | `core`, `state`, `ui`, the gate | AD-3, AD-4, AD-10 |
 | E06 My location | `ui`, both shells | AD-3, AD-9 |

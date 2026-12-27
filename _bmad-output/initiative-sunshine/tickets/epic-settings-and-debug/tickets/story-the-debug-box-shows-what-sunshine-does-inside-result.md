@@ -1,7 +1,7 @@
 ---
 title: "The debug box shows what Sunshine does inside"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "436d8d15be8763a9161bbb8e7642669fdf444f37"
