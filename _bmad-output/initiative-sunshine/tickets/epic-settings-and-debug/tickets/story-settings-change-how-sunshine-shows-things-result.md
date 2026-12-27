@@ -18,7 +18,7 @@ The button `Settings` opens Sunshine's first page. The format of the coordinates
 
 Paths of tests: B = `app/tests/browser/`, U = `app/tests/unit/`, A = `android/app/src/androidTest/java/com/sunshine/app/`, I = `ios/`. "Engines" are Chromium, WebKit and Firefox (`pnpm --dir app browser --project=…`), "Android" the simulated phones with Android 10, 15 and 17 (`:app:connectedCheckedAndroidTest`), "iPhone" the simulator (`xcodebuild test`), "restarts" the script `android/restarts.sh`, which ends the whole app from outside.
 
-The results are those of run 52148487170 for the unit tests (121), the browsers (223 tests in each) and Android (55 tests on each phone; the one for the status bar is skipped on Android 15 and 17, whose simulated phones have none). Those of the iPhone are from run 52142094482 with 0.6.0 (39 tests of the shell and 16 on the screen; the one for the iPad is skipped there). On the iPad the test of the swipe beside the panel passed in that run, too; the one of the start failed there and showed the first fault under run 4, and its result with 0.6.1 is still open.
+The results are those of run 52148487170 for the unit tests (121), the browsers (223 tests in each) and Android (55 tests on each phone; the one for the status bar is skipped on Android 15 and 17, whose simulated phones have none). The iPhone (39 tests of the shell and 16 on the screen, the one for the iPad skipped) and the iPad (2 tests) passed in the same run, after the publishing.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 | --- | --- | --- | --- |
@@ -95,3 +95,4 @@ Test runs of the whole on GitHub:
    - In windows from 840 pt width the coordinates broke into two lines. The pill may be as wide as the box around it without the button; that box was only as wide as its longest line, the line of sources. It now takes the whole width. New test at the four sizes of INV-3, with and without the panel, in every format; it fails without the repair in all wide windows.
    - A ring stood around the title of a page that was opened with a tap, on the iPhone too. In Safari a tap gives a button no focus, and then the title that gets it is drawn with a ring. The page now shows a ring only if there was one before. The test for it now also runs with buttons that take no focus, and fails without the repair in Chromium and WebKit.
    Both are repaired in 0.6.1.
+5. Run 52148487170 on `4870e01`: everything passed. The pictures of the iPad and the iPhone show the coordinates in one line and no ring.
