@@ -1,5 +1,4 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals';
-import { layout } from './layout';
 
 /** What floats on the map. */
 export type BoxName = 'room' | 'pill' | 'settings' | 'information' | 'notice' | 'altitude' | 'card' | 'debug';
@@ -30,9 +29,13 @@ export function box(name: BoxName): (element: Element | null) => void {
   return ref;
 }
 
+/** To call when the page has taken the layout of another window: its boxes have moved, also those that keep their size. */
+export const measureBoxes = () => {
+  changes.value++;
+};
+
 /** Where they stand in the window. One that moves does so because the window or another one has changed its size. */
 export const boxes: ReadonlySignal<ReadonlyMap<BoxName, DOMRect>> = computed(() => {
   changes.value;
-  layout.value;
   return new Map([...elements].map(([name, element]) => [name, element.getBoundingClientRect()]));
 });

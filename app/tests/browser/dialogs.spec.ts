@@ -293,6 +293,12 @@ test('E03-REQ-29: in a phone app, the phone’s own pickers ask, and the page ta
   await sunshine.time.click();
   await answer(null);
   await expect(sunshine.time).toHaveText('15:30');
+  // Two taps, one after the other: the phone opens the first picker only, and its answer isn't a time.
+  await sunshine.date.click();
+  await sunshine.time.click();
+  await answer('2026-06-22');
+  await expect(sunshine.date).toHaveText('Mon 22 Jun 2026');
+  await expect(sunshine.time).toHaveText('15:30');
   await expect(sunshine.page.getByRole('dialog')).toHaveCount(0);
 });
 

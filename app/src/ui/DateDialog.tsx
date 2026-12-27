@@ -4,6 +4,7 @@ import { addDays, type CalendarDate, type Day, isSameDate, MONTHS, WEEKDAYS, wee
 import { FIRST_DATE, LAST_DATE, selectDate } from '../state/time';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
+import { isOfBrowser } from './keys';
 import { texts } from './texts';
 
 interface DateDialogProps {
@@ -34,7 +35,7 @@ export function DateDialog({ day, today, back }: DateDialogProps) {
   };
   const moveBy = (event: KeyboardEvent) => {
     const days = DAYS[event.key];
-    if (!days) return;
+    if (!days || isOfBrowser(event)) return;
     event.preventDefault();
     const { date } = (event.target as HTMLElement).dataset;
     const next = addDays({ ...shown.value, day: Number(date) }, days);

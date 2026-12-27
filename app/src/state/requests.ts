@@ -4,8 +4,11 @@ import type { Port, TileAnswer } from '../platform/port';
 
 /** NETW-4. The gate has the same limit. It is kept here, too, because the gate can't let one request pass another. */
 const IN_PROGRESS = 5;
-/** So many tiles stay as they came, about 140 kB each, so that places around ask for none of them again. */
-const KEPT_TILES = 200;
+/**
+ * So much of the tiles stays as it came, so that places around ask for none of them again. That is about 350 tiles in the
+ * Alps. In the plains of the north one horizon needs 250, which are smaller.
+ */
+const KEPT_BYTES = 48 * 1024 * 1024;
 
 export type ElevationAnswer =
   | { readonly kind: 'tile'; readonly from: 'network' | 'storage' | 'memory'; readonly data: ArrayBuffer }
@@ -132,9 +135,9 @@ export class ElevationRequests {
     let bytes = this.bytes.peek() - sizeOf(this.kept.get(key)) + sizeOf(answer);
     this.kept.delete(key);
     this.kept.set(key, answer);
-    const [oldest] = this.kept.keys();
-    if (this.kept.size > KEPT_TILES && oldest) {
-      bytes -= sizeOf(this.kept.get(oldest));
+    for (const [oldest, one] of this.kept) {
+      if (bytes <= KEPT_BYTES) break;
+      bytes -= sizeOf(one);
       this.kept.delete(oldest);
     }
     this.bytes.value = bytes;

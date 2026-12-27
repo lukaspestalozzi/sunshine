@@ -195,4 +195,13 @@ describe('E03-REQ-16, TERR-5: tiles that are missing', () => {
     expect(third.horizon).toEqual(second.horizon);
     expect(tiles.bytes).toBeLessThanOrEqual(128 * 2 ** 20);
   }, 20_000);
+
+  test('a coarser tile that failed in place of one that is not published is asked for again, too', async () => {
+    const tiles = new HorizonTiles();
+    const answers = (atZoom12: TileContent) => ({ z }: { z: number }) => (z > 12 ? 'not published' : z === 12 ? atZoom12 : plain(500));
+    expect((await findHorizon(PLACE, answers('unavailable'), tiles)).horizon).toBe('no horizon');
+    const second = known(await findHorizon(PLACE, answers(plain(600)), tiles));
+    expect(second.eye).toBe(600);
+    expect(isComplete(second)).toBe(true);
+  }, 20_000);
 });

@@ -37,7 +37,8 @@ import type { Pickers, Port, Start, TileAnswer, Trail } from './port';
  *   between them: the selected one, and the first and the last that can be chosen.
  * - `sunshinePickTime`: opens the phone's clock picker at a time such as `15:30`.
  *   The shell answers both with the event `sunshinepicked` to the window, a `CustomEvent` whose `detail` is the chosen
- *   date or time, written in the same way, or null when the picker was closed in any other way than with `OK`.
+ *   date or time, written in the same way, or null when the picker was closed in any other way than with `OK`. While a
+ *   picker is open, the shell ignores a request for another one. The answer of the first then reaches both requests.
  *
  * Time zone. Before the page runs, the shell sets `window.sunshineTimeZone` to the IANA name of the phone's zone. When the
  * app returns to the front, it sets it again and sends the event `sunshinetimezone` to the window.
@@ -171,8 +172,9 @@ export const shellPickers: Pickers = {
     return year && month && day ? { year, month, day } : null;
   },
   time: async (selected) => {
-    const picked = await pick('sunshinePickTime', `${two(Math.floor(selected / 60))}:${two(selected % 60)}`);
-    return picked && (picked[0] as number) * 60 + (picked[1] as number);
+    const [hour, minute, ...rest] = (await pick('sunshinePickTime', `${two(Math.floor(selected / 60))}:${two(selected % 60)}`)) ?? [];
+    // Three numbers are a date.
+    return hour === undefined || minute === undefined || rest.length > 0 ? null : hour * 60 + minute;
   },
 };
 

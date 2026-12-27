@@ -2,7 +2,7 @@ import { computed, effect, type ReadonlySignal, signal } from '@preact/signals';
 import { isComplete } from '../core/horizon';
 import type { Position } from '../core/map';
 import { apparentElevation, type Interval, type SunEvents, sunAt, sunEvents, upperEdge } from '../core/sun';
-import { type Headline, headlineAt, type SkyState, type Skyline, sunPeriods, sunshine } from '../core/sunshine';
+import { type Headline, headlineAt, type SkyState, type Skyline, sunOfDay, sunshine } from '../core/sunshine';
 import { type Day, dayAt } from '../core/time';
 import type { Port } from '../platform/port';
 import { HorizonFinder } from './horizon';
@@ -36,6 +36,8 @@ export interface Sun {
   /** Whether that is another place than the one at the crosshair. */
   readonly isLoading: ReadonlySignal<boolean>;
   readonly periods: ReadonlySignal<Result<readonly Interval[]>>;
+  /** When the crosshair is known to be in sun, also where a part of the day is unknown. */
+  readonly parts: ReadonlySignal<readonly Interval[]>;
   readonly state: ReadonlySignal<SkyState>;
   readonly headline: ReadonlySignal<Headline>;
   /** How long the last calculation of sun periods took (CFG-4). */
@@ -91,13 +93,13 @@ export function followSun({ isOnline, timeZone }: Pick<Port, 'isOnline' | 'timeZ
   const measured = computed(() => {
     if (!skyline.value) return null;
     const start = performance.now();
-    const periods = sunPeriods(day.value, selectedLocation.value, skyline.value);
-    return { periods, ms: performance.now() - start };
+    const { parts, isKnown } = sunOfDay(day.value, selectedLocation.value, skyline.value);
+    return { parts, isKnown, ms: performance.now() - start };
   });
+  const parts = computed(() => measured.value?.parts ?? []);
   const periods = computed((): Result<readonly Interval[]> => {
     if (!measured.value) return LOADING;
-    const { periods: all } = measured.value;
-    return all === 'unknown' ? UNAVAILABLE : { kind: 'known', value: all };
+    return measured.value.isKnown ? { kind: 'known', value: measured.value.parts } : UNAVAILABLE;
   });
   const periodsMs = signal<number | null>(null);
   effect(() => {
@@ -117,5 +119,5 @@ export function followSun({ isOnline, timeZone }: Pick<Port, 'isOnline' | 'timeZ
     return headlineAt(selectedTime.value, state.value, all.kind === 'known' ? all.value : 'unknown', events.value.up);
   });
   const usedBytes = computed(() => finder.usedBytes.value + requests.keptBytes.value);
-  return { day, events, now, place, isLoading, periods, state, headline, periodsMs, finder, usedBytes };
+  return { day, events, now, place, isLoading, periods, parts, state, headline, periodsMs, finder, usedBytes };
 }

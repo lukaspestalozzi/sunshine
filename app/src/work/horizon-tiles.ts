@@ -18,6 +18,8 @@ export class HorizonTiles {
   /** The longest unused first. */
   private readonly kept = new Map<string, Heights | 'not published'>();
   private unavailable = new Set<string>();
+  /** Tiles that aren't published, with heights missing in place of theirs, because a coarser tile is unavailable. */
+  private incomplete = new Map<string, Heights>();
   private asked = new Set<string>();
   private wanted: DemTile[] = [];
   /** The tiles that the search has read, except those that it asked for. */
@@ -27,6 +29,7 @@ export class HorizonTiles {
   /** The next search begins. What failed before can be asked for again (NETW-8). */
   begin(): TileTerrain {
     this.unavailable = new Set();
+    this.incomplete = new Map();
     this.asked = new Set();
     this.found = new Set();
     this.wanted = [];
@@ -81,7 +84,7 @@ export class HorizonTiles {
       if (!this.asked.has(key)) this.found.add(key);
       return kept;
     }
-    return tile.z <= SEA_ZOOM ? OPEN_SEA : this.fromCoarser(tile, key);
+    return tile.z <= SEA_ZOOM ? OPEN_SEA : (this.incomplete.get(key) ?? this.fromCoarser(tile, key));
   }
 
   /** TERR-2 */
@@ -89,7 +92,8 @@ export class HorizonTiles {
     const heights = heightsFromCoarser(tile, this.newTerrain());
     if (!heights) return 'to come';
     this.asked.add(key);
-    this.keep(key, heights);
+    if (heights.includes(Number.NaN)) this.incomplete.set(key, heights);
+    else this.keep(key, heights);
     return heights;
   }
 

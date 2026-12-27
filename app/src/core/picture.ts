@@ -22,11 +22,15 @@ export function pathOf({ start, end }: Interval, position: Position): PathPoint[
 export const edgeAt = (instant: number, position: Position) =>
   Math.max(0, upperEdge(sunAt(instant, position).elevation));
 
+/** In place of the terrain's height in a direction where the sun stands at night only: nobody looks there. */
+export const NOT_LOOKED_AT = -Infinity;
+
 /** The terrain in the sun's direction, in degrees and not below 0, at each of the instants. `NaN` where it is unknown. */
 export function ridgeOf(instants: readonly number[], position: Position, skyline: Skyline): Float64Array {
   if (skyline === 'no horizon') return new Float64Array(instants.length).fill(Number.NaN);
   return Float64Array.from(instants, (instant) => {
     const { lower, upper } = horizonAt(skyline, sunAt(instant, position).azimuth);
+    if (Number.isNaN(lower)) return NOT_LOOKED_AT;
     return upper > lower ? Number.NaN : Math.max(0, lower);
   });
 }

@@ -1,15 +1,18 @@
 import { computed, effect, type ReadonlySignal, signal } from '@preact/signals';
-import { edgeAt, type PathPoint, pathOf, ridgeOf } from '../core/picture';
+import { edgeAt, NOT_LOOKED_AT, type PathPoint, pathOf, ridgeOf } from '../core/picture';
 import { daylight, type Interval, shownSpan, sunEvents } from '../core/sun';
 import type { Sun } from '../state/sun';
 import { selectedTime } from '../state/time';
 import { selectedLocation } from '../state/view';
 import { ground, labelHeight, labelWidth, panelSize, safeWidth } from './ground';
+import { layout } from './layout';
 import { reducedMotion } from './motion';
 
 /** The path keeps this distance from both edges; the ridge runs to them (DESIGN.md). */
 const PAD = 14;
 const LABEL_PAD = 6;
+/** From the middle of the crosshair to the sun's time beside it, at least. */
+const BESIDE_CROSSHAIR = 16;
 /** The flat band where the terrain is unknown. */
 const BAND = 26;
 /** LOOK-4 allows 300 ms. */
@@ -23,7 +26,7 @@ interface Drawn {
 }
 
 /** The ridge with the sun's path (INFO-5), in pt: x from the left edge of the panel, y from the line of 0° upwards negative. */
-export function drawPicture({ day, events, place, periods }: Pick<Sun, 'day' | 'events' | 'place' | 'periods'>) {
+export function drawPicture({ day, events, place, parts }: Pick<Sun, 'day' | 'events' | 'place' | 'parts'>) {
   const width = computed(() => panelSize.value.width);
   /** Where the span starts and ends. */
   const across = computed(() => ({ left: safeWidth.value.left + PAD, right: safeWidth.value.right - PAD }));
@@ -47,7 +50,8 @@ export function drawPicture({ day, events, place, periods }: Pick<Sun, 'day' | '
   });
   const target = computed((): Drawn => {
     const angles = ridge.value ?? new Float64Array(Math.ceil(width.value) + 1);
-    return { heights: angles.map((angle) => (Number.isNaN(angle) ? BAND : angle * scale.value)), scale: scale.value };
+    const heightOf = (angle: number) => (Number.isNaN(angle) ? BAND : Math.max(0, angle * scale.value));
+    return { heights: angles.map(heightOf), scale: scale.value };
   });
   const drawn = followShape(target, ridge);
 
@@ -65,28 +69,32 @@ export function drawPicture({ day, events, place, periods }: Pick<Sun, 'day' | '
     const x = xOf(instant, span.value, across.value);
     const y = -edgeAt(instant, selectedLocation.value) * drawn.value.scale;
     const ridgeTop = -heightAt(drawn.value, x);
+    const labelTop = Math.min(y - 10, ridgeTop) - labelHeight.value;
     const [first, last] = [safeWidth.value.left + LABEL_PAD, safeWidth.value.right - LABEL_PAD - labelWidth.value];
-    return {
-      x,
-      y,
-      labelTop: Math.min(y - 10, ridgeTop) - labelHeight.value,
-      labelLeft: Math.max(first, Math.min(last, x - labelWidth.value / 2)),
-    };
+    const left = x - labelWidth.value / 2;
+    // In a very low window with large text, the time comes as high as the crosshair. It stands beside it then (VIEW-7).
+    const crosshair = { x: width.value / 2, y: layout.value.crosshairTop - ground.value.zero };
+    const isBeside =
+      labelTop < crosshair.y + BESIDE_CROSSHAIR &&
+      labelTop + labelHeight.value > crosshair.y - BESIDE_CROSSHAIR &&
+      Math.abs(x - crosshair.x) < labelWidth.value / 2 + BESIDE_CROSSHAIR;
+    const free = isBeside ? crosshair.x - BESIDE_CROSSHAIR - labelWidth.value : last;
+    return { x, y, labelTop, labelLeft: Math.max(first, Math.min(free, last, left)) };
   });
 
   return {
     span,
     sun,
-    /** The outline of the ridge from edge to edge. */
-    ridge: computed(() => (ridge.value ? outline(drawn.value.heights) : '')),
+    /** The outline of the ridge from edge to edge, without the night of a day that is shown whole. */
+    ridge: computed(() => {
+      const angles = ridge.value;
+      return angles ? outline(drawn.value.heights, (x) => angles[x] !== NOT_LOOKED_AT) : '';
+    }),
     land: computed(() => `${outline(drawn.value.heights)}V${ground.value.hoursHeight + 1}H0Z`),
     /** The bands where the terrain is unknown. */
     unknown: computed(() => bands(ridge.value)),
     path: computed(() => paths.value.map(line).join('')),
-    lit: computed(() => {
-      const all = periods.value;
-      return all.kind === 'known' ? all.value.map((one) => line(pathOf(one, selectedLocation.value))) : [];
-    }),
+    lit: computed(() => parts.value.map((one) => line(pathOf(one, selectedLocation.value)))),
     xOf: (instant: number) => xOf(instant, span.value, across.value),
     instantAt: (x: number) => instantAt(x, span.peek(), across.peek()),
     /** How high the ridge or the path stands at `x`. */
@@ -151,9 +159,11 @@ const instantAt = (x: number, { start, end }: Interval, { left, right }: Across)
 const heightAt = ({ heights }: Drawn, x: number) =>
   heights[Math.min(heights.length - 1, Math.max(0, Math.round(x)))] as number;
 
-const outline = (heights: Float64Array) => {
+const outline = (heights: Float64Array, isDrawn = (_x: number) => true) => {
   let path = '';
-  for (let x = 0; x < heights.length; x++) path += `${x ? 'L' : 'M'}${x} ${round(-(heights[x] as number))}`;
+  for (let x = 0; x < heights.length; x++) {
+    if (isDrawn(x)) path += `${x && isDrawn(x - 1) ? 'L' : 'M'}${x} ${round(-(heights[x] as number))}`;
+  }
   return path;
 };
 

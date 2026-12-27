@@ -97,6 +97,36 @@ test('E03-REQ-06: the current minute at a launch and after `Now`, and no other t
   await expect(sunshine.time).toHaveText('13:00');
 });
 
+test('INFO-4: a page that is left open overnight knows what day it is', async ({ sunshine }) => {
+  await sunshine.openAt('2025-12-31T12:00:00+01:00');
+  await expect(sunshine.date).toHaveText('Wed 31 Dec');
+  await sunshine.page.clock.setFixedTime(new Date('2026-01-01T08:00:00+01:00'));
+  await sunshine.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(sunshine.date).toHaveText('Wed 31 Dec 2025');
+  // Also where nobody left it.
+  await sunshine.page.clock.setFixedTime(new Date('2026-01-02T08:00:00+01:00'));
+  await sunshine.date.click();
+  const today = sunshine.page.locator('[aria-current=date]');
+  await expect(today).toHaveCount(0);
+  await sunshine.page.getByRole('button', { name: 'Next month' }).click();
+  await expect(today).toHaveAccessibleName('Fri 2 January 2026');
+});
+
+test('INFO-5, INFO-6: where the whole day is shown, the night in it is not hatched', async ({ sunshine }) => {
+  // The sun is up in San Francisco when the day begins in Zurich.
+  sunshine.elevation.answer = () => ({ status: 404 });
+  await sunshine.openAt('2026-07-15T12:00:00+02:00', { lat: 37.7749, lon: -122.4194 });
+  await expect(sunshine.periods).toHaveText(/^Sun 00:00–0\d:\d\d, 1\d:\d\d–00:00$/);
+  const { unknown, ridge, lit } = await drawing(sunshine);
+  expect(unknown).toBe('');
+  expect(lit).toHaveLength(2);
+  // Nobody looked where the sun stands at night only: the ridge has a gap there.
+  const [before, after] = [lit[0]?.at(-1)?.[0], lit[1]?.[0]?.[0]] as [number, number];
+  expect(ridge.some(([x]) => x < before)).toBe(true);
+  expect(ridge.some(([x]) => x > after)).toBe(true);
+  expect(ridge.length).toBeLessThan(330);
+});
+
 test('E03-REQ-07: another time zone of the phone gives the same moment another clock', async ({ sunshine }) => {
   await sunshine.page.clock.setFixedTime(new Date(NOON));
   await sunshine.becomePhoneApp();
@@ -294,7 +324,9 @@ test.describe('E03-REQ-16, E03-REQ-17: a tile is missing', () => {
       expect(await discs(sunshine)).toEqual([disc, disc]);
       const { unknown, lit } = await drawing(sunshine);
       expect(unknown !== '').toBe(isHatched);
-      if (isHatched) expect(lit).toEqual([]);
+      // The path is yellow where the sun is known to shine.
+      if (disc === 'unknown') expect(lit).toEqual([]);
+      else expect(lit.length).toBeGreaterThan(0);
       // The network returns, and nobody touches anything.
       sunshine.elevation.answer = () => ({});
       await sunshine.page.context().setOffline(true);
@@ -502,13 +534,15 @@ test('INV-6: a screen reader reads the answer first, and hears a new one once, a
     const status = document.querySelector('.panel [role=status]') as HTMLElement;
     new MutationObserver(() => heard.push(status.textContent as string)).observe(status, { characterData: true, childList: true, subtree: true });
   });
+  // While the map moves, nobody finds the answer of the last place.
+  sunshine.elevation.answer = () => ({ delay: 300 });
   await sunshine.fingers([(t) => [40 + 300 * t, 300]], 3);
+  await expect(sunshine.headline).toHaveText('Sun …');
+  await expect(news).toBeEmpty();
   await sunshine.sunIsThere();
   await sunshine.page.waitForTimeout(1000);
-  const headline = await sunshine.headline.innerText();
-  expect(await sunshine.page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual(
-    headline === 'In the sun until 14:51' ? [] : [headline],
-  );
+  const heard = await sunshine.page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+  expect(heard.filter((text, i) => text !== heard[i - 1])).toEqual(['', await sunshine.headline.innerText()]);
 });
 
 test('E03-REQ-37: without the worker for the horizon the times are unknown, and the map goes on', async ({ sunshine }) => {

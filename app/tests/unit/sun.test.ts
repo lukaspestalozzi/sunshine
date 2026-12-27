@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { directionText, elevationText } from '../../src/core/angles';
-import { edgeAt, pathOf, ridgeOf } from '../../src/core/picture';
+import { edgeAt, NOT_LOOKED_AT, pathOf, ridgeOf } from '../../src/core/picture';
 import { apparentElevation, daylight, shownSpan, sunAt, sunEvents, upperEdge } from '../../src/core/sun';
 import { type Day, dayOf, timeText } from '../../src/core/time';
 import { flatHorizon } from './horizons';
@@ -97,6 +97,7 @@ describe('INFO-5: what the picture shows', () => {
     expect([...ridgeOf([noon], INTERLAKEN, flatHorizon(-0.7))]).toEqual([0]);
     expect([...ridgeOf([noon], INTERLAKEN, flatHorizon(5, 9))]).toEqual([Number.NaN]);
     expect([...ridgeOf([noon], INTERLAKEN, 'no horizon')]).toEqual([Number.NaN]);
+    expect([...ridgeOf([noon], INTERLAKEN, flatHorizon(Number.NaN))]).toEqual([NOT_LOOKED_AT]);
   });
 });
 

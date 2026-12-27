@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  addDays, clockMinutes, dateText, type Day, dayAt, dayOf, durationText, hoursOf, instantOf, nearestStep, neighbourStep,
+  addDays, changesOffset, clockMinutes, dateText, type Day, dayAt, dayOf, durationText, hoursOf, instantOf, nearestStep, neighbourStep,
   offsetIn, offsetText, stepCount, timeText, weekdayOf,
 } from '../../src/core/time';
 
@@ -54,6 +54,13 @@ describe('E03-REQ-30, CLOCK-3: the day between two midnights', () => {
     expect(labels(day).slice(-3)).toEqual([22, 23, 23]);
     expect(dayAt(day.end - 1, day.zone).date).toEqual(at(2018, 2, 17));
     expect(dayAt(day.end, day.zone).date).toEqual(at(2018, 2, 18));
+  });
+
+  test('INFO-4: the offset changes on the day of the change, and not on one that ends or begins with it', () => {
+    const changes = (month: number, day: number, zone: string) => changesOffset(dayOf(at(2026, month, day), zone));
+    expect([28, 29, 30].map((day) => changes(3, day, ZURICH))).toEqual([false, true, false]);
+    // In Cairo the clocks skip the first hour of 24 April.
+    expect([23, 24, 25].map((day) => changes(4, day, 'Africa/Cairo'))).toEqual([false, false, false]);
   });
 
   test('a change of half an hour, and a zone with an odd offset', () => {

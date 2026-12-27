@@ -1,5 +1,6 @@
 import { cameraShowing, type Offset, type Position, positionAt } from '../core/map';
 import { camera, informationOpen } from '../state/view';
+import { isOfBrowser } from './keys';
 import { glide, jumpTo, panBy, stop, zoomBy } from './motion';
 
 /** How far a finger or the mouse may stray and still tap, in pt. */
@@ -166,7 +167,7 @@ export function listen(map: HTMLElement, crosshair: () => Offset): void {
   );
 
   map.addEventListener('keydown', (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isOfBrowser(event)) return;
     const quarter = { x: map.clientWidth / 4, y: map.clientHeight / 4 };
     const actions: Record<string, () => void> = {
       ArrowLeft: () => panBy({ x: -quarter.x, y: 0 }),

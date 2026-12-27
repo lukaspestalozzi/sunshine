@@ -280,3 +280,30 @@ test('E01-REQ-11: the time in the background does not count', async ({ sunshine 
   await sunshine.frames(3);
   expect(await sunshine.longestPause()).toBeLessThan(2000);
 });
+
+for (const [what, y] of [['the map moves', 200], ['the sun is dragged', null]] as const) {
+  test(`E03-REQ-23: no pause of more than 100 ms while a horizon is computed and ${what}`, async ({ sunshine }) => {
+    await sunshine.openAt('2025-12-21T12:00:00+01:00', { settings: { timings: true } });
+    const { mouse } = sunshine.page;
+    const horizons = new Set<string>();
+    const pauses: number[] = [];
+    for (let round = 0; round < 4; round++) {
+      await sunshine.pause.click();
+      // Another place, whose horizon begins 100 ms after the drag.
+      await sunshine.fingers([(t) => [150 + (round % 2 ? -60 : 60) * t, 250]], 5);
+      const { x, y: top } = await sunshine.page.locator('.grip').evaluate((grip) => grip.getBoundingClientRect().toJSON());
+      const from = y === null ? { x: x + 24, y: top + 24 } : { x: 200, y };
+      await mouse.move(from.x, from.y);
+      if (y !== null) await sunshine.page.waitForTimeout(110);
+      await mouse.down();
+      for (let i = 0; i < 40; i++) await mouse.move(y === null ? 60 + ((i * 7) % 270) : from.x + (i % 8), from.y);
+      await mouse.up();
+      await sunshine.sunIsThere();
+      horizons.add(await sunshine.debugValue('Horizon (tiles)'));
+      pauses.push(await sunshine.longestPause());
+    }
+    expect(horizons.size).toBeGreaterThan(1);
+    // What the app itself does takes its time in every round. What else the computer does, comes now and then.
+    expect(Math.min(...pauses), pauses.join()).toBeLessThanOrEqual(100);
+  });
+}

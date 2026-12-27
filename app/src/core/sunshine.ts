@@ -26,23 +26,35 @@ export function sunshineAt(instant: number, position: Position, skyline: Skyline
   return sunshine(azimuth, upperEdge(elevation), skyline);
 }
 
+/** When the crosshair is known to be in sun, and whether that is known for the whole day. */
+export interface SunOfDay {
+  readonly parts: readonly Interval[];
+  readonly isKnown: boolean;
+}
+
 /** The sun periods of a day (LIGHT-2). They are unknown as soon as the state is unknown at some time of the day. */
 export function sunPeriods(day: Interval, position: Position, skyline: Skyline): readonly Interval[] | 'unknown' {
+  const { parts, isKnown } = sunOfDay(day, position, skyline);
+  return isKnown ? parts : 'unknown';
+}
+
+export function sunOfDay(day: Interval, position: Position, skyline: Skyline): SunOfDay {
   const isSunAt = (instant: number) => sunshineAt(instant, position, skyline) === 'sun';
-  const periods: Interval[] = [];
+  const parts: Interval[] = [];
+  let isKnown = true;
   let since: number | null = null;
   for (let instant = day.start; instant < day.end; instant += MINUTE_MS) {
     const state = sunshineAt(instant, position, skyline);
-    if (state === 'unknown') return 'unknown';
+    if (state === 'unknown') isKnown = false;
     const isSun = state === 'sun';
     if (isSun === (since !== null)) continue;
     const boundary: number =
       instant === day.start ? instant : lastBefore(instant - MINUTE_MS, instant, FOUND_MS, (one) => isSunAt(one) !== isSun);
-    if (since !== null) periods.push({ start: since, end: boundary });
+    if (since !== null) parts.push({ start: since, end: boundary });
     since = isSun ? boundary : null;
   }
-  if (since !== null) periods.push({ start: since, end: day.end });
-  return periods;
+  if (since !== null) parts.push({ start: since, end: day.end });
+  return { parts, isKnown };
 }
 
 /** What the disc of the sun and its line show (INFO-10). */

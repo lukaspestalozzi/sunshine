@@ -224,7 +224,7 @@ const rowAt = (lat: number, z: number) => ((1 - northing(lat) / Math.PI) / 2) * 
 /** Whether no missing height leaves a direction open (TERR-5). */
 export const isComplete = ({ lower, upper }: Horizon) => upper.every((angle, i) => !(angle > (lower[i] as number)));
 
-/** The horizon in one direction: how high the terrain stands at least and at most. */
+/** The horizon in one direction: how high the terrain stands at least and at most. `NaN` where the search didn't look. */
 export interface Bounds {
   readonly lower: number;
   readonly upper: number;

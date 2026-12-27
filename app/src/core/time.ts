@@ -79,6 +79,9 @@ export function dayAt(instant: number, zone: string): Day {
   return instant < day.end ? day : dayOf(addDays(date, 1), zone);
 }
 
+/** Whether the clocks change within the day, and not at its end, from which on they belong to the next one (INFO-4). */
+export const changesOffset = ({ change, end }: Day) => change !== null && change.at < end;
+
 /** The offset of the day's clocks at an instant from its start to its end, both included. */
 export const offsetIn = ({ offset, change }: Day, instant: number) =>
   change && instant >= change.at ? change.offset : offset;

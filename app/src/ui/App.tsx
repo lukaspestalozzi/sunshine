@@ -8,7 +8,7 @@ import { settings } from '../state/settings';
 import type { Sun } from '../state/sun';
 import { topPage } from '../state/trail';
 import { camera, informationOpen } from '../state/view';
-import { box } from './boxes';
+import { box, measureBoxes } from './boxes';
 import { DebugBox } from './DebugBox';
 import { ground, hasCardRoom, hasHintRoom } from './ground';
 import { Hint } from './Hint';
@@ -53,6 +53,7 @@ export function App({ port, altitude, sun, tiles }: AppProps) {
   const isCovered = isPaged && shape !== 'wide';
   const window = useRef<HTMLElement>(null);
   useLayoutEffect(() => followSize(window.current as HTMLElement), []);
+  useLayoutEffect(measureBoxes, [layout.value]);
   useSignalEffect(() => {
     const isInFront = topPage(trail.steps.value) === undefined || layout.value.shape === 'wide';
     keepScreenOn?.(settings.keepScreenOn.value && isInFront);

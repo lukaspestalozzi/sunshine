@@ -9,6 +9,7 @@ import { keepState, restore } from './state/kept';
 import { ElevationRequests } from './state/requests';
 import { keepSettings, limitKeptTiles, restoreSettings } from './state/settings';
 import { followSun } from './state/sun';
+import { lookAgain } from './state/time';
 import { App } from './ui/App';
 import { measurePauses } from './ui/pause';
 import { startReadingHeights } from './work/heights';
@@ -22,4 +23,6 @@ restore(port);
 keepState(port);
 const requests = new ElevationRequests(port);
 const altitude = followAltitude(port, requests, startReadingHeights());
+// It can be another day by then.
+document.addEventListener('visibilitychange', lookAgain);
 render(<App port={port} {...altitude} sun={followSun(port, requests)} />, document.body);

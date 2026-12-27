@@ -1,4 +1,5 @@
 import { useComputed } from '@preact/signals';
+import { settings } from '../state/settings';
 import type { Sun } from '../state/sun';
 import { boxes } from './boxes';
 import { Disc } from './Disc';
@@ -8,6 +9,8 @@ import type { Picture } from './picture';
 
 /** How far the line reaches (INFO-10), in pt from the middle of the crosshair to the middle of its small sun. */
 const LENGTHS = { upright: 88, wide: 120, side: 52 };
+/** On a phone on its side with open details. */
+const SHORT = 42;
 /** The line starts beside the ring of the crosshair and ends at the edge of the small sun. */
 const START = 11;
 const RADIUS = 8;
@@ -44,9 +47,10 @@ export function SunLine({ sun, picture }: { sun: Pick<Sun, 'now' | 'state'>; pic
         ({ left, right, top, bottom }) => x + space < left || x - space > right || y + space < top || y - space > bottom,
       );
     };
+    const longest = shape === 'side' && settings.detailsOpen.value ? SHORT : LENGTHS[shape];
     const least = START + RADIUS;
     let length = least;
-    while (length < LENGTHS[shape] && isFree(length + 1)) length++;
+    while (length < longest && isFree(length + 1)) length++;
     return length > least ? { right, down, length } : null;
   });
   if (!end.value) return null;

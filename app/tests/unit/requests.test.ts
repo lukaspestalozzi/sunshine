@@ -108,18 +108,20 @@ describe('E03-REQ-18, INV-4: the requests for elevation tiles', () => {
 });
 
 test('CFG-4: the memory that the kept tiles take, the longest unused leaving first', async () => {
-  for (let x = 0; x < 205; x++) {
+  // 48 of them fill it.
+  const mebibyte = 2 ** 20;
+  for (let x = 0; x < 53; x++) {
     const one = read(x);
-    await sent.at(-1)?.answer(content(100));
+    await sent.at(-1)?.answer(content(mebibyte));
     await one;
     // The first one stays in use.
     await read(0);
   }
-  expect(requests.keptBytes.value).toBe(200 * 100);
-  expect(await settled(read(0))).toBe('memory 100');
-  expect(await settled(read(6))).toBe('memory 100');
+  expect(requests.keptBytes.value).toBe(48 * mebibyte);
+  expect(await settled(read(0))).toBe(`memory ${mebibyte}`);
+  expect(await settled(read(6))).toBe(`memory ${mebibyte}`);
   expect(await settled(read(5))).toBe('open');
   requests.forget(tile(0));
-  expect(requests.keptBytes.value).toBe(199 * 100);
+  expect(requests.keptBytes.value).toBe(47 * mebibyte);
   expect(await settled(read(0))).toBe('open');
 });

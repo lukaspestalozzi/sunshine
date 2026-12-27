@@ -28,6 +28,7 @@ export const WINDOWS: readonly {
   { width: 840, height: 900, covered: [0, 0, 0], percents: [100, 200] },
   { width: 390, height: 480, covered: [0, 0, 0], percents: [100, 200] },
   { width: 640, height: 360, covered: [0, 0, 0], percents: [100, 200] },
+  { width: 640, height: 320, covered: [0, 0, 0], percents: [100, 200] },
   { width: 1024, height: 500, covered: [0, 0, 0], percents: [200] },
   { width: 360, height: 720, covered: [24, 0, 0], percents: [200] },
   // An iPhone 17 and an iPhone SE with some of Apple's sizes of text, up to the largest one.

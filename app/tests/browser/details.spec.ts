@@ -156,6 +156,9 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
       const [first, now] = [await boxOf(date), await boxOf(sunshine.now)];
       // A browser may round an edge to another part of a pixel.
       expect(overlap({ ...last, bottom: last.bottom - 0.5 }, { ...first, right: now.right, bottom: Math.max(first.bottom, now.bottom) })).toBe(false);
+      // What stands beside the row stays with it, so that nothing shows below them.
+      const [lines, stays] = [await boxOf(sunshine.headline), await panel.locator('.body').getAttribute('data-row-stays')];
+      if (isBeside && stays === 'true') expect(lines.y).toBeGreaterThanOrEqual(body.y);
       await scrollTo('top');
       // With the largest texts, the panel needs the place of the crosshair itself.
       if (percent <= 200) expect([await boxOf(panel.locator('.body')), await boxOf(page.locator('.sun .time'))].filter((box) => overlap(box, crosshair))).toEqual([]);
@@ -271,9 +274,13 @@ test('INV-6: the controls of the panel are large, named, and seen while focused'
   expect(Math.min(grip.width, grip.height)).toBeGreaterThanOrEqual(48);
   // Tab reaches them in the order of the screen reader, and each shows where the focus is.
   await sun.focus();
+  const panel = await boxOf(sunshine.panel);
   for (const next of [page.getByRole('button', { name: 'Earlier', exact: true }), page.getByRole('button', { name: 'Later', exact: true }), toggle(sunshine), date, time, now]) {
     await page.keyboard.press('Tab');
     await expect(next).toBeFocused();
+    // The panel stays as it is, and the outline is whole.
+    expect(await boxOf(sunshine.panel)).toEqual(panel);
+    expect((await boxOf(next)).x).toBeGreaterThanOrEqual(6);
     expect(await styles(next, ['outline-style', 'outline-width'])).toEqual({ 'outline-style': 'solid', 'outline-width': '3px' });
   }
 });
@@ -285,4 +292,46 @@ test('STATE-4: details and hint start with their defaults where a value is wrong
   await sunshine.open();
   await expect(toggle(sunshine)).toHaveAttribute('aria-expanded', 'false');
   await expect(hint(sunshine)).toBeVisible();
+});
+
+test('VIEW-4: with open details, a turned phone or a lower window has the layout of a fresh start', async ({ sunshine }) => {
+  const { page } = sunshine;
+  const layout = async () => {
+    await page.waitForTimeout(400);
+    return Promise.all([sunshine.panel, page.locator('.panel .body'), page.locator('.sun .time')].map(boxOf));
+  };
+  await sunshine.openAt(NOON, { settings: { detailsOpen: true } });
+  for (const [width, height] of [[844, 390], [390, 844], [1280, 800], [1280, 600]] as const) {
+    await page.setViewportSize({ width, height });
+    const turned = await layout();
+    await page.reload();
+    await sunshine.sunIsThere();
+    expect(turned).toEqual(await layout());
+  }
+});
+
+test('E03-REQ-10: on a phone on its side, open details make the line to the sun shorter', async ({ sunshine }) => {
+  await sunshine.page.setViewportSize({ width: 844, height: 390 });
+  await sunshine.openAt(NOON);
+  const length = async () => {
+    const [cross, sun] = [await boxOf(sunshine.page.locator('.crosshair')), await boxOf(sunshine.page.locator('.sun-line .disc'))];
+    return Math.hypot(sun.x + sun.width / 2 - cross.x - cross.width / 2, sun.y + sun.height / 2 - cross.y - cross.height / 2);
+  };
+  const long = await length();
+  expect(long).toBeLessThanOrEqual(52.5);
+  await toggle(sunshine).click();
+  await sunshine.page.waitForTimeout(400);
+  expect(await length()).toBeLessThan(long);
+  expect(await length()).toBeLessThanOrEqual(42.5);
+});
+
+test('INFO-6: at night, too, the ridge stays where it is while the sun of another place is computed', async ({ sunshine }) => {
+  await sunshine.openAt('2025-12-21T20:00:00+01:00');
+  await dress(sunshine, [0, 0, 0], 200);
+  await sunshine.page.waitForTimeout(400);
+  const before = await boxOf(sunshine.ridge);
+  sunshine.elevation.answer = () => ({ hang: true });
+  await sunshine.fingers([(t) => [40 + 300 * t, 300]], 3);
+  await expect(sunshine.periods).toBeEmpty();
+  expect(await boxOf(sunshine.ridge)).toEqual(before);
 });

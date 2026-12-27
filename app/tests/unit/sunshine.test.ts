@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { type Horizon, horizonAt, isComplete } from '../../src/core/horizon';
 import { sunAt, sunEvents, upperEdge } from '../../src/core/sun';
-import { headlineAt, type Skyline, sunPeriods, sunshine, sunshineAt } from '../../src/core/sunshine';
+import { headlineAt, type Skyline, sunOfDay, sunPeriods, sunshine, sunshineAt } from '../../src/core/sunshine';
 import { dayOf, instantOf, timeText } from '../../src/core/time';
 import { flatHorizon, withWall } from './horizons';
 
@@ -120,4 +120,14 @@ describe('TERR-4, TERR-5: the horizon between two directions', () => {
     // Directions in which the sun never stands don't count.
     expect(isComplete(withWall(horizon, 0, 40, Number.NaN))).toBe(true);
   });
+});
+
+test('E03-REQ-16: where a part of the day is unknown, the sun is still known in the others', () => {
+  // Heights are missing towards the sun of the afternoon.
+  const { parts, isKnown } = sunOfDay(DAY, PLACE, withWall(flatHorizon(5), 210, 220, 5, 60));
+  expect(isKnown).toBe(false);
+  const [first, second] = parts as [{ start: number; end: number }, { start: number; end: number }];
+  expect(parts).toHaveLength(2);
+  expect(sunAt(first.end, PLACE).azimuth).toBeCloseTo(210, 0);
+  expect(sunAt(second.start, PLACE).azimuth).toBeCloseTo(220, 0);
 });

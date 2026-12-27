@@ -2,6 +2,7 @@ import { useComputed, useSignal } from '@preact/signals';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { Headline } from '../core/sunshine';
 import {
+  changesOffset,
   clockMinutes,
   dateText,
   type Day,
@@ -18,6 +19,8 @@ import type { Sun } from '../state/sun';
 import {
   FIRST_DATE,
   LAST_DATE,
+  lookAgain,
+  lookedAt,
   STEP_MS,
   selectClock,
   selectDate,
@@ -31,9 +34,13 @@ import { Details } from './Details';
 import { Disc } from './Disc';
 import { ground, panelSize, safeWidth } from './ground';
 import { Icon } from './Icon';
+import { isOfBrowser } from './keys';
 import type { Picture } from './picture';
 import { TimeDialog } from './TimeDialog';
 import { texts } from './texts';
+
+/** What a row of the details needs besides its text. */
+const DETAIL_PT = 14;
 
 interface PanelProps {
   readonly port: Port;
@@ -43,35 +50,38 @@ interface PanelProps {
 
 /** The information panel (INFO-3). Its upper edge is the ridge. */
 export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
-  const { day, headline, periods, state } = sun;
+  const { day, headline, periods } = sun;
   const body = useRef<HTMLDivElement>(null);
   const answer = useRef<HTMLDivElement>(null);
   const when = useRef<HTMLDivElement>(null);
   /** While a new place is computed, the lines keep the height that they had, so that the ridge doesn't jump. */
   const kept = useSignal(0);
-  /** Whether the row with the buttons stays while the rest scrolls (INFO-3). */
+  /** Whether the row with the buttons stays while the rest scrolls (INFO-3), and whether it stands beside the lines. */
   const rowStays = useSignal(false);
+  const rowIsBeside = useSignal(false);
   useLayoutEffect(() => {
     const [all, lines, row] = [body.current as HTMLElement, answer.current as HTMLElement, when.current as HTMLElement];
     const pt = (element: Element, name: 'fontSize' | 'lineHeight' | 'paddingBottom') =>
       Number.parseFloat(getComputedStyle(element)[name]);
     const measure = () => {
       const { width, height } = all.getBoundingClientRect();
-      if (state.peek() !== 'loading') kept.value = lines.offsetHeight;
+      if (periods.peek().kind !== 'loading') kept.value = lines.getBoundingClientRect().height;
       const line = pt(lines.firstElementChild as Element, 'lineHeight');
       // In a wide or low window, the row stands beside the lines, unless large text needs the width.
       const isBelow = lines.offsetWidth + row.offsetWidth > all.clientWidth;
-      const padding = pt(all, 'paddingBottom');
+      const [rem, padding] = [pt(document.documentElement, 'fontSize'), pt(all, 'paddingBottom')];
       const least = isBelow ? line + row.offsetHeight : Math.max(line, row.offsetHeight);
       panelSize.value = {
         width,
         body: height,
         leastBody: least + padding,
-        rem: pt(document.documentElement, 'fontSize'),
+        rem,
       };
-      // Very large text on a phone on its side leaves no room for another line beside a row that stays.
-      const hasRoom = height > line + row.offsetHeight + padding - 1;
+      // A very low window, or very large text on a phone on its side, leaves no room for a line that scrolls.
+      const stays = isBelow ? row.offsetHeight + line : Math.max(lines.offsetHeight, row.offsetHeight) + DETAIL_PT + 1.5 * rem;
+      const hasRoom = height > stays + padding - 1;
       rowStays.value = hasRoom && all.scrollHeight > all.clientHeight;
+      rowIsBeside.value = !isBelow;
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -83,16 +93,14 @@ export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
 
   const title = useComputed(() => headlineText(headline.value, day.value));
   const steps = trail.steps.value;
-  const today = useComputed(() => {
-    day.value;
-    return dayAt(Date.now(), day.value.zone).date;
-  });
+  const today = useComputed(() => dayAt(lookedAt.value, day.value.zone).date);
   const date = useComputed(() => dateText(day.value.date, today.value.year));
   const time = useComputed(() => {
     const text = timeText(day.value, selectedTime.value);
-    return day.value.change ? `${text} ${offsetText(offsetIn(day.value, selectedTime.value))}` : text;
+    return changesOffset(day.value) ? `${text} ${offsetText(offsetIn(day.value, selectedTime.value))}` : text;
   });
   const pickDate = async () => {
+    lookAgain();
     if (!pickers) return trail.open('date');
     const picked = await pickers.date(day.peek().date, FIRST_DATE, LAST_DATE);
     if (picked) selectDate(day.peek(), picked);
@@ -107,8 +115,8 @@ export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
       <section class="panel" style={{ '--body-limit': `${ground.value.bodyLimit}px`, '--hours': `${ground.value.hoursHeight}px` }}>
         <Ridge sun={sun} picture={picture} />
         <SunHandle sun={sun} picture={picture} />
-        <div class="body" ref={body} data-row-stays={rowStays}>
-          <div class="answer" ref={answer} style={{ minHeight: state.value === 'loading' ? `${kept.value}px` : undefined }}>
+        <div class="body" ref={body} data-row-stays={rowStays} data-row-beside={rowIsBeside}>
+          <div class="answer" ref={answer} style={{ minHeight: periods.value.kind === 'loading' ? `${kept.value}px` : undefined }}>
             <h2>{title}</h2>
             <Periods sun={sun} />
           </div>
@@ -180,10 +188,8 @@ function Periods({ sun: { day, periods } }: { sun: Pick<Sun, 'day' | 'periods'> 
       {all.value.map(({ start, end }, i) => (
         <>
           {' '}
-          <span key={start}>
-            {time(start)}–{time(end)}
-            {i < all.value.length - 1 && ','}
-          </span>
+          {/* In one piece, because VoiceOver stops at every piece of text. */}
+          <span key={start}>{`${time(start)}–${time(end)}${i < all.value.length - 1 ? ',' : ''}`}</span>
         </>
       ))}
     </p>
@@ -197,7 +203,11 @@ const SETTLED_MS = 800;
 function News({ title, isSettled }: { title: string; isSettled: boolean }) {
   const said = useSignal('');
   useLayoutEffect(() => {
-    if (!isSettled) return;
+    if (!isSettled) {
+      // Nobody must find the answer of another place.
+      said.value = '';
+      return;
+    }
     const timer = setTimeout(() => {
       said.value = title;
     }, SETTLED_MS);
@@ -298,13 +308,15 @@ function SunHandle({ sun: { day, state }, picture }: { sun: Sun; picture: Pictur
       <div
         class="sun"
         onPointerDown={(event) => {
-          if (event.button !== 0 || drag.current) return;
+          // On a Mac, a click with Ctrl opens the browser's menu.
+          if (event.button !== 0 || event.ctrlKey || drag.current) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           drag.current = { id: event.pointerId, from: event.clientX, offset: event.clientX - place.x, moves: false };
         }}
         onPointerMove={follow}
         onPointerUp={letGo}
         onPointerCancel={letGo}
+        onLostPointerCapture={letGo}
       >
         <span class="needle" style={{ translate: `${place.x}px ${place.y}px`, height: `${-place.y}px` }} />
         <span class="time" style={{ left: `${place.labelLeft}px`, top: `${place.labelTop}px` }} aria-hidden="true">
@@ -322,7 +334,7 @@ function SunHandle({ sun: { day, state }, picture }: { sun: Sun; picture: Pictur
             value={index}
             onKeyDown={(event) => {
               const direction = KEYS[event.key];
-              if (!direction) return;
+              if (!direction || isOfBrowser(event)) return;
               event.preventDefault();
               step(direction);
             }}

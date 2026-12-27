@@ -190,3 +190,23 @@ test('E03-REQ-32, E03-REQ-30: steps are real time where the clock changes', asyn
   await expect(sunshine.sun).toHaveAttribute('max', String(25 * 12 - 1));
 });
 
+test('SITE-3, SITE-4: what belongs to the browser or the system leaves the sun where it is', async ({ sunshine }) => {
+  await sunshine.openAt(NOON);
+  await sunshine.sun.focus();
+  for (const key of ['Alt', 'Meta', 'Control']) {
+    const isLeft = await sunshine.sun.evaluate((input, name) => {
+      const event = new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true, [`${name === 'Control' ? 'ctrl' : name.toLowerCase()}Key`]: true });
+      return input.dispatchEvent(event);
+    }, key);
+    expect(isLeft).toBe(true);
+  }
+  await expect(sunshine.time).toHaveText('12:00');
+  // A click with Ctrl opens the menu on a Mac, and the page never sees the button go up.
+  await sunshine.page.locator('.grip').evaluate((element) => {
+    const { x, y } = element.getBoundingClientRect();
+    const at = (more: number) => ({ clientX: x + 24 + more, clientY: y + 24, pointerId: 1, bubbles: true });
+    element.dispatchEvent(new PointerEvent('pointerdown', { ...at(0), button: 0, buttons: 1, ctrlKey: true }));
+    element.dispatchEvent(new PointerEvent('pointermove', { ...at(60), button: -1, buttons: 0 }));
+  });
+  await expect(sunshine.time).toHaveText('12:00');
+});

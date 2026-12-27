@@ -18,7 +18,16 @@ const now = () => Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS;
 export const selectedTime = signal(now());
 
 export function selectNow(): void {
+  lookAgain();
   selectedTime.value = now();
+}
+
+/** The time when somebody last looked at the page: what counts as today (INFO-4). */
+export const lookedAt = signal(Date.now());
+
+/** To call when the page is seen again, and before it shows a calendar. */
+export function lookAgain(): void {
+  lookedAt.value = Date.now();
 }
 
 /** Selects the step nearest to an instant, within a part of the day (CLOCK-4). */

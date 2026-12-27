@@ -275,6 +275,9 @@ button {
   border: 0;
   padding: 0;
   cursor: pointer;
+  /* A long press on a button doesn't select its text. */
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* It can be tapped on the height of a finger: above the line and, over the card's empty edge, below. */
@@ -683,6 +686,15 @@ button.information {
   border-radius: var(--rounded-full);
 }
 
+/* Over the hours, so that the panel doesn't move. */
+.panel > .quiet:focus-visible {
+  position: absolute;
+  top: 0;
+  left: calc(var(--side) + var(--inset-left));
+  z-index: 1;
+  pointer-events: auto;
+}
+
 /* A page fills the window. In the wide layout it is a panel beside the map (DESIGN.md, Pages). */
 .page {
   position: absolute;
@@ -933,7 +945,8 @@ dialog h2 {
   font-weight: 600;
 }
 
-:disabled {
+:disabled,
+:disabled .icon {
   color: var(--hatch);
   fill: var(--hatch);
   cursor: default;
@@ -1567,6 +1580,16 @@ dialog h2 {
   top: 0;
   z-index: 1;
   box-shadow: none;
+  /* The details go under it on the whole width. */
+  border-image: linear-gradient(var(--paper), var(--paper)) 0 fill / 0 / 0 100vw;
+}
+
+/* What stands beside the row stays with it. */
+.body[data-row-stays='true'][data-row-beside='true'] .answer {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper);
 }
 
 /* Its area for the finger is wider than the text, and reaches into the gaps. */

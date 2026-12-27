@@ -4,6 +4,7 @@ import { clockMinutes, type Day } from '../core/time';
 import { selectClock, selectedTime } from '../state/time';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
+import { isOfBrowser } from './keys';
 import { texts } from './texts';
 
 const two = (value: number) => String(value).padStart(2, '0');
@@ -54,7 +55,7 @@ function Field({ name, text, count }: { name: string; text: Signal<string>; coun
   };
   const press = (event: KeyboardEvent) => {
     const by = { ArrowUp: 1, ArrowDown: -1 }[event.key];
-    if (!by) return;
+    if (!by || isOfBrowser(event)) return;
     event.preventDefault();
     change(by);
   };

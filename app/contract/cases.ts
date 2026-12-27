@@ -44,15 +44,17 @@ async function run(text: string): Promise<string> {
     tile: async (source, z, x, y, signal) => {
       const key = `${z}/${x}/${y}`;
       if (source === 'elevation' && dem.some((set) => setsOfTile.get(key)?.includes(set))) {
-        return port.tile(source, z, x, y, signal);
+        const answer = await port.tile(source, z, x, y, signal);
+        if (answer.kind === 'unavailable') strays.push(`${key}, which is unavailable`);
+        return answer;
       }
-      strays.push(`${source} ${key}`);
+      strays.push(`${source} ${key}, which is not in ${dem}`);
       return { kind: 'unavailable' };
     },
   };
   const instant = (time: string) => instantOf(time, input.date as string, input.zone as string);
   const computed = await compute({ input, dem, port: pinned });
-  const wrong = [...strays.map((tile) => `read ${tile}, which is not in ${dem}`), ...compare(computed, expected, tolerance, instant)];
+  const wrong = [...strays.map((tile) => `read ${tile}`), ...compare(computed, expected, tolerance, instant)];
   return wrong.join('; ') || 'pass';
 }
 
