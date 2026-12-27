@@ -39,6 +39,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         }
     #endif
 
+    func applicationWillTerminate(_ application: UIApplication) {
+        Kept.left.text = nil
+    }
+
     func application(
         _ application: UIApplication,
         configurationForConnecting session: UISceneSession,
@@ -61,13 +65,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = screen
         window.makeKeyAndVisible()
         self.window = window
-        // iOS gives the activity back after it has ended the app in the background. It drops the activity when the user
-        // closes the app, and when the app crashes at its start (APPLE-3). The session itself stays the same.
-        screen.open(isLaunch: session.stateRestorationActivity == nil)
+        screen.open(isLaunch: Kept.left.text != session.persistentIdentifier)
     }
 
-    /// Only a sign that the app was there. What it showed is in `Kept`.
-    func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
-        NSUserActivity(activityType: "com.sunshine.app.map")
+    // An app that iOS ends in the background doesn't hear of it, and finds its session again (VIEW-4). When the user closes
+    // the app, it hears of it, or the session is a new one (APPLE-3). `stateRestorationActivity` would be meant for this,
+    // but iOS 26.5 gives nothing back any more once the user has closed the app from the open apps.
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        Kept.left.text = scene.session.persistentIdentifier
+    }
+
+    func sceneWillEnterForeground(_ scene: UIScene) {
+        Kept.left.text = nil
     }
 }

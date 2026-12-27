@@ -13,9 +13,6 @@ class PhoneTestCase: XCTestCase {
 
     /// Starts the app as after a fresh install.
     func launch() {
-        // The start would end the app of the test before while it is in front. iOS takes that for a crash, if the app has
-        // only just started, and then forgets at the next returns what the user had open.
-        if app.state == .runningForeground { leaveAndEnd() }
         app.launchArguments.append("--fresh")
         app.launch()
         app.launchArguments.removeAll { $0 == "--fresh" }

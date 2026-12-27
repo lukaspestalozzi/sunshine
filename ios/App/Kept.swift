@@ -1,9 +1,11 @@
 import Foundation
 
-/// The texts that the page finds again at its next start (`app/src/platform/shell.ts`). The iPhone's backup includes
-/// them, and no tile (PRIVACY-3).
+/// The texts that the app finds again at its next start. The iPhone's backup includes them, and no tile (PRIVACY-3).
 enum Kept: String, CaseIterable {
+    /// The page's own (`app/src/platform/shell.ts`).
     case state, settings
+    /// The session that went to the background and hasn't come back (`SceneDelegate`).
+    case left
 
     var text: String? {
         get { UserDefaults.standard.string(forKey: rawValue) }

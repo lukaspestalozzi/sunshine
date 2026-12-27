@@ -233,5 +233,11 @@ final class MapUITests: PhoneTestCase {
         XCTAssertTrue(app.staticTexts[view].waitForExistence(timeout: 60))
         sleep(1)
         XCTAssertFalse(app.links["Mapterhorn"].exists)
+        // From then on iOS gives no sign of its own when a start is a return.
+        app.buttons["Map information"].tap()
+        XCTAssertTrue(app.links["Mapterhorn"].waitForExistence(timeout: 10))
+        leaveAndEnd()
+        app.launch()
+        XCTAssertTrue(app.links["Mapterhorn"].waitForExistence(timeout: 60))
     }
 }
