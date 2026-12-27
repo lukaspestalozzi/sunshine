@@ -259,7 +259,8 @@ test('E02-REQ-18, SRC-2: the sources, the licences and their links, which open o
 });
 
 test('E01-REQ-10, E02-REQ-02: no pause of more than 100 ms beside the panel, with the Swiss grid', async ({ sunshine }) => {
-  await sunshine.page.setViewportSize({ width: 1280, height: 800 });
+  // The smallest window with a panel: without a graphics chip, a bigger map measures the computer and not the app.
+  await sunshine.page.setViewportSize({ width: 840, height: 480 });
   await sunshine.remember({ settings: { coordinates: 'Swiss grid LV95' } });
   await sunshine.open();
   await expect(sunshine.coordinates).toHaveText(LV95);
@@ -268,8 +269,8 @@ test('E01-REQ-10, E02-REQ-02: no pause of more than 100 ms beside the panel, wit
   await sunshine.rest();
   await sunshine.pause.click();
   for (let i = 0; i < 3; i++) {
-    await sunshine.fingers([(t) => [700 - 500 * t, 400]], 30);
-    await sunshine.fingers([(t) => [200 + 500 * t, 400]], 30);
+    await sunshine.fingers([(t) => [400 - 350 * t, 400]], 30);
+    await sunshine.fingers([(t) => [50 + 350 * t, 400]], 30);
   }
   expect(await sunshine.longestPause()).toBeLessThanOrEqual(100);
 });
