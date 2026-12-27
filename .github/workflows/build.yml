@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  # TEMPORARY: a trial that publishes nothing.
+  group: build-trial-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -246,6 +247,7 @@ jobs:
     name: Publish
     # Not `iphone`: GitHub often has no Mac for a long time, and nothing here is for the iPhone.
     needs: [page, browser, android, android-phone]
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
