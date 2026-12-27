@@ -1,4 +1,5 @@
 import type { Port } from '../platform/port';
+import { box } from './boxes';
 import { Icon } from './Icon';
 import { texts } from './texts';
 
@@ -8,12 +9,16 @@ export function Notice({ port }: { port: Port }) {
   return (
     <div class="notices" role="status">
       {!isOnline && (
-        <p class="notice">
+        <p class="notice" ref={box('notice')}>
           <Icon name="wifi_off" />
           {texts.offline}
         </p>
       )}
-      {isOnline && port.isSlowed.value && <p class="notice">{texts.slowed}</p>}
+      {isOnline && port.isSlowed.value && (
+        <p class="notice" ref={box('notice')}>
+          {texts.slowed}
+        </p>
+      )}
     </div>
   );
 }

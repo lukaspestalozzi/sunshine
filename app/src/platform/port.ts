@@ -1,4 +1,5 @@
 import type { ReadonlySignal } from '@preact/signals';
+import type { CalendarDate } from '../core/time';
 
 /** The servers of tiles (SRC-1). */
 export type TileSource = 'map' | 'elevation';
@@ -30,6 +31,13 @@ export interface Trail {
   back(): void;
 }
 
+/** The platform's own pickers (INFO-4). Each closes with what `OK` has chosen, and with null in every other way. */
+export interface Pickers {
+  date(selected: CalendarDate, first: CalendarDate, last: CalendarDate): Promise<CalendarDate | null>;
+  /** The time in minutes from midnight, by a clock of 24 hours. */
+  time(selected: number): Promise<number | null>;
+}
+
 /** The only way from the app to the outside (AD-3). */
 export interface Port {
   /**
@@ -59,6 +67,12 @@ export interface Port {
 
   /** Keeps the screen on while the app is in front. There is none where the platform can't (CFG-2). */
   readonly keepScreenOn?: (isOn: boolean) => void;
+
+  /** The device's time zone when the app started or last returned to the front, as its IANA name (CLOCK-1). */
+  readonly timeZone: ReadonlySignal<string>;
+
+  /** The website has none, and shows dialogs of its own (SITE-4). */
+  readonly pickers?: Pickers;
 
   /** Whether there is working internet, as far as the platform knows (STATE-2). */
   readonly isOnline: ReadonlySignal<boolean>;

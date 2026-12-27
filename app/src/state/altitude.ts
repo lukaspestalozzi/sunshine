@@ -4,10 +4,10 @@ import { ALTITUDE_ZOOM, spotAt } from '../core/terrain';
 import type { Port } from '../platform/port';
 import type { ReadHeights } from '../work/heights';
 import { ElevationTiles, elevationAt } from './elevation';
-import { followLocation, isSamePosition } from './location';
+import { followLocation } from './location';
 import type { ElevationRequests } from './requests';
 import type { Result } from './result';
-import { camera } from './view';
+import { isSamePosition, selectedLocation } from './view';
 
 /** The altitude at the selected location, with its tiles. It follows the location at once and gets the tiles it needs (INFO-1). */
 export function followAltitude(
@@ -27,6 +27,6 @@ export function followAltitude(
       restedAt = location;
     },
   );
-  const altitude = computed(() => elevationAt(camera.value, ALTITUDE_ZOOM, (tile) => tiles.heights(tile)));
+  const altitude = computed(() => elevationAt(selectedLocation.value, ALTITUDE_ZOOM, (tile) => tiles.heights(tile)));
   return { altitude, tiles };
 }

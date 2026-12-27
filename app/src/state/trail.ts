@@ -1,7 +1,7 @@
 import type { Trail } from '../platform/port';
 
-/** What opens above the map: a page, or the dialog with the choices of a setting (VIEW-1). */
-export type Step = PageStep | 'coordinates' | 'startAt' | 'browsedTilesLimit';
+/** What opens above the map: a page, the dialog with the choices of a setting, or the website's date or time (VIEW-1). */
+export type Step = PageStep | 'coordinates' | 'startAt' | 'browsedTilesLimit' | 'date' | 'time';
 export type PageStep = 'settings' | 'sources';
 const PAGES: readonly string[] = ['settings', 'sources'] satisfies PageStep[];
 
@@ -10,6 +10,8 @@ export const topPage = (steps: readonly string[]) => steps.findLast((step) => PA
 
 /** Where each step opens (VIEW-2). */
 const FROM: Readonly<Record<Step, Step | 'map'>> = {
+  date: 'map',
+  time: 'map',
   settings: 'map',
   coordinates: 'settings',
   startAt: 'settings',

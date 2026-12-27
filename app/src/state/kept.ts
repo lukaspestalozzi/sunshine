@@ -3,15 +3,22 @@ import { type Camera, MAX_LATITUDE, MAX_ZOOM, MIN_ZOOM } from '../core/map';
 import type { Port } from '../platform/port';
 import { settings } from './settings';
 import { isRecord, recordIn } from './stored';
+import { selectedTime } from './time';
 import { restoreTrail } from './trail';
 import { camera, informationOpen } from './view';
 
 /** The map rests, or nothing else has changed, for this long. */
 const REST_MS = 100;
 
+/** Every time that can be selected, in every zone (INFO-4). */
+const FIRST_TIME = Date.UTC(1999, 11, 31);
+const LAST_TIME = Date.UTC(2101, 0, 2);
+
 /** What the app keeps for its next start. */
 interface State {
   readonly view: Camera;
+  /** The selected time. */
+  readonly time: number;
   readonly informationOpen: boolean;
   /** The open pages. */
   readonly trail: readonly string[];
@@ -25,6 +32,7 @@ export function restore({ start, trail }: Pick<Port, 'start' | 'trail'>): void {
   // A launch opens the map without a page and with the card closed (VIEW-5, STATE-3).
   if (start.isLaunch) return;
   informationOpen.value = state.informationOpen === true;
+  if (isWithin(state.time, FIRST_TIME, LAST_TIME)) selectedTime.value = state.time as number;
   restoreTrail(trail, state.trail);
 }
 
@@ -38,7 +46,12 @@ export function keepState(port: Pick<Port, 'keep' | 'trail'>): void {
   const keep = () => port.keep(JSON.stringify(state));
   effect(() => {
     const before = state?.trail;
-    state = { view: camera.value, informationOpen: informationOpen.value, trail: port.trail.steps.value };
+    state = {
+      view: camera.value,
+      time: selectedTime.value,
+      informationOpen: informationOpen.value,
+      trail: port.trail.steps.value,
+    };
     clearTimeout(timer);
     if (before && before !== state.trail) keep();
     else timer = setTimeout(keep, REST_MS);

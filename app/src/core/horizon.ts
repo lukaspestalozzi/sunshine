@@ -221,6 +221,9 @@ export class HorizonSearch {
 const columnAt = (lon: number, z: number) => ((lon + 180) / 360) * TILE_PX * 2 ** z - 0.5;
 const rowAt = (lat: number, z: number) => ((1 - northing(lat) / Math.PI) / 2) * TILE_PX * 2 ** z - 0.5;
 
+/** Whether no missing height leaves a direction open (TERR-5). */
+export const isComplete = ({ lower, upper }: Horizon) => upper.every((angle, i) => !(angle > (lower[i] as number)));
+
 /** The horizon in one direction: how high the terrain stands at least and at most. */
 export interface Bounds {
   readonly lower: number;

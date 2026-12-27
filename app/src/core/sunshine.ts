@@ -44,3 +44,29 @@ export function sunPeriods(day: Interval, position: Position, skyline: Skyline):
   if (since !== null) periods.push({ start: since, end: day.end });
   return periods;
 }
+
+/** What the disc of the sun and its line show (INFO-10). */
+export type SkyState = Sunshine | 'night' | 'loading';
+
+/** What holds at the crosshair, and until when (INFO-7). */
+export type Headline =
+  | { readonly says: 'sun' | 'shade' | 'night until'; readonly until: number }
+  | { readonly says: 'shade until sunset' | 'shade all day' | 'night' | 'unknown' | 'loading' };
+
+/** The rows of INFO-7. `up` are the day's times above the horizon. */
+export function headlineAt(
+  instant: number,
+  state: SkyState,
+  periods: readonly Interval[] | 'unknown',
+  up: readonly Interval[],
+): Headline {
+  if (state === 'loading') return { says: 'loading' };
+  if (state === 'night') {
+    const until = up.find(({ start }) => start > instant)?.start;
+    return until === undefined ? { says: 'night' } : { says: 'night until', until };
+  }
+  if (periods === 'unknown') return { says: 'unknown' };
+  const next = periods.find(({ end }) => end > instant);
+  if (next) return next.start <= instant ? { says: 'sun', until: next.end } : { says: 'shade', until: next.start };
+  return { says: periods.length > 0 ? 'shade until sunset' : 'shade all day' };
+}

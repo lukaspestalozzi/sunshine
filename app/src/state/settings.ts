@@ -16,6 +16,9 @@ interface Values {
   browsedTilesLimit: (typeof TILES_LIMITS)[number];
   timings: boolean;
   tiles: boolean;
+  /** Not in `Settings`: the panel's details (INFO-9) and the first-run hint (VIEW-12). */
+  detailsOpen: boolean;
+  hintDismissed: boolean;
 }
 
 const SWITCH = [false, true] as const;
@@ -27,6 +30,8 @@ const CHOICES: { readonly [Name in keyof Values]: readonly Values[Name][] } = {
   browsedTilesLimit: TILES_LIMITS,
   timings: SWITCH,
   tiles: SWITCH,
+  detailsOpen: SWITCH,
+  hintDismissed: SWITCH,
 };
 const DEFAULTS: Readonly<Values> = {
   coordinates: 'Decimal',
@@ -35,6 +40,8 @@ const DEFAULTS: Readonly<Values> = {
   browsedTilesLimit: '512 MiB',
   timings: false,
   tiles: false,
+  detailsOpen: false,
+  hintDismissed: false,
 };
 const NAMES = Object.keys(DEFAULTS) as (keyof Values)[];
 

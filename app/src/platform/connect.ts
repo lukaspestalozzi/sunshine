@@ -3,9 +3,11 @@ import type { Port } from './port';
 import {
   fetchTile,
   followShellNetwork,
+  followShellTimeZone,
   followShellWindow,
   messageTiles,
   shellKeptTiles,
+  shellPickers,
   shellTrail,
   tellShell,
 } from './shell';
@@ -27,6 +29,8 @@ export function connect(): Port {
     trail: shellTrail(),
     keptTiles: shellKeptTiles,
     keepScreenOn: (isOn) => tellShell('sunshineScreenOn', String(isOn)),
+    timeZone: followShellTimeZone(),
+    pickers: shellPickers,
     isOnline: followShellNetwork(),
     isSlowed: signal(false),
   };

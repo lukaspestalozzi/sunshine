@@ -1,13 +1,17 @@
 import { type ReadonlySignal, useComputed, useSignalEffect } from '@preact/signals';
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { formatPosition } from '../core/coordinates';
 import type { Port, Trail } from '../platform/port';
 import type { ElevationTiles } from '../state/elevation';
 import type { Result } from '../state/result';
 import { settings } from '../state/settings';
+import type { Sun } from '../state/sun';
 import { topPage } from '../state/trail';
 import { camera, informationOpen } from '../state/view';
+import { box } from './boxes';
 import { DebugBox } from './DebugBox';
+import { ground, hasCardRoom, hasHintRoom } from './ground';
+import { Hint } from './Hint';
 import { Icon } from './Icon';
 import { layout, layoutOf } from './layout';
 import { MapInformation } from './MapInformation';
@@ -15,18 +19,22 @@ import { MapView } from './MapView';
 import { zoomBy } from './motion';
 import { Notice } from './Notice';
 import { oneText } from './oneText';
+import { Panel } from './Panel';
+import { drawPicture } from './picture';
 import { Settings } from './Settings';
 import { Sources } from './Sources';
+import { SunLine } from './SunLine';
 import { texts } from './texts';
 
 interface AppProps {
   readonly port: Port;
   readonly altitude: ReadonlySignal<Result<number>>;
+  readonly sun: Sun;
   /** The tiles of the altitude. */
   readonly tiles: Pick<ElevationTiles, 'counts' | 'usedMiB'>;
 }
 
-export function App({ port, altitude, tiles }: AppProps) {
+export function App({ port, altitude, sun, tiles }: AppProps) {
   const { trail, keepScreenOn } = port;
   const coordinates = useComputed(() => formatPosition(camera.value, settings.coordinates.value).split(/(?<=,) /));
   const first = useComputed(() => coordinates.value[0]);
@@ -35,6 +43,7 @@ export function App({ port, altitude, tiles }: AppProps) {
     const result = altitude.value;
     return result.kind === 'known' ? texts.metres(result.value) : texts[result.kind];
   });
+  const picture = useMemo(() => drawPicture(sun), [sun]);
   const toggleInformation = () => {
     informationOpen.value = !informationOpen.value;
   };
@@ -55,7 +64,14 @@ export function App({ port, altitude, tiles }: AppProps) {
     else if (topPage(trail.steps.value) !== 'settings') trail.back();
   };
   const settingsButton = (
-    <button type="button" class="open-settings" aria-label={texts.settings} data-opens="settings" onClick={openSettings}>
+    <button
+      type="button"
+      class="open-settings"
+      ref={box('settings')}
+      aria-label={texts.settings}
+      data-opens="settings"
+      onClick={openSettings}
+    >
       <Icon name="tune" />
     </button>
   );
@@ -64,23 +80,29 @@ export function App({ port, altitude, tiles }: AppProps) {
       ref={window}
       class={shape}
       data-paged={isPaged}
-      style={{ '--window-height': `${windowHeight}px`, '--crosshair-top': `${crosshairTop}px` }}
+      data-card-room={hasCardRoom}
+      style={{
+        '--window-height': `${windowHeight}px`,
+        '--crosshair-top': `${crosshairTop}px`,
+        '--ground': `${windowHeight - ground.value.top}px`,
+      }}
     >
       <div class="screen" inert={isCovered}>
         <MapView port={port} />
+        <SunLine sun={sun} picture={picture} />
         <svg class="crosshair" viewBox="-12 -12 24 24" aria-hidden="true">
           <circle class="halo" r="9" />
           <circle r="9" />
           <circle class="dot" r="2" />
         </svg>
-        <div class="room">
+        <div class="room" ref={box('room')}>
           <div class="top">
-            <p class="altitude" {...oneText}>
+            <p class="altitude" ref={box('altitude')} {...oneText}>
               <span class="unseen">{texts.altitude} </span>
               {height}
             </p>
             <div class="head">
-              <div class="pill">
+              <div class="pill" ref={box('pill')}>
                 <p class="coordinates" {...oneText}>
                   <span>{first}</span> <span>{second}</span>
                 </p>
@@ -90,6 +112,7 @@ export function App({ port, altitude, tiles }: AppProps) {
               <button
                 type="button"
                 class="information label"
+                ref={box('information')}
                 aria-label={texts.mapInformation}
                 aria-expanded={informationOpen}
                 onClick={toggleInformation}
@@ -98,16 +121,21 @@ export function App({ port, altitude, tiles }: AppProps) {
               </button>
               <Notice port={port} />
             </div>
-            {informationOpen.value && <MapInformation />}
-            <DebugBox port={port} tiles={tiles} />
-            <button type="button" class="zoom" onClick={() => zoomBy(1)}>
+            {informationOpen.value ? (
+              <MapInformation />
+            ) : (
+              !settings.hintDismissed.value && hasHintRoom.value && <Hint />
+            )}
+            <DebugBox port={port} sun={sun} tiles={tiles} />
+            <button type="button" class="quiet" onClick={() => zoomBy(1)}>
               {texts.zoomIn}
             </button>
-            <button type="button" class="zoom" onClick={() => zoomBy(-1)}>
+            <button type="button" class="quiet" onClick={() => zoomBy(-1)}>
               {texts.zoomOut}
             </button>
           </div>
         </div>
+        <Panel port={port} sun={sun} picture={picture} />
       </div>
       <Settings port={port} />
       <Sources trail={trail} />

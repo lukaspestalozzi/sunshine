@@ -1,4 +1,4 @@
-import { computed, signal } from '@preact/signals';
+import { computed, type ReadonlySignal, signal } from '@preact/signals';
 import { Gate, LIMITS } from './gate';
 import type { Port, TileSource, Trail } from './port';
 
@@ -28,10 +28,21 @@ export function website(): Port {
     settings: read(SETTINGS),
     keepSettings: (settings) => write(SETTINGS, settings),
     trail: historyTrail(),
+    timeZone: browserZone(),
     keepScreenOn: navigator.wakeLock && screenLock(navigator.wakeLock),
     isOnline,
     isSlowed: computed(() => gates.map.isSlowed.value || gates.elevation.isSlowed.value),
   };
+}
+
+/** The browser's time zone, read again whenever the page is seen again (CLOCK-1). */
+function browserZone(): ReadonlySignal<string> {
+  const read = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = signal(read());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') zone.value = read();
+  });
+  return zone;
 }
 
 /** The pages are entries of the browser's history, so that the browser's back closes them (SITE-3). */

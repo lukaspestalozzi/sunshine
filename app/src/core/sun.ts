@@ -77,7 +77,9 @@ export interface SunEvents {
   readonly sunrise: number | null;
   readonly sunset: number | null;
   readonly civilDusk: number | null;
-  /** The total time above the horizon in ms. */
+  /** The times above the horizon, in order. Far in the north a day can have two. */
+  readonly up: readonly Interval[];
+  /** Their sum in ms. */
   readonly dayLength: number;
   /** Whether the sun is above or below the horizon all day, where neither sunrise nor sunset occurs. */
   readonly wholeDay: 'above' | 'below' | null;
@@ -87,27 +89,55 @@ export function sunEvents(day: Interval, position: Position): SunEvents {
   const horizon = crossings(day, position, HORIZON_DEGREES);
   const twilight = crossings(day, position, TWILIGHT_DEGREES);
   const first = ({ at }: Crossings, rises: boolean) => at.find((one) => one.rises === rises)?.instant ?? null;
-  let isAbove = horizon.startsAbove;
-  let since = day.start;
-  let dayLength = 0;
-  for (const { instant, rises } of [...horizon.at, { instant: day.end, rises: false }]) {
-    if (isAbove) dayLength += instant - since;
-    isAbove = rises;
-    since = instant;
-  }
+  const up = between(horizon, day);
   return {
     civilDawn: first(twilight, true),
     sunrise: first(horizon, true),
     sunset: first(horizon, false),
     civilDusk: first(twilight, false),
-    dayLength,
+    up,
+    dayLength: up.reduce((sum, { start, end }) => sum + end - start, 0),
     wholeDay: horizon.at.length > 0 ? null : horizon.startsAbove ? 'above' : 'below',
+  };
+}
+
+/** The upper edge stands at 0° when the centre is this low (SKY-2). */
+const EDGE_DEGREES = -0.266;
+
+/** The times of the day at which it isn't night (SKY-4), in order. */
+export const daylight = (day: Interval, position: Position) => between(crossings(day, position, EDGE_DEGREES), day);
+
+const MARGIN_MS = 8 * MINUTE_MS;
+const ROUND_MS = 10 * MINUTE_MS;
+
+/**
+ * The part of the day that the picture shows: from shortly before sunrise to shortly after sunset, or all of it where the
+ * sun doesn't rise and then set (INFO-5).
+ */
+export function shownSpan({ start, end }: Interval, { sunrise, sunset, up }: SunEvents): Interval {
+  if (sunrise === null || sunset === null || up.length !== 1) return { start, end };
+  const steps = (instant: number) => (instant - start) / ROUND_MS;
+  return {
+    start: Math.max(start, start + Math.floor(steps(sunrise - MARGIN_MS)) * ROUND_MS),
+    end: Math.min(end, start + Math.ceil(steps(sunset + MARGIN_MS)) * ROUND_MS),
   };
 }
 
 interface Crossings {
   readonly startsAbove: boolean;
   readonly at: readonly { readonly instant: number; readonly rises: boolean }[];
+}
+
+/** The times above the elevation, from the crossings of the day. */
+function between({ startsAbove, at }: Crossings, { start, end }: Interval): Interval[] {
+  const times: Interval[] = [];
+  let since = startsAbove ? start : null;
+  for (const { instant, rises } of at) {
+    if (since !== null) times.push({ start: since, end: instant });
+    since = rises ? instant : null;
+  }
+  if (since !== null) times.push({ start: since, end });
+  return times;
 }
 
 /** Closer than this, an event counts as found. SKY-3 allows 2 min. */

@@ -1,5 +1,6 @@
 import { type ReadonlySignal, signal } from '@preact/signals';
-import type { Port, Start, TileAnswer, Trail } from './port';
+import type { CalendarDate } from '../core/time';
+import type { Pickers, Port, Start, TileAnswer, Trail } from './port';
 
 /*
  * What a phone app's shell and the page say to each other (AD-2). Both shells keep to this file.
@@ -32,6 +33,14 @@ import type { Port, Start, TileAnswer, Trail } from './port';
  *   start, too, but by then the shell knows it from the last time.
  * - `sunshineClearTiles`: an empty text, to remove all kept tiles. The shell answers with the event `sunshinecleared`
  *   to the window, a `CustomEvent` whose `detail` says whether that worked, `true` or `false`.
+ * - `sunshinePickDate`: opens the phone's date picker. The text has three dates such as `2026-12-27`, with a space
+ *   between them: the selected one, and the first and the last that can be chosen.
+ * - `sunshinePickTime`: opens the phone's clock picker at a time such as `15:30`.
+ *   The shell answers both with the event `sunshinepicked` to the window, a `CustomEvent` whose `detail` is the chosen
+ *   date or time, written in the same way, or null when the picker was closed in any other way than with `OK`.
+ *
+ * Time zone. Before the page runs, the shell sets `window.sunshineTimeZone` to the IANA name of the phone's zone. When the
+ * app returns to the front, it sets it again and sends the event `sunshinetimezone` to the window.
  *
  * Network. Before the page runs, the shell sets `window.sunshineOnline`. At every change it sets it again
  * and sends the event `sunshineonline` to the window.
@@ -57,7 +66,9 @@ type ShellInbox =
   | 'sunshineBack'
   | 'sunshineScreenOn'
   | 'sunshineTilesLimit'
-  | 'sunshineClearTiles';
+  | 'sunshineClearTiles'
+  | 'sunshinePickDate'
+  | 'sunshinePickTime';
 type ShellInboxes = { readonly [Name in ShellInbox]: { postMessage(message: string): void } };
 
 declare global {
@@ -66,6 +77,7 @@ declare global {
     sunshineTiles?: ShellTiles;
     sunshineStart?: Start & Pick<Port, 'settings'>;
     sunshineOnline?: boolean;
+    sunshineTimeZone?: string;
     webkit?: { readonly messageHandlers: ShellInboxes };
   }
 }
@@ -100,6 +112,26 @@ export function followShellNetwork(): ReadonlySignal<boolean> {
   return isOnline;
 }
 
+/** The phone's time zone, as the shell says it. */
+export function followShellTimeZone(): ReadonlySignal<string> {
+  const zone = signal(knownZone(window.sunshineTimeZone as string));
+  window.addEventListener('sunshinetimezone', () => {
+    zone.value = knownZone(window.sunshineTimeZone as string);
+  });
+  return zone;
+}
+
+/** The phone may know a zone that is newer than its web view. Then the web view's own choice has to do. */
+function knownZone(name: string): string {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: name });
+    return name;
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  }
+}
+
 /** Sends a text to the shell. */
 export function tellShell(inbox: ShellInbox, text: string): void {
   const object = window[inbox] ?? window.webkit?.messageHandlers[inbox];
@@ -116,6 +148,32 @@ export const shellKeptTiles: Port['keptTiles'] = {
       window.addEventListener('sunshinecleared', answer, { once: true });
       tellShell('sunshineClearTiles', '');
     }),
+};
+
+const two = (value: number) => String(value).padStart(2, '0');
+const textOf = ({ year, month, day }: CalendarDate) => `${year}-${two(month)}-${two(day)}`;
+
+/** Opens a picker of the phone, and gives back what it says in the end. */
+const pick = (inbox: ShellInbox, text: string) =>
+  new Promise<number[] | null>((resolve) => {
+    const answer = (event: Event) => {
+      const { detail } = event as CustomEvent<string | null>;
+      resolve(detail === null ? null : detail.split(/[-:]/).map(Number));
+    };
+    window.addEventListener('sunshinepicked', answer, { once: true });
+    tellShell(inbox, text);
+  });
+
+/** The phone's pickers. */
+export const shellPickers: Pickers = {
+  date: async (...dates) => {
+    const [year, month, day] = (await pick('sunshinePickDate', dates.map(textOf).join(' '))) ?? [];
+    return year && month && day ? { year, month, day } : null;
+  },
+  time: async (selected) => {
+    const picked = await pick('sunshinePickTime', `${two(Math.floor(selected / 60))}:${two(selected % 60)}`);
+    return picked && (picked[0] as number) * 60 + (picked[1] as number);
+  },
 };
 
 /** The pages, with the phone's own way back. */

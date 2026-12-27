@@ -6,10 +6,13 @@
   --fog: #e1e6eb;
   --slate: #4a5866;
   --sun: #ffc400;
+  --night: #0e1b2c;
+  --hatch: #66717d;
   --link: #1d4a7a;
 
   --font: 'Atkinson Hyperlegible Next Variable', sans-serif;
   --headline: 600 1.25rem / calc(26 / 20) var(--font);
+  --time-label: 600 1.125rem / calc(24 / 18) var(--font);
   --row: 400 1.0625rem / calc(22 / 17) var(--font);
   --body: 400 1rem / calc(22 / 16) var(--font);
   --secondary: 400 0.9375rem / calc(20 / 15) var(--font);

@@ -6,7 +6,7 @@ const DURATION_MS = 250;
 
 const CROSSHAIR: Offset = { x: 0, y: 0 };
 
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 let running: { readonly target: Camera; frame: number } | null = null;
 

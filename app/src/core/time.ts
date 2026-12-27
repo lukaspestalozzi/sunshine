@@ -128,6 +128,12 @@ export function timeText(day: Day, instant: number, reference?: number): string 
   return reference === undefined || offset === offsetIn(day, reference) ? time : `${time} ${offsetText(offset)}`;
 }
 
+/** `8 h 26 min` (INFO-9) */
+export function durationText(ms: number): string {
+  const minutes = Math.round(ms / MINUTE_MS);
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
 /** `UTC`, `UTC+1`, `UTC-3:30` (INFO-4) */
 export function offsetText(offset: number): string {
   if (offset === 0) return 'UTC';
