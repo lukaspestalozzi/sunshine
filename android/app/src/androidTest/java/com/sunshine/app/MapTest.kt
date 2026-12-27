@@ -23,8 +23,9 @@ class MapTest : PhoneTest() {
     private fun assertAlpsOverview(name: String, crosshair: Double) {
         assertNear(phone.width / 2, phone.box(".crosshair", "left") + 12, 0.6)
         assertNear(crosshair, phone.box(".crosshair", "top") + 12, 0.6)
-        val (width, height) = phone.width to phone.height
-        val places = listOf(width / 2 - 16 to crosshair + 16, 60.0 to height - 60, width - 60 to height - 60)
+        val width = phone.width
+        // Clear of the panel, and of the line to the sun at every time of the day.
+        val places = listOf(width / 2 - 16 to crosshair - 16, 60.0 to crosshair + 60, width - 60 to crosshair + 60)
         val expected = places.map { (x, y) ->
             // 46.8182° N, 8.2275° E is at x 1070.8053, y 721.8492 in the tiles of zoom 11 of 256 pt.
             val column = Math.floor(1070.8053 + (x - width / 2) / 256).toInt()
@@ -68,7 +69,7 @@ class MapTest : PhoneTest() {
     @Test
     fun theMapFollowsTheFingers() {
         launchMap()
-        val y = phone.height * 0.6
+        val y = phone.freeMap
         // 100 pt are 0.0687° of longitude at zoom 10.
         phone.fingers({ 250 - 100 * it to y })
         phone.rest()
@@ -146,7 +147,7 @@ class MapTest : PhoneTest() {
 
     @Test
     fun theLongestPauseCountsWithoutTheBackground() {
-        keep("settings", """{"timings":true}""")
+        keepSettings("timings" to true)
         launchMap()
         val x = phone.box(".pause", "left") + phone.box(".pause", "width") / 2
         val y = phone.box(".pause", "top") + phone.box(".pause", "height") / 2
@@ -213,7 +214,7 @@ class MapTest : PhoneTest() {
         TileServer.rule("delay" to 400)
         launch()
         val end = System.currentTimeMillis() + 30_000
-        val y = phone.height * 0.6
+        val y = phone.freeMap
         while (System.currentTimeMillis() < end) phone.fingers({ 340 - 300 * it to y - 200 * it }, ms = 120)
         val log = TileServer.log()
         val now = System.currentTimeMillis()
@@ -228,7 +229,7 @@ class MapTest : PhoneTest() {
         launchMap()
         TileServer.reset()
         TileServer.rule("status" to 503, "retryAfter" to "5")
-        val y = phone.height * 0.6
+        val y = phone.freeMap
         phone.fingers({ 340 - 300 * it to y }, ms = 100)
         waitUntil("the 503") { TileServer.log().any { it.end != null } }
         TileServer.rule("status" to 200)
@@ -259,7 +260,7 @@ class MapTest : PhoneTest() {
         TileServer.rule("delay" to 300)
         launch()
         repeat(20) {
-            phone.fingers({ 300 - 200 * it to phone.height * 0.6 }, ms = 100)
+            phone.fingers({ 300 - 200 * it to phone.freeMap }, ms = 100)
             look()
         }
         // 127.0.0.1:8123, backwards and in hexadecimal digits.
@@ -294,7 +295,7 @@ class MapTest : PhoneTest() {
         launchMap()
         TileServer.rule("status" to 503, "retryAfter" to "5")
         val far = TileServer.log().size
-        val y = phone.height * 0.6
+        val y = phone.freeMap
         phone.fingers({ 340 - 300 * it to y }, ms = 100)
         waitUntil("the 503") { TileServer.log().size > far }
         val asked = TileServer.log()[far].start

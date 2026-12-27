@@ -43,7 +43,7 @@ class InformationTest : PhoneTest() {
         // A screen reader finds the line under its fixed name.
         phone.pick("Map information")
         waitForCard(open = true)
-        phone.tap(phone.width / 2 + 100, phone.height * 0.6)
+        phone.tap(phone.width / 2 + 100, phone.freeMap)
         waitForCard(open = false)
         phone.rest()
         assertEquals(ALPS, phone.coordinates)

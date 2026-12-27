@@ -11,12 +11,19 @@ class PhoneTestCase: XCTestCase {
         try await TileServer.reset()
     }
 
-    /// Starts the app as after a fresh install.
-    func launch() {
+    /// Starts the app as after a fresh install. Most tests begin after the hint of the first start.
+    func launch(untilGotIt: Bool = true) {
         app.launchArguments.append("--fresh")
         app.launch()
         app.launchArguments.removeAll { $0 == "--fresh" }
         XCTAssertTrue(app.staticTexts["46.8182° N, 8.2275° E"].waitForExistence(timeout: 60))
+        let isThere = app.buttons["Got it"].waitForExistence(timeout: 10)
+        // The largest text may leave no room for the hint.
+        if !isThere && app.launchArguments.contains("UICTContentSizeCategoryAccessibilityXXXL") { return }
+        XCTAssertTrue(isThere)
+        guard untilGotIt else { return }
+        app.buttons["Got it"].tap()
+        XCTAssertTrue(app.buttons["Got it"].waitForNonExistence(timeout: 10))
     }
 
     /// Leaves the app, and then ends it as iOS does when it needs the memory.

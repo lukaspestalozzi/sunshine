@@ -30,6 +30,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
+import java.util.TimeZone
 import org.json.JSONObject
 
 /** The one screen of the shell: the page over the whole window. */
@@ -40,6 +41,7 @@ class MainActivity : ComponentActivity() {
 
     private val sunshine by lazy { Sunshine.of(this) }
     private val tiles by lazy { Tiles(sunshine.gates) }
+    private val pickers = Pickers(this) { web?.evaluateJavascript(event("sunshinepicked", it?.let(JSONObject::quote)), null) }
     /** How the app started, for the page. */
     private lateinit var start: String
     private var insets: Insets? = null
@@ -60,7 +62,14 @@ class MainActivity : ComponentActivity() {
     /** A text that the page has kept, as JavaScript. */
     private fun kept(name: String): String? = sunshine.settings.getString(name, null)?.let(JSONObject::quote)
 
+    override fun onStart() {
+        super.onStart()
+        // The phone may have come to another time zone meanwhile (CLOCK-1).
+        web?.let { tell(it, "sunshinetimezone") }
+    }
+
     override fun onDestroy() {
+        pickers.close()
         web?.let {
             sunshine.internet.listeners -= tellInternet
             tiles.dropAll()
@@ -72,6 +81,7 @@ class MainActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         web?.let { tell(it, "sunshinewindow") }
+        pickers.fitWindow()
     }
 
     /**
@@ -117,9 +127,11 @@ class MainActivity : ComponentActivity() {
         listen("sunshineTilesLimit") { sunshine.limitKeptTiles(it.toInt()) }
         listen("sunshineClearTiles") {
             sunshine.clearKeptTiles { isDone ->
-                runOnUiThread { web.evaluateJavascript("dispatchEvent(new CustomEvent('sunshinecleared', { detail: $isDone }))", null) }
+                runOnUiThread { web.evaluateJavascript(event("sunshinecleared", isDone), null) }
             }
         }
+        listen("sunshinePickDate", pickers::openDate)
+        listen("sunshinePickTime", pickers::openTime)
         sunshine.internet.listeners += tellInternet
         setContentView(web)
         // At the outermost view: when the first Android 15 opens the screen anew in a running app, its frame inside takes
@@ -137,8 +149,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Tells the page how the app started, whether there is internet, what covers the window and how large text is
-     * (`app/src/platform/shell.ts`), and then sends it the event.
+     * Tells the page how the app started, whether there is internet, the time zone, what covers the window and how large
+     * text is (`app/src/platform/shell.ts`), and then sends it the event.
      */
     @SuppressLint("RequiresFeature")
     private fun tell(web: WebView, event: String) {
@@ -149,6 +161,7 @@ class MainActivity : ComponentActivity() {
             "window.sunshineWindow = { textScale: ${resources.configuration.fontScale}, " +
                 "insets: { top: $top, right: $right, bottom: $bottom, left: $left } }; " +
                 "window.sunshineOnline = ${sunshine.internet.isThere}; " +
+                "window.sunshineTimeZone = ${JSONObject.quote(TimeZone.getDefault().id)}; " +
                 "window.sunshineStart = $start"
         startScript?.remove()
         startScript = WebViewCompat.addDocumentStartJavaScript(web, script, setOf(ORIGIN))
@@ -156,6 +169,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun event(name: String) = "dispatchEvent(new Event('$name'))"
+
+    /** An event with an answer, as JavaScript. */
+    private fun event(name: String, detail: Any?) = "dispatchEvent(new CustomEvent('$name', { detail: $detail }))"
 
     private fun showTooOld() {
         val text = TextView(this)

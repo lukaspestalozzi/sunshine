@@ -70,7 +70,7 @@ expect_card() {
 phone pm clear $app > /dev/null
 start "$alps"
 read -r width height < <(phone wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
-phone input swipe $((width * 7 / 10)) $((height * 6 / 10)) $((width * 3 / 10)) $((height * 6 / 10)) 800
+phone input swipe $((width * 7 / 10)) $((height / 2)) $((width * 3 / 10)) $((height / 2)) 800
 sleep 3
 moved=$(view)
 [ -n "$moved" ] && [ "$moved" != "$alps" ] || fail "the map did not move"

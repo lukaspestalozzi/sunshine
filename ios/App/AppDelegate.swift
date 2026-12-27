@@ -74,5 +74,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneWillEnterForeground(_ scene: UIScene) {
         Kept.left.text = nil
+        (window?.rootViewController as? PageScreen)?.comeBack()
     }
 }

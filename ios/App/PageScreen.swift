@@ -23,13 +23,29 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
                 self?.address.gates.values.forEach { $0.limitKept(Kept.tilesLimitBytes) }
             },
             "sunshineClearTiles": { [weak self] _ in Task { await self?.clearKeptTiles() } },
+            "sunshinePickDate": { [weak self] in self?.pick(.date, $0) },
+            "sunshinePickTime": { [weak self] in self?.pick(.time, $0) },
         ]
+    }
+
+    private func pick(_ kind: PickerSheet.Kind, _ text: String) {
+        // A second tap on the button can arrive while the sheet opens.
+        guard presentedViewController == nil else { return }
+        let picker = PickerSheet(kind, text) { [weak self] chosen in
+            self?.answer("sunshinepicked", chosen.map { "'\($0)'" } ?? "null")
+        }
+        present(picker.sheet(), animated: true)
+    }
+
+    /// An event with an answer, which is JavaScript.
+    private func answer(_ event: String, _ detail: String) {
+        webView.evaluateJavaScript("dispatchEvent(new CustomEvent('\(event)', { detail: \(detail) }))")
     }
 
     private func clearKeptTiles() async {
         var isDone = true
         for gate in address.gates.values where await !gate.clearKept() { isDone = false }
-        _ = try? await webView.evaluateJavaScript("dispatchEvent(new CustomEvent('sunshinecleared', { detail: \(isDone) }))")
+        answer("sunshinecleared", String(isDone))
     }
 
     /// The iPhone's own way back, only while a page is open (APPLE-3).
@@ -83,10 +99,18 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
     /// Starts the page anew.
     func open(isLaunch: Bool) {
         self.isLaunch = isLaunch
+        // A picker would answer a page that didn't ask.
+        if presentedViewController != nil { dismiss(animated: false) }
         backSwipe.isEnabled = false
         UIApplication.shared.isIdleTimerDisabled = false
         setStartScripts()
         webView.load(URLRequest(url: PageAddress.page))
+    }
+
+    /// The iPhone may have come to another time zone meanwhile (CLOCK-1).
+    func comeBack() {
+        NSTimeZone.resetSystemTimeZone()
+        tell("sunshinetimezone")
     }
 
     /// The page alone has ended, which is no launch (AD-11).
@@ -123,6 +147,7 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
         return """
             window.sunshineWindow = { textScale: \(size / 100) };
             window.sunshineOnline = \(internet.isThere);
+            window.sunshineTimeZone = '\(TimeZone.current.identifier)';
             window.sunshineStart = { isLaunch: \(isLaunch), kept: \(Kept.state.script), settings: \(Kept.settings.script) };
             """
     }

@@ -8,10 +8,12 @@ final class MapUITests: PhoneTestCase {
 
     /// The map zoom, from the way that the coordinates go when a finger moves the map by 100 pt.
     private func zoom() -> Double {
+        // Above the panel, which stands higher in a low window.
+        let below = app.frame.height < 480 ? 60.0 : 150
         let before = longitude
-        drag(from: place(50, 150), to: place(-50, 150))
+        drag(from: place(50, below), to: place(-50, below))
         let moved = longitude - before
-        drag(from: place(-50, 150), to: place(50, 150))
+        drag(from: place(-50, below), to: place(50, below))
         return log2(100 * 360 / (512 * moved))
     }
 
@@ -56,11 +58,11 @@ final class MapUITests: PhoneTestCase {
         XCTAssertEqual(coordinates.split(separator: " ")[0], latitude)
     }
 
-    /// E01-REQ-09: VoiceOver finds the controls that nobody sees. What they do is in PageTests, because these tests
+    /// E01-REQ-09, E03-REQ-32: VoiceOver finds the controls that nobody sees. What they do is in PageTests, because these tests
     /// can only touch the screen.
     func testVoiceOverFindsTheZoomControls() {
         launch()
-        for name in ["Zoom in", "Zoom out"] {
+        for name in ["Zoom in", "Zoom out", "Earlier", "Later"] {
             XCTAssertTrue(app.buttons[name].exists, name)
             XCTAssertTrue(app.buttons[name].isEnabled, name)
         }
@@ -126,7 +128,11 @@ final class MapUITests: PhoneTestCase {
         XCTAssertFalse(app.links["OpenStreetMap"].frame.intersects(altitude.frame))
         // The card scrolls to its last line.
         let last = app.links["Mapterhorn"]
-        for _ in 0..<4 { drag(from: place(0, 400), to: place(0, 150)) }
+        for _ in 0..<4 {
+            let middle = app.links["OpenStreetMap"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            guard !last.isHittable else { break }
+            drag(from: middle, to: middle.withOffset(CGVector(dx: 0, dy: -150)))
+        }
         add(picture("largest-text-card-end"))
         XCTAssertTrue(last.isHittable, "\(last.frame)")
     }
@@ -165,7 +171,8 @@ final class MapUITests: PhoneTestCase {
     private func colours() -> [[UInt8]] {
         let image = XCUIScreen.main.screenshot().image.cgImage!
         let scale = Double(image.width) / app.frame.width
-        return [(-120.0, 60.0), (-60, 120), (60, 60), (120, 180)].map { dx, dy in
+        // Farther away than the line to the sun, which moves on.
+        return [(-120.0, 60.0), (-60, 120), (120, 60), (120, 180)].map { dx, dy in
             let (x, y) = (app.frame.width / 2 + dx, 0.41 * app.frame.height + dy)
             let pixel = image.cropping(to: CGRect(x: (x * scale).rounded(), y: (y * scale).rounded(), width: 1, height: 1))!
             var colour = [UInt8](repeating: 0, count: 4)
@@ -185,6 +192,8 @@ final class MapUITests: PhoneTestCase {
         drag(from: place(50, 100), to: place(-50, 60))
         try await TileServer.mapTilesArrive()
         XCTAssertTrue(altitude.waitForExistence(timeout: 20))
+        // With the panel's answer, every tile of the place has arrived.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sun ' AND label CONTAINS ':'")).firstMatch.waitForExistence(timeout: 60))
         // The tests' tiles are darker than what the map shows without one.
         for _ in 0..<20 where colours().contains(where: { $0[0] > 220 }) { sleep(1) }
         let (view, height, map) = (coordinates, altitude.label, colours())

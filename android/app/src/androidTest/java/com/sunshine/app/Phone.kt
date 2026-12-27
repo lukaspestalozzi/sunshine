@@ -64,12 +64,21 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
     val altitude: String
         get() = page("document.querySelector('.altitude')?.textContent") as? String ?: ""
 
+    /** A height in the window where a finger meets nothing but the map: below the crosshair and above the panel. */
+    val freeMap: Double
+        get() = height * 0.5
+
+    fun text(selector: String): String? = page("document.querySelector('$selector')?.textContent") as? String
+
     val longestPause: Int
         get() = (page("document.querySelector('.pause').innerText") as String).filter(Char::isDigit).toInt()
 
-    /** A number in the debug box, such as that of `storage`. */
+    /** What a line of the debug box says, such as `Sun periods`. */
     fun debugValue(name: String): String? =
-        page("[...document.querySelectorAll('.debug .under')].find((line) => line.firstElementChild.textContent === '$name')?.lastElementChild.textContent") as? String
+        page("[...document.querySelectorAll('.debug > *')].find((line) => line.firstElementChild.textContent === '$name')?.lastElementChild.textContent") as? String
+
+    /** The numbers of `network`, `storage` and so on in the debug box: the tiles of the height, and those of the horizon. */
+    fun debugCounts(name: String): List<Int> = debugValue(name)!!.trim().split(Regex(" +")).map(String::toInt)
 
     /** `left`, `top`, `width` and so on of the box around an element, in the window. */
     fun box(selector: String, side: String): Double =
@@ -172,7 +181,7 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
     /** The map zoom, from the way that the coordinates go when a finger moves the map by 100 pt. */
     fun zoom(): Double {
         val before = longitude
-        val y = height * 0.7
+        val y = freeMap
         fingers({ width / 2 + 50 - 100 * it to y })
         rest()
         val levels = Math.log(100 * 360 / (512 * (longitude - before))) / Math.log(2.0)
@@ -198,6 +207,23 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         waitUntil("the control $name to be picked") {
             // A control that is gone by now says no.
             find(automation.rootInActiveWindow, name)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        }
+    }
+
+    /** What a screen reader finds on the screen, in its order. */
+    fun heard(): List<String> {
+        val all = mutableListOf<String>()
+        find(automation.rootInActiveWindow) { node ->
+            all += listOfNotNull(node.text, node.contentDescription).map(CharSequence::toString)
+            false
+        }
+        return all
+    }
+
+    /** Does what a screen reader does when its user swipes up or down on the control with this name. */
+    fun adjust(name: String, action: Int) {
+        waitUntil("the control $name to move") {
+            find(automation.rootInActiveWindow) { it.rangeInfo != null && name in "${it.text} ${it.contentDescription}" }?.performAction(action) == true
         }
     }
 

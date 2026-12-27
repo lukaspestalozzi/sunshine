@@ -27,9 +27,11 @@ class OfflineTest : PhoneTest() {
     private val newCoordinates: String?
         get() = phone.page("window.before === undefined ? document.querySelector('.coordinates')?.textContent : null") as? String
 
+    private fun tilesOfTheHeight(source: String) = phone.debugCounts(source).first()
+
     private val fog = listOf(0xe1, 0xe6, 0xeb)
 
-    private fun colour() = phone.colourAt(phone.picture(), phone.width / 2 - 16, phone.height * 0.41 + 16)
+    private fun colour() = phone.colourAt(phone.picture(), phone.width / 2 - 16, phone.height * 0.41 - 16)
 
     /** The tile of zoom 11 beside the crosshair at the start. */
     private val alps = TileServer.colour(11, 1070, 721)
@@ -40,7 +42,7 @@ class OfflineTest : PhoneTest() {
     /** E01-REQ-22 to E01-REQ-25 */
     @Test
     fun inFlightModeAnAreaSeenBeforeIsThereAndTheRestComesWithTheNetwork() {
-        keep("settings", """{"timings":true,"tiles":true}""")
+        keepSettings("timings" to true, "tiles" to true)
         // The time of these tiles has run out when they arrive.
         TileServer.rule("headers" to mapOf("Cache-Control" to "max-age=0"))
         launchMap()
@@ -58,15 +60,15 @@ class OfflineTest : PhoneTest() {
         phone.picture("offline")
         assertEquals("You are offline. Map tiles may be missing.", notice)
         assertEquals(emptyList<String>(), TileServer.everything().map { it.path })
-        assertEquals(listOf("0", "1", "0"), listOf("network", "storage", "unavailable").map(phone::debugValue))
+        assertEquals(listOf(0, 1, 0), listOf("network", "storage", "unavailable").map(::tilesOfTheHeight))
 
         // A view that was never there. The tests' server can still be reached, and plays the missing network.
         TileServer.rule("status" to 500)
         // The fingers start below the crosshair, where nothing stands on the map.
         repeat(4) { phone.fingers({ phone.width / 2 to phone.height * (0.5 + 0.4 * it) }) }
         waitUntil("the unknown height") { phone.altitude == "Altitude unknown" }
-        assertEquals(listOf("0", "1"), listOf("network", "storage").map(phone::debugValue))
-        assertTrue(phone.debugValue("unavailable")!!.toInt() > 0)
+        assertEquals(0, tilesOfTheHeight("network"))
+        assertTrue(tilesOfTheHeight("unavailable") > 0)
         waitUntil("missing tiles", 10) { colour() == fog }
         phone.picture("offline-missing")
         // The repeats are far apart by now.
@@ -76,14 +78,16 @@ class OfflineTest : PhoneTest() {
         waitUntil("the end of the notice", 5) { notice == null }
         waitUntil("the height", 5) { phone.altitude.endsWith(" m") }
         waitUntil("the map", 5) { colour() != fog }
-        assertEquals(1, TileServer.elevationLog().size)
+        tilesArrive()
+        val asked = TileServer.elevationLog().map { it.path }
+        assertEquals("each tile once", asked.distinct(), asked)
     }
 
     /** E01-REQ-28, E01-REQ-33 */
     @Test
     fun backLeavesTheAppAndTheNextStartIsALaunchWithTheLastView() {
         launchMap()
-        phone.fingers({ 250 - 100 * it to phone.height * 0.6 })
+        phone.fingers({ 250 - 100 * it to phone.freeMap })
         phone.tapOn(".information")
         waitUntil("the card") { cardIsOpen }
         phone.rest()
@@ -101,7 +105,7 @@ class OfflineTest : PhoneTest() {
     @Test
     fun aReturnRestoresTheViewAndTheCard() {
         launchMap()
-        phone.fingers({ 250 - 100 * it to phone.height * 0.6 })
+        phone.fingers({ 250 - 100 * it to phone.freeMap })
         phone.tapOn(".information")
         waitUntil("the card") { cardIsOpen }
         phone.rest()

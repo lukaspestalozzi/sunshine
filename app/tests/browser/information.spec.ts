@@ -103,6 +103,8 @@ for (const { width, height, covered, percent, state, isOnline, isLongest } of WI
       await sunshine.openMap();
     }
     await expect(sunshine.altitude).toHaveText(/ m$/);
+    // The answer takes more room than `Sun …`, and then the card has less.
+    await sunshine.sunIsThere();
     const [top, side, bottom] = covered;
     await dress(sunshine, covered, percent);
     if (!isOnline) await sunshine.goOffline();

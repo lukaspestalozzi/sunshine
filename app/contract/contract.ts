@@ -50,12 +50,15 @@ const checks: Record<string, () => Promise<string | undefined>> = {
       [(await port.tile('elevation', 4, 4, 4, never)).kind, (await port.tile('elevation', 4, 5, 0, never)).kind],
       ['not published', 'unavailable'],
     ),
-  'the start, the network and the state': async () => {
-    const { start, isOnline, isSlowed } = port;
+  'the start, the network, the time zone and the state': async () => {
+    const { start, isOnline, isSlowed, timeZone } = port;
     port.keep(start.kept ?? '{}');
+    // The shell and the web view may have two names for one zone, such as GMT and UTC.
+    const now = new Date();
+    const clock = (zone?: string) => now.toLocaleString('en', { timeZone: zone });
     return expect(
-      [typeof start.isLaunch, start.kept === null || typeof start.kept, isOnline.value, isSlowed.value],
-      ['boolean', start.kept === null || 'string', true, false],
+      [typeof start.isLaunch, start.kept === null || typeof start.kept, isOnline.value, isSlowed.value, clock(timeZone.value)],
+      ['boolean', start.kept === null || 'string', true, false, clock()],
     );
   },
   'the settings': async () => {

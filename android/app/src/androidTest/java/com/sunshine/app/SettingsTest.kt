@@ -82,7 +82,7 @@ class SettingsTest : PhoneTest() {
         waitForFront("Map")
         assertEquals(LV95, phone.coordinates)
         phone.picture("swiss-grid")
-        phone.fingers({ 250 - 100 * it to phone.height * 0.6 })
+        phone.fingers({ 250 - 100 * it to phone.freeMap })
         phone.rest()
         assertTrue(phone.coordinates, Regex("2'6\\d\\d'\\d{3}, 1'\\d{3}'\\d{3}").matches(phone.coordinates) && phone.coordinates != LV95)
 
@@ -98,10 +98,10 @@ class SettingsTest : PhoneTest() {
     /** E02-REQ-20, E02-REQ-24 */
     @Test
     fun clearedTilesComeFromTheNetworkAgain() {
-        keep("settings", """{"tiles":true}""")
+        keepSettings("tiles" to true)
         fun assertHeightFrom(network: Int, storage: Int) {
             waitUntil("the height") { phone.altitude == "Altitude 1446 m" }
-            assertEquals(listOf("$network", "$storage"), listOf("network", "storage").map(phone::debugValue))
+            assertEquals(listOf(network, storage), listOf("network", "storage").map { phone.debugCounts(it).first() })
         }
         launchMap()
         assertHeightFrom(network = 1, storage = 0)
@@ -127,7 +127,7 @@ class SettingsTest : PhoneTest() {
     @Test
     fun backLeadsUpOneLevelAtATimeAndThenOutOfTheApp() {
         launchMap()
-        phone.fingers({ 250 - 100 * it to phone.height * 0.6 })
+        phone.fingers({ 250 - 100 * it to phone.freeMap })
         phone.rest()
         val view = phone.coordinates
         openSettings()
@@ -156,7 +156,7 @@ class SettingsTest : PhoneTest() {
     @Test
     fun aReturnRestoresThePageAndTheDialog() {
         launchMap()
-        phone.fingers({ 250 - 100 * it to phone.height * 0.6 })
+        phone.fingers({ 250 - 100 * it to phone.freeMap })
         phone.rest()
         val view = phone.coordinates
         fun returnsTo(title: String, end: () -> Unit) {
@@ -303,10 +303,5 @@ class SettingsTest : PhoneTest() {
         waitUntilHeard("Coordinates Decimal")
         phone.pick("Back")
         waitForFront("Map")
-    }
-
-    private companion object {
-        /** The Alps overview in the Swiss grid. */
-        const val LV95 = "2'660'201, 1'185'530"
     }
 }

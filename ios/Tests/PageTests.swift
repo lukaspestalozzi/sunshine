@@ -6,6 +6,11 @@ import XCTest
 /// The page inside the shell's web view.
 @MainActor
 final class PageTests: XCTestCase {
+    override func tearDown() async throws {
+        unsetenv("TZ")
+        NSTimeZone.resetSystemTimeZone()
+    }
+
     /// The app's own screen as after a fresh install, with this page loaded anew. `rule` is for the tile server, `kept`
     /// is what an earlier start has left.
     private func screen(
@@ -15,6 +20,8 @@ final class PageTests: XCTestCase {
         let app = UIApplication.shared.delegate as! AppDelegate
         screen.address.gates = app.newGates(in: .temporaryDirectory.appending(path: UUID().uuidString))
         for one in Kept.allCases { one.text = kept[one] }
+        // Most tests begin after the hint of the first start.
+        if kept[.settings] == nil { Kept.settings.text = known() }
         try await TileServer.reset()
         if let rule { try await TileServer.setRule(rule) }
         if address == PageAddress.page {
@@ -26,6 +33,11 @@ final class PageTests: XCTestCase {
         // The iPhone may say so before the page has drawn anything.
         if address == PageAddress.page { try await eventually("the first view") { try await coordinates(screen) != nil } }
         return screen
+    }
+
+    /// Settings of a user who has seen the hint.
+    private func known(_ settings: String = "") -> String {
+        "{\"hintDismissed\":true\(settings.isEmpty ? "" : ",")\(settings)}"
     }
 
     /// Opens the page of the app again, and waits until it shows this view.
@@ -62,7 +74,7 @@ final class PageTests: XCTestCase {
     func testTheApprovedCases() async throws {
         let results = try await results(of: "cases.html").filter { !$0.value.hasPrefix("No code for the kind") }
         print("CASES", results.count, "run,", results.values.filter { $0 == "pass" }.count, "pass")
-        XCTAssertEqual(results.count, 29)
+        XCTAssertEqual(results.count, 79)
         for (name, result) in results { XCTAssertEqual(result, "pass", name) }
     }
 
@@ -137,8 +149,9 @@ final class PageTests: XCTestCase {
         let screen = try await screen(rule: .init(path: "webp$", status: 500))
         try await eventually("the failure") { try await altitude(screen) == "Altitude unknown" }
         try await Task.sleep(for: .seconds(5))
-        let log = try await TileServer.elevationLog()
-        XCTAssertEqual(log.count, 1)
+        // The horizon needs this tile, too.
+        let log = try await TileServer.elevationLog().map(\.path)
+        XCTAssertEqual(log.filter { $0 == log[0] }.count, 1)
     }
 
     /// E01-REQ-21, VIEW-2: the system gets the address, and the app stays as it was.
@@ -212,7 +225,7 @@ final class PageTests: XCTestCase {
 
     /// E01-REQ-11
     func testTheLongestPauseIsShown() async throws {
-        let screen = try await screen(kept: [.settings: #"{"timings":true}"#])
+        let screen = try await screen(kept: [.settings: known(#""timings":true"#)])
         try await eventually("the map") { try await !TileServer.log().isEmpty }
         try await Task.sleep(for: .seconds(3))
         func run(_ script: String) async throws -> Any? {
@@ -251,20 +264,30 @@ final class PageTests: XCTestCase {
         try await screen.webView.evaluateJavaScript("document.querySelector('.notice')?.textContent ?? null") as? String
     }
 
-    /// The tiles of the height, as the debug box counts them.
+    /// The tiles of the height, as the debug box counts them. Those of the horizon stand beside them.
     private func assertCounts(network: Int, storage: Int, on screen: PageScreen, line: UInt = #line) async throws {
-        let script = "[...document.querySelectorAll('.debug .under')].map((line) => line.innerText.replace(/\\s+/g, ' ').trim())"
+        let script = "[...document.querySelectorAll('.debug .under')].map((line) => line.innerText.trim().split(/\\s+/).slice(0, 2).join(' '))"
         let lines = try await screen.webView.evaluateJavaScript(script) as? [String]
         XCTAssertEqual(lines.map { Array($0.prefix(2)) }, ["network \(network)", "storage \(storage)"], line: line)
     }
 
+    /// Waits until the panel has its answer, and with it every tile of the place.
+    private func sunIsThere(_ screen: PageScreen) async throws {
+        try await eventually("the sun of the place") { try await !text(".answer p", on: screen).isEmpty }
+    }
+
+    private func text(_ selector: String, on screen: PageScreen) async throws -> String {
+        try await screen.webView.evaluateJavaScript("document.querySelector('\(selector)')?.textContent ?? ''") as? String ?? ""
+    }
+
     /// E02-REQ-19, E02-REQ-20, E02-REQ-24
     func testClearedTilesComeFromTheNetworkAgain() async throws {
-        let screen = try await screen(kept: [.settings: #"{"tiles":true,"browsedTilesLimit":"256 MiB"}"#])
+        let screen = try await screen(kept: [.settings: known(#""tiles":true,"browsedTilesLimit":"256 MiB""#)])
         func theHeight() async throws { try await eventually("the height") { try await altitude(screen) == "Altitude 1446 m" } }
         try await theHeight()
         // Only a tile that has arrived is kept.
         try await TileServer.mapTilesArrive()
+        try await sunIsThere(screen)
         try await assertCounts(network: 1, storage: 0, on: screen)
         XCTAssertEqual(Kept.tilesLimitBytes, 256 << 20)
         try await reopen(screen, isLaunch: true, at: "46.8182° N, 8.2275° E")
@@ -309,11 +332,12 @@ final class PageTests: XCTestCase {
     /// E01-REQ-22 to E01-REQ-25
     func testWithoutNetworkAnAreaSeenBeforeIsThereAndTheRestComesWithTheNetwork() async throws {
         // The time of these tiles has run out when they arrive.
-        let screen = try await screen(rule: .init(headers: ["Cache-Control": "max-age=0"]), kept: [.settings: #"{"tiles":true}"#])
+        let screen = try await screen(rule: .init(headers: ["Cache-Control": "max-age=0"]), kept: [.settings: known(#""tiles":true"#)])
         defer { screen.internet.set(true) }
         try await eventually("the height") { try await altitude(screen) == "Altitude 1446 m" }
         // Only a tile that has arrived is there without network.
         try await TileServer.mapTilesArrive()
+        try await sunIsThere(screen)
         let before = try await notice(screen)
         XCTAssertNil(before)
 
@@ -341,8 +365,9 @@ final class PageTests: XCTestCase {
         try await eventually("the height") { try await altitude(screen)?.hasSuffix(" m") == true }
         try await eventually("the map") { try await !TileServer.log().isEmpty }
         XCTAssertLessThan(ContinuousClock.now - start, .seconds(5))
-        let elevation = try await TileServer.elevationLog()
-        XCTAssertEqual(elevation.count, 1)
+        try await sunIsThere(screen)
+        let elevation = try await TileServer.elevationLog().map(\.path)
+        XCTAssertEqual(Set(elevation).count, elevation.count, "each tile once")
     }
 
     /// E01-REQ-28, E01-REQ-29: a return restores the view and the card, a launch the view alone.
@@ -478,6 +503,118 @@ final class PageTests: XCTestCase {
         try await tap("[data-opens=sources]", on: screen)
         let inSources = try await cutOff()
         XCTAssertEqual(inSources, "")
+    }
+
+    private let interlaken = "46.6863° N, 7.8632° E"
+
+    /// The panel at `ref-60`, on a phone in Switzerland.
+    private func screenAtInterlaken() async throws -> PageScreen {
+        let screen = try await screen(kept: [.state: #"{"view":{"lat":46.6863,"lon":7.8632,"zoom":13}}"#])
+        bring(screen, to: "Europe/Zurich")
+        try await sunIsThere(screen)
+        return screen
+    }
+
+    /// The phone comes to another time zone while the app is in the background.
+    private func bring(_ screen: PageScreen, to zone: String) {
+        setenv("TZ", zone, 1)
+        screen.comeBack()
+        XCTAssertEqual(TimeZone.current.identifier, zone)
+    }
+
+    /// Opens a picker of the phone, `date` or `time`, and waits until it stands still.
+    private func openPicker(_ kind: String, on screen: PageScreen) async throws -> PickerSheet {
+        try await tap("[data-opens=\(kind)]", on: screen)
+        try await eventually("the picker") { screen.presentedViewController?.isBeingPresented == false }
+        let sheet = screen.presentedViewController as! UINavigationController
+        return sheet.topViewController as! PickerSheet
+    }
+
+    private func press(_ button: UIBarButtonItem?, on screen: PageScreen) async throws {
+        button!.primaryAction!.performWithSender(nil, target: nil)
+        try await eventually("the end of the picker") { screen.presentedViewController == nil }
+        try await Task.sleep(for: .milliseconds(300))
+    }
+
+    private func choose(_ kind: String, _ instant: String, on screen: PageScreen) async throws {
+        let sheet = try await openPicker(kind, on: screen)
+        sheet.picker.date = try Date(instant, strategy: .iso8601)
+        try await press(sheet.navigationItem.rightBarButtonItem, on: screen)
+    }
+
+    /// The date and the time in the panel.
+    private func selected(_ screen: PageScreen) async throws -> [String] {
+        [try await text("[data-opens=date]", on: screen), try await text("[data-opens=time]", on: screen)]
+    }
+
+    /// E03-REQ-26 to E03-REQ-29, E03-REQ-31. The sheet's own buttons and its swipe are in `SunUITests`.
+    func testThePhonesPickersSelectTheDateAndTheTime() async throws {
+        let screen = try await screenAtInterlaken()
+        let now = try await selected(screen)[1]
+        try await TileServer.reset()
+        let sheet = try await openPicker("date", on: screen)
+        let picker = sheet.picker
+        XCTAssertEqual(picker.minimumDate, try Date("2000-01-01T00:00:00Z", strategy: .iso8601))
+        XCTAssertEqual(picker.maximumDate, try Date("2100-12-31T00:00:00Z", strategy: .iso8601))
+        XCTAssertEqual(picker.locale?.language.languageCode, .english)
+        XCTAssertTrue(sheet.view.bounds.contains(picker.frame), "\(picker.frame) in \(sheet.view.bounds)")
+        picker.date = try Date("2025-12-21T00:00:00Z", strategy: .iso8601)
+        try await press(sheet.navigationItem.rightBarButtonItem, on: screen)
+        let afterDate = try await selected(screen)
+        XCTAssertEqual(afterDate, ["Sun 21 Dec 2025", now])
+        let periods = try await text(".answer p", on: screen)
+        XCTAssertEqual(periods, "Sun 10:09–14:51, 15:11–15:52")
+
+        try await choose("time", "2000-01-01T15:30:00Z", on: screen)
+        let headline = try await text(".panel h2", on: screen)
+        XCTAssertEqual(headline, "In the sun until 15:52")
+        for (kind, other) in [("date", "2024-02-29T00:00:00Z"), ("time", "2000-01-01T03:00:00Z")] {
+            let sheet = try await openPicker(kind, on: screen)
+            sheet.picker.date = try Date(other, strategy: .iso8601)
+            try await press(sheet.navigationItem.leftBarButtonItem, on: screen)
+        }
+        let unchanged = try await openPicker("time", on: screen)
+        try await press(unchanged.navigationItem.rightBarButtonItem, on: screen)
+        let afterCancel = try await selected(screen)
+        XCTAssertEqual(afterCancel, ["Sun 21 Dec 2025", "15:30"])
+        let requests = try await TileServer.elevationLog().map(\.path)
+        XCTAssertEqual(requests, [], "another day needs no tile")
+    }
+
+    /// E03-REQ-33, INV-7
+    func testAReturnShowsTheSelectedTimeWithoutThePicker() async throws {
+        let screen = try await screenAtInterlaken()
+        try await choose("date", "2025-12-21T00:00:00Z", on: screen)
+        try await choose("time", "2000-01-01T15:30:00Z", on: screen)
+        // The iPhone ends the page alone when it needs the memory.
+        _ = try await openPicker("date", on: screen)
+        try await run("window.before = 'the last page'", on: screen)
+        screen.webView.perform(NSSelectorFromString("_killWebContentProcess"))
+        try await eventually("the view after the end of the page") { try await newCoordinates(screen) == interlaken }
+        try await sunIsThere(screen)
+        XCTAssertNil(screen.presentedViewController)
+        let afterEnd = try await selected(screen)
+        XCTAssertEqual(afterEnd, ["Sun 21 Dec 2025", "15:30"])
+
+        try await reopen(screen, isLaunch: true, at: interlaken)
+        try await sunIsThere(screen)
+        let afterLaunch = try await selected(screen)
+        XCTAssertNotEqual(afterLaunch[0], "Sun 21 Dec 2025")
+    }
+
+    /// E03-REQ-07
+    func testAnotherTimeZoneShowsTheSameInstant() async throws {
+        let screen = try await screenAtInterlaken()
+        func minutes() async throws -> Int {
+            let parts = try await selected(screen)[1].prefix(5).split(separator: ":").map { Int($0)! }
+            return parts[0] * 60 + parts[1]
+        }
+        let before = try await minutes()
+        bring(screen, to: "Asia/Kolkata")
+        try await Task.sleep(for: .milliseconds(500))
+        let after = try await minutes()
+        let offsets = ["Asia/Kolkata", "Europe/Zurich"].map { TimeZone(identifier: $0)!.secondsFromGMT() / 60 }
+        XCTAssertEqual((after - before + 1440) % 1440, offsets[0] - offsets[1])
     }
 
     private var version: String {

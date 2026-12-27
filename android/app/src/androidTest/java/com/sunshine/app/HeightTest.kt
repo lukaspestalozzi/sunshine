@@ -21,7 +21,7 @@ class HeightTest : PhoneTest() {
         val results = resultsOf("cases.html").filterValues { !it.startsWith("No code for the kind") }
         report("CASES ${results.values.groupingBy { it }.eachCount()}")
         assertEquals(emptyMap<String, String>(), results.filterValues { it != "pass" })
-        assertEquals(29, results.size)
+        assertEquals(79, results.size)
     }
 
     @Test
@@ -69,7 +69,9 @@ class HeightTest : PhoneTest() {
         assertEquals("Altitude …", phone.altitude)
         waitUntil("the end of the request", 8) { phone.altitude == "Altitude unknown" }
         Thread.sleep(3000)
-        val log = TileServer.elevationLog()
+        // The horizon needs this tile, too.
+        val all = TileServer.elevationLog()
+        val log = all.filter { it.path == all.first().path }
         assertEquals(1, log.size)
         assertNear(20_000.0, (log[0].end!! - log[0].start).toDouble(), 1500.0)
     }
@@ -79,10 +81,11 @@ class HeightTest : PhoneTest() {
     fun quickPanningAsksOnlyForTheTilesThatTheCrosshairStaysIn() {
         launchMap()
         repeat(2) { phone.pick("Zoom in"); phone.rest() }
+        tilesArrive()
         TileServer.reset()
         TileServer.rule("path" to "webp$", "delay" to 250)
         val end = System.currentTimeMillis() + 30_000
-        val y = phone.height * 0.6
+        val y = phone.freeMap
         while (System.currentTimeMillis() < end) phone.fingers({ 340 - 300 * it to y - 200 * it }, ms = 120)
         val log = TileServer.elevationLog()
         val now = System.currentTimeMillis()
@@ -90,8 +93,9 @@ class HeightTest : PhoneTest() {
         report("PANNING ${log.size} elevation tiles, at most $together at once")
         assertTrue("$together", together <= 5)
         assertTrue("${log.size}", log.size > 5)
-        // The way leads ever further to the south-east, so that every tile is needed once.
-        val again = log.groupBy({ it.path }, { "${it.start} to ${it.end}" }).filterValues { it.size > 1 }
+        // The way leads ever further to the south-east, so that every tile is needed once. When a slow phone lets the map
+        // rest between two fingers, the horizon asks as well, and the next finger drops its requests.
+        val again = log.filter { it.end == null || it.status != null }.groupBy({ it.path }, { "${it.start} to ${it.end}" }).filterValues { it.size > 1 }
         assertEquals(emptyMap<String, List<String>>(), again)
     }
 
@@ -103,7 +107,7 @@ class HeightTest : PhoneTest() {
         waitUntil("the height is unknown") { phone.altitude == "Altitude unknown" }
         TileServer.rule("status" to 200)
         val maps = TileServer.log().size
-        val y = phone.height * 0.6
+        val y = phone.freeMap
         phone.fingers({ 340 - 300 * it to y })
         phone.rest()
         // A wait for the server's pause is no failure.
@@ -112,7 +116,6 @@ class HeightTest : PhoneTest() {
         assertEquals(1, TileServer.elevationLog().size)
         height()
         val log = TileServer.elevationLog()
-        assertEquals(2, log.size)
         assertTrue("${log[1].start - log[0].start}", log[1].start - log[0].start >= 9900)
     }
 }

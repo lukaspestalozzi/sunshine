@@ -6,6 +6,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sunshine.app.Phone.Companion.shell
 import com.sunshine.app.Phone.Companion.waitUntil
+import java.util.TimeZone
 import kotlin.math.abs
 import org.json.JSONObject
 import org.junit.After
@@ -24,10 +25,12 @@ abstract class PhoneTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.noBackupFilesDir.resolve("tiles").deleteRecursively()
         context.deleteSharedPreferences("settings")
+        keepSettings()
         Phone.connect()
         Phone.turn(UiAutomation.ROTATION_FREEZE_0)
         shell("settings put system font_scale 1.0")
         shell("settings put global animator_duration_scale 1")
+        setTimeZone("Europe/Zurich")
     }
 
     @After
@@ -41,6 +44,15 @@ abstract class PhoneTest {
     /** Puts a text in the place where the page finds it at the next start. */
     protected fun keep(name: String, value: String) =
         InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("settings", 0).edit(commit = true) { putString(name, value) }
+
+    /** What an earlier start has left: these settings, and that its user has seen the hint. */
+    protected fun keepSettings(vararg settings: Pair<String, Any>) =
+        keep("settings", JSONObject(mapOf("hintDismissed" to true, *settings)).toString())
+
+    protected fun setTimeZone(name: String) {
+        shell("cmd alarm set-timezone $name")
+        waitUntil("the time zone $name") { TimeZone.getDefault().id == name }
+    }
 
     protected fun launch(view: String = ALPS) {
         scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -58,7 +70,7 @@ abstract class PhoneTest {
         var before = emptyList<Long?>()
         waitUntil("the tiles") {
             Thread.sleep(400)
-            val now = TileServer.log().map { it.end }
+            val now = TileServer.everything().map { it.end }
             (now.isNotEmpty() && null !in now && now == before).also { before = now }
         }
     }
@@ -76,5 +88,7 @@ abstract class PhoneTest {
 
     protected companion object {
         const val ALPS = "46.8182° N, 8.2275° E"
+        /** The same in the Swiss grid. */
+        const val LV95 = "2'660'201, 1'185'530"
     }
 }
