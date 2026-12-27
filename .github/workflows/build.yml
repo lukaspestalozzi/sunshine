@@ -2,8 +2,9 @@
 # passed (E01-REQ-14). When one fails, both links keep the version before.
 name: Build
 
-# TEMPORARY: not while the diagnosis runs.
-on: workflow_dispatch
+on:
+  push:
+    branches: [claude/project-thread-ooasfw]
 
 permissions:
   contents: read
@@ -208,8 +209,11 @@ jobs:
       - name: Run the tests on an iPhone
         run: |
           "$RUNNER_TEMP/tests" iphone -scheme SunshineTesting -destination 'platform=iOS Simulator,name=iPhone 17'
+      # Alone and completely started: beside the iPhone, the Mac runs out of memory and the app takes a minute to open.
       - name: Start the app on an iPad
         run: |
+          xcrun simctl shutdown all
+          xcrun simctl bootstatus 'iPad (A16)' -b
           "$RUNNER_TEMP/tests" ipad -scheme SunshineTesting -destination 'platform=iOS Simulator,name=iPad (A16)' \
             -only-testing:SunshineUITests/MapUITests/testStartsWithTheAlpsOverviewUprightAndOnItsSide
       - name: Take the pictures and the log out of the results
