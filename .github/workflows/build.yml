@@ -237,7 +237,8 @@ jobs:
   # Android app beside it (OQ-2, OQ-3).
   publish:
     name: Publish
-    needs: [page, browser, android, android-phone, iphone]
+    # TEMPORARY, for 0.6.0 only (Q, 2026-12-27): the iPhone's tests wait for a Mac and follow.
+    needs: [page, browser, android, android-phone]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
