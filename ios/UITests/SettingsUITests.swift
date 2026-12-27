@@ -46,7 +46,7 @@ final class SettingsUITests: PhoneTestCase {
         let place = app.staticTexts["2'660'201, 1'185'530"]
         XCTAssertTrue(place.exists)
         add(picture("swiss-grid"))
-        app.terminate()
+        leaveAndEnd()
         app.launch()
         XCTAssertTrue(place.waitForExistence(timeout: 60))
     }

@@ -61,8 +61,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = screen
         window.makeKeyAndVisible()
         self.window = window
-        // iOS keeps the session and gives its activity back after it has ended the app. When the user closes the app,
-        // the session is gone (APPLE-3).
+        // iOS gives the activity back after it has ended the app in the background. It drops the activity when the user
+        // closes the app, and when the app crashes at its start (APPLE-3). The session itself stays the same.
         screen.open(isLaunch: session.stateRestorationActivity == nil)
     }
 
