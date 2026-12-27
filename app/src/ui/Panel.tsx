@@ -46,22 +46,34 @@ export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
   const { day, headline, periods, state } = sun;
   const body = useRef<HTMLDivElement>(null);
   const answer = useRef<HTMLDivElement>(null);
+  const when = useRef<HTMLDivElement>(null);
   /** While a new place is computed, the lines keep the height that they had, so that the ridge doesn't jump. */
   const kept = useSignal(0);
   const scrolls = useSignal(false);
   useLayoutEffect(() => {
-    const [all, lines] = [body.current as HTMLElement, answer.current as HTMLElement];
+    const [all, lines, row] = [body.current as HTMLElement, answer.current as HTMLElement, when.current as HTMLElement];
+    const pt = (element: Element, name: 'fontSize' | 'lineHeight' | 'paddingBottom') =>
+      Number.parseFloat(getComputedStyle(element)[name]);
     const measure = () => {
       const { width, height } = all.getBoundingClientRect();
-      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
       if (state.peek() !== 'loading') kept.value = lines.offsetHeight;
-      panelSize.value = { width, body: height, rem };
+      const line = pt(lines.firstElementChild as Element, 'lineHeight');
+      // In a wide or low window, the row stands beside the lines, unless large text needs the width.
+      const isBelow = lines.offsetWidth + row.offsetWidth > all.clientWidth;
+      const least = isBelow ? line + row.offsetHeight : Math.max(line, row.offsetHeight);
+      panelSize.value = {
+        width,
+        body: height,
+        leastBody: least + pt(all, 'paddingBottom'),
+        rem: pt(document.documentElement, 'fontSize'),
+      };
       scrolls.value = all.scrollHeight > all.clientHeight;
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(all);
     observer.observe(lines);
+    observer.observe(row);
     return () => observer.disconnect();
   }, []);
 
@@ -109,7 +121,7 @@ export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
             <Icon name="chevron_right" />
           </button>
           <Details sun={sun} />
-          <div class="when">
+          <div class="when" ref={when}>
             <button type="button" data-opens="date" onClick={pickDate}>
               {date}
             </button>
@@ -189,7 +201,7 @@ function News({ title, isSettled }: { title: string; isSettled: boolean }) {
   }, [title, isSettled]);
   return (
     <p class="quiet" role="status">
-      {said}
+      {said.value}
     </p>
   );
 }

@@ -38,6 +38,7 @@ test('E01-REQ-28: a new visit opens the last view with the card closed', async (
 });
 
 test('E01-REQ-28, STATE-4: damaged storage opens the Alps overview', async ({ sunshine }) => {
+  sunshine.knowsHint = false;
   await sunshine.openMap();
   const names = await sunshine.page.evaluate(() => Object.keys(localStorage));
   // The old website uses the same storage (AD-10).
@@ -77,10 +78,12 @@ for (const [how, get] of Object.entries({
   'that has no storage': (): null => null,
 })) {
   test(`E01-REQ-28, STATE-4: in a browser ${how} the website works, too`, async ({ sunshine }) => {
+    sunshine.knowsHint = false;
     await sunshine.page.addInitScript(`Object.defineProperty(window, 'localStorage', { get: ${get} })`);
     const errors: Error[] = [];
     sunshine.page.on('pageerror', (error) => errors.push(error));
     await sunshine.openMap();
+    await sunshine.page.getByRole('button', { name: 'Got it' }).click();
     await sunshine.fingers([(t) => [300 - 200 * t, 500]]);
     await sunshine.rest();
     await expect(sunshine.coordinates).not.toHaveText(ALPS);

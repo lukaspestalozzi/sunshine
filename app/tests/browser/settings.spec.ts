@@ -208,6 +208,8 @@ test('E02-REQ-15: after the update from version 0.5.0 the last view is there, an
     browsedTilesLimit: '512 MiB',
     timings: false,
     tiles: false,
+    detailsOpen: false,
+    hintDismissed: true,
   });
 
   await sunshine.page.reload();

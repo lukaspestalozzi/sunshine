@@ -116,7 +116,8 @@ export function DateDialog({ day, today, back }: DateDialogProps) {
           <tr>
             {WEEKDAYS.map((name) => (
               <th key={name} scope="col">
-                {name}
+                {name.slice(0, 2)}
+                <span>{name.slice(2)}</span>
               </th>
             ))}
           </tr>

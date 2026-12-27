@@ -13,18 +13,23 @@ const SIZES = {
 const LEAST_HIGHEST = 40;
 /** The free space around the crosshair. */
 const MARGIN = 25;
+/** On a phone on its side, the open details take the space below the crosshair, up to its ring (VIEW-7). */
+const LEAST_MARGIN = 14;
 const GAP = 8;
-/** The texts always get so much, in rem: one line and the buttons, which stand beside it in a wide or low window. */
-const LEAST_BODY = { upright: 4, wide: 2.25, side: 2.25 };
 
-/** The panel's width, the height of its texts, and the size of the text (1 rem), as the page measures them. */
-export const panelSize = signal({ width: 0, body: 0, rem: 16 });
+/**
+ * The panel as the page measures it: its width, the height of its texts, what the texts need at least (one line and
+ * the row with the buttons), and the size of the text (1 rem).
+ */
+export const panelSize = signal({ width: 0, body: 0, leastBody: 0, rem: 16 });
+
+// Single numbers, so that nothing is drawn again when another box changes, as the altitude does while the map moves.
+const roomLeft = computed(() => boxes.value.get('room')?.left ?? 0);
+const roomRight = computed(() => boxes.value.get('room')?.right ?? panelSize.value.width);
+const altitudeBottom = computed(() => boxes.value.get('altitude')?.bottom);
 
 /** What of the width the picture can use: the phone's own edges are free (VIEW-10), in pt from the left. */
-export const safeWidth = computed(() => {
-  const { left = 0, right = panelSize.value.width } = boxes.value.get('room') ?? {};
-  return { left, right };
-});
+export const safeWidth = computed(() => ({ left: roomLeft.value, right: roomRight.value }));
 
 /** The width of the sun's time. */
 export const labelWidth = computed(() => 3.75 * panelSize.value.rem);
@@ -34,13 +39,11 @@ export const labelHeight = computed(() => 5 + 1.5 * panelSize.value.rem);
 /** How the panel shares the window with the map (DESIGN.md, Layout & Spacing), in pt from the top of the window. */
 export const ground = computed(() => {
   const { shape, height, crosshairTop } = layout.value;
-  const { body, rem } = panelSize.value;
+  const { body, leastBody, rem } = panelSize.value;
   const { perDegree, highest, hours } = SIZES[shape];
   const hoursHeight = hours + 1.25 * rem;
-  // On a phone on its side, the open details take the space below the crosshair (VIEW-7).
-  const margin = shape === 'side' && settings.detailsOpen.value ? 3 : MARGIN;
-  const altitude = boxes.value.get('altitude');
-  const free = Math.max(margin, altitude ? altitude.bottom - crosshairTop + GAP : 0);
+  const margin = shape === 'side' && settings.detailsOpen.value ? LEAST_MARGIN : MARGIN;
+  const free = Math.max(margin, altitudeBottom.value === undefined ? 0 : altitudeBottom.value - crosshairTop + GAP);
   const top = crosshairTop + free + labelHeight.value + 10;
   const zero = height - body - hoursHeight;
   const arc = Math.min(highest, Math.max(LEAST_HIGHEST, zero - top));
@@ -54,7 +57,7 @@ export const ground = computed(() => {
     /** The highest place that the time of the sun can reach. */
     top: zero - arc - labelHeight.value - 10,
     /** What the texts may take before they scroll. */
-    bodyLimit: Math.max(12 + LEAST_BODY[shape] * rem, height - hoursHeight - LEAST_HIGHEST - top),
+    bodyLimit: Math.max(leastBody, height - hoursHeight - LEAST_HIGHEST - top),
   };
 });
 
@@ -70,14 +73,15 @@ const cardRoom = computed(() => {
   const above = Math.max(...HEAD.map((name) => all.get(name)?.bottom ?? 0));
   // The three places of the card in app.css.
   const isBeside = room.width >= 240 + 17 * rem;
-  const isAltitudeBelow = (all.get('altitude')?.bottom ?? 0) > crosshairTop;
+  const isAltitudeBelow = (altitudeBottom.value ?? 0) > crosshairTop;
   if (shape === 'side' && !isBeside) return 0;
   const limit = isBeside ? ground.value.top - GAP : crosshairTop - (isAltitudeBelow ? 24 : 19 + 1.25 * rem);
   return limit - above - GAP;
 });
 
 const twoLines = computed(() => 3 * panelSize.value.rem);
-const CARD_EDGES = 26;
+/** The card's empty edge and the room for a focus ring, above and below. */
+const CARD_EDGES = 32;
 export const hasCardRoom = computed(() => cardRoom.value >= CARD_EDGES + twoLines.value);
 
 /** The button of the hint stands under its sentences or, in a low window, beside them. */

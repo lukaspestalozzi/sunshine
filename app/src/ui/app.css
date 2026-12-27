@@ -469,7 +469,7 @@ button.information {
   }
 
   .card {
-    width: min(320px, var(--left-half));
+    width: min(20rem, var(--left-half));
   }
 }
 
@@ -630,8 +630,14 @@ button.information {
     max-height: calc(100% - 44px - 4.5rem);
   }
 
-  main:not(.side) .debug-room {
+  main:not(.side) .debug-room,
+  .head:has(.notice) ~ .debug-room {
     display: none;
+  }
+
+  /* The debug box takes nothing from the notice. */
+  .top:has(.notice):has(.debug):not(:has(.card)) {
+    bottom: calc(var(--bottom-edge) - var(--less-high));
   }
 
   .head .notices {
@@ -935,7 +941,6 @@ dialog h2 {
 
 .date,
 .time-dialog {
-  width: auto;
   max-width: calc(100% - 2 * var(--edge-phone));
   font: var(--body);
   font-variant-numeric: tabular-nums;
@@ -963,15 +968,37 @@ dialog h2 {
 
 /* A month has four to six weeks. The arrows keep their place. */
 .date {
-  --height: calc(100% - 2 * max(var(--spacing-6), var(--inset-top), var(--inset-bottom)));
+  width: max(366px, 14rem + 30px);
   margin-top: max(var(--spacing-6), var(--inset-top), 50dvh - 15.5rem);
+}
+
+.date > div {
+  padding-inline: 15px;
+  container: date / inline-size;
+}
+
+.time-dialog {
+  width: fit-content;
+  min-width: 296px;
 }
 
 .months {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 4px 0;
+  padding-top: 4px;
+}
+
+/* Large text puts the arrows under the lists. */
+@container date (width < calc(176px + 8.5rem)) {
+  .months {
+    flex-wrap: wrap;
+    justify-content: space-around;
+  }
+
+  .months button {
+    order: 1;
+  }
 }
 
 .months button,
@@ -992,6 +1019,7 @@ dialog h2 {
   display: flex;
   align-items: center;
   position: relative;
+  max-width: 100%;
 }
 
 .list .icon {
@@ -1002,6 +1030,7 @@ dialog h2 {
 }
 
 .list select {
+  max-width: 100%;
   min-height: var(--spacing-touch);
   padding: 0 32px 0 8px;
   font: var(--row);
@@ -1015,7 +1044,16 @@ dialog h2 {
 }
 
 .date table {
+  table-layout: fixed;
+  width: 100%;
   border-spacing: 0;
+}
+
+/* `We` in place of `Wed`. */
+@container date (width < 12.25rem) {
+  .date th span {
+    display: none;
+  }
 }
 
 .date th {
@@ -1033,7 +1071,7 @@ dialog h2 {
   position: relative;
   display: grid;
   place-items: center;
-  width: max(var(--spacing-touch), 2rem);
+  width: 100%;
   height: max(var(--spacing-touch), 2rem);
   font: inherit;
 }
@@ -1070,7 +1108,7 @@ dialog h2 {
   justify-content: center;
   gap: 12px;
   margin: 4px 0;
-  padding: 0 40px;
+  padding: 0 38px;
   font: 600 2rem / 1.2 var(--font);
 }
 
@@ -1395,7 +1433,9 @@ dialog h2 {
 /* The row stays while the rest scrolls (INFO-3). Only then, because it costs the browser a layer. */
 .body[data-scrolls='true'] .when {
   position: sticky;
-  bottom: calc(-1 * max(15px, var(--inset-bottom)));
+  bottom: 0;
+  /* Nothing shows below the row. */
+  box-shadow: 0 max(15px, var(--inset-bottom)) var(--paper);
 }
 
 .when button {
@@ -1525,8 +1565,8 @@ dialog h2 {
 .wide .body[data-scrolls='true'] .when,
 .side .body[data-scrolls='true'] .when {
   top: 0;
-  bottom: auto;
   z-index: 1;
+  box-shadow: none;
 }
 
 /* Its area for the finger is wider than the text, and reaches into the gaps. */

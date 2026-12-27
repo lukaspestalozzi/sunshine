@@ -64,6 +64,7 @@ test('E01-REQ-16: the height changes in the same frame as the coordinates', asyn
 });
 
 test('E01-REQ-17: `…` until the height of the new place is there, never the height of the old one', async ({ sunshine }) => {
+  await sunshine.withoutHorizon();
   await sunshine.openMap();
   await expect(sunshine.altitude).toHaveText(`Altitude ${FIRST_TILE} m`);
   sunshine.elevation.answer = () => ({ delay: 2000 });
@@ -103,6 +104,7 @@ for (const [name, answer] of Object.entries(FAILURES)) {
 }
 
 test('E01-REQ-18, NETW-8: a failed tile is asked for again only after a rest at another place', async ({ sunshine }) => {
+  await sunshine.withoutHorizon();
   sunshine.elevation.answer = () => ({ status: 500 });
   await sunshine.openMap();
   await expect(sunshine.altitude).toHaveText('Altitude unknown');
@@ -115,6 +117,7 @@ test('E01-REQ-18, NETW-8: a failed tile is asked for again only after a rest at 
 });
 
 test('E01-REQ-18, NETW-6: a server that never answers makes the height unknown after 20 s', async ({ sunshine }) => {
+  await sunshine.withoutHorizon();
   sunshine.elevation.answer = () => ({ hang: true });
   await sunshine.openMap();
   await expect.poll(() => sunshine.elevation.requests.length).toBe(1);
@@ -131,6 +134,7 @@ test('E01-REQ-19: a tile that is not published is the open sea', async ({ sunshi
 });
 
 test('E01-REQ-20: four tiles where four tiles meet', async ({ sunshine }) => {
+  await sunshine.withoutHorizon();
   await sunshine.openMap();
   await expect(sunshine.altitude).toHaveText(/ m$/);
   await sunshine.page.waitForTimeout(200);
@@ -144,6 +148,7 @@ test('E01-REQ-20: four tiles where four tiles meet', async ({ sunshine }) => {
 });
 
 test('E01-REQ-12: 30 s of quick panning ask only for the tiles that the crosshair stays in', async ({ sunshine }) => {
+  await sunshine.withoutHorizon();
   await sunshine.page.emulateMedia({ reducedMotion: 'reduce' });
   await sunshine.openMap();
   sunshine.elevation.answer = () => ({ delay: 250 });
@@ -169,6 +174,7 @@ test('E01-REQ-12: 30 s of quick panning ask only for the tiles that the crosshai
 });
 
 test('E01-REQ-12: a tile that the crosshair has left is dropped', async ({ sunshine }) => {
+  await sunshine.withoutHorizon();
   sunshine.elevation.answer = () => ({ hang: true });
   await sunshine.openMap();
   await expect.poll(() => sunshine.elevation.requests.length).toBe(1);
@@ -179,6 +185,7 @@ test('E01-REQ-12: a tile that the crosshair has left is dropped', async ({ sunsh
 });
 
 test('E01-REQ-26, NETW-9: a pause of the elevation server holds back its tiles alone', async ({ sunshine }) => {
+  await sunshine.withoutHorizon();
   let asked = 0;
   sunshine.elevation.answer = () => {
     if (asked) return {};

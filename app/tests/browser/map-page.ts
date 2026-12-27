@@ -24,6 +24,14 @@ export interface Answer {
   readonly hangUp?: boolean;
 }
 
+interface Place {
+  readonly lat: number;
+  readonly lon: number;
+  readonly zoom: number;
+}
+export const INTERLAKEN: Place = { lat: 46.6863, lon: 7.8632, zoom: 13 };
+export const LAUTERBRUNNEN: Place = { lat: 46.5935, lon: 7.9091, zoom: 13 };
+
 /** Our answers in place of a server of tiles. */
 class Server {
   readonly requests: TileRequest[] = [];
@@ -45,6 +53,8 @@ export class MapPage {
   readonly elevation = new Server('image/webp', elevationTile);
   /** Every other address that the page asked. */
   readonly others: string[] = [];
+  /** Whether the user has seen the hint of the first start. */
+  knowsHint = true;
   readonly page: Page;
 
   constructor(page: Page) {
@@ -88,12 +98,26 @@ export class MapPage {
         // The page may have dropped the request in the meantime.
         .catch(() => undefined);
     });
+    if (this.knowsHint) await this.remember({ settings: {} });
     await this.page.goto(address);
+  }
+
+  /** For tests of the height alone: every elevation tile is then asked for the height. */
+  async withoutHorizon(): Promise<void> {
+    await this.page.route('**/horizon-worker-*.js', (route) => route.abort());
+  }
+
+  /** Takes the panel away from above the map, for tests that look at the map's picture. */
+  async withoutPanel(): Promise<void> {
+    await this.panel.evaluate((panel) => {
+      panel.style.visibility = 'hidden';
+    });
   }
 
   /** What an earlier visit left. The page finds it at its first start. */
   async remember({ settings, view }: { settings?: Record<string, unknown>; view?: { lat: number; lon: number; zoom: number } }): Promise<void> {
-    const texts = Object.entries({ settings, state: view && { view } }).flatMap(([name, value]) =>
+    const known = settings && { hintDismissed: this.knowsHint, ...settings };
+    const texts = Object.entries({ settings: known, state: view && { view } }).flatMap(([name, value]) =>
       value ? [[`sunshine2:${name}`, JSON.stringify(value)] as const] : [],
     );
     await this.page.addInitScript((all) => {
@@ -117,16 +141,20 @@ export class MapPage {
           }
         },
       });
-      const names = ['sunshineState', 'sunshineSettings', 'sunshineBack', 'sunshineScreenOn', 'sunshineTilesLimit', 'sunshineClearTiles'];
+      const names = [
+        'sunshineState', 'sunshineSettings', 'sunshineBack', 'sunshineScreenOn', 'sunshineTilesLimit', 'sunshineClearTiles',
+        'sunshinePickDate', 'sunshinePickTime',
+      ];
       Object.assign(window, {
         told,
         clears: true,
         sunshineWindow: { textScale: 1 },
         sunshineOnline: true,
+        sunshineTimeZone: 'Europe/Zurich',
         sunshineStart: { isLaunch: true, kept: null, settings },
         webkit: { messageHandlers: Object.fromEntries(names.map((name) => [name, inbox(name)])) },
       });
-    }, kept.settings ? JSON.stringify(kept.settings) : null);
+    }, JSON.stringify({ hintDismissed: this.knowsHint, ...kept.settings }));
     await this.page.route('**/tiles/*/*/*/*', async (route) => {
       const [source, z, x, y] = new URL(route.request().url()).pathname.split('/').slice(-4) as [string, string, string, string];
       const server = source === 'map' ? this.maps : this.elevation;
@@ -158,6 +186,60 @@ export class MapPage {
     await this.open();
     await expect(this.coordinates).toHaveText('46.8182° N, 8.2275° E');
     await this.tilesArrive();
+  }
+
+  /** Opens the page at a time and a place whose tiles are pinned, and waits for what it says about the sun. */
+  async openAt(time: string, { settings = {}, ...place }: Partial<Place> & { settings?: Record<string, unknown> } = {}): Promise<void> {
+    await this.page.clock.setFixedTime(new Date(time));
+    await this.remember({ settings, view: { ...INTERLAKEN, ...place } });
+    await this.open();
+    await this.sunIsThere();
+  }
+
+  /** Waits until the panel has its answer for the place under the crosshair. */
+  async sunIsThere(): Promise<void> {
+    await expect(this.periods).not.toBeEmpty({ timeout: 20_000 });
+    // The ridge takes its new shape (LOOK-4).
+    await this.page.waitForTimeout(300);
+  }
+
+  /** What holds at the crosshair (INFO-7). */
+  get headline() {
+    return this.page.locator('.panel h2');
+  }
+
+  get periods() {
+    return this.page.locator('.answer p');
+  }
+
+  get panel() {
+    return this.page.locator('.panel');
+  }
+
+  /** The upper part of the panel, which draws the ridge. */
+  get ridge() {
+    return this.page.locator('.ridge');
+  }
+
+  get date() {
+    return this.page.locator('.when button').nth(0);
+  }
+
+  get time() {
+    return this.page.locator('.when button').nth(1);
+  }
+
+  get now() {
+    return this.page.getByRole('button', { name: 'Now', exact: true });
+  }
+
+  /** The sun on its path, for the keyboard. */
+  get sun() {
+    return this.page.getByRole('slider', { name: 'Time of day' });
+  }
+
+  get sunLine() {
+    return this.page.locator('.sun-line');
   }
 
   /** The browser says that it is offline, and every request fails. */
@@ -257,8 +339,13 @@ export class MapPage {
 
   /** The value of a line in the debug box, by the line's name. */
   async debugValue(name: string): Promise<string> {
-    const line = this.debug.locator('> *').filter({ has: this.page.locator('span:first-child', { hasText: new RegExp(`^${name}$`) }) });
-    return line.locator('span:last-child').innerText();
+    const line = this.debug.locator('> *').filter({ has: this.page.locator('span:first-child', { hasText: name }) });
+    return line.filter({ has: this.page.getByText(name, { exact: true }) }).locator('span:last-child').innerText();
+  }
+
+  /** The numbers of a line in the table of the tiles: for the height and for the horizon. */
+  async debugCounts(name: string): Promise<number[]> {
+    return (await this.debugValue(name)).trim().split(/\s+/).map(Number);
   }
 
   get pause() {

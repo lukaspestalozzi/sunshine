@@ -24,6 +24,7 @@ for (const { width, height, crosshair } of WINDOWS) {
       // 46.8182° N, 8.2275° E is at x 1070.8053, y 721.8492 in the tiles of zoom 11 of 256 pt.
       const tileAt = (x: number, y: number) =>
         [Math.floor(1070.8053 + (x - width / 2) / 256), Math.floor(721.8492 + (y - crosshair) / 256)] as const;
+      await sunshine.withoutPanel();
       for (const [x, y] of [
         [width / 2 - 16, crosshair + 16],
         [2, height - 2],

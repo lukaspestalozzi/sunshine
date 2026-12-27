@@ -33,13 +33,13 @@ test('E02-REQ-07, E02-REQ-09, E02-REQ-22: each switch shows its lines at once, a
   await expect(sunshine.front.getByRole('switch')).toHaveText(['Keep screen on', 'Timings', 'Tiles']);
   for (const name of ['Timings', 'Tiles']) await expect(sunshine.switch(name)).not.toBeChecked();
   await sunshine.switch('Timings').click();
-  await expect(sunshine.debug).toHaveText(/^Longest pause \d+ ms$/);
+  await expect(sunshine.debug).toHaveText(/^Longest pause \d+ msHorizon \(tiles\) \d+ \(\d+\) msSun periods \d+ ms$/);
   await sunshine.switch('Tiles').click();
   await expect(sunshine.debug).toHaveText(
-    /^Longest pause \d+ msHeight tilesnetwork or cache \d+memory \d+unavailable \d+memory used \d+ MiB$/,
+    /^Longest pause .*Sun periods \d+ msTiles height +horizonnetwork or cache \d+ +\d+memory \d+ +\d+unavailable \d+ +\d+memory used \d+ MiB$/,
   );
   await sunshine.switch('Timings').click();
-  await expect(sunshine.debug).toHaveText(/^Height tiles/);
+  await expect(sunshine.debug).toHaveText(/^Tiles/);
   await sunshine.switch('Tiles').click();
   await expect(sunshine.debug).toHaveCount(0);
 });
@@ -60,41 +60,45 @@ test('E02-REQ-15, STATE-4: the switches stay, and the box is there with the firs
 });
 
 test('E02-REQ-24, E02-REQ-25: the box counts the tiles of the height, and those of a server that fails', async ({ sunshine }) => {
+  await sunshine.withoutHorizon();
   await sunshine.remember(BOTH);
   await sunshine.openMap();
   const values = async () => {
-    const names = ['network or cache', 'memory', 'unavailable', 'memory used'];
-    return Object.fromEntries(await Promise.all(names.map(async (name) => [name, await sunshine.debugValue(name)] as const)));
+    const names = ['network or cache', 'memory', 'unavailable'];
+    const counts = await Promise.all(names.map(async (name) => (await sunshine.debugCounts(name))[0]));
+    return [...counts, await sunshine.debugValue('memory used')];
   };
   const { requests } = sunshine.elevation;
   await expect(sunshine.altitude).toHaveText(/ m$/);
-  expect(await values()).toEqual({ 'network or cache': '1', memory: '0', unavailable: '0', 'memory used': '1 MiB' });
+  expect(await values()).toEqual([1, 0, 0, '1 MiB']);
   // At zoom 10 a tile of the heights is 128 pt wide.
-  await sunshine.fingers([(t) => [195 + 128 * t, 600]]);
+  await sunshine.fingers([(t) => [195 + 128 * t, 400]]);
   await expect(sunshine.altitude).toHaveText(/ m$/);
-  expect(await values()).toEqual({ 'network or cache': '2', memory: '0', unavailable: '0', 'memory used': '2 MiB' });
-  await sunshine.fingers([(t) => [195 - 128 * t, 600]]);
+  expect(await values()).toEqual([2, 0, 0, '2 MiB']);
+  await sunshine.fingers([(t) => [195 - 128 * t, 400]]);
   await expect(sunshine.altitude).toHaveText(/ m$/);
-  expect(await values()).toEqual({ 'network or cache': '2', memory: '1', unavailable: '0', 'memory used': '2 MiB' });
+  expect(await values()).toEqual([2, 1, 0, '2 MiB']);
   sunshine.elevation.answer = () => ({ status: 500 });
-  await sunshine.fingers([(t) => [195 - 128 * t, 600]]);
+  await sunshine.fingers([(t) => [195 - 128 * t, 400]]);
   await expect(sunshine.altitude).toHaveText('Altitude unknown');
   await sunshine.rest();
   // A slow finger rests before the map does, and then the tile is asked for twice (NETW-8).
   expect(requests.length).toBeGreaterThan(2);
-  expect(await values()).toEqual({ 'network or cache': '2', memory: '1', unavailable: `${requests.length - 2}`, 'memory used': '2 MiB' });
+  expect(await values()).toEqual([2, 1, requests.length - 2, '2 MiB']);
 });
 
 test('E02-REQ-24: in a phone app, the box tells the network from the storage', async ({ sunshine }) => {
+  await sunshine.withoutHorizon();
   await sunshine.becomePhoneApp(BOTH);
   sunshine.elevation.answer = () => ({ headers: { 'Sunshine-From': 'storage' } });
   await sunshine.openMap();
   await expect(sunshine.altitude).toHaveText(/ m$/);
-  expect([await sunshine.debugValue('network'), await sunshine.debugValue('storage')]).toEqual(['0', '1']);
+  const heights = async () => [(await sunshine.debugCounts('network'))[0], (await sunshine.debugCounts('storage'))[0]];
+  expect(await heights()).toEqual([0, 1]);
   sunshine.elevation.answer = () => ({});
-  await sunshine.fingers([(t) => [195 + 128 * t, 600]]);
+  await sunshine.fingers([(t) => [195 + 128 * t, 400]]);
   await expect(sunshine.altitude).toHaveText(/ m$/);
-  expect([await sunshine.debugValue('network'), await sunshine.debugValue('storage')]).toEqual(['1', '1']);
+  expect(await heights()).toEqual([1, 1]);
 });
 
 test('E02-REQ-27: the box looks as DESIGN.md says', async ({ sunshine }) => {
@@ -115,25 +119,24 @@ test('E02-REQ-27: the box looks as DESIGN.md says', async ({ sunshine }) => {
   const [line, box] = [await boxOf(sunshine.information), await boxOf(sunshine.debug)];
   expect([box.x, box.y - line.bottom]).toEqual([line.x, 8]);
   // Names at the left, values at the right.
-  const edges = await sunshine.debug.locator('> *').evaluateAll((lines) =>
-    lines.slice(2).map((one) => [one.firstElementChild, one.lastElementChild].map((part) => (part as Element).getBoundingClientRect())),
+  const edges = await sunshine.debug.locator('.under').evaluateAll((lines) =>
+    lines.map((one) => [one.firstElementChild, one.lastElementChild].map((part) => (part as Element).getBoundingClientRect())),
   );
   expect(new Set(edges.map(([name]) => Math.round(name?.left ?? 0))).size).toBe(1);
   expect(new Set(edges.map(([, value]) => Math.round(value?.right ?? 0)))).toEqual(new Set([Math.round(box.right - 12)]));
 });
 
-/** How many of the website's six lines there must be room for at least, with and without network, alone and beside the card. */
+/** How many of the website's eight lines there must be room for at least, with and without network, alone and beside the card. */
 const LEAST: Record<string, { readonly alone: readonly [number, number]; readonly besideCard?: readonly [number, number] }> = {
-  '390 × 844 and 100 %': { alone: [6, 6] },
-  '390 × 844 and 200 %': { alone: [3, 0] },
-  '844 × 390 and 100 %': { alone: [6, 6], besideCard: [6, 4] },
-  '844 × 390 and 200 %': { alone: [6, 3] },
-  '1280 × 800 and 100 %': { alone: [6, 6], besideCard: [6, 6] },
-  '1280 × 800 and 200 %': { alone: [6, 6], besideCard: [3, 0] },
-  '840 × 900 and 100 %': { alone: [6, 6], besideCard: [6, 6] },
-  '840 × 900 and 200 %': { alone: [6, 6], besideCard: [6, 2] },
+  '390 × 844 and 100 %': { alone: [8, 6] },
+  '390 × 844 and 200 %': { alone: [2, 0] },
+  '844 × 390 and 100 %': { alone: [3, 1], besideCard: [0, 4] },
+  '1280 × 800 and 100 %': { alone: [8, 8], besideCard: [8, 8] },
+  '1280 × 800 and 200 %': { alone: [8, 4], besideCard: [1, 0] },
+  '840 × 900 and 100 %': { alone: [8, 8], besideCard: [8, 8] },
+  '840 × 900 and 200 %': { alone: [6, 4] },
   '390 × 480 and 100 %': { alone: [3, 0] },
-  '402 × 874 and 100 %': { alone: [6, 5] },
+  '402 × 874 and 100 %': { alone: [8, 5] },
   '375 × 667 and 100 %': { alone: [6, 3] },
 };
 

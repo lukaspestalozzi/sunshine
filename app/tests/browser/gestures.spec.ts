@@ -98,7 +98,9 @@ test('E01-REQ-02: a pinch zooms about the middle of the fingers and moves with t
 test('E01-REQ-02: turning and tilting with two fingers does nothing', async ({ sunshine }) => {
   await sunshine.openMap();
   const { x, y } = CROSSHAIR;
-  const before = await sunshine.page.screenshot({ clip: { x: 0, y: 160, width: 390, height: 680 } });
+  // The map above the panel.
+  const clip = { x: 0, y: 160, width: 390, height: 440 };
+  const before = await sunshine.page.screenshot({ clip });
   const turn = (start: number) => (t: number): [number, number] => {
     const angle = start + (t * Math.PI) / 2;
     return [x + 80 * Math.cos(angle), y + 80 * Math.sin(angle)];
@@ -110,7 +112,7 @@ test('E01-REQ-02: turning and tilting with two fingers does nothing', async ({ s
   await sunshine.fingers([(t) => [x - 40, up(t)], (t) => [x + 40, up(t)]]);
   await expect(sunshine.coordinates).toHaveText(ALPS);
   expect(await sunshine.zoom()).toBeCloseTo(10, 1);
-  const after = await sunshine.page.screenshot({ clip: { x: 0, y: 160, width: 390, height: 680 } });
+  const after = await sunshine.page.screenshot({ clip });
   expect(after.equals(before)).toBe(true);
 });
 
@@ -152,6 +154,7 @@ test('E01-REQ-02: a tap just before two fingers does not make a later tap a doub
 
 test('E01-REQ-02, LOOK-4: a double tap ends within 300 ms, and at once with reduced motion', async ({ sunshine }) => {
   await sunshine.openMap();
+  await sunshine.sunIsThere();
   const recorded = await record(sunshine);
   await sunshine.tap(295, 496);
   await sunshine.tap(295, 496);

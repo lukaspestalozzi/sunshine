@@ -30,9 +30,10 @@ test('E01-REQ-22: the notice is there while the browser is offline, and the map 
 test('E01-REQ-34: the notice looks as DESIGN.md says, and a screen reader hears it', async ({ sunshine }) => {
   await sunshine.openMap();
   // The region is there before its text.
-  await expect(sunshine.page.getByRole('status')).toHaveCount(1);
+  const region = sunshine.page.getByRole('main').getByRole('status').first();
+  await expect(region).toBeEmpty();
   await sunshine.goOffline();
-  await expect(sunshine.page.getByRole('status')).toHaveText(OFFLINE);
+  await expect(region).toHaveText(OFFLINE);
   const looks = ['font-family', 'color', 'background-color', 'box-shadow', 'font-size', 'font-weight', 'line-height', 'border-radius'];
   expect(await styles(sunshine.notice, looks)).toEqual({
     'font-family': expect.stringContaining('Atkinson Hyperlegible Next'),
@@ -54,6 +55,7 @@ test('E01-REQ-34: the notice looks as DESIGN.md says, and a screen reader hears 
 });
 
 test('E01-REQ-25: tiles and height that failed are there again within 5 s of the network’s return', async ({ sunshine }) => {
+  await sunshine.withoutHorizon();
   await sunshine.openMap();
   await sunshine.goOffline();
   await expect(sunshine.notice).toHaveText(OFFLINE);
