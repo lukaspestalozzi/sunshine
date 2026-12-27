@@ -1,0 +1,37 @@
+# The stories of E02, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Settings change how Sunshine shows things"
+description = "A user opens the settings on Android, on iPhone and in the browser, reads positions in the Swiss grid, keeps the screen on, chooses where Sunshine starts, and finds the sources and licences. Everything is as chosen after a restart."
+verify = "On Q's phone, the crosshair shows the Swiss grid at once after the choice, Back leads from the choice to the settings to the map, and after closing and opening the app the choices are still there."
+covers = ["E02-REQ-01", "E02-REQ-02", "E02-REQ-03", "E02-REQ-04", "E02-REQ-05", "E02-REQ-06", "E02-REQ-07", "E02-REQ-08", "E02-REQ-09", "E02-REQ-10", "E02-REQ-11", "E02-REQ-12", "E02-REQ-13", "E02-REQ-14", "E02-REQ-15", "E02-REQ-16", "E02-REQ-17", "E02-REQ-18", "E02-REQ-27", "E02-REQ-28"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "spec/cases/README.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/5-web.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/6-settings.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/8-overlay-switch-phone-on-its-side.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/9-settings-choice-and-debug.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-1, AD-3, AD-10, AD-11)"]
+after = ["1.3"]
+hitl = false
+risk = "medium"
+refine = true
+done_checkpoint = true
+notes = ["What the code lacks: the port has no entry for settings, for keeping the screen on or for Back. Android's Back always closes the screen (`leaveWithBack` in MainActivity.kt). The layout comes from the width of the map's element (MapView.tsx) and app.css uses 50vw, so a panel of 400 pt would turn a wide window into the upright layout."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "The debug box shows what Sunshine does inside"
+description = "Q switches on a debug box that shows the longest pause and where the heights come from. In the phone apps, a user limits and clears the kept tiles, and the box shows that it worked."
+verify = "On Q's phone in flight mode, after closing and opening the app, an area seen before counts height tiles from storage; online, after `Clear browsed tiles` and another restart, it counts them from the network. The longest pause with the box on is at most 100 ms."
+covers = ["E02-REQ-07", "E02-REQ-08", "E02-REQ-09", "E02-REQ-15", "E02-REQ-16", "E02-REQ-19", "E02-REQ-20", "E02-REQ-21", "E02-REQ-22", "E02-REQ-23", "E02-REQ-24", "E02-REQ-25", "E02-REQ-26", "E02-REQ-27", "E02-REQ-29"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/6-settings.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/9-settings-choice-and-debug.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-3, AD-4, AD-8, AD-9, AD-10)"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+done_checkpoint = true
+notes = ["What the code lacks: a tile's answer through the port doesn't say whether it came from the network or from storage (`TileAnswer` in app/src/platform/port.ts); AD-4 says so too and is corrected with Q's approval of the plan. The port has no entry for the limit or for clearing. The limit is a constant of 512 MiB in Sunshine.kt and AppDelegate.swift. Both tile stores swallow errors (`attempt`), so a failed clearing can't be reported yet. The Mono cut of the font is not in app/package.json. 16 elevation tiles stay in memory (app/src/state/elevation.ts), so an area counts as storage or network only after a restart."]
