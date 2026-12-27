@@ -1,7 +1,7 @@
 ---
 title: "Settings change how Sunshine shows things"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "cae47d457b9982e618babfdb7087253654698985"
