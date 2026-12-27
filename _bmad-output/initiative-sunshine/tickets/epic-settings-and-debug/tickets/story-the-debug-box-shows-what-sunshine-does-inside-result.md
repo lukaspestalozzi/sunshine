@@ -9,7 +9,7 @@ baseline_revision: "436d8d15be8763a9161bbb8e7642669fdf444f37"
 
 # Result: The debug box shows what Sunshine does inside
 
-Two switches under `Debug` show a box on the map: the longest pause between two frames, and where the height tiles came from. In the phone apps, `Storage` limits the tiles that the phone keeps and clears them. 0.7.0 is published for the website and Android. All tests pass, on the iPhone too; on the iPad the app was still being started when this was written.
+Two switches under `Debug` show a box on the map: the longest pause between two frames, and where the height tiles came from. In the phone apps, `Storage` limits the tiles that the phone keeps and clears them. 0.7.0 is published for the website and Android. All tests pass, on the iPhone and the iPad too.
 
 - Website: https://lukaspestalozzi.github.io/sunshine/next/
 - Android app: https://lukaspestalozzi.github.io/sunshine/next/sunshine.apk
@@ -68,4 +68,4 @@ Test runs of the whole on GitHub:
    - Android 15 failed one test in all three copies: after an area seen before, the test in flight mode moves the map on until the height is unknown, and it stayed known. The debug box is new in this test, and on a phone with a high status bar it reaches further down. The test's finger then started on the button `Longest pause` in place of the map (checked in Chromium by what lies under that point). The finger now starts below the crosshair, where nothing stands on the map.
    - One of the two Macs offered no simulated iPhone a few seconds after it had started, so no test ran there. The job now waits until there is one. I didn't find out why it was missing.
    - The other Mac was slow, and one of its 65 tests failed: a check of the port gave a height tile 8 s, less than the 10 s that the app itself waits for a connection. In the run before, the same test took 0.8 s in all. The check now waits 35 s (`7dbc757`); it ran in Chromium only so far.
-2. Run 52169319956 on `0c34153`: everything passed in the browsers, on the Android phones and on the iPhone, and published 0.7.0. In the pictures of the phones, the line `Browsed tiles cleared` is missing on Android 15 and 17, although the test had read it in the page. In the nine pictures of run 1 it is there six times, on all three versions. So the picture is sometimes taken before the phone has drawn the line.
+2. Run 52169319956 on `0c34153`: everything passed in the browsers, on the Android phones, on the iPhone and on the iPad, and published 0.7.0. In the pictures of the phones, the line `Browsed tiles cleared` is missing on Android 15 and 17, although the test had read it in the page. In the nine pictures of run 1 it is there six times, on all three versions. So the picture is sometimes taken before the phone has drawn the line.
