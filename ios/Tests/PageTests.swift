@@ -499,7 +499,7 @@ final class PageTests: XCTestCase {
         try await tap("[data-opens=coordinates]", on: screen)
         let inDialog = try await cutOff()
         XCTAssertEqual(inDialog, "")
-        try await tap(".cancel", on: screen)
+        try await tap("dialog .answers button", on: screen)
         try await tap("[data-opens=sources]", on: screen)
         let inSources = try await cutOff()
         XCTAssertEqual(inSources, "")
@@ -518,7 +518,8 @@ final class PageTests: XCTestCase {
     /// The phone comes to another time zone while the app is in the background.
     private func bring(_ screen: PageScreen, to zone: String) {
         setenv("TZ", zone, 1)
-        screen.comeBack()
+        let scene = screen.view.window!.windowScene!
+        (scene.delegate as! SceneDelegate).sceneWillEnterForeground(scene)
         XCTAssertEqual(TimeZone.current.identifier, zone)
     }
 
@@ -557,6 +558,7 @@ final class PageTests: XCTestCase {
         XCTAssertEqual(picker.minimumDate, try Date("2000-01-01T00:00:00Z", strategy: .iso8601))
         XCTAssertEqual(picker.maximumDate, try Date("2100-12-31T00:00:00Z", strategy: .iso8601))
         XCTAssertEqual(picker.locale?.language.languageCode, .english)
+        XCTAssertEqual(picker.calendar.firstWeekday, Calendar.current.firstWeekday)
         XCTAssertTrue(sheet.view.bounds.contains(picker.frame), "\(picker.frame) in \(sheet.view.bounds)")
         picker.date = try Date("2025-12-21T00:00:00Z", strategy: .iso8601)
         try await press(sheet.navigationItem.rightBarButtonItem, on: screen)

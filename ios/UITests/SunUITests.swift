@@ -62,7 +62,7 @@ final class SunUITests: PhoneTestCase {
         XCTAssertEqual(coordinates, "46.8182° N, 8.2275° E")
     }
 
-    /// E03-REQ-29, INFO-4: the app speaks English, whatever the iPhone speaks. The week begins as in its region.
+    /// E03-REQ-29, INFO-4: the app speaks English, whatever the iPhone speaks.
     func testThePickersOnAGermanPhoneWithATwelveHourClock() {
         app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_CH", "-AppleICUForce12HourTime", "YES"]
         launch()
@@ -145,9 +145,8 @@ final class SunUITests: PhoneTestCase {
     func testTheLargestText() {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         launch(untilGotIt: false)
-        add(picture("largest-text-hint"))
-        app.buttons["Got it"].tap()
-        sleep(1)
+        // The map has no room for the hint, whose answer nobody has to give (E03-REQ-36).
+        XCTAssertFalse(app.buttons["Got it"].exists)
         add(picture("largest-text-sun"))
         open("Date")
         add(picture("largest-text-picker-date"))

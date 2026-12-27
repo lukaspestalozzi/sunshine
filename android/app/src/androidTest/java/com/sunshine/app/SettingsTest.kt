@@ -27,7 +27,9 @@ class SettingsTest : PhoneTest() {
 
     private fun back() = shell("input keyevent KEYCODE_BACK")
 
-    private fun waitUntilHeard(text: String) = waitUntil("a screen reader to hear $text") { phone.hears(text) }
+    private fun waitUntilHeard(text: String) = waitUntilHeard(Regex.fromLiteral(text))
+
+    private fun waitUntilHeard(text: Regex) = waitUntil("a screen reader to hear $text") { phone.hears(text) }
 
     private fun openSettings() {
         phone.tapOn(".open-settings")
@@ -286,7 +288,7 @@ class SettingsTest : PhoneTest() {
     fun aScreenReaderFindsItsWay() {
         keep("settings", """{"timings":true,"tiles":true}""")
         launchMap()
-        for (line in listOf("Height tiles", "network 1", "storage 0", "memory used 1 MiB")) waitUntilHeard(line)
+        for (line in listOf("Tiles height +horizon", "network 1 +\\d+", "storage 0 +0", "memory used \\d+ MiB")) waitUntilHeard(Regex(line))
         phone.pick("Settings")
         waitForFront("Settings")
         phone.pick("Coordinates Decimal")

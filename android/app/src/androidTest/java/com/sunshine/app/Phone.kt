@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
@@ -116,7 +117,9 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
                     down, SystemClock.uptimeMillis(), action, count, properties, places,
                     0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
                 )
-            automation.injectInputEvent(event, true)
+            // The simulated phone can stand still for 3 s. Were the app waited for in the middle of a tap, the finger would
+            // lift so late that the tap is a long press.
+            automation.injectInputEvent(event, ms > 0 || action == MotionEvent.ACTION_UP)
             event.recycle()
         }
         fun second(action: Int) = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
@@ -220,15 +223,25 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         return all
     }
 
-    /** Does what a screen reader does when its user swipes up or down on the control with this name. */
-    fun adjust(name: String, action: Int) {
-        waitUntil("the control $name to move") {
-            find(automation.rootInActiveWindow) { it.rangeInfo != null && name in "${it.text} ${it.contentDescription}" }?.performAction(action) == true
-        }
+    /** Does what a screen reader does when its user swipes up or down on the only slider. Gives back what the reader says of it. */
+    fun adjustSlider(action: Int): String {
+        val slider = waitFor("the slider") { find(automation.rootInActiveWindow) { it.className == "android.widget.SeekBar" } }
+        val state = if (Build.VERSION.SDK_INT >= 30) slider.stateDescription else null
+        val says = listOfNotNull(slider.text, slider.contentDescription, slider.hintText, state).joinToString()
+        waitUntil("the slider to move ($says)", 10) { slider.performAction(action) }
+        return says
     }
 
     private fun find(node: AccessibilityNodeInfo?, name: String): AccessibilityNodeInfo? =
         find(node) { it.isClickable && (it.text?.toString() == name || it.contentDescription?.toString() == name) }
+
+    /** Presses a button of the phone's own dialogs, which writes its text in capitals. */
+    fun press(name: String) {
+        waitUntil("the button $name to be pressed") {
+            find(automation.rootInActiveWindow) { it.isClickable && name.equals(it.text?.toString(), ignoreCase = true) }
+                ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        }
+    }
 
     /** The phone remembers what it has read of the screen, also what is gone since. Hence each part is read again. */
     private fun find(node: AccessibilityNodeInfo?, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
@@ -238,7 +251,9 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
     }
 
     /** Whether a screen reader finds this text as one piece. */
-    fun hears(text: String) = find(automation.rootInActiveWindow) { it.text?.toString() == text } != null
+    fun hears(text: String) = hears(Regex.fromLiteral(text))
+
+    fun hears(text: Regex) = find(automation.rootInActiveWindow) { text.matches(it.text ?: "") } != null
 
     companion object {
         /** A file that Gradle takes off the phone after the tests. */

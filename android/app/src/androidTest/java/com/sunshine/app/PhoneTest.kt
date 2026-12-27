@@ -66,6 +66,12 @@ abstract class PhoneTest {
         tilesArrive()
     }
 
+    /** The line with the sun periods. It is empty while they are computed. */
+    protected val periods: String?
+        get() = phone.text(".answer p")
+
+    protected fun sunIsThere() = waitUntil("the sun of the place") { !periods.isNullOrEmpty() }
+
     protected fun tilesArrive() {
         var before = emptyList<Long?>()
         waitUntil("the tiles") {

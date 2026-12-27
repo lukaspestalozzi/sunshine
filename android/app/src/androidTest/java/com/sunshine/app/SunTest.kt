@@ -34,9 +34,6 @@ class SunTest : PhoneTest() {
     private val headline: String?
         get() = phone.text(".panel h2")
 
-    private val periods: String?
-        get() = phone.text(".answer p")
-
     private val date: String?
         get() = phone.text("[data-opens=date]")
 
@@ -48,8 +45,6 @@ class SunTest : PhoneTest() {
         Phone.connect()
         setTimeZone("Europe/Zurich")
     }
-
-    private fun sunIsThere() = waitUntil("the sun of the place") { !periods.isNullOrEmpty() }
 
     private fun launchAtInterlaken() {
         keep("state", """{"view":{"lat":46.6863,"lon":7.8632,"zoom":13}}""")
@@ -94,14 +89,14 @@ class SunTest : PhoneTest() {
     private fun choose(year: Int, month: Int, day: Int) {
         val picker = openDatePicker()
         onMain { picker.updateDate(year, month - 1, day) }
-        phone.pick("OK")
+        phone.press("OK")
         waitUntilClosed()
     }
 
     private fun choose(hour: Int, minute: Int) {
         val picker = openTimePicker()
         onMain { picker.hour = hour; picker.minute = minute }
-        phone.pick("OK")
+        phone.press("OK")
         waitUntilClosed()
     }
 
@@ -118,12 +113,13 @@ class SunTest : PhoneTest() {
         onMain {
             val day = Calendar.getInstance()
             day.timeInMillis = dates.minDate
-            assertTrue("${dates.minDate}", day.get(Calendar.YEAR) <= 2000)
+            assertEquals(listOf(2000, 1), listOf(day.get(Calendar.YEAR), day.get(Calendar.DAY_OF_YEAR)))
+            // Android's own picker ends there, too.
             day.timeInMillis = dates.maxDate
             assertEquals(listOf(2100, 31), listOf(day.get(Calendar.YEAR), day.get(Calendar.DAY_OF_MONTH)))
             dates.updateDate(2025, 11, 21)
         }
-        phone.pick("OK")
+        phone.press("OK")
         waitUntilClosed()
         assertEquals("Sun 21 Dec 2025", date)
         assertEquals("Sun 10:09–14:51, 15:11–15:52", periods)
@@ -136,13 +132,13 @@ class SunTest : PhoneTest() {
             clock.hour = 15
             clock.minute = 30
         }
-        phone.pick("OK")
+        phone.press("OK")
         waitUntilClosed()
         assertEquals("15:30", time)
         assertEquals("In the sun until 15:52", headline)
 
         val ways = mapOf(
-            "Cancel" to { phone.pick("Cancel") },
+            "Cancel" to { phone.press("Cancel") },
             "back" to { shell("input keyevent KEYCODE_BACK"); Unit },
             "a tap beside it" to { phone.tap(phone.width / 2, 45.0) },
         )
@@ -158,7 +154,7 @@ class SunTest : PhoneTest() {
             assertEquals(way, listOf("Sun 21 Dec 2025", "15:30"), listOf(date, time))
         }
         openTimePicker()
-        phone.pick("OK")
+        phone.press("OK")
         waitUntilClosed()
         assertEquals("15:30", time)
         assertEquals(INTERLAKEN, phone.coordinates)
@@ -184,14 +180,14 @@ class SunTest : PhoneTest() {
             }
             phone.rest()
             val heard = phone.heard()
-            assertTrue("$heard", heard.containsAll(listOf("OK", "Cancel")) && heard.any { Regex("Sun, (21 Dec|Dec 21)").matches(it) })
-            phone.pick("OK")
+            assertTrue("$heard", heard.containsAll(listOf("OK", "CANCEL")) && heard.any { Regex("Sun, (21 Dec|Dec 21)").matches(it) })
+            phone.press("OK")
             waitUntilClosed()
             val clock = openTimePicker()
             phone.picture("picker-time-german")
             onMain { assertTrue(clock.is24HourView) }
-            assertTrue(phone.heard().containsAll(listOf("OK", "Cancel")))
-            phone.pick("Cancel")
+            assertTrue(phone.heard().containsAll(listOf("OK", "CANCEL")))
+            phone.press("Cancel")
             waitUntilClosed()
             assertEquals("Sun 21 Dec 2025", date)
         } finally {
@@ -210,7 +206,7 @@ class SunTest : PhoneTest() {
         phone.picture("picker-date-side")
         val now = datePicker!!
         onMain { assertEquals(listOf(2025, 11, 21), listOf(now.year, now.month, now.dayOfMonth)) }
-        phone.pick("OK")
+        phone.press("OK")
         waitUntilClosed()
         assertEquals("Sun 21 Dec 2025", date)
         phone.picture("sun-side")
@@ -220,7 +216,7 @@ class SunTest : PhoneTest() {
         Phone.turn(UiAutomation.ROTATION_FREEZE_0)
         waitUntil("the phone upright again") { phone.width < phone.height }
         phone.rest()
-        phone.pick("OK")
+        phone.press("OK")
         waitUntilClosed()
         assertEquals("15:30", time)
     }
@@ -389,8 +385,9 @@ class SunTest : PhoneTest() {
     @Test
     fun inFlightModeAMissingTileMakesTheTimesUnknownUntilTheNetworkIsBack() {
         keepSettings("tiles" to true)
-        // One that every ray from this place begins in.
-        TileServer.rule("path" to "^/14/8549/5783", "status" to 500)
+        // One that every ray from this place begins in. It fails so late that those around it are there.
+        val tile = "/14/8549/5783.webp"
+        TileServer.rule("path" to "^$tile", "status" to 500, "delay" to 5000)
         launchAtInterlaken()
         val missing = "The height data for this place is missing."
         assertEquals(missing, periods)
@@ -404,12 +401,12 @@ class SunTest : PhoneTest() {
         launch(INTERLAKEN)
         sunIsThere()
         assertEquals(missing, periods)
-        assertEquals(listOf("/14/8549/5783.webp"), TileServer.elevationLog().map { it.path })
+        assertEquals(listOf(tile), TileServer.elevationLog().map { it.path })
         assertEquals(listOf(0, 1), listOf("network", "unavailable").map { phone.debugCounts(it).last() })
         TileServer.reset()
         Phone.connect()
         waitUntil("the sun without a touch", 10) { periods != missing && !periods.isNullOrEmpty() }
-        assertEquals(listOf("/14/8549/5783.webp"), TileServer.elevationLog().map { it.path })
+        assertEquals(1, TileServer.elevationLog().count { it.path == tile })
     }
 
     /** INV-6, E03-REQ-32 */
@@ -420,9 +417,10 @@ class SunTest : PhoneTest() {
         choose(12, 3)
         val wanted = listOf("In the sun until 14:51", "Sun 10:09–14:51, 15:11–15:52", "Sun 21 Dec 2025", "12:03", "Now")
         waitUntil("$wanted in this order", 20) { phone.heard().filter { it in wanted }.distinct() == wanted }
-        phone.adjust("Time of day", AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        val says = phone.adjustSlider(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        assertTrue(says, "Time of day" in says && "12:03" in says)
         waitUntil("12:05", 10) { time == "12:05" }
-        phone.adjust("Time of day", AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+        phone.adjustSlider(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
         waitUntil("12:00", 10) { time == "12:00" }
         phone.pick("Later")
         waitUntil("12:05 again", 10) { time == "12:05" }

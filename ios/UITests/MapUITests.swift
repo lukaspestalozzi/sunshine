@@ -46,10 +46,10 @@ final class MapUITests: PhoneTestCase {
         XCTAssertEqual(longitude, 8.2275 + 0.0687 / 2, accuracy: 0.0014)
         XCTAssertEqual(zoom(), 11, accuracy: 0.06)
 
-        app.pinch(withScale: 0.5, velocity: -1)
+        // Outwards, because a pinch inwards begins at the corners, where the panel is.
+        app.pinch(withScale: 3, velocity: 3)
         sleep(1)
-        let out = zoom()
-        XCTAssertLessThan(out, 10.8)
+        XCTAssertGreaterThan(zoom(), 11.2)
         // Two fingers that turn: north stays up, so a drag to the side still changes the longitude alone.
         app.rotate(1, withVelocity: 1)
         sleep(1)
@@ -103,9 +103,12 @@ final class MapUITests: PhoneTestCase {
         let together = log.map { one in log.filter { $0.start <= one.start && ($0.end ?? .infinity) > one.start }.count }
         XCTAssertGreaterThan(log.count, 60)
         XCTAssertLessThanOrEqual(together.max() ?? 0, 20)
-        // The way leads ever further to the south-east, so that every elevation tile is needed once at most.
+        // A tile that was dropped may be needed again, but none is asked for twice at the same time (NETW-3).
         let elevation = try await TileServer.elevationLog()
-        XCTAssertEqual(Set(elevation.map(\.path)).count, elevation.count)
+        let twice = elevation.filter { one in
+            elevation.contains { $0.path == one.path && $0.start < one.start && ($0.end ?? .infinity) > one.start }
+        }
+        XCTAssertEqual(twice.map(\.path), [])
         XCTAssertGreaterThan(elevation.count, 3)
     }
 
@@ -193,7 +196,8 @@ final class MapUITests: PhoneTestCase {
         try await TileServer.mapTilesArrive()
         XCTAssertTrue(altitude.waitForExistence(timeout: 20))
         // With the panel's answer, every tile of the place has arrived.
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sun ' AND label CONTAINS ':'")).firstMatch.waitForExistence(timeout: 60))
+        let period = NSPredicate(format: "label MATCHES '\\\\d\\\\d:\\\\d\\\\d–\\\\d\\\\d:\\\\d\\\\d,?'")
+        XCTAssertTrue(app.staticTexts.matching(period).firstMatch.waitForExistence(timeout: 60))
         // The tests' tiles are darker than what the map shows without one.
         for _ in 0..<20 where colours().contains(where: { $0[0] > 220 }) { sleep(1) }
         let (view, height, map) = (coordinates, altitude.label, colours())
