@@ -450,6 +450,24 @@ for (const [width, height] of [[390, 844], [844, 390], [1280, 800]] as const) {
   });
 }
 
+test('E02-REQ-10: the coordinates have one line in every format, also beside the panel', async ({ sunshine }) => {
+  await sunshine.openMap();
+  const broken = [];
+  for (const [width, height] of [[390, 844], [844, 390], [840, 900], [1280, 800]] as const) {
+    await sunshine.page.setViewportSize({ width, height });
+    await sunshine.settings.click();
+    for (const format of ['Swiss grid LV95', 'Degrees, minutes, seconds', 'Decimal']) {
+      await sunshine.choose('Coordinates', format);
+      await sunshine.rest();
+      const tops = await sunshine.coordinates.locator('span').evaluateAll((parts) => parts.map((part) => part.getBoundingClientRect().top));
+      if (tops[0] !== tops[1]) broken.push([width, height, format, tops]);
+    }
+    await sunshine.back.click();
+    await expect(page(sunshine, 'Settings')).toHaveCount(0);
+  }
+  expect(broken).toEqual([]);
+});
+
 for (const width of [840, 900]) {
   for (const percent of [150, 200]) {
     test(`E02-REQ-10, VIEW-10: beside the panel at ${width} pt and ${percent} % the coordinates end before the button`, async ({ sunshine }) => {
@@ -471,18 +489,23 @@ for (const width of [840, 900]) {
   }
 }
 
-test('E02-REQ-27: after a tap no ring stands around anything', async ({ sunshine }) => {
-  await sunshine.openMap();
-  await sunshine.settings.click();
-  const rings = () =>
-    sunshine.page.evaluate(() => (document.activeElement?.matches(':focus-visible') ? document.activeElement.outerHTML.slice(0, 80) : null));
-  expect(await rings()).toBeNull();
-  await sunshine.entry('Coordinates').click();
-  expect(await rings()).toBeNull();
-  await sunshine.page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(sunshine.page.getByRole('dialog')).toHaveCount(0);
-  expect(await rings()).toBeNull();
-  await sunshine.back.click();
-  await expect(page(sunshine, 'Settings')).toHaveCount(0);
-  expect(await rings()).toBeNull();
-});
+for (const [takes, preventsFocus] of [['takes', false], ['doesn’t take (Safari)', true]] as const) {
+  test(`E02-REQ-27: after a tap no ring stands around anything, when a button ${takes} the focus`, async ({ sunshine }) => {
+    await sunshine.openMap();
+    if (preventsFocus) {
+      await sunshine.page.evaluate(() => addEventListener('mousedown', (event) => event.preventDefault()));
+    }
+    await sunshine.settings.click();
+    const rings = () =>
+      sunshine.page.evaluate(() => (document.activeElement?.matches(':focus-visible') ? document.activeElement.outerHTML.slice(0, 80) : null));
+    expect(await rings()).toBeNull();
+    await sunshine.entry('Coordinates').click();
+    expect(await rings()).toBeNull();
+    await sunshine.page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(sunshine.page.getByRole('dialog')).toHaveCount(0);
+    expect(await rings()).toBeNull();
+    await sunshine.back.click();
+    await expect(page(sunshine, 'Settings')).toHaveCount(0);
+    expect(await rings()).toBeNull();
+  });
+}

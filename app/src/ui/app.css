@@ -224,6 +224,11 @@ main.wide {
   }
 }
 
+/* As wide as the window, not as its longest line, because the pill's largest width is a part of it. */
+.wide .head {
+  align-self: stretch;
+}
+
 /* A round button in the column at the right (DESIGN.md, Layout), which the pill leaves free. */
 .wide .pill {
   max-width: calc(100% - var(--spacing-touch) - var(--spacing-2));

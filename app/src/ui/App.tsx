@@ -137,13 +137,17 @@ function useWaysBack(trail: Trail): void {
 
   const steps = trail.steps.value;
   const before = useRef(steps);
+  // Seen before the page changes: what it hides loses the focus.
+  const hasRing = document.activeElement?.matches(':focus-visible') === true;
   useLayoutEffect(() => {
     const was = before.current;
     before.current = steps;
     const isDialog = topPage(steps) !== steps.at(-1);
-    if (steps.length < was.length) focus(`[data-opens=${was[steps.length]}]`);
-    else if (steps.length > was.length && !isDialog) focus('.page:not([inert]) h1');
+    if (steps.length < was.length) focus(`[data-opens=${was[steps.length]}]`, hasRing);
+    else if (steps.length > was.length && !isDialog) focus('.page:not([inert]) h1', hasRing);
   }, [steps]);
 }
 
-const focus = (selector: string) => document.querySelector<HTMLElement>(selector)?.focus();
+/** Safari would show a ring after a tap, too, because a tap gives a button no focus there. */
+const focus = (selector: string, focusVisible: boolean) =>
+  document.querySelector<HTMLElement>(selector)?.focus(focusVisible ? {} : { focusVisible });
