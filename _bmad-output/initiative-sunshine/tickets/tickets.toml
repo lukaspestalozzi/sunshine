@@ -24,7 +24,7 @@ title = "Sun at one place"
 description = "A user picks a day and reads when the sun shines at the crosshair, with the terrain counted."
 covers = ["CAP-3"]
 okrs = ["OKR-1", "OKR-2", "OKR-4"]
-after = [{ epic = 1, needs = "the elevation tiles and the height at the crosshair" }]
+after = [{ epic = 1, needs = "the elevation tiles and the height at the crosshair" }, { epic = 2, needs = "the debug box and the stored settings" }]
 
 [[epic]]
 id = 4
