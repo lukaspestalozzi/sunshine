@@ -15,19 +15,11 @@ func diag(_ text: String) {
 }
 
 @MainActor
-func diagConnect(_ session: UISceneSession, _ options: UIScene.ConnectionOptions) {
-    let activity = session.stateRestorationActivity.map { $0.activityType } ?? "NONE"
-    let state = UserDefaults.standard.string(forKey: "state") ?? "NONE"
-    diag("connect activity \(activity) session \(session.persistentIdentifier.prefix(8)) sessions \(UIApplication.shared.openSessions.count) left \(UserDefaults.standard.string(forKey: "diagLeft")?.prefix(8) ?? "NONE") state \(state)")
-    UserDefaults.standard.removeObject(forKey: "diagLeft")
-    let id = session.persistentIdentifier
-    let center = NotificationCenter.default
-    for name in [UIScene.willDeactivateNotification, UIScene.didEnterBackgroundNotification, UIScene.didDisconnectNotification, UIApplication.willTerminateNotification] {
-        center.addObserver(forName: name, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated {
-                if name == UIScene.didEnterBackgroundNotification { UserDefaults.standard.set(id, forKey: "diagLeft") }
-                diag(name.rawValue)
-            }
+func diagConnect(_ session: UISceneSession) {
+    diag("connect session \(session.persistentIdentifier.prefix(8)) left \(Kept.left.text?.prefix(8) ?? "NONE") state \(Kept.state.text ?? "NONE")")
+    for name in [UIScene.willEnterForegroundNotification, UIScene.didEnterBackgroundNotification, UIScene.didDisconnectNotification, UIApplication.willTerminateNotification] {
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { diag("\(name.rawValue) left \(Kept.left.text?.prefix(8) ?? "NONE")") }
         }
     }
 }
