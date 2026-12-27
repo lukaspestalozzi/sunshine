@@ -69,7 +69,13 @@ final class MapUITests: PhoneTestCase {
     /// E01-REQ-11
     func testAMinuteInTheBackgroundIsNoPause() {
         launch()
-        let number = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Longest pause'")).firstMatch
+        control("Settings").tap()
+        XCTAssertTrue(control("Timings").waitForExistence(timeout: 10))
+        sleep(1)
+        control("Timings").tap()
+        control("Back").tap()
+        let number = control("Longest pause")
+        XCTAssertTrue(number.waitForExistence(timeout: 10))
         sleep(3)
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 20) || app.state == .runningBackgroundSuspended)

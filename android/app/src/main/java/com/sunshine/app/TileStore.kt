@@ -16,7 +16,7 @@ data class TileId(val z: Int, val x: Int, val y: Int)
  */
 class KeptTile(val data: ByteArray?, val freshUntil: Long, val etag: String?, val lastModified: String?) {
     /** What it means for the app. */
-    val answer = if (data == null) TileAnswer.NotPublished else TileAnswer.Tile(data)
+    fun answer(origin: Origin) = if (data == null) TileAnswer.NotPublished else TileAnswer.Tile(data, origin)
 }
 
 /**
@@ -26,7 +26,10 @@ class KeptTile(val data: ByteArray?, val freshUntil: Long, val etag: String?, va
  * A database that fails never stops the app: a tile that can't be read is not kept, and one that can't be written is
  * used without being kept.
  */
-class TileStore(private val file: File, private val limitBytes: Long) {
+class TileStore(private val file: File, limitBytes: Long) {
+    /** What is beyond a lower one goes with [shrink]. */
+    var limitBytes = limitBytes
+
     private var database: SQLiteDatabase? = null
     /** The bytes of all tiles. */
     private var size = 0L
@@ -57,11 +60,7 @@ class TileStore(private val file: File, private val limitBytes: Long) {
             // The rows of a table begin at 1.
             val (replaced, replacedBytes) = database.tile("SELECT rowid, size FROM tile $WHERE", *id.key) ?: Place(0, 0)
             val more = (tile.data?.size ?: 0) - replacedBytes
-            while (size + more > limitBytes) {
-                val (oldest, bytes) = database.tile("SELECT rowid, size FROM tile WHERE rowid != ? ORDER BY used LIMIT 1", "$replaced") ?: break
-                database.execSQL("DELETE FROM tile WHERE rowid = ?", arrayOf(oldest))
-                size -= bytes
-            }
+            database.makeRoom(more, replaced)
             val values =
                 ContentValues().apply {
                     put("z", id.z)
@@ -79,7 +78,48 @@ class TileStore(private val file: File, private val limitBytes: Long) {
         }
     }
 
+    /**
+     * Removes some of the tiles that are beyond the limit.
+     *
+     * @return whether there are more of them
+     */
+    fun shrink(): Boolean =
+        attempt { database ->
+            if (size <= limitBytes) return@attempt false
+            if (database.makeRoom()) return@attempt true
+            // Only then the file gets smaller.
+            database.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+            false
+        } ?: false
+
+    /**
+     * Removes all tiles with their file, so that it also works on a full phone and with a damaged file.
+     *
+     * @return whether no tile is left
+     */
+    fun clear(): Boolean {
+        database?.close()
+        database = null
+        SQLiteDatabase.deleteDatabase(file)
+        return !file.exists()
+    }
+
     private data class Place(val row: Long, val size: Long)
+
+    /**
+     * Removes the least recently used tiles, until so many more bytes have room, but only so many that nobody waits long.
+     *
+     * @return whether it has to go on
+     */
+    private fun SQLiteDatabase.makeRoom(more: Long = 0, spared: Long = 0): Boolean {
+        repeat(MOST_AT_ONCE) {
+            if (size + more <= limitBytes) return false
+            val (oldest, bytes) = tile("SELECT rowid, size FROM tile WHERE rowid != ? ORDER BY used LIMIT 1", "$spared") ?: return false
+            execSQL("DELETE FROM tile WHERE rowid = ?", arrayOf(oldest))
+            size -= bytes
+        }
+        return size + more > limitBytes
+    }
 
     private fun SQLiteDatabase.tile(query: String, vararg key: String): Place? =
         rawQuery(query, key).use { if (it.moveToFirst()) Place(it.getLong(0), it.getLong(1)) else null }
@@ -118,6 +158,8 @@ class TileStore(private val file: File, private val limitBytes: Long) {
 
     private companion object {
         const val WHERE = "WHERE z = ? AND x = ? AND y = ?"
+
+        const val MOST_AT_ONCE = 100
 
         /** The data come last, so that a search doesn't read them. */
         val TABLES =

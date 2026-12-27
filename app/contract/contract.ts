@@ -26,6 +26,23 @@ const checks: Record<string, () => Promise<string | undefined>> = {
     // Two of the pixels around the summit of the Jungfrau (REF-42).
     return expect([heights?.[186 * 512 + 304], heights?.[187 * 512 + 305]], [4142, 4154.5]);
   },
+  'a tile says where it came from': async () => {
+    const { keptTiles } = port;
+    const from = async () => {
+      const answers = [await port.tile('map', 10, 535, 360, never), await port.tile('elevation', 12, 2138, 1448, never)];
+      return answers.map((answer) => (answer.kind === 'tile' ? answer.from : answer.kind));
+    };
+    const [network, storage] = [['network', 'network'], ['storage', 'storage']];
+    if (!keptTiles) return expect([await from(), await from()], [network, network]);
+    const seen: unknown[] = [await keptTiles.clear(), await from(), await from()];
+    keptTiles.limit(0);
+    // The shell doesn't say when it has done that.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    seen.push(await from());
+    keptTiles.limit(512);
+    seen.push(await from(), await keptTiles.clear(), await from());
+    return expect(seen, [true, network, storage, network, storage, true, network]);
+  },
   'a 404 means not published': async () => expect((await port.tile('map', 4, 4, 4, never)).kind, 'not published'),
   'a 500 means unavailable': async () => expect((await port.tile('map', 4, 5, 0, never)).kind, 'unavailable'),
   'both answers for an elevation tile': async () =>

@@ -199,6 +199,7 @@ test('E01-REQ-26, NETW-9: a pause of the elevation server holds back its tiles a
 });
 
 test('E01-REQ-16, INV-3: the map goes on without a pause while tiles are read', async ({ sunshine }) => {
+  await sunshine.remember({ settings: { timings: true, tiles: true } });
   await sunshine.openMap();
   // From tile to tile over the pinned ones, which take longest to read: 128 pt each at zoom 10.
   await sunshine.fingers([(t) => [195 + 260 * t, 346 - 440 * t]]);

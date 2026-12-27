@@ -128,7 +128,7 @@ main.wide {
   --less-high: min(var(--window-height), calc(var(--taken) / 0.41));
   position: absolute;
   inset: 0 var(--inset-right) var(--less-high) var(--inset-left);
-  container-type: size;
+  container: room / size;
   pointer-events: none;
 }
 
@@ -429,7 +429,126 @@ button.information {
   color: var(--link);
 }
 
-/* Where the notice leaves no room, the longest pause gives way first (VIEW-11), and then the notice scrolls. */
+/*
+ * The debug box is the first to give way (VIEW-11): its room is what the others leave, down to the altitude or, at the
+ * left of the crosshair, to the lower edge. A line that finds no room there wraps into a second column, which is cut
+ * away. Without room for one line, the box goes.
+ */
+.debug-room {
+  align-self: stretch;
+  flex: 1 1 0;
+  /* The distance to what stands above belongs to the room, so that it takes nothing when there is none. */
+  margin-top: calc(-1 * var(--spacing-2));
+  container: debug / size;
+}
+
+.side .debug-room {
+  max-width: var(--left-half);
+}
+
+.debug {
+  /* As far as the room reaches down beside the crosshair. */
+  --beside: 0px;
+  display: flex;
+  flex-flow: column wrap;
+  column-gap: 24px;
+  width: calc(23ch + 24px);
+  max-width: 100%;
+  max-height: calc(100cqh - var(--spacing-2) - var(--beside));
+  margin-top: var(--spacing-2);
+  padding: 8px 12px;
+  overflow-x: clip;
+  font: var(--debug);
+  background: rgb(255 255 255 / 92%);
+  border-radius: var(--rounded-md);
+  box-shadow: var(--shadow);
+}
+
+/* A float, because Android's screen reader gets a line in pieces whose parts are boxes. For it, the space stays, too. */
+.debug > * {
+  display: flow-root;
+  width: 100%;
+  white-space: pre-wrap;
+}
+
+.debug span + span {
+  float: right;
+}
+
+.debug .under {
+  padding-left: 2ch;
+}
+
+.pause {
+  position: relative;
+  font: inherit;
+}
+
+.pause + p {
+  margin-top: 3px;
+}
+
+/* It can be tapped on the height of a finger, below the area where a tap opens the card. */
+.pause::after {
+  content: '';
+  position: absolute;
+  inset: 5px -12px auto;
+  height: var(--spacing-touch);
+}
+
+/* In a room that is narrower than the box, a line can take two rows. */
+@container debug (height < calc(24px + 1.0625rem)) or ((width < calc(24px + 11.5rem)) and (height < calc(24px + 2.125rem))) {
+  .debug {
+    display: none;
+  }
+}
+
+@container (height >= calc(165px + 22.5rem)) {
+  .top:has(.debug) {
+    bottom: calc(100% - var(--crosshair-top) + var(--altitude-reach));
+  }
+}
+
+@container (width >= calc(240px + 17rem)) {
+  .top:has(.debug) {
+    bottom: calc(var(--bottom-edge) - var(--less-high));
+  }
+
+  .debug-room {
+    max-width: var(--left-half);
+  }
+}
+
+/* Upright, the altitude ends the column at the lower right of the crosshair, and the box stands above both. */
+@container room (height >= 8rem) and (not ((height >= calc(165px + 22.5rem)) or (width >= calc(240px + 17rem)))) {
+  main:not(.side) .top:has(.debug):not(:has(.card)) {
+    bottom: calc(100% - var(--crosshair-top) - 11px - 1.25rem);
+  }
+
+  main:not(.side) .top:has(.debug):not(:has(.card)) .head {
+    min-height: 0;
+  }
+
+  main:not(.side) .debug-room {
+    order: -1;
+  }
+
+  main:not(.side) .card ~ .debug-room {
+    display: none;
+  }
+
+  main:not(.side) .debug {
+    --beside: 25px;
+  }
+
+  @container debug (height < calc(49px + 1.0625rem)) or ((width < calc(24px + 11.5rem)) and (height < calc(49px + 2.125rem))) {
+    main:not(.side) .debug {
+      display: none;
+    }
+  }
+}
+
+/* Where the notice leaves no room, it scrolls (VIEW-11). */
 @container (height < 8rem) {
   .head:has(.notice) {
     max-height: 100%;
@@ -444,7 +563,7 @@ button.information {
     max-height: calc(100% - 44px - 4.5rem);
   }
 
-  .head:has(.notice) + .pause {
+  main:not(.side) .debug-room {
     display: none;
   }
 
@@ -466,15 +585,6 @@ button.information {
   .notice .icon {
     display: none;
   }
-}
-
-.pause {
-  display: flex;
-  align-items: flex-start;
-  min-width: var(--spacing-touch);
-  min-height: var(--spacing-touch);
-  /* Below the area where a tap opens the card. */
-  margin-top: 13px;
 }
 
 /* For assistive technology alone. As it stays a part of the line, a screen reader hears the line in one piece. */
@@ -614,6 +724,30 @@ summary .icon {
   display: block;
   font: var(--secondary);
   color: var(--slate);
+}
+
+/* The whole row is the button, and what it says stands beside it. */
+.action {
+  position: relative;
+}
+
+.action button {
+  font: inherit;
+}
+
+.action button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.action button:focus-visible {
+  outline: none;
+}
+
+.action button:focus-visible::after {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .switch {

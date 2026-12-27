@@ -4,7 +4,8 @@ import type { ReadonlySignal } from '@preact/signals';
 export type TileSource = 'map' | 'elevation';
 
 export type TileAnswer =
-  | { readonly kind: 'tile'; readonly data: ArrayBuffer }
+  /** The website counts its browser's cache as the network, because a browser doesn't say which of them it was. */
+  | { readonly kind: 'tile'; readonly from: 'network' | 'storage'; readonly data: ArrayBuffer }
   /** The server has no such tile: a 404, and nothing else (NETW-6). */
   | { readonly kind: 'not published' }
   /** No answer that can be used. Asking again is up to the app (NETW-8). */
@@ -47,6 +48,14 @@ export interface Port {
   keepSettings(settings: string): void;
 
   readonly trail: Trail;
+
+  /** The tiles that the phone keeps. The website keeps none (REG-7). */
+  readonly keptTiles?: {
+    /** Keeps at most this much of each source, from now on and from the next start on. */
+    limit(mebibytes: number): void;
+    /** Removes all of them, and says whether that worked. */
+    clear(): Promise<boolean>;
+  };
 
   /** Keeps the screen on while the app is in front. There is none where the platform can't (CFG-2). */
   readonly keepScreenOn?: (isOn: boolean) => void;

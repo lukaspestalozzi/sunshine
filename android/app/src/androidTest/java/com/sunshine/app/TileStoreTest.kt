@@ -31,6 +31,9 @@ class TileStoreTest {
 
     private fun TileStore.has(x: Int) = find(TileId(11, x, 1)) != null
 
+    /** What the store takes on the phone. */
+    private fun room() = folder.walk().filter { it.isFile }.sumOf { it.length() }
+
     /** KEEP-1 */
     @Test
     fun aTileIsThereAfterARestartAsItCame() {
@@ -47,7 +50,7 @@ class TileStoreTest {
     @Test
     fun aTileThatIsNotPublishedIsKeptAsSuch() {
         TileStore(file, 1000).keep(TileId(11, 1, 1), KeptTile(null, 1234, null, null))
-        assertEquals(TileAnswer.NotPublished, TileStore(file, 1000).find(TileId(11, 1, 1))!!.answer)
+        assertEquals(TileAnswer.NotPublished, TileStore(file, 1000).find(TileId(11, 1, 1))!!.answer(Origin.STORAGE))
     }
 
     @Test
@@ -75,6 +78,76 @@ class TileStoreTest {
         store = TileStore(file, 1000)
         store.keep(TileId(11, 6, 1), tile(500))
         assertEquals(listOf(true, false, false, false, true, true), (1..6).map { store.has(it) })
+    }
+
+    /** E02-REQ-19 */
+    @Test
+    fun aLowerLimitRemovesTheLeastRecentlyUsedTilesAtOnceAndGivesTheirRoomBack() {
+        TileStore(file, 4_000_000).let { store -> for (x in 1..4) store.keep(TileId(11, x, 1), tile(1_000_000)) }
+        val store = TileStore(file, 4_000_000)
+        assertTrue(store.has(1))
+        assertTrue("${room()}", room() > 4_000_000)
+        store.limitBytes = 2_000_000
+        assertEquals("There is no more to remove", false, store.shrink())
+        assertTrue("${room()}", room() in 2_000_000..2_200_000)
+        assertEquals(listOf(true, false, false, true), (1..4).map { store.has(it) })
+        store.keep(TileId(11, 5, 1), tile(1_000_000))
+        assertEquals(listOf(false, true, true), listOf(1, 4, 5).map { store.has(it) })
+        // A higher one makes room for more.
+        store.limitBytes = 3_000_000
+        assertEquals(false, store.shrink())
+        store.keep(TileId(11, 6, 1), tile(1_000_000))
+        assertEquals(listOf(true, true, true), (4..6).map { store.has(it) })
+    }
+
+    /** E02-REQ-19, INV-3: a great many go in steps. */
+    @Test
+    fun aStepRemovesOnlySoManyTiles() {
+        val store = TileStore(file, 1_000_000)
+        for (x in 1..250) store.keep(TileId(11, x, 1), tile(10))
+        store.limitBytes = 100
+        assertEquals(listOf(true, true, false), List(3) { store.shrink() })
+        assertEquals((241..250).toList(), (1..250).filter { store.has(it) })
+    }
+
+    /** E02-REQ-20 */
+    @Test
+    fun clearingRemovesAllTilesAndGivesTheirRoomBack() {
+        val store = TileStore(file, 3_000_000)
+        assertTrue("There is nothing yet", store.clear())
+        for (x in 1..3) store.keep(TileId(11, x, 1), tile(1_000_000))
+        assertTrue(store.clear())
+        assertEquals(0, room())
+        assertEquals(listOf(false, false, false), (1..3).map { store.has(it) })
+        // They no longer count for the limit.
+        for (x in 4..6) store.keep(TileId(11, x, 1), tile(1_000_000))
+        assertEquals(listOf(true, true, true), (4..6).map { store.has(it) })
+    }
+
+    /** E02-REQ-20: a damaged store can be cleared like any other. */
+    @Test
+    fun clearingRemovesADamagedStore() {
+        folder.resolve("tiles").mkdirs()
+        file.writeBytes(ByteArray(50_000) { 0x55 })
+        val store = TileStore(file, 1000)
+        assertTrue(store.clear())
+        assertEquals(0, room())
+        store.keep(TileId(11, 1, 1), tile(300))
+        assertTrue(store.has(1))
+    }
+
+    /** E02-REQ-21 */
+    @Test
+    fun clearingThatFailsSaysSoAndLeavesTheTiles() {
+        val store = TileStore(file, 1000)
+        store.keep(TileId(11, 1, 1), tile(300))
+        val tiles = folder.resolve("tiles")
+        assertTrue(tiles.setWritable(false))
+        assertEquals(false, store.clear())
+        assertTrue(tiles.setWritable(true))
+        assertTrue(store.has(1))
+        assertTrue(store.clear())
+        assertEquals(false, store.has(1))
     }
 
     /** KEEP-2: a file that is damaged, or something else altogether, never stops the app. */
@@ -119,6 +192,8 @@ class TileStoreTest {
             it.execSQL("BEGIN IMMEDIATE")
             store.keep(TileId(11, 2, 1), tile(300))
             assertEquals(listOf(true, false), (1..2).map { x -> store.has(x) })
+            // Also for an app that starts now.
+            assertTrue(TileStore(file, 1000).has(1))
             it.execSQL("ROLLBACK")
         }
         store.keep(TileId(11, 2, 1), tile(300))

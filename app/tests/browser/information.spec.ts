@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { colour, size, styles } from './design.ts';
 import { expect, test } from './test.ts';
+import { type Box, boxOf, dress, overlap, WINDOWS } from './windows.ts';
 
 /** SRC-2, word for word. */
 const LINES = [
@@ -13,17 +14,6 @@ const LINKS = {
   'CC-BY-SA': 'https://creativecommons.org/licenses/by-sa/3.0/',
   Mapterhorn: 'https://mapterhorn.com/attribution/',
 };
-
-const boxOf = async (locator: Locator) => {
-  const box = await locator.boundingBox();
-  if (!box) throw new Error(`Not on the screen: ${locator}`);
-  return { ...box, right: box.x + box.width, bottom: box.y + box.height };
-};
-type Box = Awaited<ReturnType<typeof boxOf>>;
-/** Firefox rounds the edges of two boxes that touch to within a hair of each other. */
-const HAIR = 0.01;
-const overlap = (a: Box, b: Box) =>
-  a.x < b.right - HAIR && b.x < a.right - HAIR && a.y < b.bottom - HAIR && b.y < a.bottom - HAIR;
 
 test('E01-REQ-21: a tap on the line opens the card with the sources, another one closes it', async ({ sunshine }) => {
   await sunshine.openMap();
@@ -87,21 +77,6 @@ test('E01-REQ-21, VIEW-2: each link opens its address in a new tab, and the app 
   await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2275° E');
 });
 
-/** Windows with the edges that a phone covers: at the top, at both sides and at the bottom. */
-const WINDOWS = [
-  { width: 390, height: 844, percents: [100, 200] },
-  { width: 844, height: 390, percents: [100, 200] },
-  { width: 1280, height: 800, percents: [100, 200] },
-  { width: 390, height: 480, percents: [100, 200] },
-  { width: 640, height: 360, percents: [100, 200] },
-  { width: 1024, height: 500, percents: [200] },
-  { width: 360, height: 720, covered: [24, 0, 0], percents: [200] },
-  // An iPhone 17 and an iPhone SE with some of Apple's sizes of text, up to the largest one.
-  { width: 402, height: 874, covered: [62, 0, 34], percents: [100, 160, 194, 235, 312] },
-  { width: 874, height: 402, covered: [0, 62, 21], percents: [100, 235, 312] },
-  { width: 375, height: 667, covered: [20, 0, 0], percents: [100, 194, 312] },
-];
-
 /** The longest text in the pill (EARTH-5). */
 const LONGEST = {
   settings: { coordinates: 'Degrees, minutes, seconds' },
@@ -114,7 +89,7 @@ const STATES = [
   { state: ', offline and with the longest coordinates,', isOnline: false, isLongest: true },
 ];
 
-for (const { width, height, covered = [0, 0, 0], percent, state, isOnline, isLongest } of WINDOWS.flatMap((window) =>
+for (const { width, height, covered, percent, state, isOnline, isLongest } of WINDOWS.flatMap((window) =>
   window.percents.flatMap((percent) => STATES.map((state) => ({ ...window, percent, ...state }))),
   // With the iPhone's largest text, degrees, minutes and seconds leave no room for everything else.
 ).filter(({ percent, isLongest }) => !(percent === 312 && isLongest))) {
@@ -128,23 +103,15 @@ for (const { width, height, covered = [0, 0, 0], percent, state, isOnline, isLon
       await sunshine.openMap();
     }
     await expect(sunshine.altitude).toHaveText(/ m$/);
-    const [top, side, bottom] = covered as [number, number, number];
-    await sunshine.page.evaluate((style) => {
-      for (const [name, value] of Object.entries(style)) document.documentElement.style.setProperty(name, value);
-    }, {
-      'font-size': `${percent}%`,
-      '--inset-top': `${top}px`,
-      '--inset-right': `${side}px`,
-      '--inset-bottom': `${bottom}px`,
-      '--inset-left': `${side}px`,
-    });
+    const [top, side, bottom] = covered;
+    await dress(sunshine, covered, percent);
     if (!isOnline) await sunshine.goOffline();
     await expect(sunshine.notice).toHaveCount(isOnline ? 0 : 1);
     const crosshair = await boxOf(sunshine.page.locator('.crosshair'));
     const free = async () => {
-      const { altitude, coordinates, settings, information, notice, card, pause } = sunshine;
+      const { altitude, coordinates, settings, information, notice, card } = sunshine;
       const boxes: [string, Box][] = [];
-      for (const [name, part] of Object.entries({ altitude, coordinates, settings, information, notice, card, pause })) {
+      for (const [name, part] of Object.entries({ altitude, coordinates, settings, information, notice, card })) {
         if (await part.isVisible()) boxes.push([name, await boxOf(part)]);
       }
       const wrong: unknown[] = [];

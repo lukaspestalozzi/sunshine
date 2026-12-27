@@ -3,6 +3,7 @@ import { expect, test } from './test.ts';
 
 test('E01-REQ-10, INV-3: the map follows the finger while every request hangs', async ({ sunshine }) => {
   sunshine.maps.answer = () => ({ hang: true });
+  await sunshine.remember({ settings: { timings: true } });
   await sunshine.open();
   await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2275° E');
   await sunshine.page.waitForTimeout(500);

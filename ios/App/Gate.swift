@@ -1,7 +1,12 @@
 import Foundation
 
+/// Where a tile came from: whether a request was needed for it.
+enum Origin: String {
+    case network, storage
+}
+
 enum TileAnswer {
-    case tile(Data)
+    case tile(Data, Origin)
     /// The server has no such tile: a 404, and nothing else (NETW-6).
     case notPublished
     case unavailable
@@ -97,7 +102,7 @@ final class Gate: NSObject {
             let kept = await store.find(id)
             if request.isDropped { return }
             if let kept, .now < kept.freshUntil || !isOnline() {
-                answer(kept.answer)
+                answer(kept.answer(from: .storage))
             } else {
                 // Without a kept tile the server is asked offline, too, in case the phone is wrong about its network.
                 request.kept = kept
@@ -106,6 +111,16 @@ final class Gate: NSObject {
             }
         }
         return request
+    }
+
+    /// Keeps at most this much from now on.
+    func limitKept(_ bytes: Int64) {
+        Task { await store.limit(bytes) }
+    }
+
+    /// Removes all kept tiles, and says whether that worked.
+    func clearKept() async -> Bool {
+        await store.clear()
     }
 
     private func pump() {
@@ -178,7 +193,7 @@ final class Gate: NSObject {
         let tile = response.flatMap { read(request, $0, failed: failed) }
         Task {
             if let tile { await store.keep(request.id, tile) }
-            if !request.isDropped { request.answer((tile ?? request.kept)?.answer ?? .unavailable) }
+            if !request.isDropped { request.answer(tile?.answer(from: .network) ?? request.kept?.answer(from: .storage) ?? .unavailable) }
         }
     }
 

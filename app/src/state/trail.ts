@@ -1,7 +1,7 @@
 import type { Trail } from '../platform/port';
 
 /** What opens above the map: a page, or the dialog with the choices of a setting (VIEW-1). */
-export type Step = PageStep | 'coordinates' | 'startAt';
+export type Step = PageStep | 'coordinates' | 'startAt' | 'browsedTilesLimit';
 export type PageStep = 'settings' | 'sources';
 const PAGES: readonly string[] = ['settings', 'sources'] satisfies PageStep[];
 
@@ -13,6 +13,7 @@ const FROM: Readonly<Record<Step, Step | 'map'>> = {
   settings: 'map',
   coordinates: 'settings',
   startAt: 'settings',
+  browsedTilesLimit: 'settings',
   sources: 'settings',
 };
 

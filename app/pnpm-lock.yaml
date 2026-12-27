@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/atkinson-hyperlegible-mono':
+        specifier: 6.0.0
+        version: 6.0.0
       '@fontsource-variable/atkinson-hyperlegible-next':
         specifier: 6.0.0
         version: 6.0.0
@@ -44,6 +47,9 @@ importers:
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12))
 
 packages:
+
+  '@fontsource-variable/atkinson-hyperlegible-mono@6.0.0':
+    resolution: {integrity: sha512-APQCMD2UqhVzEke3OT5FBdYo6h3C9mfXcpWxZlZ0dwOe3fIOPl2Y77xS02H9oMhhkV7PHRhaEMSRj3icUCbWiQ==}
 
   '@fontsource-variable/atkinson-hyperlegible-next@6.0.0':
     resolution: {integrity: sha512-M9xWukv2Kd9AdsxTAsU7DlKJxhOz2qFlGgrinkBxEWAD/IO0YUWUo3rHmQfWO+YWwPiNgd3YN9NsVs6/+NvN4w==}
@@ -704,6 +710,8 @@ packages:
         optional: true
 
 snapshots:
+
+  '@fontsource-variable/atkinson-hyperlegible-mono@6.0.0': {}
 
   '@fontsource-variable/atkinson-hyperlegible-next@6.0.0': {}
 

@@ -101,6 +101,58 @@ export class MapPage {
     }, texts);
   }
 
+  /**
+   * The page starts as in a phone app: with what the iPhone's shell gives it, and our servers behind the shell's gate.
+   * `told` has what the page says to the shell, and `clears` is how clearing the kept tiles goes.
+   */
+  async becomePhoneApp(kept: { settings?: Record<string, unknown> } = {}): Promise<void> {
+    await this.page.addInitScript((settings) => {
+      const told: [string, string][] = [];
+      const inbox = (name: string) => ({
+        postMessage: (text: string) => {
+          told.push([name, text]);
+          const { clears } = window as unknown as { clears?: boolean };
+          if (name === 'sunshineClearTiles' && clears !== undefined) {
+            setTimeout(() => dispatchEvent(new CustomEvent('sunshinecleared', { detail: clears })), 50);
+          }
+        },
+      });
+      const names = ['sunshineState', 'sunshineSettings', 'sunshineBack', 'sunshineScreenOn', 'sunshineTilesLimit', 'sunshineClearTiles'];
+      Object.assign(window, {
+        told,
+        clears: true,
+        sunshineWindow: { textScale: 1 },
+        sunshineOnline: true,
+        sunshineStart: { isLaunch: true, kept: null, settings },
+        webkit: { messageHandlers: Object.fromEntries(names.map((name) => [name, inbox(name)])) },
+      });
+    }, kept.settings ? JSON.stringify(kept.settings) : null);
+    await this.page.route('**/tiles/*/*/*/*', async (route) => {
+      const [source, z, x, y] = new URL(route.request().url()).pathname.split('/').slice(-4) as [string, string, string, string];
+      const server = source === 'map' ? this.maps : this.elevation;
+      const request: TileRequest = { z: Number(z), x: Number(x), y: Number(y), start: Date.now(), headers: {} };
+      server.requests.push(request);
+      const { status = 200, headers } = server.answer(request.z, request.x, request.y);
+      request.end = Date.now();
+      await route
+        .fulfill({
+          status,
+          contentType: server.type,
+          headers: { 'Sunshine-From': 'network', ...headers },
+          body: status === 200 ? server.tile(request.z, request.x, request.y) : '',
+        })
+        .catch(() => undefined);
+    });
+  }
+
+  /** What the page has said to the shell under a name. */
+  told(name: string): Promise<string[]> {
+    return this.page.evaluate(
+      (wanted) => (window as unknown as { told: [string, string][] }).told.filter(([one]) => one === wanted).map(([, text]) => text),
+      name,
+    );
+  }
+
   /** Opens the page and waits until the map shows its tiles. */
   async openMap(): Promise<void> {
     await this.open();
@@ -168,6 +220,10 @@ export class MapPage {
     await expect(this.entry(name)).toHaveText(`${name}${value}`);
   }
 
+  switch(name: string) {
+    return this.front.getByRole('switch', { name, exact: true });
+  }
+
   get altitude() {
     return this.page.locator('.altitude');
   }
@@ -192,6 +248,17 @@ export class MapPage {
 
   get map() {
     return this.page.getByRole('application', { name: 'Map' });
+  }
+
+  /** The box of the debug switches. */
+  get debug() {
+    return this.page.locator('.debug');
+  }
+
+  /** The value of a line in the debug box, by the line's name. */
+  async debugValue(name: string): Promise<string> {
+    const line = this.debug.locator('> *').filter({ has: this.page.locator('span:first-child', { hasText: new RegExp(`^${name}$`) }) });
+    return line.locator('span:last-child').innerText();
   }
 
   get pause() {

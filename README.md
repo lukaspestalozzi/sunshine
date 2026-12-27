@@ -11,7 +11,9 @@ when the sun clears it.
 
 This branch restarts the work from the specification. So far the app shows the map with the coordinates
 and the height under its crosshair. The settings offer three formats for the coordinates, among them the
-Swiss grid. The phone apps keep the tiles and work without network where you have been before.
+Swiss grid. The phone apps keep the tiles and work without network where you have been before; the settings
+limit and clear them. Two switches under `Debug` show how smoothly the map moves and where its height tiles
+come from.
 
 | Path | What |
 |------|------|

@@ -1,6 +1,14 @@
 import { signal } from '@preact/signals';
 import type { Port } from './port';
-import { fetchTile, followShellNetwork, followShellWindow, messageTiles, shellTrail, tellShell } from './shell';
+import {
+  fetchTile,
+  followShellNetwork,
+  followShellWindow,
+  messageTiles,
+  shellKeptTiles,
+  shellTrail,
+  tellShell,
+} from './shell';
 import { website } from './website';
 
 /** The port of the platform that the page runs on. */
@@ -17,6 +25,7 @@ export function connect(): Port {
     settings,
     keepSettings: (text) => tellShell('sunshineSettings', text),
     trail: shellTrail(),
+    keptTiles: shellKeptTiles,
     keepScreenOn: (isOn) => tellShell('sunshineScreenOn', String(isOn)),
     isOnline: followShellNetwork(),
     isSlowed: signal(false),

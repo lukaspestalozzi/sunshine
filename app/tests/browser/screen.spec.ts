@@ -38,17 +38,14 @@ for (const [viewport, edge] of [
 
       const pill = await sunshine.pill.boundingBox();
       const line = await attribution.boundingBox();
-      const pause = await sunshine.pause.boundingBox();
-      if (!pill || !line || !pause) throw new Error('Something is not on the screen');
+      if (!pill || !line) throw new Error('Something is not on the screen');
       expect([pill.x, pill.y, pill.height]).toEqual([edge, edge, 48]);
       expect(line.x).toBe(edge);
       expect(line.y - (pill.y + pill.height)).toBe(8);
-      // The line takes taps as far down as this.
-      expect(pause.y - (line.y + line.height)).toBe(21);
 
       const crosshair = await sunshine.page.locator('.crosshair').boundingBox();
       const top = Math.min(pill.y, line.y);
-      const covers = crosshair && crosshair.x < edge + line.width && crosshair.y < pause.y + 20 && crosshair.y + 24 > top;
+      const covers = crosshair && crosshair.x < edge + line.width && crosshair.y < line.y + line.height && crosshair.y + 24 > top;
       expect(covers).toBe(false);
     });
 
@@ -84,7 +81,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
   test(`E01-REQ-32: every text can be read at 200 % in ${viewport.width} × ${viewport.height}`, async ({ sunshine }) => {
     await sunshine.page.setViewportSize(viewport);
     await sunshine.openMap();
-    const texts = [sunshine.coordinates, sunshine.information, sunshine.pause.locator('.label')];
+    const texts = [sunshine.coordinates, sunshine.information];
     const before = await Promise.all(texts.map((text) => styles(text, ['font-size'])));
     await sunshine.page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
     let bottom = 0;
@@ -119,83 +116,6 @@ test('E01-REQ-09: `Zoom in` and `Zoom out` are there for assistive technology, a
     await sunshine.rest();
     expect(await sunshine.zoom()).toBeCloseTo(zoom, 1);
   }
-});
-
-test('E01-REQ-11, INV-6: the longest pause is a control that can be reached and seen', async ({ sunshine }) => {
-  await sunshine.openMap();
-  for (let i = 0; i < 4; i++) await sunshine.page.keyboard.press('Tab');
-  await expect(sunshine.pause).toBeFocused();
-  expect((await styles(sunshine.pause, ['outline-style', 'outline-width']))).toEqual({ 'outline-style': 'solid', 'outline-width': '3px' });
-  const box = await sunshine.pause.boundingBox();
-  expect(box?.width).toBeGreaterThanOrEqual(48);
-  expect(box?.height).toBeGreaterThanOrEqual(48);
-});
-
-const block = (ms: number) => {
-  const end = performance.now() + ms;
-  while (performance.now() < end);
-};
-
-/** Counts the frames as well, from the last click on the number on. */
-const countToo = () => {
-  let last = 0;
-  let longest = 0;
-  document.querySelector('.pause')!.addEventListener('click', () => {
-    longest = 0;
-    last = performance.now();
-  });
-  const frame = (time: number) => {
-    longest = Math.max(longest, time - last);
-    last = time;
-    document.documentElement.dataset.longest = String(longest);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-};
-
-test('E01-REQ-11: the longest pause counts, a tap starts it again and leaves the map alone', async ({ sunshine }) => {
-  await sunshine.openMap();
-  await sunshine.page.evaluate(countToo);
-  // A slow computer adds pauses of its own, so the test counts too.
-  let longest = 0;
-  const bothCount = () =>
-    expect
-      .poll(async () => {
-        const { counted, shown } = await sunshine.page.evaluate(() => ({
-          counted: Number(document.documentElement.dataset.longest),
-          shown: Number(/\d+/.exec((document.querySelector('.pause') as HTMLElement).innerText)),
-        }));
-        longest = shown;
-        return Math.abs(shown - counted);
-      })
-      .toBeLessThanOrEqual(5);
-  await sunshine.pause.click();
-  await sunshine.page.evaluate(block, 300);
-  await sunshine.frames(2);
-  await bothCount();
-  // The time of a frame can lie one frame before the moment when it is drawn.
-  expect(longest).toBeGreaterThanOrEqual(280);
-  await sunshine.pause.click();
-  await sunshine.frames(2);
-  await bothCount();
-  await sunshine.rest();
-  await sunshine.rest();
-  await expect(sunshine.coordinates).toHaveText('46.8182° N, 8.2275° E');
-});
-
-test('E01-REQ-11: the time in the background does not count', async ({ sunshine }) => {
-  await sunshine.openMap();
-  await sunshine.pause.click();
-  await sunshine.frames(2);
-  // A hidden page gets no frames. The tests can't hide one, so it is told so and then gets none for a while.
-  await sunshine.page.evaluate(() => {
-    document.dispatchEvent(new Event('visibilitychange'));
-    const end = performance.now() + 3000;
-    while (performance.now() < end);
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  await sunshine.frames(3);
-  expect(await sunshine.longestPause()).toBeLessThan(2000);
 });
 
 test('E01-REQ-31: every page of the website asks not to be listed', () => {

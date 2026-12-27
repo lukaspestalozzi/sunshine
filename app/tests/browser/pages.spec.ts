@@ -25,6 +25,9 @@ test('E02-REQ-01, E02-REQ-07, E02-REQ-17: `Settings` opens the page with the ent
       - switch "Keep screen on" [checked=false]
       - heading "Map" [level=2]
       - button "Start at Last view"
+      - heading "Debug" [level=2]
+      - switch "Timings" [checked=false]
+      - switch "Tiles" [checked=false]
       - heading "About" [level=2]
       - paragraph: /^Sunshine \\d+\\.\\d+\\.\\d+$/
       - paragraph:
@@ -275,7 +278,7 @@ test('E02-REQ-06, LOOK-4: a page is there within 300 ms and can be used at once,
     await new Promise(requestAnimationFrame);
     (document.querySelector('[role=switch]') as HTMLElement).click();
   });
-  await expect(sunshine.page.getByRole('switch')).toBeChecked();
+  await expect(sunshine.switch('Keep screen on')).toBeChecked();
   await sunshine.page.keyboard.press('Escape');
   await expect(page(sunshine, 'Settings')).toHaveCount(0);
 
@@ -420,9 +423,9 @@ test('E02-REQ-27, SITE-4: everything can be done with the keyboard, and the focu
   await isAt(sunshine.entry('Coordinates'));
   await expect(sunshine.entry('Coordinates')).toHaveAccessibleName('Coordinates Degrees, minutes, seconds');
   await keyboard.press('Tab');
-  await isAt(sunshine.page.getByRole('switch'));
+  await isAt(sunshine.switch('Keep screen on'));
   await keyboard.press('Space');
-  await expect(sunshine.page.getByRole('switch')).toBeChecked();
+  await expect(sunshine.switch('Keep screen on')).toBeChecked();
   await keyboard.press('Escape');
   await isAt(sunshine.settings);
 });

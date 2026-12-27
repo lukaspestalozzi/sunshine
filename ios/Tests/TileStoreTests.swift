@@ -28,6 +28,14 @@ final class TileStoreTests: XCTestCase {
         return there
     }
 
+    /// What the store takes on the phone.
+    private func room() -> Int {
+        ["", "-wal", "-shm"].reduce(0) { sum, end in
+            let file = try? FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false) + end)
+            return sum + (file?[.size] as? Int ?? 0)
+        }
+    }
+
     /// KEEP-1
     func testATileIsThereAfterARestartAsItCame() async throws {
         await store().keep(TileId(z: 11, x: 1070, y: 721), tile(300))
@@ -47,7 +55,7 @@ final class TileStoreTests: XCTestCase {
     func testATileThatIsNotPublishedIsKeptAsSuch() async throws {
         await store().keep(id(1), KeptTile(data: nil, freshUntil: time, etag: nil, lastModified: nil))
         let kept = await store().find(id(1))
-        guard case .notPublished = kept?.answer else { return XCTFail("\(String(describing: kept))") }
+        guard case .notPublished = kept?.answer(from: .storage) else { return XCTFail("\(String(describing: kept))") }
     }
 
     func testANewTileReplacesTheOldOne() async {
@@ -77,6 +85,85 @@ final class TileStoreTests: XCTestCase {
         await store.keep(id(6), tile(500))
         let six = await there(6, in: store)
         XCTAssertEqual(six, [true, false, false, false, true, true])
+    }
+
+    /// E02-REQ-19
+    func testALowerLimitRemovesTheLeastRecentlyUsedTilesAtOnceAndGivesTheirRoomBack() async {
+        do {
+            let before = store(4_000_000)
+            for x in 1...4 { await before.keep(id(x), tile(1_000_000)) }
+        }
+        let store = store(4_000_000)
+        _ = await store.find(id(1))
+        XCTAssertGreaterThan(room(), 4_000_000)
+        await store.limit(2_000_000)
+        XCTAssertTrue((2_000_000...2_200_000).contains(room()), "\(room())")
+        let four = await there(4, in: store)
+        XCTAssertEqual(four, [true, false, false, true])
+        await store.keep(id(5), tile(1_000_000))
+        let five = await there(5, in: store)
+        XCTAssertEqual(five, [false, false, false, true, true])
+        // A higher one makes room for more.
+        await store.limit(3_000_000)
+        await store.keep(id(6), tile(1_000_000))
+        let six = await there(6, in: store)
+        XCTAssertEqual(six, [false, false, false, true, true, true])
+    }
+
+    /// E02-REQ-19: also when there are more than go in one step.
+    func testALowerLimitRemovesAGreatManyTiles() async {
+        let store = store(1_000_000)
+        for x in 1...250 { await store.keep(id(x), tile(10)) }
+        await store.limit(100)
+        let all = await there(250, in: store)
+        XCTAssertEqual(all, Array(repeating: false, count: 240) + Array(repeating: true, count: 10))
+    }
+
+    /// E02-REQ-20
+    func testClearingRemovesAllTilesAndGivesTheirRoomBack() async {
+        let store = store(3_000_000)
+        let isEmpty = await store.clear()
+        XCTAssertTrue(isEmpty, "There is nothing yet")
+        for x in 1...3 { await store.keep(id(x), tile(1_000_000)) }
+        let isCleared = await store.clear()
+        XCTAssertTrue(isCleared)
+        XCTAssertEqual(room(), 0)
+        let three = await there(3, in: store)
+        XCTAssertEqual(three, [false, false, false])
+        // They no longer count for the limit.
+        for x in 4...6 { await store.keep(id(x), tile(1_000_000)) }
+        let six = await there(6, in: store)
+        XCTAssertEqual(six, [false, false, false, true, true, true])
+    }
+
+    /// E02-REQ-20: a damaged store can be cleared like any other.
+    func testClearingRemovesADamagedStore() async throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 0x55, count: 50_000).write(to: file)
+        let store = store()
+        let isCleared = await store.clear()
+        XCTAssertTrue(isCleared)
+        XCTAssertEqual(room(), 0)
+        await store.keep(id(1), tile(300))
+        let first = await there(1, in: store)
+        XCTAssertEqual(first, [true])
+    }
+
+    /// E02-REQ-21
+    func testClearingThatFailsSaysSoAndLeavesTheTiles() async throws {
+        let store = store()
+        await store.keep(id(1), tile(300))
+        let tiles = file.deletingLastPathComponent().path(percentEncoded: false)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: tiles)
+        let isCleared = await store.clear()
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: tiles)
+        XCTAssertFalse(isCleared)
+        let first = await there(1, in: store)
+        XCTAssertEqual(first, [true])
+        let isClearedNow = await store.clear()
+        XCTAssertTrue(isClearedNow)
+        let none = await there(1, in: store)
+        XCTAssertEqual(none, [false])
     }
 
     /// KEEP-2: a file that is damaged, or something else altogether, never stops the app.
@@ -122,6 +209,9 @@ final class TileStoreTests: XCTestCase {
         await store.keep(id(2), tile(300))
         let meanwhile = await there(2, in: store)
         XCTAssertEqual(meanwhile, [true, false])
+        // Also for an app that starts now.
+        let second = await there(2, in: self.store())
+        XCTAssertEqual(second, [true, false])
         sqlite3_close(other)
         await store.keep(id(2), tile(300))
         let after = await there(2, in: store)

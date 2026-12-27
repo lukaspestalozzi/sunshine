@@ -2,25 +2,31 @@ import { type ReadonlySignal, useComputed, useSignalEffect } from '@preact/signa
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { formatPosition } from '../core/coordinates';
 import type { Port, Trail } from '../platform/port';
+import type { ElevationTiles } from '../state/elevation';
 import type { Result } from '../state/result';
 import { settings } from '../state/settings';
 import { topPage } from '../state/trail';
 import { camera, informationOpen } from '../state/view';
+import { DebugBox } from './DebugBox';
 import { Icon } from './Icon';
 import { layout, layoutOf } from './layout';
 import { MapInformation } from './MapInformation';
 import { MapView } from './MapView';
 import { zoomBy } from './motion';
 import { Notice } from './Notice';
-import { longestPause, restartLongestPause } from './pause';
+import { oneText } from './oneText';
 import { Settings } from './Settings';
 import { Sources } from './Sources';
 import { texts } from './texts';
 
-/** With this role VoiceOver on the iPhone reads a line in one piece. No standard has it, and other browsers pass over it. */
-const oneText = { role: 'text' } as object;
+interface AppProps {
+  readonly port: Port;
+  readonly altitude: ReadonlySignal<Result<number>>;
+  /** The tiles of the altitude. */
+  readonly tiles: Pick<ElevationTiles, 'counts' | 'usedMiB'>;
+}
 
-export function App({ port, altitude }: { port: Port; altitude: ReadonlySignal<Result<number>> }) {
+export function App({ port, altitude, tiles }: AppProps) {
   const { trail, keepScreenOn } = port;
   const coordinates = useComputed(() => formatPosition(camera.value, settings.coordinates.value).split(/(?<=,) /));
   const first = useComputed(() => coordinates.value[0]);
@@ -29,7 +35,6 @@ export function App({ port, altitude }: { port: Port; altitude: ReadonlySignal<R
     const result = altitude.value;
     return result.kind === 'known' ? texts.metres(result.value) : texts[result.kind];
   });
-  const pause = useComputed(() => texts.longestPause(Math.round(longestPause.value)));
   const toggleInformation = () => {
     informationOpen.value = !informationOpen.value;
   };
@@ -93,13 +98,8 @@ export function App({ port, altitude }: { port: Port; altitude: ReadonlySignal<R
               </button>
               <Notice port={port} />
             </div>
-            {informationOpen.value ? (
-              <MapInformation />
-            ) : (
-              <button type="button" class="pause" onClick={restartLongestPause}>
-                <span class="label">{pause}</span>
-              </button>
-            )}
+            {informationOpen.value && <MapInformation />}
+            <DebugBox port={port} tiles={tiles} />
             <button type="button" class="zoom" onClick={() => zoomBy(1)}>
               {texts.zoomIn}
             </button>

@@ -18,8 +18,14 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import okio.Buffer
 
+/** Where a tile came from: whether a request was needed for it. */
+enum class Origin {
+    NETWORK,
+    STORAGE,
+}
+
 sealed interface TileAnswer {
-    class Tile(val data: ByteArray) : TileAnswer
+    class Tile(val data: ByteArray, val origin: Origin) : TileAnswer
 
     /** The server has no such tile: a 404, and nothing else (NETW-6). */
     data object NotPublished : TileAnswer
@@ -35,7 +41,7 @@ class Limits(val inProgress: Int, val silenceSeconds: Long)
  * NETW-1 to NETW-9). The website has the same gate without a store in `app/src/platform/gate.ts`, and the iPhone has
  * it in `Gate.swift`.
  *
- * All its state belongs to one thread of its own, and [get]'s answers come on that thread.
+ * All its state belongs to one thread of its own, and all answers come on that thread.
  */
 class Gate(
     private val userAgent: String,
@@ -106,7 +112,7 @@ class Gate(
             if (request.isDropped) return@execute
             val kept = store.find(id)
             if (kept != null && (System.currentTimeMillis() < kept.freshUntil || !isOnline())) {
-                answer(kept.answer)
+                answer(kept.answer(Origin.STORAGE))
             } else {
                 // Without a kept tile the server is asked offline, too, in case the phone is wrong about its network.
                 request.kept = kept
@@ -116,6 +122,21 @@ class Gate(
         }
         return request
     }
+
+    /** Keeps at most this much from now on. */
+    fun limitKept(bytes: Long) =
+        thread.execute {
+            store.limitBytes = bytes
+            shrink()
+        }
+
+    /** In steps, so that tiles can be had in between. */
+    private fun shrink() {
+        if (store.shrink()) thread.execute(::shrink)
+    }
+
+    /** Removes all kept tiles. [answer] is called with whether that worked. */
+    fun clearKept(answer: (Boolean) -> Unit) = thread.execute { answer(store.clear()) }
 
     private fun pump() {
         wakeUp?.cancel(false)
@@ -196,7 +217,7 @@ class Gate(
         thread.execute {
             response?.let(::obeyPause)
             if (tile != null) store.keep(request.id, tile)
-            if (end(request)) request.answer((tile ?: request.kept)?.answer ?: TileAnswer.Unavailable)
+            if (end(request)) request.answer(tile?.answer(Origin.NETWORK) ?: request.kept?.answer(Origin.STORAGE) ?: TileAnswer.Unavailable)
         }
 
     /** Whether the request was still in progress. */

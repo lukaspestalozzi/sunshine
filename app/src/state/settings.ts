@@ -6,21 +6,39 @@ import { recordIn } from './stored';
 /** The views that `Start at` offers (VIEW-9). */
 export const START_VIEWS = ['Last view', 'Alps overview'] as const;
 
+/** `Browsed tiles limit`, for each source (CFG-1). */
+export const TILES_LIMITS = ['128 MiB', '256 MiB', '512 MiB', '1024 MiB', '2048 MiB'] as const;
+
 interface Values {
   coordinates: CoordinateFormat;
   keepScreenOn: boolean;
   startAt: (typeof START_VIEWS)[number];
+  browsedTilesLimit: (typeof TILES_LIMITS)[number];
+  timings: boolean;
+  tiles: boolean;
 }
 
-/** What each setting can be, its default first (CFG-1). */
+const SWITCH = [false, true] as const;
+/** What each setting can be (CFG-1). */
 const CHOICES: { readonly [Name in keyof Values]: readonly Values[Name][] } = {
   coordinates: COORDINATE_FORMATS,
-  keepScreenOn: [false, true],
+  keepScreenOn: SWITCH,
   startAt: START_VIEWS,
+  browsedTilesLimit: TILES_LIMITS,
+  timings: SWITCH,
+  tiles: SWITCH,
 };
-const NAMES = Object.keys(CHOICES) as (keyof Values)[];
+const DEFAULTS: Readonly<Values> = {
+  coordinates: 'Decimal',
+  keepScreenOn: false,
+  startAt: 'Last view',
+  browsedTilesLimit: '512 MiB',
+  timings: false,
+  tiles: false,
+};
+const NAMES = Object.keys(DEFAULTS) as (keyof Values)[];
 
-export const settings = Object.fromEntries(NAMES.map((name) => [name, signal(CHOICES[name][0])])) as {
+export const settings = Object.fromEntries(NAMES.map((name) => [name, signal(DEFAULTS[name])])) as {
   readonly [Name in keyof Values]: Signal<Values[Name]>;
 };
 
@@ -28,7 +46,7 @@ export const settings = Object.fromEntries(NAMES.map((name) => [name, signal(CHO
 export function restoreSettings(kept: string | null): void {
   const values = recordIn(kept);
   const restore = <Name extends keyof Values>(name: Name) => {
-    settings[name].value = CHOICES[name].find((choice) => choice === values[name]) ?? (CHOICES[name][0] as Values[Name]);
+    settings[name].value = CHOICES[name].find((choice) => choice === values[name]) ?? DEFAULTS[name];
   };
   NAMES.forEach(restore);
 }
@@ -41,4 +59,9 @@ export function keepSettings(port: Pick<Port, 'keepSettings'>): void {
     if (before !== undefined && now !== before) port.keepSettings(now);
     before = now;
   });
+}
+
+/** Tells the phone how much it may keep, at the start and at every change (REG-7). */
+export function limitKeptTiles({ keptTiles }: Pick<Port, 'keptTiles'>): void {
+  effect(() => keptTiles?.limit(Number.parseInt(settings.browsedTilesLimit.value, 10)));
 }

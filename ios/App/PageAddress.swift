@@ -22,7 +22,8 @@ final class PageAddress: NSObject, WKURLSchemeHandler {
             requests[ObjectIdentifier(task)] = gates[server]!.get(tile) { [weak self] answer in
                 self?.requests[ObjectIdentifier(task)] = nil
                 switch answer {
-                case .tile(let data): Self.finish(task, 200, "image/\(server.type)", data)
+                case .tile(let data, let origin):
+                    Self.finish(task, 200, "image/\(server.type)", data, ["Sunshine-From": origin.rawValue])
                 case .notPublished: Self.finish(task, 404)
                 case .unavailable: Self.finish(task, 503)
                 }
@@ -58,13 +59,15 @@ final class PageAddress: NSObject, WKURLSchemeHandler {
         UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
     }
 
-    private static func finish(_ task: any WKURLSchemeTask, _ status: Int, _ type: String = "text/plain", _ data: Data = Data()) {
-        let headers = [
+    private static func finish(
+        _ task: any WKURLSchemeTask, _ status: Int, _ type: String = "text/plain", _ data: Data = Data(), _ more: [String: String] = [:]
+    ) {
+        let headers = more.merging([
             "Content-Type": type,
             "Content-Length": String(data.count),
             // The page in the app may ask no server at all (AD-4).
             "Content-Security-Policy": "connect-src 'self'",
-        ]
+        ]) { $1 }
         task.didReceive(HTTPURLResponse(url: task.request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!)
         task.didReceive(data)
         task.didFinish()

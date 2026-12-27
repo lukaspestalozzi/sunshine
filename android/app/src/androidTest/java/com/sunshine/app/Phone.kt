@@ -67,6 +67,10 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
     val longestPause: Int
         get() = (page("document.querySelector('.pause').innerText") as String).filter(Char::isDigit).toInt()
 
+    /** A number in the debug box, such as that of `storage`. */
+    fun debugValue(name: String): String? =
+        page("[...document.querySelectorAll('.debug .under')].find((line) => line.firstElementChild.textContent === '$name')?.lastElementChild.textContent") as? String
+
     /** `left`, `top`, `width` and so on of the box around an element, in the window. */
     fun box(selector: String, side: String): Double =
         (page("document.querySelector('$selector').getBoundingClientRect().$side") as Number).toDouble()

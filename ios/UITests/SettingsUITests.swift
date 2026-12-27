@@ -2,11 +2,6 @@ import XCTest
 
 /// The settings, the page with the sources, and the swipe from the left edge, which leads back.
 final class SettingsUITests: PhoneTestCase {
-    /// A control of the page by the start of its name, whatever the tests take it for.
-    private func control(_ name: String) -> XCUIElement {
-        app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-    }
-
     /// What only the map, a page or a dialog has.
     private enum Sign: String {
         case map = "Map information", settings = "Start at", dialog = "Cancel", sources = "maplibre-gl"
@@ -49,6 +44,32 @@ final class SettingsUITests: PhoneTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(place.waitForExistence(timeout: 60))
+    }
+
+    /// E02-REQ-07, E02-REQ-08, E02-REQ-19, E02-REQ-20, E02-REQ-22, E02-REQ-24, E02-REQ-27
+    func testTheTilesThatThePhoneKeeps() {
+        launch()
+        open("Settings", .settings)
+        open("Browsed tiles limit", .dialog)
+        control("128 MiB").tap()
+        XCTAssertTrue(app.buttons["Browsed tiles limit 128 MiB each for map and elevation"].waitForExistence(timeout: 10))
+        for name in ["Timings", "Tiles"] { control(name).tap() }
+        add(picture("storage-and-debug"))
+        control("Back").tap()
+        assertIn(.map)
+        XCTAssertTrue(control("network 1").waitForExistence(timeout: 60))
+        add(picture("debug"))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(control("storage 1").waitForExistence(timeout: 60))
+        open("Settings", .settings)
+        XCTAssertTrue(app.buttons["Browsed tiles limit 128 MiB each for map and elevation"].exists)
+        control("Clear browsed tiles").tap()
+        XCTAssertTrue(control("Browsed tiles cleared").waitForExistence(timeout: 10))
+        add(picture("cleared"))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(control("network 1").waitForExistence(timeout: 60))
     }
 
     /// E02-REQ-03, E02-REQ-04

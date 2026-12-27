@@ -31,7 +31,6 @@ test('E01-REQ-34: the notice looks as DESIGN.md says, and a screen reader hears 
   await sunshine.openMap();
   // The region is there before its text.
   await expect(sunshine.page.getByRole('status')).toHaveCount(1);
-  const pauseBefore = await sunshine.pause.boundingBox();
   await sunshine.goOffline();
   await expect(sunshine.page.getByRole('status')).toHaveText(OFFLINE);
   const looks = ['font-family', 'color', 'background-color', 'box-shadow', 'font-size', 'font-weight', 'line-height', 'border-radius'];
@@ -46,13 +45,12 @@ test('E01-REQ-34: the notice looks as DESIGN.md says, and a screen reader hears 
     'border-radius': '20px',
   });
   const [line, notice] = [await sunshine.information.boundingBox(), await sunshine.notice.boundingBox()];
-  if (!line || !notice || !pauseBefore) throw new Error('Something is not on the screen');
+  if (!line || !notice) throw new Error('Something is not on the screen');
   expect([notice.x, notice.y - line.y - line.height]).toEqual([line.x, 8]);
   // It leaves the right edge to the round buttons.
   expect(notice.x + notice.width).toBeLessThanOrEqual(390 - 12 - 60);
   await sunshine.goOnline();
   await expect(sunshine.notice).toHaveCount(0);
-  expect(await sunshine.pause.boundingBox()).toEqual(pauseBefore);
 });
 
 test('E01-REQ-25: tiles and height that failed are there again within 5 s of the network’s return', async ({ sunshine }) => {

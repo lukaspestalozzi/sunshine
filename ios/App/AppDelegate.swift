@@ -2,9 +2,6 @@ import UIKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
-    /// The default of `Browsed tiles limit` for each server (CFG-1).
-    private static let browsedTilesBytes: Int64 = 512 << 20
-
     /// How the app introduces itself (NETW-2).
     private static var userAgent: String {
         let bundle = Bundle.main
@@ -20,7 +17,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     func newGates(in folder: URL) -> [Server: Gate] {
         var gates: [Server: Gate] = [:]
         for server in Server.allCases {
-            let store = TileStore(folder.appending(path: "\(server.rawValue).db"), limitBytes: Self.browsedTilesBytes)
+            let store = TileStore(folder.appending(path: "\(server.rawValue).db"), limitBytes: Kept.tilesLimitBytes)
             gates[server] = Gate(userAgent: Self.userAgent, server: server, store: store) { [internet] in internet.isThere }
         }
         return gates

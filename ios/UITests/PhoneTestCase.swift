@@ -28,6 +28,11 @@ class PhoneTestCase: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 20))
     }
 
+    /// A control of the page by the start of its name, whatever the tests take it for.
+    func control(_ name: String) -> XCUIElement {
+        app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
     var coordinates: String {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS '° N'")).firstMatch.label
     }

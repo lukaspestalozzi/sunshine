@@ -38,11 +38,15 @@ final class GateTests: XCTestCase {
 
     /// The tile's data, or a failure of the test.
     private func data(_ answer: TileAnswer, _ what: String = "", line: UInt = #line) -> Data? {
-        guard case .tile(let data) = answer else {
+        guard case .tile(let data, _) = answer else {
             XCTFail("\(answer) \(what)", line: line)
             return nil
         }
         return data
+    }
+
+    private func assertFrom(_ expected: Origin, _ answer: TileAnswer, line: UInt = #line) {
+        guard case .tile(_, expected) = answer else { return XCTFail("\(answer)", line: line) }
     }
 
     private func assertTile(_ expected: Data?, _ answer: TileAnswer, _ what: String = "", line: UInt = #line) {
@@ -178,6 +182,67 @@ final class GateTests: XCTestCase {
             XCTAssertEqual(log.map(\.status), [200, validators.isEmpty ? 200 : 304], "\(validators)")
             XCTAssertEqual(log.map(\.ifNoneMatch), [nil, etag])
             XCTAssertEqual(log.map(\.ifModifiedSince), [nil, lastModified])
+        }
+    }
+
+    /// E02-REQ-24: a tile that the server only confirms needed a request, one that is used in place of an answer didn't.
+    func testATileSaysWhereItCameFrom() async throws {
+        assertFrom(.network, await ask())
+        assertFrom(.storage, await ask())
+        let old = TileId(z: 11, x: 1, y: 1)
+        try await TileServer.setRule(.init(headers: ["ETag": "\"a\"", "Cache-Control": "max-age=0"]))
+        for _ in 0..<2 { assertFrom(.network, await ask(old)) }
+        let log = try await TileServer.log()
+        XCTAssertEqual(log.map(\.status), [200, 200, 304])
+        try await TileServer.setRule(.init(status: 500))
+        assertFrom(.storage, await ask(old))
+        isOnline = false
+        assertFrom(.storage, await ask(old))
+        let all = try await TileServer.log()
+        XCTAssertEqual(all.count, 4)
+    }
+
+    /// E02-REQ-19, E02-REQ-20
+    func testTheKeptTilesCanBeLimitedAndClearedWithoutARequest() async throws {
+        _ = await ask()
+        gate.limitKept(0)
+        // Nobody hears when that is done.
+        try await eventually("the lower limit") { await store.find(tile) == nil }
+        assertFrom(.network, await ask())
+        gate.limitKept(1 << 30)
+        let isCleared = await gate.clearKept()
+        XCTAssertTrue(isCleared)
+        let log = try await TileServer.log()
+        XCTAssertEqual(log.count, 2)
+        assertFrom(.network, await ask())
+        assertFrom(.storage, await ask())
+    }
+
+    /// INV-4
+    func testALowerLimitAndClearingChangeNothingForTheRequestsOnTheirWay() async throws {
+        try await TileServer.setRule(.init(delay: 300))
+        var answers: [TileAnswer] = []
+        for x in 0..<60 { _ = gate.get(TileId(z: 12, x: x, y: 1)) { answers.append($0) } }
+        try await Task.sleep(for: .milliseconds(400))
+        gate.limitKept(1000)
+        let isCleared = await gate.clearKept()
+        XCTAssertTrue(isCleared)
+        try await eventually("60 answers") { answers.count == 60 }
+        for answer in answers { assertFrom(.network, answer) }
+        let log = try await TileServer.log()
+        XCTAssertEqual(log.map(\.path).sorted(), (0..<60).map { "/12/\($0)/1.png" }.sorted())
+        let together = log.map { one in log.filter { $0.start <= one.start && $0.end! > one.start }.count }
+        XCTAssertLessThanOrEqual(together.max()!, 20)
+    }
+
+    /// E02-REQ-29: at a start the app knows the limit by itself, before the page has said anything.
+    func testTheChosenLimitHoldsFromTheStart() async {
+        Kept.tilesLimit.text = "0"
+        defer { Kept.tilesLimit.text = nil }
+        let gate = (UIApplication.shared.delegate as! AppDelegate).newGates(in: folder)[.map]!
+        // A single tile always has room.
+        for (x, origin) in [(1, Origin.network), (1, .storage), (2, .network), (1, .network)] {
+            assertFrom(origin, await ask(TileId(z: 11, x: x, y: 1), gate))
         }
     }
 

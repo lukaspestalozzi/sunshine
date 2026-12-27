@@ -40,8 +40,6 @@ class MainActivity : ComponentActivity() {
 
     private val sunshine by lazy { Sunshine.of(this) }
     private val tiles by lazy { Tiles(sunshine.gates) }
-    /** The phone's backup includes this file, and nothing else (`res/xml/backup.xml`). */
-    private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
     /** How the app started, for the page. */
     private lateinit var start: String
     private var insets: Insets? = null
@@ -60,7 +58,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** A text that the page has kept, as JavaScript. */
-    private fun kept(name: String): String? = settings.getString(name, null)?.let(JSONObject::quote)
+    private fun kept(name: String): String? = sunshine.settings.getString(name, null)?.let(JSONObject::quote)
 
     override fun onDestroy() {
         web?.let {
@@ -107,14 +105,20 @@ class MainActivity : ComponentActivity() {
         WebViewCompat.addWebMessageListener(web, "sunshineTiles", setOf(ORIGIN), tiles)
         fun listen(name: String, take: (String) -> Unit) =
             WebViewCompat.addWebMessageListener(web, name, setOf(ORIGIN)) { _, message, _, _, _ -> take(message.data!!) }
-        listen("sunshineState") { settings.edit { putString("state", it) } }
-        listen("sunshineSettings") { settings.edit { putString("settings", it) } }
+        listen("sunshineState") { sunshine.settings.edit { putString("state", it) } }
+        listen("sunshineSettings") { sunshine.settings.edit { putString("settings", it) } }
         // While a page is open, it comes before `leaveWithBack`.
         val back = onBackPressedDispatcher.addCallback(this, enabled = false) { web.evaluateJavascript(event("sunshineback"), null) }
         listen("sunshineBack") { back.isEnabled = it.toBooleanStrict() }
         listen("sunshineScreenOn") {
             val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
             window.setFlags(if (it.toBooleanStrict()) flag else 0, flag)
+        }
+        listen("sunshineTilesLimit") { sunshine.limitKeptTiles(it.toInt()) }
+        listen("sunshineClearTiles") {
+            sunshine.clearKeptTiles { isDone ->
+                runOnUiThread { web.evaluateJavascript("dispatchEvent(new CustomEvent('sunshinecleared', { detail: $isDone }))", null) }
+            }
         }
         sunshine.internet.listeners += tellInternet
         setContentView(web)

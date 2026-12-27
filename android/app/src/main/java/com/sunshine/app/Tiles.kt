@@ -47,9 +47,9 @@ class Tiles(private val gates: Map<Server, Gate>) : WebViewCompat.WebMessageList
     private fun envelope(id: Int, answer: TileAnswer): ByteArray {
         val (kind, data) =
             when (answer) {
-                is TileAnswer.Tile -> 0 to answer.data
-                TileAnswer.NotPublished -> 1 to ByteArray(0)
-                TileAnswer.Unavailable -> 2 to ByteArray(0)
+                is TileAnswer.Tile -> (if (answer.origin == Origin.NETWORK) 0 else 1) to answer.data
+                TileAnswer.NotPublished -> 2 to ByteArray(0)
+                TileAnswer.Unavailable -> 3 to ByteArray(0)
             }
         return ByteBuffer.allocate(8 + data.size).order(ByteOrder.LITTLE_ENDIAN).putInt(id).putInt(kind).put(data).array()
     }

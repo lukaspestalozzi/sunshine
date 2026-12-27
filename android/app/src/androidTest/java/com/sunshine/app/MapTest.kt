@@ -146,6 +146,7 @@ class MapTest : PhoneTest() {
 
     @Test
     fun theLongestPauseCountsWithoutTheBackground() {
+        keep("settings", """{"timings":true}""")
         launchMap()
         val x = phone.box(".pause", "left") + phone.box(".pause", "width") / 2
         val y = phone.box(".pause", "top") + phone.box(".pause", "height") / 2

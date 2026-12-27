@@ -118,7 +118,7 @@ async function elevation(position: Position, source: ElevationInput, pinned: Til
         // Without any data, the case is about the tiles that are asked for: they are 0 m everywhere.
         if (!sampled) return { kind: 'not published' };
         const data = sampled.get(key);
-        return data ? { kind: 'tile', data: data.slice(0) } : { kind: 'unavailable' };
+        return data ? { kind: 'tile', from: 'network', data: data.slice(0) } : { kind: 'unavailable' };
       },
     },
     readHeights,

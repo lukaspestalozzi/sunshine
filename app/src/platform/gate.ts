@@ -151,7 +151,7 @@ export class Gate {
         if (done) break;
         parts.push(value);
       }
-      return { kind: 'tile', data: await new Blob(parts).arrayBuffer() };
+      return { kind: 'tile', from: 'network', data: await new Blob(parts).arrayBuffer() };
     } catch (error) {
       signal.throwIfAborted();
       // `fetch` reports every trouble on the way as a TypeError.

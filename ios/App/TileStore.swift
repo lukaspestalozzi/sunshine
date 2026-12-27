@@ -17,7 +17,7 @@ struct KeptTile {
     let lastModified: String?
 
     /// What it means for the app.
-    var answer: TileAnswer { data.map(TileAnswer.tile) ?? .notPublished }
+    func answer(from origin: Origin) -> TileAnswer { data.map { .tile($0, origin) } ?? .notPublished }
 }
 
 /// The tiles of one server that the phone keeps (REG-1, KEEP-1, KEEP-2). Android has the same store in `TileStore.kt`.
@@ -26,9 +26,10 @@ struct KeptTile {
 /// used without being kept.
 actor TileStore {
     private static let place = "WHERE z = ? AND x = ? AND y = ?"
+    private static let mostAtOnce = 100
 
     private let file: URL
-    private let limitBytes: Int64
+    private var limitBytes: Int64
     private var database: Database?
     /// The bytes of all tiles.
     private var size: Int64 = 0
@@ -68,12 +69,7 @@ actor TileStore {
             // The rows of a table begin at 1.
             let (replaced, replacedBytes) = try place(database, "SELECT rowid, size FROM tile \(Self.place)", id.key) ?? (0, 0)
             let more = bytes - replacedBytes
-            while size + more > limitBytes,
-                let (oldest, bytes) = try place(database, "SELECT rowid, size FROM tile WHERE rowid != ? ORDER BY used LIMIT 1", [.number(replaced)])
-            {
-                try database.run("DELETE FROM tile WHERE rowid = ?", [.number(oldest)])
-                size -= bytes
-            }
+            try makeRoom(database, for: more, sparing: replaced)
             uses += 1
             try database.run(
                 """
@@ -86,6 +82,45 @@ actor TileStore {
                 ])
             size += more
         }
+    }
+
+    /// Keeps at most this much from now on. What is beyond it goes in steps, so that tiles can be had in between.
+    func limit(_ bytes: Int64) async {
+        limitBytes = bytes
+        while shrink() { await Task.yield() }
+    }
+
+    /// Removes some of the tiles that are beyond the limit. Says whether there are more of them.
+    private func shrink() -> Bool {
+        var isMore = false
+        attempt { database in
+            if size <= limitBytes { return }
+            isMore = try makeRoom(database)
+            // Only then the file gets smaller.
+            if !isMore { try database.run("PRAGMA wal_checkpoint(TRUNCATE)") }
+        }
+        return isMore
+    }
+
+    /// Removes all tiles with their file, so that it also works on a full phone and with a damaged file. Says whether no
+    /// tile is left.
+    func clear() -> Bool {
+        removeFile()
+        return !FileManager.default.fileExists(atPath: file.path(percentEncoded: false))
+    }
+
+    /// Removes the least recently used tiles, until so many more bytes have room, but only so many that nobody waits long.
+    /// Says whether it has to go on.
+    @discardableResult
+    private func makeRoom(_ database: Database, for more: Int64 = 0, sparing spared: Int64 = 0) throws -> Bool {
+        for _ in 0..<Self.mostAtOnce {
+            guard size + more > limitBytes,
+                let (oldest, bytes) = try place(database, "SELECT rowid, size FROM tile WHERE rowid != ? ORDER BY used LIMIT 1", [.number(spared)])
+            else { return false }
+            try database.run("DELETE FROM tile WHERE rowid = ?", [.number(oldest)])
+            size -= bytes
+        }
+        return size + more > limitBytes
     }
 
     /// The first tile of the query, with its bytes.
@@ -105,10 +140,14 @@ actor TileStore {
             try use(database)
         } catch {
             guard let failure = error as? Database.Failure, failure.isDamage else { return }
-            // The next use begins a new one.
-            database = nil
-            for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: file.path(percentEncoded: false) + end) }
+            removeFile()
         }
+    }
+
+    /// The next use begins a new one.
+    private func removeFile() {
+        database = nil
+        for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: file.path(percentEncoded: false) + end) }
     }
 
     private func open() throws -> Database {
@@ -120,6 +159,14 @@ actor TileStore {
         try folder.setResourceValues(values)
 
         let database = try Database(file)
+        // The file gives back the room of tiles that go, as Android's always does. Only a new file can be told so. An old one
+        // would be written to for it, and on a full phone that fails.
+        var givesBack = false
+        try database.run("PRAGMA auto_vacuum") { row in
+            givesBack = row.number(0) != 0
+            return false
+        }
+        if !givesBack { try database.run("PRAGMA auto_vacuum = FULL") }
         try database.run("PRAGMA journal_mode = WAL")
         // A tile that is lost with the phone's power costs a request.
         try database.run("PRAGMA synchronous = NORMAL")

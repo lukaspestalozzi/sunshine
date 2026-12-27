@@ -24,10 +24,10 @@ test('E02-REQ-08, E02-REQ-09: a tap on a value changes the setting and the map a
     await expect(sunshine.entry('Coordinates')).toHaveText(`Coordinates${format}`);
     await expect(sunshine.coordinates).toHaveText(ALPS_IN[format]);
   }
-  await sunshine.page.getByRole('switch').click();
-  await expect(sunshine.page.getByRole('switch')).toBeChecked();
-  await sunshine.page.getByRole('switch').click();
-  await expect(sunshine.page.getByRole('switch')).not.toBeChecked();
+  await sunshine.switch('Keep screen on').click();
+  await expect(sunshine.switch('Keep screen on')).toBeChecked();
+  await sunshine.switch('Keep screen on').click();
+  await expect(sunshine.switch('Keep screen on')).not.toBeChecked();
 });
 
 for (const format of COORDINATE_FORMATS) {
@@ -135,7 +135,7 @@ test('E02-REQ-12, SITE-1: when the browser refuses to keep the screen on, all el
   await sunshine.page.evaluate('see("hidden"); see("visible")');
   expect(await locks(sunshine)).toEqual({ held: 0, asked: 2 });
   await sunshine.settings.click();
-  await expect(sunshine.page.getByRole('switch')).toBeChecked();
+  await expect(sunshine.switch('Keep screen on')).toBeChecked();
   expect(errors).toEqual([]);
 });
 
@@ -155,7 +155,7 @@ test('E02-REQ-13: a browser that can’t keep the screen on doesn’t offer it',
   await sunshine.openMap();
   await sunshine.settings.click();
   await expect(sunshine.entry('Coordinates')).toBeVisible();
-  await expect(sunshine.page.getByRole('switch')).toHaveCount(0);
+  await expect(sunshine.switch('Keep screen on')).toHaveCount(0);
   await expect(sunshine.front).toHaveText(/^SettingsDisplayCoordinatesDecimalMapStart atLast view/);
 });
 
@@ -200,8 +200,15 @@ test('E02-REQ-15: after the update from version 0.5.0 the last view is there, an
   await sunshine.settings.click();
   await sunshine.choose('Coordinates', 'Swiss grid LV95');
   await sunshine.choose('Start at', 'Last view');
-  await sunshine.page.getByRole('switch').click();
-  expect(await kept(sunshine, 'settings')).toEqual({ coordinates: 'Swiss grid LV95', keepScreenOn: true, startAt: 'Last view' });
+  await sunshine.switch('Keep screen on').click();
+  expect(await kept(sunshine, 'settings')).toEqual({
+    coordinates: 'Swiss grid LV95',
+    keepScreenOn: true,
+    startAt: 'Last view',
+    browsedTilesLimit: '512 MiB',
+    timings: false,
+    tiles: false,
+  });
 
   await sunshine.page.reload();
   const text = formatPosition({ lat: 46.7, lon: 8.3 }, 'Swiss grid LV95');
@@ -212,7 +219,7 @@ test('E02-REQ-15: after the update from version 0.5.0 the last view is there, an
   expect(seen).toEqual([text]);
   await sunshine.settings.click();
   await expect(sunshine.entry('Coordinates')).toHaveText('CoordinatesSwiss grid LV95');
-  await expect(sunshine.page.getByRole('switch')).toBeChecked();
+  await expect(sunshine.switch('Keep screen on')).toBeChecked();
 });
 
 for (const [damaged, format] of [
@@ -226,7 +233,7 @@ for (const [damaged, format] of [
     await expect(sunshine.coordinates).toHaveText(ALPS_IN[format]);
     await sunshine.settings.click();
     await expect(sunshine.entry('Coordinates')).toHaveText(`Coordinates${format}`);
-    await expect(sunshine.page.getByRole('switch')).not.toBeChecked();
+    await expect(sunshine.switch('Keep screen on')).not.toBeChecked();
     await expect(sunshine.entry('Start at')).toHaveText('Start atLast view');
   });
 }
@@ -261,7 +268,7 @@ test('E02-REQ-18, SRC-2: the sources, the licences and their links, which open o
 test('E01-REQ-10, E02-REQ-02: no pause of more than 100 ms beside the panel, with the Swiss grid', async ({ sunshine }) => {
   // The smallest window with a panel: without a graphics chip, a bigger map measures the computer and not the app.
   await sunshine.page.setViewportSize({ width: 840, height: 480 });
-  await sunshine.remember({ settings: { coordinates: 'Swiss grid LV95' } });
+  await sunshine.remember({ settings: { coordinates: 'Swiss grid LV95', timings: true, tiles: true } });
   await sunshine.open();
   await expect(sunshine.coordinates).toHaveText(LV95);
   await sunshine.tilesArrive();

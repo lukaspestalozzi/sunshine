@@ -40,6 +40,7 @@ class OfflineTest : PhoneTest() {
     /** E01-REQ-22 to E01-REQ-25 */
     @Test
     fun inFlightModeAnAreaSeenBeforeIsThereAndTheRestComesWithTheNetwork() {
+        keep("settings", """{"timings":true,"tiles":true}""")
         // The time of these tiles has run out when they arrive.
         TileServer.rule("headers" to mapOf("Cache-Control" to "max-age=0"))
         launchMap()
@@ -57,11 +58,14 @@ class OfflineTest : PhoneTest() {
         phone.picture("offline")
         assertEquals("You are offline. Map tiles may be missing.", notice)
         assertEquals(emptyList<String>(), TileServer.everything().map { it.path })
+        assertEquals(listOf("0", "1", "0"), listOf("network", "storage", "unavailable").map(phone::debugValue))
 
         // A view that was never there. The tests' server can still be reached, and plays the missing network.
         TileServer.rule("status" to 500)
         repeat(3) { phone.fingers({ phone.width / 2 to phone.height * (0.3 + 0.6 * it) }) }
         waitUntil("the unknown height") { phone.altitude == "Altitude unknown" }
+        assertEquals(listOf("0", "1"), listOf("network", "storage").map(phone::debugValue))
+        assertTrue(phone.debugValue("unavailable")!!.toInt() > 0)
         waitUntil("missing tiles", 10) { colour() == fog }
         phone.picture("offline-missing")
         // The repeats are far apart by now.

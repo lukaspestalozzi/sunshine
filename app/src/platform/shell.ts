@@ -8,12 +8,13 @@ import type { Port, Start, TileAnswer, Trail } from './port';
  * again and sends the event `sunshinewindow` to the window.
  *
  * Tiles on the iPhone. The page fetches `tiles/<source>/<z>/<x>/<y>` from its own address. The shell
- * answers 200 with the tile, 404 for "not published" and 503 for "unavailable". Aborting the fetch
- * drops the request.
+ * answers 200 with the tile and where it came from in the header `Sunshine-From`, `network` or `storage`,
+ * 404 for "not published" and 503 for "unavailable". Aborting the fetch drops the request.
  *
  * Tiles on Android. The shell gives the page the object `sunshineTiles`. The page sends it
  * `get <id> <source>/<z>/<x>/<y>` and `drop <id>`. The shell answers a `get` that was not dropped
- * with one ArrayBuffer: the id and the kind as 32-bit little-endian numbers, and after them the tile.
+ * with one ArrayBuffer: the id and the number of the answer (`ANSWERS`) as 32-bit little-endian numbers,
+ * and after them the tile.
  * (Android's web view would hold a thread for each fetch that waits in the shell's gate.)
  *
  * Start, state and settings. Before the page runs, the shell sets `window.sunshineStart`.
@@ -27,6 +28,10 @@ import type { Port, Start, TileAnswer, Trail } from './port';
  *   the shell sends the event `sunshineswipe`.
  * - `sunshineScreenOn`: whether the screen stays on while the app is in front, `true` or `false`. At the
  *   start it doesn't.
+ * - `sunshineTilesLimit`: how many MiB of tiles the shell keeps at most, for each source. The page says it at every
+ *   start, too, but by then the shell knows it from the last time.
+ * - `sunshineClearTiles`: an empty text, to remove all kept tiles. The shell answers with the event `sunshinecleared`
+ *   to the window, a `CustomEvent` whose `detail` says whether that worked, `true` or `false`.
  *
  * Network. Before the page runs, the shell sets `window.sunshineOnline`. At every change it sets it again
  * and sends the event `sunshineonline` to the window.
@@ -46,7 +51,13 @@ export interface ShellTiles {
 }
 
 /** The names of the objects on both phones that take texts from the page. */
-type ShellInbox = 'sunshineState' | 'sunshineSettings' | 'sunshineBack' | 'sunshineScreenOn';
+type ShellInbox =
+  | 'sunshineState'
+  | 'sunshineSettings'
+  | 'sunshineBack'
+  | 'sunshineScreenOn'
+  | 'sunshineTilesLimit'
+  | 'sunshineClearTiles';
 type ShellInboxes = { readonly [Name in ShellInbox]: { postMessage(message: string): void } };
 
 declare global {
@@ -59,8 +70,13 @@ declare global {
   }
 }
 
-/** The kinds of answers in Android's messages, by their number. */
-const KINDS = ['tile', 'not published', 'unavailable'] as const;
+/** The answers in Android's messages, by their number. */
+const ANSWERS = [
+  { kind: 'tile', from: 'network' },
+  { kind: 'tile', from: 'storage' },
+  { kind: 'not published' },
+  { kind: 'unavailable' },
+] as const;
 const HEADER_BYTES = 8;
 
 /** Keeps the page's text size and safe area as the shell gives them. */
@@ -90,6 +106,17 @@ export function tellShell(inbox: ShellInbox, text: string): void {
   if (!object) throw new Error(`The shell has no ${inbox}`);
   object.postMessage(text);
 }
+
+/** The tiles that the phone keeps. */
+export const shellKeptTiles: Port['keptTiles'] = {
+  limit: (mebibytes) => tellShell('sunshineTilesLimit', String(mebibytes)),
+  clear: () =>
+    new Promise((resolve) => {
+      const answer = (event: Event) => resolve((event as CustomEvent<boolean>).detail);
+      window.addEventListener('sunshinecleared', answer, { once: true });
+      tellShell('sunshineClearTiles', '');
+    }),
+};
 
 /** The pages, with the phone's own way back. */
 export function shellTrail(): Trail {
@@ -129,7 +156,11 @@ export type GetTile = (path: string, signal: AbortSignal) => Promise<TileAnswer>
 /** The iPhone's way. */
 export const fetchTile: GetTile = async (path, signal) => {
   const response = await fetch(`tiles/${path}`, { signal });
-  if (response.status === 200) return { kind: 'tile', data: await response.arrayBuffer() };
+  if (response.status === 200) {
+    const from = response.headers.get('Sunshine-From');
+    if (from !== 'network' && from !== 'storage') throw new Error(`The shell gave a tile from ${from}`);
+    return { kind: 'tile', from, data: await response.arrayBuffer() };
+  }
   if (response.status === 404) return { kind: 'not published' };
   if (response.status === 503) return { kind: 'unavailable' };
   throw new Error(`The shell answered ${response.status} for ${path}`);
@@ -142,10 +173,10 @@ export function messageTiles(tiles: ShellTiles): GetTile {
   tiles.onmessage = ({ data }) => {
     const header = new DataView(data);
     const id = header.getUint32(0, true);
-    const kind = KINDS[header.getUint32(4, true)];
-    if (!kind) throw new Error('The shell sent an unknown kind of answer');
+    const answer = ANSWERS[header.getUint32(4, true)];
+    if (!answer) throw new Error('The shell sent an unknown answer');
     // An answer may cross the page's `drop` on the way.
-    open.get(id)?.(kind === 'tile' ? { kind, data: data.slice(HEADER_BYTES) } : { kind });
+    open.get(id)?.(answer.kind === 'tile' ? { ...answer, data: data.slice(HEADER_BYTES) } : answer);
   };
   return (path, signal) =>
     new Promise((resolve, reject) => {

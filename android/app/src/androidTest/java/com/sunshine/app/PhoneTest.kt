@@ -1,6 +1,7 @@
 package com.sunshine.app
 
 import android.app.UiAutomation
+import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sunshine.app.Phone.Companion.shell
@@ -36,6 +37,10 @@ abstract class PhoneTest {
         scenario.close()
         shell("settings put system font_scale 1.0")
     }
+
+    /** Puts a text in the place where the page finds it at the next start. */
+    protected fun keep(name: String, value: String) =
+        InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("settings", 0).edit(commit = true) { putString(name, value) }
 
     protected fun launch(view: String = ALPS) {
         scenario = ActivityScenario.launch(MainActivity::class.java)

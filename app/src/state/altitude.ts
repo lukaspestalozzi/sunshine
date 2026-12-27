@@ -12,8 +12,11 @@ const REST_MS = 100;
 
 const isSame = (a: Position | null, b: Position | null) => a?.lat === b?.lat && a?.lon === b?.lon;
 
-/** The altitude at the selected location. It follows the location at once and gets the tiles it needs (INFO-1). */
-export function followAltitude(port: Pick<Port, 'tile' | 'isOnline'>, read: ReadHeights): ReadonlySignal<Result<number>> {
+/** The altitude at the selected location, with its tiles. It follows the location at once and gets the tiles it needs (INFO-1). */
+export function followAltitude(
+  port: Pick<Port, 'tile' | 'isOnline'>,
+  read: ReadHeights,
+): { readonly altitude: ReadonlySignal<Result<number>>; readonly tiles: Pick<ElevationTiles, 'counts' | 'usedMiB'> } {
   const tiles = new ElevationTiles(port, read);
   port.isOnline.subscribe((isOnline) => {
     if (isOnline) tiles.startAgain();
@@ -32,5 +35,6 @@ export function followAltitude(port: Pick<Port, 'tile' | 'isOnline'>, read: Read
       restedAt = location;
     }, REST_MS);
   });
-  return computed(() => elevationAt(camera.value, ALTITUDE_ZOOM, (tile) => tiles.heights(tile)));
+  const altitude = computed(() => elevationAt(camera.value, ALTITUDE_ZOOM, (tile) => tiles.heights(tile)));
+  return { altitude, tiles };
 }

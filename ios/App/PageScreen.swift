@@ -18,7 +18,18 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
             "sunshineSettings": { Kept.settings.text = $0 },
             "sunshineBack": { [weak self] in self?.backSwipe.isEnabled = $0 == "true" },
             "sunshineScreenOn": { UIApplication.shared.isIdleTimerDisabled = $0 == "true" },
+            "sunshineTilesLimit": { [weak self] in
+                Kept.tilesLimit.text = $0
+                self?.address.gates.values.forEach { $0.limitKept(Kept.tilesLimitBytes) }
+            },
+            "sunshineClearTiles": { [weak self] _ in Task { await self?.clearKeptTiles() } },
         ]
+    }
+
+    private func clearKeptTiles() async {
+        var isDone = true
+        for gate in address.gates.values where await !gate.clearKept() { isDone = false }
+        _ = try? await webView.evaluateJavaScript("dispatchEvent(new CustomEvent('sunshinecleared', { detail: \(isDone) }))")
     }
 
     /// The iPhone's own way back, only while a page is open (APPLE-3).

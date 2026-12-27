@@ -2,6 +2,7 @@ import { type ReadonlySignal, signal } from '@preact/signals';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Port, TileAnswer } from '../../src/platform/port';
 import { followAltitude } from '../../src/state/altitude';
+import type { ElevationTiles } from '../../src/state/elevation';
 import type { Result } from '../../src/state/result';
 import { camera } from '../../src/state/view';
 
@@ -18,6 +19,7 @@ interface Call {
 }
 let calls: Call[];
 let altitude: ReadonlySignal<Result<number>>;
+let tiles: Pick<ElevationTiles, 'counts' | 'usedMiB'>;
 const isOnline = signal(true);
 
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -26,8 +28,12 @@ const moveTo = (position: { lat: number; lon: number }, zoom = 12) => {
 };
 const asked = () => calls.map(({ tile }) => tile);
 /** Our tiles hold one height all over, and it is their whole content. */
-const tileOf = (metres: number): TileAnswer => ({ kind: 'tile', data: new Float32Array([metres]).buffer });
-const NO_TILE: TileAnswer = { kind: 'tile', data: new ArrayBuffer(0) };
+const tileOf = (metres: number, from: 'network' | 'storage' = 'network'): TileAnswer => ({
+  kind: 'tile',
+  from,
+  data: new Float32Array([metres]).buffer,
+});
+const NO_TILE: TileAnswer = { kind: 'tile', from: 'storage', data: new ArrayBuffer(0) };
 const FAILED: TileAnswer = { kind: 'unavailable' };
 
 beforeEach(() => {
@@ -45,10 +51,10 @@ beforeEach(() => {
       }),
   };
   moveTo(INTERLAKEN);
-  altitude = followAltitude(port, async (data) => {
+  ({ altitude, tiles } = followAltitude(port, async (data) => {
     const [metres] = new Float32Array(data);
     return metres === undefined ? null : new Float32Array(512 * 512).fill(metres);
-  });
+  }));
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -211,4 +217,70 @@ test('EARTH-2: past the limit of the map the height is unknown, and nothing is a
   await wait(1000);
   expect(altitude.value).toEqual({ kind: 'unknown', reason: 'beyond the map' });
   expect(calls).toEqual([]);
+});
+
+/** Goes to a place that needs one new tile, and gives it an answer. */
+async function visit(position: { lat: number; lon: number }, answer: TileAnswer): Promise<void> {
+  const before = calls.length;
+  moveTo(position);
+  await wait(110);
+  expect(calls.length).toBe(before + 1);
+  calls[before]?.answer(answer);
+  await wait(0);
+}
+
+test('E02-REQ-24: a tile counts where it came from, and again from memory each time the crosshair comes back to it', async () => {
+  expect(tiles.counts.value).toEqual({ network: 0, storage: 0, memory: 0, unavailable: 0 });
+  expect(tiles.usedMiB.value).toBe(0);
+  await visit(INTERLAKEN, tileOf(568, 'network'));
+  expect(tiles.counts.value).toEqual({ network: 1, storage: 0, memory: 0, unavailable: 0 });
+  await visit(EAST, tileOf(1200, 'storage'));
+  expect(tiles.counts.value).toEqual({ network: 1, storage: 1, memory: 0, unavailable: 0 });
+  expect(tiles.usedMiB.value).toBe(2);
+  // Inside a tile, moving on reads nothing new.
+  for (const place of [INTERLAKEN, NEARBY, INTERLAKEN, EAST]) {
+    moveTo(place);
+    await wait(100);
+  }
+  expect(tiles.counts.value).toEqual({ network: 1, storage: 1, memory: 2, unavailable: 0 });
+  expect(tiles.usedMiB.value).toBe(2);
+});
+
+test('E02-REQ-24: where four tiles meet, each of them counts', async () => {
+  await visit(INTERLAKEN, tileOf(568));
+  moveTo(FOUR_TILES);
+  await wait(100);
+  for (const { answer } of calls.slice(1)) answer(tileOf(1000, 'storage'));
+  await wait(0);
+  expect(tiles.counts.value).toEqual({ network: 1, storage: 4, memory: 0, unavailable: 0 });
+  expect(tiles.usedMiB.value).toBe(5);
+});
+
+test.each([
+  ['a failed request', FAILED],
+  ['a tile that TERR-1 rejects', NO_TILE],
+])('E02-REQ-24: %s counts as unavailable, once for each request', async (_, answer) => {
+  await visit(INTERLAKEN, answer);
+  expect(tiles.counts.value).toEqual({ network: 0, storage: 0, memory: 0, unavailable: 1 });
+  expect(tiles.usedMiB.value).toBe(0);
+  await visit(EAST, tileOf(1200));
+  // It is asked for again where the map rests, and nothing of it was in memory.
+  await visit(INTERLAKEN, answer);
+  expect(tiles.counts.value).toEqual({ network: 1, storage: 0, memory: 0, unavailable: 2 });
+});
+
+test('E02-REQ-24: no tile is read where none is published, or where the crosshair has left before the answer', async () => {
+  await visit(INTERLAKEN, { kind: 'not published' });
+  moveTo(EAST);
+  await wait(100);
+  moveTo(INTERLAKEN);
+  await wait(1000);
+  expect(calls[1]?.signal.aborted).toBe(true);
+  expect(tiles.counts.value).toEqual({ network: 0, storage: 0, memory: 0, unavailable: 0 });
+});
+
+test('E02-REQ-24: the memory in use ends at the 16 tiles that are kept', async () => {
+  for (let i = 0; i < 20; i++) await visit({ lat: 46.6863, lon: 8 + i * 0.09 }, tileOf(i));
+  expect(tiles.usedMiB.value).toBe(16);
+  expect(tiles.counts.value.network).toBe(20);
 });

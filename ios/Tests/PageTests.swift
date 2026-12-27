@@ -212,7 +212,7 @@ final class PageTests: XCTestCase {
 
     /// E01-REQ-11
     func testTheLongestPauseIsShown() async throws {
-        let screen = try await screen()
+        let screen = try await screen(kept: [.settings: #"{"timings":true}"#])
         try await eventually("the map") { try await !TileServer.log().isEmpty }
         try await Task.sleep(for: .seconds(3))
         func run(_ script: String) async throws -> Any? {
@@ -251,6 +251,42 @@ final class PageTests: XCTestCase {
         try await screen.webView.evaluateJavaScript("document.querySelector('.notice')?.textContent ?? null") as? String
     }
 
+    /// The tiles of the height, as the debug box counts them.
+    private func assertCounts(network: Int, storage: Int, on screen: PageScreen, line: UInt = #line) async throws {
+        let script = "[...document.querySelectorAll('.debug .under')].map((line) => line.innerText.replace(/\\s+/g, ' ').trim())"
+        let lines = try await screen.webView.evaluateJavaScript(script) as? [String]
+        XCTAssertEqual(lines.map { Array($0.prefix(2)) }, ["network \(network)", "storage \(storage)"], line: line)
+    }
+
+    /// E02-REQ-19, E02-REQ-20, E02-REQ-24
+    func testClearedTilesComeFromTheNetworkAgain() async throws {
+        let screen = try await screen(kept: [.settings: #"{"tiles":true,"browsedTilesLimit":"256 MiB"}"#])
+        func theHeight() async throws { try await eventually("the height") { try await altitude(screen) == "Altitude 1446 m" } }
+        try await theHeight()
+        // Only a tile that has arrived is kept.
+        try await TileServer.mapTilesArrive()
+        try await assertCounts(network: 1, storage: 0, on: screen)
+        XCTAssertEqual(Kept.tilesLimitBytes, 256 << 20)
+        try await reopen(screen, isLaunch: true, at: "46.8182° N, 8.2275° E")
+        try await theHeight()
+        try await assertCounts(network: 0, storage: 1, on: screen)
+
+        try await TileServer.reset()
+        try await tap(".open-settings", on: screen)
+        try await tap(".action button", on: screen)
+        try await eventually("the message") {
+            try await run("return document.querySelector('.action small').textContent", on: screen) as? String == "Browsed tiles cleared"
+        }
+        try await tap(".page:not([inert]) .back", on: screen)
+        try await theHeight()
+        try await assertCounts(network: 0, storage: 1, on: screen)
+        let requests = try await TileServer.everything().map(\.path)
+        XCTAssertEqual(requests, [])
+        try await reopen(screen, isLaunch: true, at: "46.8182° N, 8.2275° E")
+        try await theHeight()
+        try await assertCounts(network: 1, storage: 0, on: screen)
+    }
+
     private func cardIsOpen(_ screen: PageScreen) async throws -> Bool {
         try await screen.webView.evaluateJavaScript("document.querySelector('.card') !== null") as! Bool
     }
@@ -273,7 +309,7 @@ final class PageTests: XCTestCase {
     /// E01-REQ-22 to E01-REQ-25
     func testWithoutNetworkAnAreaSeenBeforeIsThereAndTheRestComesWithTheNetwork() async throws {
         // The time of these tiles has run out when they arrive.
-        let screen = try await screen(rule: .init(headers: ["Cache-Control": "max-age=0"]))
+        let screen = try await screen(rule: .init(headers: ["Cache-Control": "max-age=0"]), kept: [.settings: #"{"tiles":true}"#])
         defer { screen.internet.set(true) }
         try await eventually("the height") { try await altitude(screen) == "Altitude 1446 m" }
         // Only a tile that has arrived is there without network.
@@ -290,6 +326,7 @@ final class PageTests: XCTestCase {
         XCTAssertEqual(offline, "You are offline. Map tiles may be missing.")
         let requests = try await TileServer.everything().map(\.path)
         XCTAssertEqual(requests, [])
+        try await assertCounts(network: 0, storage: 1, on: screen)
 
         // A view that was never there. The tests' server can still be reached, and plays the missing network.
         try await TileServer.setRule(.init(status: 500))

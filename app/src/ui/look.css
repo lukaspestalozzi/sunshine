@@ -15,6 +15,7 @@
   --secondary: 400 0.9375rem / calc(20 / 15) var(--font);
   --small: 400 0.875rem / calc(20 / 14) var(--font);
   --attribution: 400 0.75rem / calc(17 / 12) var(--font);
+  --debug: 400 0.8125rem / calc(17 / 13) 'Atkinson Hyperlegible Mono Variable', monospace;
 
   --rounded-sm: 6px;
   --rounded-md: 12px;

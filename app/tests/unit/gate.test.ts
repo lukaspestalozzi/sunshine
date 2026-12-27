@@ -200,7 +200,7 @@ describe('NETW-6', () => {
   test('the tile arrives unchanged', async () => {
     const answer = new Gate(LIMITS.map).get('t', never);
     calls[0]?.answer(tile());
-    expect(await answer).toEqual({ kind: 'tile', data: new Uint8Array([1, 2, 3]).buffer });
+    expect(await answer).toEqual({ kind: 'tile', from: 'network', data: new Uint8Array([1, 2, 3]).buffer });
   });
 
   test.each([
@@ -228,7 +228,7 @@ describe('NETW-6', () => {
     }
     await settle();
     body?.close();
-    expect(await answer).toEqual({ kind: 'tile', data: new Uint8Array([0, 1, 2, 3]).buffer });
+    expect(await answer).toEqual({ kind: 'tile', from: 'network', data: new Uint8Array([0, 1, 2, 3]).buffer });
   });
 
   test('no network is a failure, not a missing tile', async () => {

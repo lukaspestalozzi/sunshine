@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import { computed, type ReadonlySignal, signal } from '@preact/signals';
 import type { Position } from '../core/map';
 import { type DemTile, type Heights, heightAt, spotAt, TILE_PX } from '../core/terrain';
 import type { Tiles } from '../platform/port';
@@ -12,6 +12,14 @@ const NEEDED_MS = 100;
 
 const OPEN_SEA: Result<Heights> = { kind: 'known', value: new Float32Array(TILE_PX * TILE_PX) };
 
+/** Where the tiles came from that the height needed (CFG-4). */
+export interface TileCounts {
+  readonly network: number;
+  readonly storage: number;
+  readonly memory: number;
+  readonly unavailable: number;
+}
+
 const keyOf = ({ z, x, y }: DemTile) => `${z}/${x}/${y}`;
 
 /** The elevation tiles in memory, and the requests for those that are needed (INFO-1, NETW-3). */
@@ -24,10 +32,25 @@ export class ElevationTiles {
   private readonly asked = new Map<string, AbortController>();
   private readonly changes = signal(0);
   private needed: readonly DemTile[] = [];
+  private readonly counted = signal<TileCounts>({ network: 0, storage: 0, memory: 0, unavailable: 0 });
+  /** What the heights in memory take. */
+  readonly usedMiB: ReadonlySignal<number> = computed(() => {
+    this.changes.value;
+    const heights = new Set([...this.kept.values()].map((answer) => (answer.kind === 'known' ? answer.value : null)));
+    return [...heights].reduce((sum, one) => sum + (one?.byteLength ?? 0), 0) / 2 ** 20;
+  });
 
   constructor(port: Tiles, read: ReadHeights) {
     this.port = port;
     this.read = read;
+  }
+
+  /**
+   * Each tile counts once whenever it becomes needed, and again for each repeat after a failure. It doesn't count where
+   * none is published.
+   */
+  get counts(): ReadonlySignal<TileCounts> {
+    return this.counted;
   }
 
   /** Follows the tile's state when it is called in a computed value. */
@@ -38,6 +61,7 @@ export class ElevationTiles {
 
   /** These tiles are needed now, and no others. */
   need(tiles: readonly DemTile[]): void {
+    const before = this.needed.map(keyOf);
     this.needed = tiles;
     const keys = tiles.map(keyOf);
     for (const [key, request] of this.asked) {
@@ -48,8 +72,10 @@ export class ElevationTiles {
     for (const tile of tiles) {
       const key = keyOf(tile);
       const answer = this.kept.get(key);
-      if (answer) this.keep(key, answer);
-      else if (!this.asked.has(key)) this.ask(tile, NEEDED_MS);
+      if (answer) {
+        this.keep(key, answer);
+        if (answer.kind === 'known' && answer !== OPEN_SEA && !before.includes(key)) this.count('memory');
+      } else if (!this.asked.has(key)) this.ask(tile, NEEDED_MS);
     }
   }
 
@@ -88,14 +114,21 @@ export class ElevationTiles {
         this.keep(key, LOADING);
         const heights = await this.read(answer.data);
         this.keep(key, heights ? { kind: 'known', value: heights } : UNAVAILABLE);
+        this.count(heights ? answer.from : 'unavailable');
       } else {
         // At zoom 12 or coarser, "not published" means open sea (TERR-2).
         this.keep(key, answer.kind === 'not published' ? OPEN_SEA : UNAVAILABLE);
+        if (answer.kind === 'unavailable') this.count(answer.kind);
       }
       this.changes.value++;
     } catch (error) {
       if (!request.signal.aborted) throw error;
     }
+  }
+
+  private count(source: keyof TileCounts): void {
+    const counts = this.counted.peek();
+    this.counted.value = { ...counts, [source]: counts[source] + 1 };
   }
 
   private keep(key: string, answer: Result<Heights>): void {

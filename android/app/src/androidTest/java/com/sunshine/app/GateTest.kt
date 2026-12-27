@@ -1,6 +1,7 @@
 package com.sunshine.app
 
 import android.os.SystemClock
+import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.net.InetAddress
@@ -45,6 +46,8 @@ class GateTest {
     }
 
     private fun data(answer: TileAnswer) = (answer as TileAnswer.Tile).data
+
+    private fun origin(answer: TileAnswer) = (answer as TileAnswer.Tile).origin
 
     /** The server closes a connection that rests for more than 5 s. The next request must not fail on it. */
     @Test
@@ -144,6 +147,72 @@ class GateTest {
             assertEquals("$validators", listOf(200, if (validators.isEmpty()) 200 else 304), log.map { it.status })
             assertEquals("$validators", listOf("" to "", expected), log.map { it.ifNoneMatch to it.ifModifiedSince })
         }
+    }
+
+    /** E02-REQ-24: a tile that the server only confirms needed a request, one that is used in place of an answer didn't. */
+    @Test
+    fun aTileSaysWhereItCameFrom() {
+        assertEquals(Origin.NETWORK, origin(ask()))
+        assertEquals(Origin.STORAGE, origin(ask()))
+        val old = TileId(11, 1, 1)
+        TileServer.rule("headers" to mapOf("ETag" to "\"a\"", "Cache-Control" to "max-age=0"))
+        assertEquals(Origin.NETWORK, origin(ask(old)))
+        assertEquals(Origin.NETWORK, origin(ask(old)))
+        assertEquals(listOf(200, 200, 304), TileServer.log().map { it.status })
+        TileServer.rule("status" to 500)
+        assertEquals(Origin.STORAGE, origin(ask(old)))
+        isOnline = false
+        assertEquals(Origin.STORAGE, origin(ask(old)))
+        assertEquals(4, TileServer.log().size)
+    }
+
+    private fun clear(): Boolean {
+        val answer = CompletableFuture<Boolean>()
+        gate.clearKept(answer::complete)
+        return answer.get(30, TimeUnit.SECONDS)
+    }
+
+    /** E02-REQ-19, E02-REQ-20 */
+    @Test
+    fun theKeptTilesCanBeLimitedAndClearedWithoutARequest() {
+        ask()
+        gate.limitKept(0)
+        assertEquals(Origin.NETWORK, origin(ask()))
+        gate.limitKept(1L shl 30)
+        assertTrue(clear())
+        assertEquals(2, TileServer.log().size)
+        assertEquals(Origin.NETWORK, origin(ask()))
+        assertEquals(Origin.STORAGE, origin(ask()))
+    }
+
+    /** INV-4 */
+    @Test
+    fun aLowerLimitAndClearingChangeNothingForTheRequestsOnTheirWay() {
+        TileServer.rule("delay" to 300)
+        val answers = List(60) { x -> CompletableFuture<TileAnswer>().also { gate.get(TileId(12, x, 1), it::complete) } }
+        Thread.sleep(400)
+        gate.limitKept(1000)
+        assertTrue(clear())
+        for (answer in answers) assertEquals(Origin.NETWORK, origin(answer.get(30, TimeUnit.SECONDS)))
+        val log = TileServer.log()
+        assertEquals((0 until 60).toSet(), log.map { it.column }.toSet())
+        assertEquals(60, log.size)
+        val together = log.maxOf { one -> log.count { it.start <= one.start && it.end!! > one.start } }
+        assertTrue("$together", together in 10..20)
+    }
+
+    /** E02-REQ-29: at a start the app knows the limit by itself, before the page has said anything. */
+    @Test
+    fun theChosenLimitHoldsFromTheStart() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.noBackupFilesDir.resolve("tiles").deleteRecursively()
+        context.getSharedPreferences("settings", 0).edit(commit = true) { putInt("tilesLimit", 0) }
+        lateinit var gate: Gate
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { gate = Sunshine.of(context).gates.getValue(Server.MAP) }
+        // A single tile always has room.
+        val origins = listOf(1, 1, 2, 1).map { origin(ask(TileId(11, it, 1), gate)) }
+        context.deleteSharedPreferences("settings")
+        assertEquals(listOf(Origin.NETWORK, Origin.STORAGE, Origin.NETWORK, Origin.NETWORK), origins)
     }
 
     @Test

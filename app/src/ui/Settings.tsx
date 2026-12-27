@@ -1,7 +1,8 @@
+import { type Signal, useSignal } from '@preact/signals';
 import { version } from '../../package.json';
 import { COORDINATE_FORMATS, formatPosition } from '../core/coordinates';
 import type { Port, Trail } from '../platform/port';
-import { START_VIEWS, settings } from '../state/settings';
+import { START_VIEWS, settings, TILES_LIMITS } from '../state/settings';
 import type { Step } from '../state/trail';
 import { camera } from '../state/view';
 import { Choice } from './Choice';
@@ -11,29 +12,32 @@ import { Page } from './Page';
 import { licence, texts } from './texts';
 
 /** The page `Settings` with the dialogs of its entries (CFG-1). */
-export function Settings({ port: { trail, keepScreenOn } }: { port: Port }) {
+export function Settings({ port: { trail, keepScreenOn, keptTiles } }: { port: Port }) {
   const steps = trail.steps.value;
   return (
     <>
       <Page step="settings" title={texts.settings} trail={trail}>
         <h2>{texts.display}</h2>
         <Entry name={texts.coordinates} value={settings.coordinates.value} opens="coordinates" trail={trail} />
-        {keepScreenOn && (
-          <button
-            type="button"
-            class="row"
-            role="switch"
-            aria-checked={settings.keepScreenOn.value}
-            onClick={() => {
-              settings.keepScreenOn.value = !settings.keepScreenOn.value;
-            }}
-          >
-            <span>{texts.keepScreenOn}</span>
-            <span class="switch" />
-          </button>
-        )}
+        {keepScreenOn && <Switch name={texts.keepScreenOn} setting={settings.keepScreenOn} />}
         <h2>{texts.map}</h2>
         <Entry name={texts.startAt} value={settings.startAt.value} opens="startAt" trail={trail} />
+        {keptTiles && (
+          <>
+            <h2>{texts.storage}</h2>
+            <Entry
+              name={texts.browsedTilesLimit}
+              value={texts.forEach(settings.browsedTilesLimit.value)}
+              opens="browsedTilesLimit"
+              trail={trail}
+            />
+            {/* What it says ends with the page. */}
+            <ClearTiles key={String(steps.includes('settings'))} clear={keptTiles.clear} />
+          </>
+        )}
+        <h2>{texts.debug}</h2>
+        <Switch name={texts.timings} setting={settings.timings} />
+        <Switch name={texts.tiles} setting={settings.tiles} />
         <h2>{texts.about}</h2>
         <p class="version">{texts.version(version)}</p>
         <Line parts={[licence]} />
@@ -51,6 +55,9 @@ export function Settings({ port: { trail, keepScreenOn } }: { port: Port }) {
       {steps.includes('startAt') && (
         <Choice title={texts.startAt} values={START_VIEWS} setting={settings.startAt} back={trail.back} />
       )}
+      {steps.includes('browsedTilesLimit') && (
+        <Choice title={texts.browsedTilesLimit} values={TILES_LIMITS} setting={settings.browsedTilesLimit} back={trail.back} />
+      )}
     </>
   );
 }
@@ -65,5 +72,42 @@ function Entry({ name, value, opens, trail }: { name: string; value?: string; op
       </span>
       <Icon name="chevron_right" />
     </button>
+  );
+}
+
+function Switch({ name, setting }: { name: string; setting: Signal<boolean> }) {
+  return (
+    <button
+      type="button"
+      class="row"
+      role="switch"
+      aria-checked={setting.value}
+      onClick={() => {
+        setting.value = !setting.value;
+      }}
+    >
+      <span>{name}</span>
+      <span class="switch" />
+    </button>
+  );
+}
+
+/** Removes the kept tiles without asking, and says how that went (REG-7). */
+function ClearTiles({ clear }: { clear: () => Promise<boolean> }) {
+  const message = useSignal('');
+  const clearAndSay = async () => {
+    // A screen reader says the same words again only when they are new.
+    message.value = '';
+    message.value = (await clear()) ? texts.cleared : texts.notCleared;
+  };
+  return (
+    <div class="row action">
+      <span>
+        <button type="button" onClick={clearAndSay}>
+          {texts.clearBrowsedTiles}
+        </button>
+        <small role="status">{message}</small>
+      </span>
+    </div>
   );
 }

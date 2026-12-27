@@ -2,10 +2,8 @@ package com.sunshine.app
 
 import android.app.UiAutomation
 import android.view.WindowManager
-import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.WebViewCompat
 import com.sunshine.app.Phone.Companion.shell
 import com.sunshine.app.Phone.Companion.waitUntil
@@ -36,8 +34,14 @@ class SettingsTest : PhoneTest() {
         waitForFront("Settings")
     }
 
+    /** Taps on an element of the page, wherever it is. */
+    private fun scrollToAndTap(selector: String) {
+        phone.page("document.querySelector('$selector').scrollIntoView({ block: 'center' })")
+        phone.tapOn(selector)
+    }
+
     private fun open(name: String, title: String) {
-        phone.tapOn("[data-opens=$name]")
+        scrollToAndTap("[data-opens=$name]")
         waitForFront(title)
     }
 
@@ -55,9 +59,6 @@ class SettingsTest : PhoneTest() {
         return flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
     }
 
-    private fun keep(name: String, value: String) =
-        InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("settings", 0).edit(commit = true) { putString(name, value) }
-
     /** E02-REQ-01, E02-REQ-08, E02-REQ-09, E02-REQ-15 */
     @Test
     fun aChoiceIsOnTheMapAtOnceAndStillThereAfterARestart() {
@@ -73,6 +74,8 @@ class SettingsTest : PhoneTest() {
         assertEquals("Swiss grid LV95", value("coordinates"))
         choose("startAt", "Start at", 2)
         assertEquals("Alps overview", value("startAt"))
+        choose("browsedTilesLimit", "Browsed tiles limit", 1)
+        assertEquals("128 MiB each for map and elevation", value("browsedTilesLimit"))
         phone.tapOn("[role=switch]")
         waitUntil("the switch", 10) { phone.page("document.querySelector('[role=switch]').ariaChecked") == "true" }
         phone.tapOn(".page:not([inert]) .back")
@@ -88,7 +91,36 @@ class SettingsTest : PhoneTest() {
         launch(LV95)
         assertEquals("Swiss grid LV95", value("coordinates"))
         assertEquals("Alps overview", value("startAt"))
+        assertEquals("128 MiB each for map and elevation", value("browsedTilesLimit"))
         waitUntil("the screen stays on", 10) { keepsScreenOn() }
+    }
+
+    /** E02-REQ-20, E02-REQ-24 */
+    @Test
+    fun clearedTilesComeFromTheNetworkAgain() {
+        keep("settings", """{"tiles":true}""")
+        fun assertHeightFrom(network: Int, storage: Int) {
+            waitUntil("the height") { phone.altitude == "Altitude 1446 m" }
+            assertEquals(listOf("$network", "$storage"), listOf("network", "storage").map(phone::debugValue))
+        }
+        launchMap()
+        assertHeightFrom(network = 1, storage = 0)
+        scenario.close()
+        launch()
+        assertHeightFrom(network = 0, storage = 1)
+
+        TileServer.reset()
+        openSettings()
+        scrollToAndTap(".action button")
+        waitUntil("the message", 10) { phone.page("document.querySelector('.action small').textContent") == "Browsed tiles cleared" }
+        phone.picture("cleared")
+        back()
+        waitForFront("Map")
+        assertHeightFrom(network = 0, storage = 1)
+        assertEquals(emptyList<String>(), TileServer.everything().map { it.path })
+        scenario.close()
+        launch()
+        assertHeightFrom(network = 1, storage = 0)
     }
 
     /** E02-REQ-03, E02-REQ-04, ANDROID-3 */
@@ -252,13 +284,17 @@ class SettingsTest : PhoneTest() {
     /** E02-REQ-27 */
     @Test
     fun aScreenReaderFindsItsWay() {
+        keep("settings", """{"timings":true,"tiles":true}""")
         launchMap()
+        for (line in listOf("Height tiles", "network 1", "storage 0", "memory used 1 MiB")) waitUntilHeard(line)
         phone.pick("Settings")
         waitForFront("Settings")
         phone.pick("Coordinates Decimal")
         waitForFront("Coordinates")
         phone.pick("Cancel")
         waitForFront("Settings")
+        phone.pick("Clear browsed tiles")
+        waitUntilHeard("Browsed tiles cleared")
         phone.pick("Sources and licences")
         waitForFront("Sources and licences")
         waitUntilHeard("Icons: Material Symbols (Apache License 2.0)")
