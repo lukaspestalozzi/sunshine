@@ -1430,8 +1430,8 @@ dialog h2 {
   background: var(--paper);
 }
 
-/* The row stays while the rest scrolls (INFO-3). Only then, because it costs the browser a layer. */
-.body[data-scrolls='true'] .when {
+/* Only where something scrolls, because it costs the browser a layer (INFO-3). */
+.body[data-row-stays='true'] .when {
   position: sticky;
   bottom: 0;
   /* Nothing shows below the row. */
@@ -1562,8 +1562,8 @@ dialog h2 {
   margin: 0 26px 0 auto;
 }
 
-.wide .body[data-scrolls='true'] .when,
-.side .body[data-scrolls='true'] .when {
+.wide .body[data-row-stays='true'] .when,
+.side .body[data-row-stays='true'] .when {
   top: 0;
   z-index: 1;
   box-shadow: none;

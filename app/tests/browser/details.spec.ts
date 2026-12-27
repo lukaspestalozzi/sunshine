@@ -124,6 +124,7 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
     await sunshine.openAt(NOON);
     const [top, side, bottom] = covered;
     await dress(sunshine, covered, percent);
+    await sunshine.rest();
     const { page, panel, date } = sunshine;
     const crosshair = await boxOf(page.locator('.crosshair'));
     for (const isOpen of [false, true]) {
@@ -151,10 +152,10 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
       expect(free).toBeGreaterThanOrEqual(1.5 * 16 * (percent / 100));
       await scrollTo('bottom');
       const last = await boxOf(isOpen ? details(sunshine).locator('dd').last() : sunshine.periods);
-      const now = await boxOf(date);
-      expect(last.bottom).toBeLessThanOrEqual((now.y < last.y ? height - bottom : now.y) + 1);
-      // With the iPhone's largest text on its side, the row covers a part of every line until that is scrolled on.
-      if (percent < 312) expect(overlap(last, now)).toBe(false);
+      expect(last.bottom).toBeLessThanOrEqual(height - bottom + 1);
+      const [first, now] = [await boxOf(date), await boxOf(sunshine.now)];
+      // A browser may round an edge to another part of a pixel.
+      expect(overlap({ ...last, bottom: last.bottom - 0.5 }, { ...first, right: now.right, bottom: Math.max(first.bottom, now.bottom) })).toBe(false);
       await scrollTo('top');
       // With the largest texts, the panel needs the place of the crosshair itself.
       if (percent <= 200) expect([await boxOf(panel.locator('.body')), await boxOf(page.locator('.sun .time'))].filter((box) => overlap(box, crosshair))).toEqual([]);

@@ -49,7 +49,8 @@ export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
   const when = useRef<HTMLDivElement>(null);
   /** While a new place is computed, the lines keep the height that they had, so that the ridge doesn't jump. */
   const kept = useSignal(0);
-  const scrolls = useSignal(false);
+  /** Whether the row with the buttons stays while the rest scrolls (INFO-3). */
+  const rowStays = useSignal(false);
   useLayoutEffect(() => {
     const [all, lines, row] = [body.current as HTMLElement, answer.current as HTMLElement, when.current as HTMLElement];
     const pt = (element: Element, name: 'fontSize' | 'lineHeight' | 'paddingBottom') =>
@@ -60,14 +61,17 @@ export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
       const line = pt(lines.firstElementChild as Element, 'lineHeight');
       // In a wide or low window, the row stands beside the lines, unless large text needs the width.
       const isBelow = lines.offsetWidth + row.offsetWidth > all.clientWidth;
+      const padding = pt(all, 'paddingBottom');
       const least = isBelow ? line + row.offsetHeight : Math.max(line, row.offsetHeight);
       panelSize.value = {
         width,
         body: height,
-        leastBody: least + pt(all, 'paddingBottom'),
+        leastBody: least + padding,
         rem: pt(document.documentElement, 'fontSize'),
       };
-      scrolls.value = all.scrollHeight > all.clientHeight;
+      // Very large text on a phone on its side leaves no room for another line beside a row that stays.
+      const hasRoom = height > line + row.offsetHeight + padding - 1;
+      rowStays.value = hasRoom && all.scrollHeight > all.clientHeight;
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -103,7 +107,7 @@ export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
       <section class="panel" style={{ '--body-limit': `${ground.value.bodyLimit}px`, '--hours': `${ground.value.hoursHeight}px` }}>
         <Ridge sun={sun} picture={picture} />
         <SunHandle sun={sun} picture={picture} />
-        <div class="body" ref={body} data-scrolls={scrolls}>
+        <div class="body" ref={body} data-row-stays={rowStays}>
           <div class="answer" ref={answer} style={{ minHeight: state.value === 'loading' ? `${kept.value}px` : undefined }}>
             <h2>{title}</h2>
             <Periods sun={sun} />
