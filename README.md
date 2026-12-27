@@ -49,8 +49,8 @@ android/restarts.sh android/app/build/outputs/apk/checked/app-checked.apk
 ```
 
 For the iPhone you need Xcode 26 and XcodeGen, which writes the Xcode project from `ios/project.yml`.
-`.github/workflows/build.yml` runs all tests at every push. When they pass, it publishes the website and
-the Android app.
+`.github/workflows/build.yml` runs all tests at every push. When those of the website and the Android app
+pass, it publishes both. The iPhone's tests can wait long for a Mac, so publishing doesn't wait for them.
 
 ## Working with BMad
 

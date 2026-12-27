@@ -237,7 +237,7 @@ jobs:
   # Android app beside it (OQ-2, OQ-3).
   publish:
     name: Publish
-    # TEMPORARY, for 0.6.0 only (Q, 2026-12-27): the iPhone's tests wait for a Mac and follow.
+    # Not `iphone`: GitHub often has no Mac for a long time, and nothing here is for the iPhone.
     needs: [page, browser, android, android-phone]
     runs-on: ubuntu-latest
     timeout-minutes: 15
