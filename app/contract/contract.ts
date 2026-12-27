@@ -113,7 +113,8 @@ function expect(actual: unknown, expected: unknown): string | undefined {
   return a === b ? undefined : `${a} in place of ${b}`;
 }
 
-const NO_ANSWER_MS = 8000;
+/** Longer than a gate waits for a server that says nothing (NETW-6), so that a slow one fails with its own answer. */
+const NO_ANSWER_MS = 35_000;
 
 const results: Record<string, string> = {};
 for (const [name, check] of Object.entries(checks)) {
