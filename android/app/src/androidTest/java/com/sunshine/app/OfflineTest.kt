@@ -62,7 +62,8 @@ class OfflineTest : PhoneTest() {
 
         // A view that was never there. The tests' server can still be reached, and plays the missing network.
         TileServer.rule("status" to 500)
-        repeat(3) { phone.fingers({ phone.width / 2 to phone.height * (0.3 + 0.6 * it) }) }
+        // The fingers start below the crosshair, where nothing stands on the map.
+        repeat(4) { phone.fingers({ phone.width / 2 to phone.height * (0.5 + 0.4 * it) }) }
         waitUntil("the unknown height") { phone.altitude == "Altitude unknown" }
         assertEquals(listOf("0", "1"), listOf("network", "storage").map(phone::debugValue))
         assertTrue(phone.debugValue("unavailable")!!.toInt() > 0)

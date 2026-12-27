@@ -265,7 +265,7 @@ test('E02-REQ-18, SRC-2: the sources, the licences and their links, which open o
   await expect(sunshine.front.locator('details[open]')).toContainText('THIS SOFTWARE IS PROVIDED');
 });
 
-test('E01-REQ-10, E02-REQ-02: no pause of more than 100 ms beside the panel, with the Swiss grid', async ({ sunshine }) => {
+test('E01-REQ-10, E02-REQ-02, E02-REQ-26: no pause of more than 100 ms beside the panel, with the Swiss grid and the debug box', async ({ sunshine }) => {
   // The smallest window with a panel: without a graphics chip, a bigger map measures the computer and not the app.
   await sunshine.page.setViewportSize({ width: 840, height: 480 });
   await sunshine.remember({ settings: { coordinates: 'Swiss grid LV95', timings: true, tiles: true } });
