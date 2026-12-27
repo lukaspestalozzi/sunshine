@@ -20,7 +20,10 @@ const boxOf = async (locator: Locator) => {
   return { ...box, right: box.x + box.width, bottom: box.y + box.height };
 };
 type Box = Awaited<ReturnType<typeof boxOf>>;
-const overlap = (a: Box, b: Box) => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom;
+/** Firefox rounds the edges of two boxes that touch to within a hair of each other. */
+const HAIR = 0.01;
+const overlap = (a: Box, b: Box) =>
+  a.x < b.right - HAIR && b.x < a.right - HAIR && a.y < b.bottom - HAIR && b.y < a.bottom - HAIR;
 
 test('E01-REQ-21: a tap on the line opens the card with the sources, another one closes it', async ({ sunshine }) => {
   await sunshine.openMap();

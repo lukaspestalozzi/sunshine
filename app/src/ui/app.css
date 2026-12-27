@@ -216,7 +216,7 @@ main.wide {
   }
 
   .pill:has(.open-settings) .coordinates {
-    padding-left: 8px;
+    padding-left: 4px;
   }
 
   .pill .open-settings {
@@ -401,8 +401,9 @@ button.information {
   }
 }
 
-/* In a window that is wide but low, the notice ends at the left of the altitude. */
+/* In a window that is wide but low, the line and the notice end at the left of the altitude. */
 @container (width >= calc(240px + 17rem)) and (height < calc(165px + 22.5rem)) {
+  .information,
   .notice {
     max-width: var(--left-half);
   }

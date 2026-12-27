@@ -37,7 +37,7 @@ const PUBLIC_SUFFIX_LIST =
 
 interface Library {
   readonly version: string;
-  readonly texts: readonly string[];
+  readonly text: string;
 }
 
 /** Adds the libraries that a package needs when it runs. */
@@ -48,7 +48,7 @@ function collect(folder: string, libraries: Map<string, Library>): void {
     if (libraries.has(name) || name.startsWith('@types/')) continue;
     const library = find(name, folder);
     const { version } = JSON.parse(readFileSync(join(library, 'package.json'), 'utf8'));
-    libraries.set(name, { version, texts: textsIn(library) });
+    libraries.set(name, { version, text: textIn(library) });
     collect(library, libraries);
   }
 }
@@ -61,13 +61,12 @@ function find(name: string, from: string): string {
 }
 
 /** The licence of a package and of what it packs. One has it in its README alone. */
-function textsIn(library: string): string[] {
+function textIn(library: string): string {
   const files = globSync('**/{licen[cs]e,LICEN[CS]E,NOTICE}*', { cwd: library, exclude: ['node_modules'] });
-  const texts = files.map((file) => readFileSync(join(library, file), 'utf8'));
-  if (texts.length > 0) return texts;
+  if (files.length > 0) return files.map((file) => readFileSync(join(library, file), 'utf8')).join('\n\n');
   const [, text] = /^#+ Licen[cs]e.*?$(.*)/ims.exec(readFileSync(join(library, 'README.md'), 'utf8')) ?? [];
   if (!text) throw new Error(`${library} has no licence`);
-  return [text];
+  return text;
 }
 
 /** Each text once, with the libraries that it belongs to. */
@@ -80,7 +79,7 @@ function notices(libraries: ReadonlyMap<string, Library>) {
     notice.libraries.push(library);
     notices.set(key, notice);
   };
-  for (const [name, { version, texts }] of libraries) for (const text of texts) add(`${name} ${version}`, text);
+  for (const [name, { version, text }] of libraries) add(`${name} ${version}`, text);
   const apache = readFileSync(join(import.meta.dirname, '../LICENSE'), 'utf8');
   for (const name of new Set(Object.values(androidLibraries))) add(name, apache);
   add('Public Suffix List', PUBLIC_SUFFIX_LIST);

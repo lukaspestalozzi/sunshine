@@ -19,7 +19,13 @@ export function Page({ step, title, trail, children }: PageProps) {
   const steps = trail.steps.value;
   const isPanel = layout.value.shape === 'wide';
   return (
-    <section class="page" data-open={steps.includes(step)} inert={topPage(steps) !== step} aria-labelledby={id}>
+    <section
+      class="page"
+      data-open={steps.includes(step)}
+      inert={topPage(steps) !== step}
+      aria-labelledby={id}
+      onFocusIn={showInFull}
+    >
       <header>
         <button type="button" class="back" aria-label={isPanel ? texts.close : texts.back} onClick={trail.back}>
           <Icon name={isPanel ? 'close' : 'arrow_back'} />
@@ -31,4 +37,10 @@ export function Page({ step, title, trail, children }: PageProps) {
       {children}
     </section>
   );
+}
+
+/** Firefox leaves a control where it is that the header hides in part. Under a mouse button nothing may move. */
+function showInFull({ target }: FocusEvent): void {
+  const control = target as HTMLElement;
+  if (control.matches(':focus-visible') && !control.closest('header')) control.scrollIntoView({ block: 'nearest' });
 }

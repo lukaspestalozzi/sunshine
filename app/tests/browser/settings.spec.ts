@@ -249,6 +249,8 @@ test('E02-REQ-18, SRC-2: the sources, the licences and their links, which open o
     ['Mapterhorn', 'https://mapterhorn.com/attribution/', '_blank'],
   ]);
   // That no library of the build is missing, the build itself checks (licences.ts).
+  const names = await sunshine.front.locator('summary').allInnerTexts();
+  expect([...new Set(names)]).toEqual(names);
   const maplibre = sunshine.front.getByText(/^maplibre-gl \d/);
   await expect(sunshine.front.getByText('Redistribution and use in source and binary forms', { exact: false }).first()).toBeHidden();
   await maplibre.click();
