@@ -160,7 +160,7 @@ test('E01-REQ-02, LOOK-4: a double tap ends within 300 ms, and at once with redu
   expect(moving.texts.length).toBeGreaterThan(2);
   expect(moving.last).toBeLessThanOrEqual(300);
 
-  await sunshine.page.emulateMedia({ reducedMotion: 'reduce' });
+  await sunshine.reduceMotion();
   await sunshine.tap(295, 496);
   await sunshine.tap(295, 496);
   await sunshine.page.waitForTimeout(600);

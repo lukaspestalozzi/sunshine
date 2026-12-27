@@ -274,6 +274,12 @@ export class MapPage {
     );
   }
 
+  /** For an open page: WebKit tells it only with the next frame. */
+  async reduceMotion(): Promise<void> {
+    await this.page.emulateMedia({ reducedMotion: 'reduce' });
+    await this.frames(1);
+  }
+
   /** Brings a position under the crosshair, to within a metre, and the map to zoom 17. From the first view. */
   async goTo(lat: number, lon: number): Promise<void> {
     const point = (at: { lat: number; lon: number }, zoom: number) => {
@@ -281,7 +287,7 @@ export class MapPage {
       const world = 512 * 2 ** zoom;
       return { x: ((at.lon + 180) / 360) * world, y: ((1 - north / Math.PI) / 2) * world };
     };
-    await this.page.emulateMedia({ reducedMotion: 'reduce' });
+    await this.reduceMotion();
     let left = { x: 0, y: 0 };
     for (const zoom of [10, 17]) {
       const [from, to] = [point({ lat: 46.8182, lon: 8.2275 }, zoom), point({ lat, lon }, zoom)];
