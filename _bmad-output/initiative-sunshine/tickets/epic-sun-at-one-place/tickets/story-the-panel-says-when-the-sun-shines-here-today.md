@@ -125,7 +125,8 @@ Tests never send a request to the real servers. The pictures for Q may load a fe
 
 ## Notes
 
-- Beyond the criteria, because the risk is high: before anything is drawn, the horizon is computed for Interlaken with the pinned tiles, compared with `ref-60`, and its time and its number of tiles are measured. If it misses BUDGET-4 or BUDGET-5 by far, Q hears of it before the panel is built.
+- Beyond the criteria, because the risk is high: a trial of the calculation ran on 27 December 2026 with the pinned tiles, on the cloud server in Node, before this story was written out. All 11 cases of sun periods on real terrain came out right; the boundaries of `ref-60`, `ref-61` and `ref-62` lay within 1 minute. One horizon took 36 to 91 ms with decoded tiles and the sun periods 3 ms. It read 41 tiles at Interlaken, 16 at Lauterbrunnen and at most 50 at the nine places of the point sets in the Alps. It computed only the directions in which the sun can stand, about 250°, and stopped a ray where terrain of 4810 m could no longer rise above it. Not tried: missing tiles, places outside the Alps, a phone.
+- Because of the trial: decoding takes longer than the horizon itself, about 7.4 ms a tile (AD-6), so 41 tiles need about 300 ms on the cloud server. The time from the storage (2 s) and a place seen just before (300 ms) depend on that.
 - Assumption: Until story 2 the details button is not there, because it would do nothing.
 - Assumption: With both debug switches on, the box shows the lines that fit above the crosshair and leaves out the last ones (VIEW-11).
 - Code, heights: `ElevationTiles` (`app/src/state/elevation.ts`) serves the height alone. It keeps 16 decoded tiles, takes every 404 for 0 m whatever the zoom, and one worker decodes the tiles one after the other. The horizon needs a store of its own in its worker (AD-7) that keeps at least one whole horizon decoded.
