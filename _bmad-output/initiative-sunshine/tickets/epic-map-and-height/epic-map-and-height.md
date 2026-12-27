@@ -146,3 +146,4 @@ What sections 2.1, 2.2, 2.6, 3.1 to 3.3, 3.10, 3.11 and 4 to 6 of the spec name,
 - Assumption: On an Android phone whose web view is too old, the app says `Sunshine needs a newer version of Android System WebView.` Story 1 finds out which version is needed. (GEN-3)
 - Decision: 2026-12-26 — Q tried story 1 on the phone, in the app and in Chrome: the longest pause is always under 100 ms, mostly under 60 ms. The condition of the first line of `Done when` is met with story 1, so the phone apps stay web apps in small shells. It is read again at the end of the epic, with the heights.
 - Decision: 2026-12-26 — Q tried story 2 and wrote "works. go ahead". Story 3 is worked out and built next.
+- Decision: 2026-12-27 — Q tried story 3 and wrote "works. longest pause 92ms". With the heights, the condition of the first line of `Done when` is still met, with less room than after story 1 (mostly under 60 ms). It is read again when the overlay comes (E04).
