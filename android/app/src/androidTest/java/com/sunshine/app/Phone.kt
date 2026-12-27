@@ -191,15 +191,19 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
 
     /** Does what a screen reader does when its user picks the control with this name. */
     fun pick(name: String) {
-        val control = waitFor("the control $name") { find(automation.rootInActiveWindow, name) }
-        check(control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "$name can't be picked" }
+        waitUntil("the control $name to be picked") {
+            // A control that is gone by now says no.
+            find(automation.rootInActiveWindow, name)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        }
     }
 
     private fun find(node: AccessibilityNodeInfo?, name: String): AccessibilityNodeInfo? =
         find(node) { it.isClickable && (it.text?.toString() == name || it.contentDescription?.toString() == name) }
 
+    /** The phone remembers what it has read of the screen, also what is gone since. Hence each part is read again. */
     private fun find(node: AccessibilityNodeInfo?, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
-        if (node == null || matches(node)) return node
+        if (node == null || !node.refresh()) return null
+        if (matches(node)) return node
         return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it), matches) }
     }
 

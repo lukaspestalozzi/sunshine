@@ -29,6 +29,8 @@ class SettingsTest : PhoneTest() {
 
     private fun back() = shell("input keyevent KEYCODE_BACK")
 
+    private fun waitUntilHeard(text: String) = waitUntil("a screen reader to hear $text") { phone.hears(text) }
+
     private fun openSettings() {
         phone.tapOn(".open-settings")
         waitForFront("Settings")
@@ -170,7 +172,8 @@ class SettingsTest : PhoneTest() {
         back()
         waitForFront("Settings")
         phone.picture("settings-side")
-        assertEquals(phone.width, phone.box(".page:not([inert])", "width"), 0.1)
+        // The page knows the window's width only in whole points.
+        assertEquals(phone.width, phone.box(".page:not([inert])", "width"), 1.0)
         Phone.turn(UiAutomation.ROTATION_FREEZE_0)
         waitUntil("the phone upright again") { phone.width < phone.height }
         phone.rest()
@@ -258,8 +261,10 @@ class SettingsTest : PhoneTest() {
         waitForFront("Settings")
         phone.pick("Sources and licences")
         waitForFront("Sources and licences")
+        waitUntilHeard("Icons: Material Symbols (Apache License 2.0)")
         phone.pick("Back")
         waitForFront("Settings")
+        waitUntilHeard("Coordinates Decimal")
         phone.pick("Back")
         waitForFront("Map")
     }

@@ -31,6 +31,8 @@ abstract class PhoneTest {
 
     @After
     fun stop() {
+        // Android 15 opens an app on its side again that was closed so.
+        Phone.turn(UiAutomation.ROTATION_FREEZE_0)
         scenario.close()
         shell("settings put system font_scale 1.0")
     }
