@@ -12,7 +12,7 @@ context:
   - _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md
   - _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md
 after: ["1.3"]
-refined: false
+refined: true
 hitl: false
 risk: medium
 ---
@@ -108,7 +108,7 @@ Tests never send a request to the real servers. The pictures for Q may load a fe
 
 ## Notes
 
-- Open question: Waits for Q's approval of the epic's plan. Until then nothing of this story is built.
+- Decision: 2026-12-27 — Q approved the epic's plan ("looks good. go ahead"). This file only writes out what that plan says, so it needs no second approval.
 - Assumption: Under `Swiss grid LV95` the dialog shows the example that the map would show. Outside the grid's area that is `Decimal` (EARTH-5).
 - Assumption: `Licence: Apache-2.0` links to https://www.apache.org/licenses/LICENSE-2.0.
 - Assumption: The browser's forward button opens the page again that its back button closed. Nothing in the spec speaks against it, and it is what browsers do.

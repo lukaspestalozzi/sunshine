@@ -55,7 +55,7 @@ components:
 
 # Sunshine
 
-Q approved this design on 25 December 2026, and chose the switch for sun and shade on 26 December 2026. The [spec](../../../spec/SPEC.md) says what each part does; this file says how it looks. The pictures are in [mockups](mockups/), and the [canvas](https://claude.ai/artifact/Dmqiu3qnmPu2LAep2NXn34) (private to Q) holds the same screens with a sun that can be dragged. Where a picture and this file disagree, this file wins.
+Q approved this design on 25 December 2026, chose the switch for sun and shade on 26 December 2026, and approved the choice behind a setting and the debug box on 27 December 2026. The [spec](../../../spec/SPEC.md) says what each part does; this file says how it looks. The pictures are in [mockups](mockups/), and the [canvas](https://claude.ai/artifact/Dmqiu3qnmPu2LAep2NXn34) (private to Q) holds the same screens with a sun that can be dragged. Where a picture and this file disagree, this file wins.
 
 Sizes are in pt at the default text size.
 
@@ -112,7 +112,10 @@ The pill and the round buttons are fully rounded, cards and notices have `{round
 - **Date, time, `Now`.** Text buttons without a surface, 48 pt high.
 - **Details.** Two columns of label and value with hairlines in `{colors.fog}`; the time zone takes a whole row.
 - **Overlay switch.** Upright, as wide as the round buttons, 48 × 84 pt. Inside a white edge of 4 pt, two ridges stand before a sun of 26 pt with an edge of 1.8 pt in `{colors.ink}`. On, the sun stands in the sky, its centre 25 pt from the top. Off, it has set behind the ridges, at 60 pt, and everything is grey. The sun moves in 260 ms, at once with reduced motion. While `Computing sun and shade …` shows, the sun is `{colors.fog}` with a dashed edge. The colours change together with the sun. The shapes are in [the drawing](mockups/7-overlay-switch.svg).
-- **Pages.** Rows at least 56 pt high with hairlines, section titles in `{typography.secondary}` at 600. On wide windows, settings are a panel of 400 pt at the right, and search grows out of the pill to 400 pt.
+- **Pages.** Rows at least 56 pt high with hairlines, section titles in `{typography.secondary}` at 600. The first row of a section has no hairline above it. The title stands in `{typography.headline}` beside the back arrow; in a panel it stands at the left and the close button at the right. On wide windows, settings are a panel of 400 pt at the right with a hairline in `{colors.fog}` at its left, and search grows out of the pill to 400 pt. The map's own controls move to the edge of the panel.
+- **Switch in a row.** 48 × 28 pt, fully rounded, with an edge of 1.8 pt in `{colors.ink}` and a knob of 16 pt. Off, the knob is white with the same edge and stands at the left. On, the switch is `{colors.sun}` and the knob is `{colors.ink}` and stands at the right.
+- **Choice behind a setting.** A white card with 20 pt corners in the middle of the window, 24 pt from its edges and at most 400 pt wide; the page behind it is dimmed with `{colors.ink}` at 40 %. The title is in `{typography.headline}`. Each value is a row with a ring of 24 pt at the left; the chosen one is filled with `{colors.sun}` and has a dot in `{colors.ink}`. Under a coordinate format stands the crosshair's position in that format, in `{typography.secondary}` and `{colors.slate}`. `Cancel` stands at the lower right as text. A tap on a value chooses it and closes the card.
+- **Debug box.** White at 92 % with `{rounded.md}`, under the attribution line and the notices. Text of 13 pt on lines of 17 pt in the Mono cut, names at the left and values at the right.
 
 ## Do's and Don'ts
 

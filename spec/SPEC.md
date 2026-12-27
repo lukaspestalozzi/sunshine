@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.18, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brought the screens in line with the design that Q approved on 25 December 2026. Draft 0.18 makes the button for sun and shade a switch, as Q decided on 26 December 2026.
+Draft 0.19, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brought the screens in line with the design that Q approved on 25 December 2026. Draft 0.18 makes the button for sun and shade a switch, as Q decided on 26 December 2026. Draft 0.19 gives the sources and licences their own page and adds the longest pause and the tiles of the altitude to the debug box, as Q approved on 27 December 2026.
 
 ## 0 About this spec
 
@@ -137,9 +137,9 @@ The hemisphere letter follows the rounded value; a value that rounds to 0 gets N
 
 ### 3.1 Screens and navigation
 
-**VIEW-1 Screens.** The app has a map screen and the pages `Settings`, `Search`, `Custom resolution` and, in the apps, `Offline maps`. On narrow windows a page fills the window and replaces the map while it is open. On wide windows `Search` opens over the map at the search pill, and the other pages open in a panel beside the map, which stays usable. Besides these, the app shows only dialogs (date, clock, a setting's choices, a deletion's confirmation, etc.) and short notices.
+**VIEW-1 Screens.** The app has a map screen and the pages `Settings`, `Search`, `Custom resolution`, `Sources and licences` and, in the apps, `Offline maps`. On narrow windows a page fills the window and replaces the map while it is open. On wide windows `Search` opens over the map at the search pill, and the other pages open in a panel beside the map, which stays usable. Besides these, the app shows only dialogs (date, clock, a setting's choices, a deletion's confirmation, etc.) and short notices.
 
-**VIEW-2 Navigation.** The Settings button opens `Settings`; the search pill opens `Search`. `Settings` leads to `Offline maps` and `Custom resolution`. Back goes up one level; the on-screen back arrow, or the close button on wide windows, and the platform's back always do the same. Back on the map leaves the app as the platform does (Android: ANDROID-3). Links open in the external browser (web: a new tab) and leave the app as it was.
+**VIEW-2 Navigation.** The Settings button opens `Settings`; the search pill opens `Search`. `Settings` leads to `Offline maps`, `Custom resolution` and `Sources and licences`. Back goes up one level; the on-screen back arrow, or the close button on wide windows, and the platform's back always do the same. Back on the map leaves the app as the platform does (Android: ANDROID-3). Links open in the external browser (web: a new tab) and leave the app as it was.
 
 **VIEW-3 Returning to the map.** Coming back from a page shows the map as it was left, apart from what a changed setting or a chosen search result changes. `Search` works on the map area that was visible when it was opened, `Offline maps` on the one visible when `Settings` was opened, or, on wide windows, on the one visible now.
 
@@ -306,7 +306,7 @@ Each change cancels the previous one's work and request, so at most one request 
 
 ### 3.9 Settings, About and debug
 
-**CFG-1 Settings.** The `Settings` page holds these entries, in order. Each shows its current value; a choice opens a single-choice dialog whose `Cancel` changes nothing. Every change takes effect at once, without a restart: `Overlay opacity` at the latest when the slider is let go, `Custom resolution` when its page is left.
+**CFG-1 Settings.** The `Settings` page holds these entries, in order. Each shows its current value; a choice opens a single-choice dialog whose `Cancel` changes nothing; for `Coordinates`, the crosshair's position stands under each format as an example. Every change takes effect at once, without a restart: `Overlay opacity` at the latest when the slider is let go, `Custom resolution` when its page is left.
 
 | Section | Entry | Values | Default |
 | --- | --- | --- | --- |
@@ -322,16 +322,17 @@ Each change cancels the previous one's work and request, so at most one request 
 | `Storage` | `Reuse searches for` | 1 hour, 1 day, 7 days, 30 days, 365 days | 30 days |
 | `Storage` | `Clear saved places` | button | – |
 | `Debug` | `Timings`, `Tiles`, `Day state`, `Agreement check` | off, on | off |
-| `About` | version, licence, attributions, credits | – | – |
+| `About` | version, licence | – | – |
+| `About` | `Sources and licences` | page | – |
 
 **CFG-2 Effects.** `Coordinates` sets the format of every position shown. `Keep screen on` keeps the screen on while the map screen is in front (web: a screen wake lock; the entry is hidden where the browser has none). `Clear saved places` removes every saved place, answer and recent entry without asking, then reads `Saved places cleared`, or `Saved places could not be cleared. Try again.`
 
-**CFG-3 About.** About shows `Sunshine <version>`, `Licence: Apache-2.0` (linked to the licence text), the three attributions of SRC-2, each linked to its first address, `Icons: Material Symbols (Apache License 2.0)` and `Font: Atkinson Hyperlegible Next and Mono (SIL Open Font License 1.1)`, and an entry `Open-source licences` with the notices of the bundled libraries.
+**CFG-3 About.** About shows `Sunshine <version>`, `Licence: Apache-2.0` (linked to the licence text) and the entry `Sources and licences`. Its page shows the attributions of SRC-2 with their links, `Icons: Material Symbols (Apache License 2.0)` and `Font: Atkinson Hyperlegible Next and Mono (SIL Open Font License 1.1)`, and under `Open-source licences` the notices of the bundled libraries.
 
 **CFG-4 Debug.** The four debug switches exist in every build, releases included. While one is on, the map screen shows a debug box with its group of lines, each the latest value since launch:
 
-- `Timings`: the duration of the last horizon (with the part spent on tiles), sun periods, overlay and whole day;
-- `Tiles`: per data source (network, storage, memory, unavailable), the tiles read for the overlay and for the horizon, and the memory used;
+- `Timings`: the longest time between two frames since the last tap on that line, or since launch, without the time in the background; the duration of the last horizon (with the part spent on tiles), sun periods, overlay and whole day;
+- `Tiles`: per data source (network, storage, memory, unavailable), the tiles read for the altitude, for the overlay and for the horizon, and the memory used (web: the network and the browser's cache as one source);
 - `Day state`: the steps ready of the day, the cell and step, the area and zoom, the share of reused cells, and the kept days;
 - `Agreement check`: once per shown overlay, in the background, the share of at least 50 random cells that agree with LIGHT-1 at their point.
 

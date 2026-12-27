@@ -1,10 +1,10 @@
 ---
 title: "Sunshine"
 template: ux-system
-version: 1.1.0
+version: 1.2.0
 status: final
 created: "2026-12-25"
-updated: "2026-12-26"
+updated: "2026-12-27"
 companions: [DESIGN.md]
 sources:
   - _bmad-output/initiative-sunshine/design-direction-sunshine/design-direction-sunshine.md
@@ -22,9 +22,10 @@ The design of the three apps, approved by Q on 25 December 2026.
 
 ## Changes
 
+- 27 December 2026: the choice behind a setting, a switch that is on, the debug box and the settings beside the map in a wide window, drawn in [9-settings-choice-and-debug.png](mockups/9-settings-choice-and-debug.png). Q approved them with the plan of the second epic.
 - 26 December 2026: a switch replaces the round button for sun and shade. Q chose C, "Sunrise, upright", from three on the [logo canvas](https://claude.ai/artifact/XE614LZyV8ajcWt8RvSwim#play-Switch-C-on-the-map) (private to Q). The idea came from logo 65. The switch is 36 pt higher than the button, so on the phone on its side the Settings button moves into the search pill.
 
 ## Open questions
 
 - The map background: the normal map is Q's choice for now, not for good.
-- Not drawn: the website's date and clock dialogs, the choices behind the settings, and tablets. Sally draws them in the epic that needs them.
+- Not drawn: the website's date and clock dialogs, and tablets. Sally draws them in the epic that needs them.

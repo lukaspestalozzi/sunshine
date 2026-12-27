@@ -96,7 +96,7 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 
 - **Binds:** E01, E03, E04, E05, E07
 - **Prevents:** two features that each keep the limits and break them together (INV-4), and a request that leaks the position (INV-5).
-- **Rule:** Each platform has one gate that sends every request and applies NETW-1 to NETW-9. On the website the gate is part of `platform`, one per tab. In the apps it is native and also owns the tile storage. MapLibre gets its tiles from the gate too. The gate answers a tile request with the tile, "not published" or "unavailable", and nothing else.
+- **Rule:** Each platform has one gate that sends every request and applies NETW-1 to NETW-9. On the website the gate is part of `platform`, one per tab. In the apps it is native and also owns the tile storage. MapLibre gets its tiles from the gate too. The gate answers a tile request with the tile and where it came from (the network or the storage), "not published" or "unavailable", and nothing else.
 - **Rule:** A content security policy enforces the gate. It allows the website the three servers of SRC-1 and allows the page in the apps no server at all.
 - **Why native in the apps:** a download goes on after the system has stopped the page.
 - **Rule:** In the apps, the tiles of each server are in one SQLite database, outside every backup, and REG-7 limits its size. Every change to it is a single statement, so a failure on the way (damage, a full phone) leaves a storage that works. E07 adds its regions here; their tiles never make room for others.
