@@ -82,14 +82,16 @@ jobs:
             (cd $2 && xcodebuild test -project ios/Sunshine.xcodeproj -derivedDataPath "$RUNNER_TEMP/build-$2" -scheme SunshineTesting \
               -destination 'platform=iOS Simulator,name=iPhone 17' "-only-testing:$3" "${@:4}") > "$RUNNER_TEMP/$1-$2.log" 2>&1 || echo "RETURN $2 FAILED"
             grep -E "RETURN|error:|Test Case.*(passed|failed)" "$RUNNER_TEMP/$1-$2.log" || true
-            file="$(xcrun simctl get_app_container 'iPhone 17' com.sunshine.app data)/Documents/diag.txt"
-            sed "s/^/DIAG $2 /" "$file" || true
-            rm -f "$file"
+            for file in "$HOME"/Library/Developer/CoreSimulator/Devices/*/data/Containers/Data/Application/*/Documents/diag.txt; do
+              [ -f "$file" ] || continue
+              sed "s/^/DIAG $1 $2 /" "$file"
+              rm "$file"
+            done
           }
           try 1 new SunshineUITests/SettingsUITests/testAfterIOSEndedTheAppTheDialogIsOpenAgain -test-iterations 5
-          try 2 new SunshineUITests/DiagnosisUITests
-          try 3 old SunshineUITests/DiagnosisUITests
-          try 4 new SunshineUITests/DiagnosisUITests
+          try 2 new SunshineUITests/MapUITests/testAfterTheUserClosedTheAppItStartsWithTheLastView -test-iterations 4
+          try 3 new SunshineUITests/DiagnosisUITests
+          try 4 old SunshineUITests/DiagnosisUITests
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
