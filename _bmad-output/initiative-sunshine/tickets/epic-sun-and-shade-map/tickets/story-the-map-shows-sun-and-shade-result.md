@@ -1,7 +1,7 @@
 ---
 title: "The map shows sun and shade"
 ticket: 1
-status: in-progress
+status: built
 interactive: true
 review: medium
 baseline_revision: "548a165"
@@ -18,7 +18,9 @@ The switch at the upper right lays sun and shade over the map: one state for eve
 
 Paths of tests: B = `app/tests/browser/`, U = `app/tests/unit/`, A = `android/app/src/androidTest/java/com/sunshine/app/`, I = `ios/`. Paths of code are below `app/src/`, unless they start otherwise. "Engines" are Chromium, WebKit and Firefox (`pnpm --dir app browser --project=…`), "Android" the simulated phones with Android 10, 15 and 17 (`:app:connectedCheckedAndroidTest`), "iPhone" the simulator (`xcodebuild test`).
 
-PUBLISHED-RUN
+Published on 28 December 2026 at 15:35 UTC by [run 52321329175](https://github.com/lukaspestalozzi/sunshine/actions/runs/52321329175) (commit `8baf8e9`). In that run: 308 unit tests, 538 tests in each of the three engines, and 85 tests on each of the three Android phones, of which each phone skipped one that needs another Android (each of the two ran on at least one phone). The files behind both links are byte for byte those that the run tested.
+
+GitHub had no Mac for that run. The iPhone and the iPad passed all their tests at 14:35 UTC in [run 52311107434](https://github.com/lukaspestalozzi/sunshine/actions/runs/52311107434) (commit `c789656`), which differs from the published one only in a test of the website and in this file.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 | --- | --- | --- | --- |
