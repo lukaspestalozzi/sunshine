@@ -12,7 +12,7 @@ final class SearchUITests: PhoneTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10), line: line)
         XCTAssertTrue(keyboard.waitForExistence(timeout: 20), "The keyboard is there", line: line)
         // On its first start, an iPhone explains its keyboard before it lets anyone type.
-        let explained = app.buttons["Continue"]
+        let explained = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Continu'")).firstMatch
         if explained.exists { explained.tap() }
         sleep(1)
     }
@@ -20,8 +20,9 @@ final class SearchUITests: PhoneTestCase {
     /// The start of an entry's name.
     private func entry(_ title: String) -> XCUIElement { control(title) }
 
-    /// E05-REQ-01, E05-REQ-02, E05-REQ-08, E05-REQ-14, E05-REQ-21, E05-REQ-23, E05-REQ-24, E05-REQ-37
+    /// E05-REQ-01, E05-REQ-02, E05-REQ-08, E05-REQ-14, E05-REQ-21, E05-REQ-24, E05-REQ-37: on an iPhone that speaks French.
     func testAPlaceIsFoundWithTheKeyboardAndThenLiesUnderTheCrosshair() async throws {
+        app.launchArguments += ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_CH"]
         launch()
         openSearch()
         add(picture("search"))

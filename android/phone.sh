@@ -69,6 +69,8 @@ case $1 in
     "$adb" shell "settings put global captive_portal_mode 0; svc wifi disable; svc data disable; sleep 2; svc wifi enable; svc data enable"
     # The images for tests ("atd") draw nothing without this.
     "$adb" shell setprop debug.hwui.drawing_enabled 1
+    # The phone takes the simulator's keys for a keyboard of its own, which can keep the one on the screen away.
+    "$adb" shell settings put secure show_ime_with_hard_keyboard 1
     # The tests' tile server on this computer becomes a server of the phone itself. An app for Android 17
     # reaches the addresses of a local network only with a permission that this app doesn't need.
     "$adb" reverse tcp:8123 tcp:8123

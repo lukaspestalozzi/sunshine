@@ -367,6 +367,23 @@ for (const [width, height] of [[840, 600], [1280, 800], [1920, 1080]] as const) 
   });
 }
 
+test('E05-REQ-02, INFO-10: the line to the sun ends before the open search, and nowhere else before it', async ({ sunshine }) => {
+  await sunshine.page.setViewportSize({ width: 1000, height: 700 });
+  // The sun stands in the west.
+  await sunshine.openAt('2025-06-21T18:30:00+02:00');
+  const disc = sunshine.sunLine.locator('.disc');
+  const before = await boxOf(disc);
+  await openSearch(sunshine);
+  await sunshine.searchFor('lau');
+  await sunshine.rest();
+  const search = await boxOf(sunshine.searchPage);
+  expect(overlap(before, search)).toBe(true);
+  expect((await disc.count()) > 0 && overlap(await boxOf(disc), search)).toBe(false);
+  await sunshine.back.click();
+  await sunshine.rest();
+  expect(await boxOf(disc)).toEqual(before);
+});
+
 test('E05-REQ-02: of the settings and the search only one is open, and one step leads back to the map', async ({ sunshine }) => {
   await sunshine.page.setViewportSize({ width: 1280, height: 800 });
   await openNear(sunshine);

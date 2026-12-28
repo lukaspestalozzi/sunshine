@@ -244,12 +244,13 @@ test('E01-REQ-34, INV-6: the card works with the keyboard, and a screen reader h
   await expect(sunshine.page.locator('main')).toMatchAriaSnapshot(`
     - application "Map"
     - paragraph: Altitude 1446 m
+    - button "Search places"
     - paragraph: 46.8182° N, 8.2275° E
     - button "Settings"
     - switch "Sun and shade"
     - button "Map information" [expanded=false]
   `);
-  for (let i = 0; i < 4; i++) await sunshine.page.keyboard.press('Tab');
+  for (let i = 0; i < 5; i++) await sunshine.page.keyboard.press('Tab');
   await expect(sunshine.information).toBeFocused();
   await sunshine.page.keyboard.press('Enter');
   await expect(sunshine.page.locator('main')).toMatchAriaSnapshot(`

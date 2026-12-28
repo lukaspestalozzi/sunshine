@@ -5,6 +5,7 @@ import { topPage } from '../state/trail';
 import { box } from './boxes';
 import { searchRoom } from './ground';
 import { Icon } from './Icon';
+import { layout } from './layout';
 import { Line } from './Line';
 import { jumpTo } from './motion';
 import { showInFull } from './Page';
@@ -20,6 +21,8 @@ export function SearchPage({ port: { trail, keyboard }, search }: { port: Port; 
   const entries = search.entries.value;
   const state = search.state.value;
   const isRecent = text.trim() === '';
+  /** Only then it floats on the map, and the line to the sun ends before it. */
+  const isCard = steps.includes('search') && layout.value.shape === 'wide';
   const type = (words: string) => {
     search.text.value = words;
     field.current?.focus();
@@ -43,7 +46,7 @@ export function SearchPage({ port: { trail, keyboard }, search }: { port: Port; 
       data-open={steps.includes('search')}
       inert={topPage(steps) !== 'search'}
       aria-label={texts.search}
-      ref={box('search')}
+      ref={isCard ? box('search') : null}
       style={{ '--keyboard': `${keyboard.value}px`, '--room': `${searchRoom.value}px` }}
       onFocusIn={showInFull}
     >

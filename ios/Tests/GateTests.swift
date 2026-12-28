@@ -329,10 +329,10 @@ final class GateTests: XCTestCase {
 
     /// E05-REQ-09, E05-REQ-35, NETW-4: one at a time, and none that was dropped while it waited.
     func testSearchesGoOneByOne() async throws {
-        try await TileServer.setRule(.init(delay: 300))
+        try await TileServer.setRule(.init(delay: 1000))
         var answers = 0
         let requests = "abcdef".map { photon.get(question(String($0))) { _ in answers += 1 } }
-        try await Task.sleep(for: .milliseconds(150))
+        try await eventually("the first request") { try await !TileServer.everything().isEmpty }
         requests[0].drop()
         requests[2].drop()
         try await eventually("four answers") { answers == 4 }
@@ -348,7 +348,8 @@ final class GateTests: XCTestCase {
             let text = await search("lau")
             XCTAssertNil(text, "\(status)")
         }
-        // Spaces that never end: it is never silent, but never whole.
+        try await TileServer.setRule(.init())
+        // One space a second: it is never silent, but never whole.
         let start = ContinuousClock.now
         let text = await search("slow")
         XCTAssertNil(text)

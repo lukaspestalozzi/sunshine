@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Ends the app in every way that Android and its user can, and looks at what the next start shows (VIEW-4, VIEW-5,
-# ANDROID-3). The tests inside the phone can't do that, because they end with the app.
+# ANDROID-3). Then it restores a backup of the app (PRIVACY-3). The tests inside the phone can't do that, because they end
+# with the app.
 #
 #   restarts.sh <apk>
 set -euo pipefail
@@ -8,6 +9,7 @@ set -euo pipefail
 adb=$ANDROID_HOME/platform-tools/adb
 app=com.sunshine.app
 alps='46.8182° N, 8.2275° E'
+lake='46.4985° N, 7.7268° E'
 
 phone() { "$adb" shell "$@"; }
 fail() {
@@ -37,6 +39,11 @@ await() {
 shows() { [ "$(view)" = "$1" ]; }
 card_is_open() { [ -n "$(screen | control Mapterhorn)" ]; }
 settings_are_open() { [ -n "$(screen | control 'Keep screen on')" ]; }
+search_is_open() { [ -n "$(screen | control Back)" ]; }
+has_recent() { [ -n "$(screen | control Recent)" ]; }
+finds_the_lake() { [ -n "$(screen | control 'Oeschinensee[^"]*')" ]; }
+# The app's files that hold this text.
+files_with() { phone "run-as $app grep -rlF '$1' . 2> /dev/null" || true; }
 is_gone() { [ -z "$(phone pidof $app || true)" ]; }
 
 # Ends the app's process as Android does when it needs the memory.
@@ -111,5 +118,39 @@ phone am force-stop $app
 await is_gone
 start "$moved"
 expect_card closed 'Force stop with the settings open'
+
+tap Settings
+await settings_are_open
+tap 'Keep screen on'
+phone input keyevent KEYCODE_BACK
+await shows "$moved"
+tap 'Search places'
+await search_is_open
+phone input text oeschinensee
+await finds_the_lake
+tap 'Oeschinensee[^"]*'
+await shows "$lake"
+tap 'Search places'
+await has_recent
+phone input keyevent KEYCODE_HOME
+sleep 5
+[ -n "$(files_with Oeschinensee)" ] || fail 'the place is not saved'
+# The phone's transport for tests keeps the backup on the phone, as the set 1.
+phone bmgr enable true > /dev/null
+phone bmgr transport com.android.localtransport/.LocalTransport > /dev/null
+backup=$(phone bmgr backupnow $app)
+[[ $backup == *"$app with result: Success"* ]] || fail "no backup: $backup"
+phone pm clear $app > /dev/null
+[ -z "$(files_with keepScreenOn)" ] || fail 'the app is not empty'
+restored=$(phone bmgr restore 1 $app)
+[[ $restored == *'restoreFinished: 0'* ]] || fail "nothing restored: $restored"
+[ -n "$(files_with '&quot;keepScreenOn&quot;:true')" ] || fail 'the backup has no settings'
+[ -z "$(files_with Oeschinensee)" ] || fail 'the backup has a place'
+start "$lake"
+tap 'Search places'
+await search_is_open
+sleep 2
+if has_recent; then fail 'the backup has recent entries'; fi
+echo 'Restored: the settings, and no place'
 
 "$adb" uninstall $app > /dev/null

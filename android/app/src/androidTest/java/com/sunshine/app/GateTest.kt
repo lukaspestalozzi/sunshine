@@ -296,10 +296,10 @@ class GateTest {
     /** E05-REQ-09, E05-REQ-35, NETW-4: one at a time, and none that was dropped while it waited. */
     @Test
     fun searchesGoOneByOne() {
-        TileServer.rule("delay" to 300)
+        TileServer.rule("delay" to 1000)
         val answers = CountDownLatch(4)
         val requests = "abcdef".map { letter -> photon.get(question("$letter")) { answers.countDown() } }
-        Thread.sleep(150)
+        Phone.waitUntil("the first request") { TileServer.everything().isNotEmpty() }
         requests[0].drop()
         requests[2].drop()
         assertTrue(answers.await(30, TimeUnit.SECONDS))
@@ -315,6 +315,7 @@ class GateTest {
             TileServer.rule("status" to status)
             assertEquals("$status", null, search("lau"))
         }
+        TileServer.rule()
         // One space a second: it is never silent, but never whole.
         val start = SystemClock.elapsedRealtime()
         assertEquals(null, search("slow"))
