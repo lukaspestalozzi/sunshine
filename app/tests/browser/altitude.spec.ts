@@ -223,16 +223,27 @@ test('E01-REQ-26, NETW-9: a pause of the elevation server holds back its tiles a
 
 test('E01-REQ-16, INV-3: the map goes on without a pause while tiles are read', async ({ sunshine }) => {
   await sunshine.remember({ settings: { timings: true, tiles: true } });
+  // The requests don't say how many tiles are read: the horizon may have asked for them before.
+  await sunshine.page.addInitScript(() => {
+    const { postMessage } = Worker.prototype;
+    const page = window as unknown as { tilesRead: number };
+    page.tilesRead = 0;
+    Worker.prototype.postMessage = function (message: unknown, transfer: never) {
+      if (Object.keys(message as object).join() === 'id,data') page.tilesRead++;
+      postMessage.call(this, message, transfer);
+    };
+  });
+  const tilesRead = () => sunshine.page.evaluate(() => (window as unknown as { tilesRead: number }).tilesRead);
   await sunshine.openMap();
   // From tile to tile over the pinned ones, which take longest to read: 128 pt each at zoom 10.
   await sunshine.fingers([(t) => [195 + 260 * t, 346 - 440 * t]]);
   await expect(sunshine.altitude).toHaveText(/ m$/);
   const pause = await sunshine.quietestPause(async () => {
-    const before = sunshine.elevation.requests.length;
+    const before = await tilesRead();
     await sunshine.fingers([(t) => [195 + 380 * t, 346]], 120);
     await sunshine.fingers([(t) => [195 - 380 * t, 346 - 128 * t]], 120);
     await expect(sunshine.altitude).toHaveText(/ m$/);
-    expect(sunshine.elevation.requests.length - before).toBeGreaterThanOrEqual(4);
+    expect((await tilesRead()) - before).toBeGreaterThanOrEqual(4);
   });
   expect(pause).toBeLessThanOrEqual(100);
 });
