@@ -297,8 +297,9 @@ export function followOverlay({ isOnline }: Pick<Port, 'isOnline'>, requests: El
   });
   const dayState = computed((): DayState | null => {
     void change.value;
-    if (!isOn.value || !used) return null;
-    const { area, stepMs, origin, reusedShare, count } = used;
+    const last = kept.last;
+    if (!last) return null;
+    const { area, stepMs, origin, reusedShare, count } = last;
     return { ...count, area, stepMs, cellPt: area.cellPt, at: origin, reusedShare, keptDays: kept.count };
   });
   const usedBytes = computed(() => {

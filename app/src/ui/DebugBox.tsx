@@ -1,5 +1,9 @@
+import type { ComponentChildren } from 'preact';
+import { metresPerPt } from '../core/map';
 import type { Port } from '../platform/port';
 import type { ElevationTiles } from '../state/elevation';
+import type { WorkTime } from '../state/horizon';
+import type { Overlay } from '../state/overlay';
 import type { TileCounts } from '../state/requests';
 import { settings } from '../state/settings';
 import type { Sun } from '../state/sun';
@@ -11,47 +15,53 @@ import { texts } from './texts';
 interface DebugBoxProps {
   readonly port: Port;
   readonly sun: Sun;
+  readonly overlay: Overlay;
   /** The tiles of the altitude. */
   readonly tiles: Pick<ElevationTiles, 'counts' | 'usedMiB'>;
 }
 
 /** What Sunshine does inside, while a debug switch is on (CFG-4). It takes the room that everything else leaves (VIEW-11). */
-export function DebugBox({ port, sun, tiles }: DebugBoxProps) {
-  const showsTimings = settings.timings.value;
-  const showsTiles = settings.tiles.value;
-  if (!showsTimings && !showsTiles) return null;
+export function DebugBox({ port, sun, overlay, tiles }: DebugBoxProps) {
+  const { timings, tiles: showsTiles, dayState, agreementCheck } = settings;
+  if (![timings, showsTiles, dayState, agreementCheck].some((one) => one.value)) return null;
   return (
     <div class="debug-room">
       <div class="debug" ref={box('debug')}>
-        {showsTimings && <Timings sun={sun} />}
-        {showsTiles && <Tiles port={port} sun={sun} tiles={tiles} />}
+        {timings.value && <Timings sun={sun} overlay={overlay} />}
+        {showsTiles.value && <Tiles port={port} sun={sun} overlay={overlay} tiles={tiles} />}
+        {dayState.value && <Day overlay={overlay} />}
+        {agreementCheck.value && <Agreement overlay={overlay} />}
       </div>
     </div>
   );
 }
 
-function Timings({ sun: { finder, periodsMs } }: { sun: Sun }) {
-  const horizon = finder.time.value;
-  const periods = periodsMs.value;
+function Timings({ sun: { finder, periodsMs }, overlay }: Pick<DebugBoxProps, 'sun' | 'overlay'>) {
+  const work = (time: WorkTime | null) => time && texts.workMilliseconds(time.ms, time.tilesMs);
   return (
     <>
       <button type="button" class="pause" onClick={restartLongestPause}>
         <span>{texts.longestPause}</span> <span>{texts.milliseconds(longestPause.value)}</span>
       </button>
-      <Line name={texts.horizonTime} values={[horizon ? texts.horizonMilliseconds(horizon.ms, horizon.tilesMs) : texts.loading]} />
-      <Line name={texts.sunPeriods} values={[periods === null ? texts.loading : texts.milliseconds(periods)]} />
+      <Line name={texts.horizonTime}>{work(finder.time.value)}</Line>
+      <Line name={texts.sunPeriods}>{periodsMs.value === null ? null : texts.milliseconds(periodsMs.value)}</Line>
+      <Line name={texts.overlayTime}>{work(overlay.time.value)}</Line>
+      <Line name={texts.wholeDay}>{overlay.dayMs.value === null ? null : texts.seconds(overlay.dayMs.value)}</Line>
     </>
   );
 }
 
-function Tiles({ port: { keptTiles }, sun: { finder, usedBytes }, tiles }: DebugBoxProps) {
-  const counts = [tiles.counts.value, finder.counts.value];
+function Tiles({ port: { keptTiles }, sun: { finder, usedBytes }, overlay, tiles }: DebugBoxProps) {
+  const counts = [tiles.counts.value, overlay.counts.value, finder.counts.value];
   const line = (name: string, source: keyof TileCounts) => (
-    <Line name={name} values={counts.map((one) => one[source])} isUnder />
+    <Line name={name} isUnder>
+      {columns(counts.map((one) => one[source]))}
+    </Line>
   );
+  const usedMiB = tiles.usedMiB.value + (usedBytes.value + overlay.usedBytes.value) / 2 ** 20;
   return (
     <>
-      <Line name={texts.tilesRead} values={[texts.forHeight, texts.forHorizon]} />
+      <Line name={texts.tilesRead}>{columns([texts.forHeight, texts.forOverlay, texts.forHorizon])}</Line>
       {keptTiles ? (
         <>
           {line(texts.fromNetwork, 'network')}
@@ -62,25 +72,43 @@ function Tiles({ port: { keptTiles }, sun: { finder, usedBytes }, tiles }: Debug
       )}
       {line(texts.fromMemory, 'memory')}
       {line(texts.unavailable, 'unavailable')}
-      <Line name={texts.memoryUsed} values={[texts.mebibytes(tiles.usedMiB.value + usedBytes.value / 2 ** 20)]} />
+      <Line name={texts.memoryUsed}>{texts.mebibytes(usedMiB)}</Line>
     </>
   );
 }
 
-/** A name with its value or, in the table of the tiles, with one value for the height and one for the horizon. */
-function Line({ name, values, isUnder }: { name: string; values: readonly (string | number)[]; isUnder?: boolean }) {
-  // The values stand at the right, the last one outermost.
+function Day({ overlay }: Pick<DebugBoxProps, 'overlay'>) {
+  const state = overlay.dayState.value;
+  const kilometres = (cells: number) =>
+    state ? Math.round((cells * state.area.cellPt * metresPerPt(state.at.lat, state.area.zoom)) / 1000) : 0;
+  return (
+    <>
+      <Line name={texts.stepsReady}>{state && texts.of(state.ready, state.steps)}</Line>
+      <Line name={texts.cellAndStep}>{state && texts.resolution(state.cellPt, state.stepMs / 60_000)}</Line>
+      <Line name={texts.areaAndZoom}>
+        {state && texts.area(kilometres(state.area.columns), kilometres(state.area.rows), state.area.zoom)}
+      </Line>
+      <Line name={texts.cellsReused}>{state && texts.percent(Math.round(100 * state.reusedShare))}</Line>
+      <Line name={texts.keptDays}>{state && String(state.keptDays)}</Line>
+    </>
+  );
+}
+
+function Agreement({ overlay }: Pick<DebugBoxProps, 'overlay'>) {
+  const result = overlay.agreement.value;
+  return <Line name={texts.agreement}>{result && texts.agreeing(result.agreeing, result.checked)}</Line>;
+}
+
+/** A name with its latest value since the launch. */
+function Line({ name, isUnder, children }: { name: string; isUnder?: boolean; children: ComponentChildren }) {
   return (
     <p class={isUnder ? 'under' : undefined} {...oneText}>
-      <span>{name}</span>{' '}
-      {values.length > 1 ? (
-        <span>{values.map((value, i) => String(value).padStart(i ? COLUMNS : 0)).join('')}</span>
-      ) : (
-        <span>{values[0]}</span>
-      )}
+      <span>{name}</span> <span>{children ?? texts.loading}</span>
     </p>
   );
 }
 
-/** The width of the last column, in letters. */
-const COLUMNS = 10;
+/** The table of the tiles: the height, the overlay and the horizon, each at the right of its column. */
+const columns = (values: readonly (string | number)[]) =>
+  values.map((value, i) => String(value).padStart(i ? COLUMN_LETTERS : 0)).join('');
+const COLUMN_LETTERS = 8;

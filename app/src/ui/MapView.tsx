@@ -4,9 +4,12 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { MAX_ZOOM } from '../core/map';
 import type { Port } from '../platform/port';
-import { camera } from '../state/view';
+import type { Overlay } from '../state/overlay';
+import { settings } from '../state/settings';
+import { camera, viewSize } from '../state/view';
 import { listen } from './gestures';
 import { layout } from './layout';
+import { OverlayLayer } from './overlay-layer';
 import { texts } from './texts';
 import { MapTiles } from './tiles';
 
@@ -16,12 +19,12 @@ setWorkerCount(1);
 // The gate decides how many requests are in progress (AD-4).
 setMaxParallelImageRequests(Number.MAX_SAFE_INTEGER);
 
-export function MapView({ port }: { port: Port }) {
+export function MapView({ port, overlay }: { port: Port; overlay: Overlay }) {
   const element = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (element.current && canvas.current) showMap(element.current, canvas.current, port);
-  }, [port]);
+    if (element.current && canvas.current) showMap(element.current, canvas.current, port, overlay);
+  }, [port, overlay]);
   return (
     <div class="map" ref={element} tabIndex={0} role="application" aria-label={texts.map}>
       <div class="map-canvas" ref={canvas} />
@@ -29,7 +32,7 @@ export function MapView({ port }: { port: Port }) {
   );
 }
 
-function showMap(element: HTMLElement, container: HTMLElement, port: Port): void {
+function showMap(element: HTMLElement, container: HTMLElement, port: Port, { shown }: Overlay): void {
   const tiles = new MapTiles(port);
   addProtocol('tile', tiles.answer);
   const map = new MapLibre({
@@ -54,16 +57,25 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port): void
     port.isOnline.subscribe((isOnline) => {
       if (isOnline) tiles.retry(map, 'map');
     });
+    map.addLayer(new OverlayLayer(shown));
+  });
+  effect(() => {
+    // The map draws them with its next frame.
+    void [shown.value, settings.overlayOpacity.value];
+    map.triggerRepaint();
   });
 
-  let width = element.clientWidth;
-  listen(element, () => ({ x: width / 2, y: layout.peek().crosshairTop }));
+  listen(element, () => viewSize.peek()?.crosshair ?? { x: 0, y: 0 });
 
   const resize = () => {
-    width = element.clientWidth;
+    const [width, height, top] = [element.clientWidth, element.clientHeight, layout.value.crosshairTop];
+    const before = viewSize.peek();
+    if (width !== before?.width || height !== before.height || top !== before.crosshair.y) {
+      viewSize.value = { width, height, crosshair: { x: width / 2, y: top } };
+    }
     map.resize();
     // The map's centre is the middle of what the padding leaves, and that is the crosshair.
-    const below = element.clientHeight - 2 * layout.value.crosshairTop;
+    const below = height - 2 * top;
     map.setPadding({ top: Math.max(0, -below), bottom: Math.max(0, below), left: 0, right: 0 });
     map.redraw();
   };

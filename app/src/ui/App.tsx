@@ -3,12 +3,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { formatPosition } from '../core/coordinates';
 import type { Port, Trail } from '../platform/port';
 import type { ElevationTiles } from '../state/elevation';
+import type { Overlay } from '../state/overlay';
 import type { Result } from '../state/result';
 import { settings } from '../state/settings';
 import type { Sun } from '../state/sun';
 import { topPage } from '../state/trail';
 import { camera, informationOpen } from '../state/view';
 import { box, measureBoxes } from './boxes';
+import { CustomResolution } from './CustomResolution';
 import { DebugBox } from './DebugBox';
 import { ground, hasCardRoom, hasHintRoom } from './ground';
 import { Hint } from './Hint';
@@ -19,6 +21,7 @@ import { MapView } from './MapView';
 import { zoomBy } from './motion';
 import { Notice } from './Notice';
 import { oneText } from './oneText';
+import { OverlaySwitch } from './OverlaySwitch';
 import { Panel } from './Panel';
 import { drawPicture } from './picture';
 import { Settings } from './Settings';
@@ -30,11 +33,12 @@ interface AppProps {
   readonly port: Port;
   readonly altitude: ReadonlySignal<Result<number>>;
   readonly sun: Sun;
+  readonly overlay: Overlay;
   /** The tiles of the altitude. */
   readonly tiles: Pick<ElevationTiles, 'counts' | 'usedMiB'>;
 }
 
-export function App({ port, altitude, sun, tiles }: AppProps) {
+export function App({ port, altitude, sun, overlay, tiles }: AppProps) {
   const { trail, keepScreenOn } = port;
   const coordinates = useComputed(() => formatPosition(camera.value, settings.coordinates.value).split(/(?<=,) /));
   const first = useComputed(() => coordinates.value[0]);
@@ -89,7 +93,7 @@ export function App({ port, altitude, sun, tiles }: AppProps) {
       }}
     >
       <div class="screen" inert={isCovered}>
-        <MapView port={port} />
+        <MapView port={port} overlay={overlay} />
         <SunLine sun={sun} picture={picture} />
         <svg class="crosshair" viewBox="-12 -12 24 24" aria-hidden="true">
           <circle class="halo" r="9" />
@@ -110,6 +114,9 @@ export function App({ port, altitude, sun, tiles }: AppProps) {
                 {shape !== 'wide' && settingsButton}
               </div>
               {shape === 'wide' && settingsButton}
+              <div class="column">
+                <OverlaySwitch isComputing={overlay.isComputing} />
+              </div>
               <button
                 type="button"
                 class="information label"
@@ -120,14 +127,14 @@ export function App({ port, altitude, sun, tiles }: AppProps) {
               >
                 {texts.attribution}
               </button>
-              <Notice port={port} />
+              <Notice port={port} overlay={overlay} />
             </div>
             {informationOpen.value ? (
               <MapInformation />
             ) : (
               !settings.hintDismissed.value && hasHintRoom.value && <Hint />
             )}
-            <DebugBox port={port} sun={sun} tiles={tiles} />
+            <DebugBox port={port} sun={sun} overlay={overlay} tiles={tiles} />
             <button type="button" class="quiet" onClick={() => zoomBy(1)}>
               {texts.zoomIn}
             </button>
@@ -139,6 +146,7 @@ export function App({ port, altitude, sun, tiles }: AppProps) {
         <Panel port={port} sun={sun} picture={picture} />
       </div>
       <Settings port={port} />
+      <CustomResolution trail={trail} />
       <Sources trail={trail} />
     </main>
   );

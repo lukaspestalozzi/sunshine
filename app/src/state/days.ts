@@ -105,6 +105,11 @@ export class KeptDays {
     return this.days.length;
   }
 
+  /** The one that is or was in use. */
+  get last(): OverlayDay | undefined {
+    return this.days.at(-1);
+  }
+
   get bytes(): number {
     return this.days.reduce((sum, { bytes }) => sum + bytes, 0);
   }

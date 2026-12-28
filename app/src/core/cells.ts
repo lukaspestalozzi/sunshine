@@ -73,6 +73,17 @@ export function sharedCells(a: CellArea, b: CellArea): number {
   return Math.max(0, columns) * Math.max(0, rows);
 }
 
+/** Where an area lies in a view, in pt from the top left, with the side that its cells have there. */
+export function placeOf({ zoom, cellPt, west, north, columns }: CellArea, view: MapView): Offset & { readonly cellPt: number } {
+  const at = mapPoint(view, view.zoom);
+  const world = worldPt(view.zoom);
+  const side = cellPt * 2 ** (view.zoom - zoom);
+  const x = west * side - at.x;
+  // The map goes on beyond the 180° meridian: of all its repetitions, the nearest one.
+  const turns = Math.round((x + (columns * side) / 2) / world);
+  return { x: x - turns * world + view.crosshair.x, y: north * side - at.y + view.crosshair.y, cellPt: side };
+}
+
 /** The state of a cell (LIGHT-1), as two bits hold it. `TO_COME` is no state yet. */
 export const SUN = 0;
 export const SHADE = 1;

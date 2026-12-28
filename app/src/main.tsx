@@ -6,6 +6,7 @@ import { render } from 'preact';
 import { connect } from './platform/connect';
 import { followAltitude } from './state/altitude';
 import { keepState, restore } from './state/kept';
+import { followOverlay } from './state/overlay';
 import { ElevationRequests } from './state/requests';
 import { keepSettings, limitKeptTiles, restoreSettings } from './state/settings';
 import { followSun } from './state/sun';
@@ -23,6 +24,8 @@ restore(port);
 keepState(port);
 const requests = new ElevationRequests(port);
 const altitude = followAltitude(port, requests, startReadingHeights());
+const sun = followSun(port, requests);
+const overlay = followOverlay(port, requests, sun);
 // It can be another day by then.
 document.addEventListener('visibilitychange', lookAgain);
-render(<App port={port} {...altitude} sun={followSun(port, requests)} />, document.body);
+render(<App port={port} {...altitude} sun={sun} overlay={overlay} />, document.body);
