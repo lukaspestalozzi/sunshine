@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   # TEMPORARY: a trial that publishes nothing.
-  group: build-trial-${{ github.ref }}
+  group: build-trial3-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
