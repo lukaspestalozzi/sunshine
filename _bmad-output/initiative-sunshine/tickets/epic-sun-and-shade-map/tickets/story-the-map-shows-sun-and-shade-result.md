@@ -53,7 +53,7 @@ PUBLISHED-RUN
 - Ruling: a day's work goes on while a time at night is selected - OVL-7 computes the day once the overlay of the selected time is shown, and at night it is shown at once - the phone computes a day that the user perhaps doesn't look at. On a date on which the sun stays down all day nothing is requested.
 - Ruling: of several notices, that of the missing network comes first, then that of the overlay, then that of the server's pause - where there is room for one, the first one explains the others - in a low window the others aren't seen.
 - Ruling: with large text, the notices stand to the left of the crosshair - under the line of sources they would cover it - the notice has more lines.
-- Ruling: a notice goes away before it covers the crosshair, and the coordinates stay (VIEW-11) - what is under the crosshair is the question that the app answers - in the lowest windows the dashed sun of the switch alone says that the shade is being computed.
+- Ruling: up to 200 % text, no notice covers the crosshair (VIEW-11) - what is under the crosshair is the question that the app answers - with the three largest sizes of an iPhone (235 % and more) a notice can cover it, as the coordinates do on its side since E02; LOOK-5 forbids to limit the text.
 - Ruling: a sun that stands within 0.1° of the zenith counts as 0.1° beside it - its upper edge would lie beyond the zenith, where a slope has no meaning - none, no terrain is that steep.
 - Ruling: a window larger than about 1550 × 1550 pt keeps more than 48 MiB of tiles as they came, up to 20 bytes for each square pt - otherwise each step of the day asks for the same tiles again - about 80 MiB of memory at 2560 × 1600 pt.
 - Ruling: with 200 % text on a phone on its side, without network and with the card open, the notices cover the line of the answer - LOOK-5 forbids to limit the text, and the window is 390 pt high - known, and gone once the card is closed.
@@ -81,4 +81,13 @@ NOT VERIFIED: Android's Back gesture at the left edge against a slider that stan
 
 ## Trials on every device
 
-TRIALS
+Two runs before the publishing one, with every phone three times and every browser twice, published nothing (52291726421 and 52301212412). They found one fault of the app: the page of the settings that jumped at the first touch after a return (see Findings). In the second run 30 of 31 jobs passed, and the one failure was a mistake of a test.
+
+Mistakes of the tests, all repaired:
+
+- Colours were read beside the crosshair, where the line to the sun crosses at some times of the day.
+- Pictures of the map were compared together with crosshair and line, whose edges Chromium smooths differently after a move. The test of turning and tilting now compares the map alone, and exactly.
+- Firefox shows what WebGL draws one frame later than the rest of the page.
+- A closing Android page still sent its last state after the test had put another one there.
+- The flight mode began before the horizon had all its tiles.
+- A test counted the 20 s of a server that never answers from the moment when a slow phone noticed the request, not from the start.
