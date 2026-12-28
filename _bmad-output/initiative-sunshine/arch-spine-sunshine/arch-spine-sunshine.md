@@ -1,10 +1,10 @@
 ---
 title: "Architecture of Sunshine"
 template: arch-spine
-version: 1.0.0
+version: 1.1.0
 status: final
 created: "2026-12-25"
-updated: "2026-12-26"
+updated: "2026-12-28"
 sources:
   - spec/SPEC.md
   - _bmad-output/initiative-sunshine/prd-sunshine/prd-sunshine.md
@@ -119,7 +119,8 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 
 - **Binds:** E03, E04
 - **Prevents:** a design that works on one platform only. Shared memory needs special headers from the web host, which GitHub Pages can't send, and I found no reliable source that Android's web view supports it.
-- **Rule:** The app works without `SharedArrayBuffer`. A worker holds its own copy of the terrain it needs. E04 sets the bound for the memory of all workers together (BUDGET-6).
+- **Rule:** The app works without `SharedArrayBuffer`. A worker holds its own copy of the terrain it needs.
+- **Rule:** On a phone, all decoded heights together take at most 256 MiB (BUDGET-6): 128 MiB in the worker for horizons, 16 MiB for the height at the crosshair, and about 70 MiB (128 tiles in 16 bits) in the worker for the overlay. In a larger window the overlay keeps up to 512 tiles, about 280 MiB, and computes a view that needs more in parts. Days that are kept take at most 128 MiB more (set in E04).
 
 ### AD-8 — The main thread only draws
 
@@ -146,6 +147,13 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 - **Binds:** E01 and every epic that adds a page
 - **Prevents:** a lost view after the system stopped the app, or an old view after a real launch (VIEW-4, VIEW-5).
 - **Rule:** The page hands the shell a snapshot of its state when the map comes to rest and after every other change. At the start the shell says whether it is a launch and hands back the last snapshot in both cases. After a launch the page takes only the view from it (VIEW-5) and leaves the card closed (STATE-3). A crash of the web view counts as a return with the last snapshot, not as a launch.
+
+### AD-12 — The overlay is a layer of the map
+
+- **Binds:** E04
+- **Prevents:** a shade that lags behind the terrain while the map moves (OVL-5), and a computation for every change of its look.
+- **Rule:** The map draws the overlay itself, in the same frame, from the state of each cell (sun, shade or unknown). Opacity, colours and hatching are added while it draws, so they compute nothing.
+- **Rule:** A worker of its own computes one time after the other, along one ray for each cell. `state` decides which time is next and keeps the finished ones.
 
 ## Consistency conventions
 
@@ -232,14 +240,11 @@ The fixed test key is public, like the repository. Anyone could sign an app with
 | E01 Map and height | all parts, both shells | AD-1 to AD-9, AD-11 |
 | E02 Settings and debug | `state`, `ui`, both shells for storage | AD-3, AD-10, AD-11 |
 | E03 Sun at one place | `core`, `work`, `state`, `ui`, both shells for the time zone and the pickers | AD-3 to AD-9, AD-11 |
-| E04 Sun and shade map | `core`, `work`, `ui` | AD-5 to AD-9 |
+| E04 Sun and shade map | `core`, `work`, `state`, `ui` | AD-5 to AD-9, AD-12 |
 | E05 Place search | `core`, `state`, `ui`, the gate | AD-3, AD-4, AD-10 |
 | E06 My location | `ui`, both shells | AD-3, AD-9 |
 | E07 Offline maps | both shells, `core` for the tile ranges | AD-4, AD-5, AD-10 |
 
 ## Explicitly deferred decisions
 
-| What | Epic | Decided when |
-| --- | --- | --- |
-| How the overlay is drawn on the map | E04 | its design |
-| How the overlay is computed within BUDGET-4 on a phone, and the memory bound of AD-7 | E04 | its design |
+None is left. E04 settled the last two on 28 December 2026: AD-7 holds the bound for the memory, and AD-12 says how the overlay is drawn and computed.

@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.20, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brought the screens in line with the design that Q approved on 25 December 2026. Draft 0.18 makes the button for sun and shade a switch, as Q decided on 26 December 2026. Draft 0.19 gives the sources and licences their own page and adds the longest pause and the tiles of the altitude to the debug box, as Q approved on 27 December 2026. Draft 0.20 fades the last ridge as soon as the map moves, takes the length of the sun line from the design, makes the information panel as wide as the map beside an open page, and measures the longest pause only while its switch is on, as Q approved on the same day.
+Draft 0.21, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brought the screens in line with the design that Q approved on 25 December 2026. Draft 0.18 makes the button for sun and shade a switch, as Q decided on 26 December 2026. Draft 0.19 gives the sources and licences their own page and adds the longest pause and the tiles of the altitude to the debug box, as Q approved on 27 December 2026. Draft 0.20 fades the last ridge as soon as the map moves, takes the length of the sun line from the design, makes the information panel as wide as the map beside an open page, and measures the longest pause only while its switch is on, as Q approved on the same day. Draft 0.21 lets the overlay read coarser heights near its cells below map zoom 12, and asks for 97.5 % right cells there, as Q approved on 28 December 2026.
 
 ## 0 About this spec
 
@@ -74,7 +74,7 @@ This section defines what the app computes. The cases in `spec/cases/` check the
 
 **TERR-3 Altitude.** The altitude at a position is read at zoom 12. Against swissALTI3D (2 m grid), it is within ±1 m where the slope is below 10°, ±2 m at 10–30°, ±3 m at 30–45° and ±10 m above; on summits it is between 10 m below and 1 m above the reference.
 
-**TERR-4 Horizon.** The horizon of a position is, for each of 1440 azimuths (every 0.25°), the largest elevation angle atan((h − h\_eye − d²(1 − k)/(2R)) / d) of the terrain along the great circle, for distances d from 5 m to 150 km. The horizon is seen from the ground itself, not from eye level: h\_eye is the ground height at the position, read at zoom 14. Only bare ground counts. The terrain is read at a zoom that depends on the distance; the overlay reads it the same way around the visible area:
+**TERR-4 Horizon.** The horizon of a position is, for each of 1440 azimuths (every 0.25°), the largest elevation angle atan((h − h\_eye − d²(1 − k)/(2R)) / d) of the terrain along the great circle, for distances d from 5 m to 150 km. The horizon is seen from the ground itself, not from eye level: h\_eye is the ground height at the position, read at zoom 14. Only bare ground counts. The terrain is read at a zoom that depends on the distance; the overlay reads it the same way around the visible area, but below map zoom 12 it takes zoom 13 in place of 14, for h\_eye as well:
 
 | Distance | Zoom |
 | --- | --- |
@@ -231,7 +231,7 @@ It ends in a sun symbol, a disc with an Ink edge, so that the line explains itse
 
 **OVL-3 Cells.** At zoom 11 or more, the overlay covers the whole map view, the parts behind controls included, with square cells no larger than the resolution's cell size (OVL-9). Each cell is in sun, in shade or unknown, decided at one point in it by LIGHT-1. All cells of an overlay use the sun's position at the centre of the map view at one instant, at most 2 min from the selected time.
 
-**OVL-4 Accuracy.** At zoom 12 and more, at least 99.5 % of the cells agree with the sunshine state at their point (LIGHT-1, with the overlay's sun); from zoom 11 up to 12, at least 99 %. At the crosshair, the information panel is authoritative; the overlay may differ from it within one cell of a shadow edge.
+**OVL-4 Accuracy.** At zoom 12 and more, at least 99.5 % of the cells agree with the sunshine state at their point (LIGHT-1, with the overlay's sun); from zoom 11 up to 12, at least 97.5 %, because the overlay reads coarser heights there (TERR-4). At the crosshair, the information panel is authoritative; the overlay may differ from it within one cell of a shadow edge.
 
 **OVL-5 Appearance.** The overlay is fixed to the terrain and drawn between the map tiles and the position dot. Shade is tinted Shade, sun is left clear, and unknown is hatched (LOOK-3), at the `Overlay opacity` (default 60 %). Cell edges are crisp. Changing the opacity computes nothing again. The legend of `Shade` and `Unknown` is in the information card (VIEW-13).
 
