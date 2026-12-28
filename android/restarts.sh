@@ -18,8 +18,11 @@ fail() {
 }
 trap 'fail "line $LINENO"' ERR
 
-# What a screen reader finds on the screen.
-screen() { phone 'rm -f /data/local/tmp/screen.xml; uiautomator dump /data/local/tmp/screen.xml > /dev/null; cat /data/local/tmp/screen.xml'; }
+# What a screen reader finds on the screen. While the app draws its first pictures, a slow phone finds nothing at all.
+screen() {
+  phone 'file=/data/local/tmp/screen.xml; rm -f $file
+    for i in 1 2 3 4 5; do uiautomator dump $file > /dev/null; [ -f $file ] && break; sleep 2; done; cat $file'
+}
 # The control with this name, or nothing.
 control() { grep -oE "(text|content-desc)=\"$1\"[^>]*" || true; }
 view() { screen | grep -oE '[0-9.]+° [NS], [0-9.]+° [EW]' | head -n 1 || true; }
