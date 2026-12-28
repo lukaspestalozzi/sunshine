@@ -233,7 +233,7 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
     /** Does what a screen reader does when its user swipes up or down on the only slider. Gives back what the reader says of it. */
     fun adjustSlider(action: Int): String {
         val slider = waitFor("the slider") { find(automation.rootInActiveWindow) { it.className == "android.widget.SeekBar" } }
-        // The name is in the hint of old web views. New ones (149) have it in a field that the phones know since Android 16.
+        // Web view 124 has the name in the text. Coming ones have it in a field that the phones know since Android 16.
         val says =
             AccessibilityNodeInfoCompat.wrap(slider)
                 .run { listOfNotNull(supplementalDescription, text, contentDescription, hintText, stateDescription) }

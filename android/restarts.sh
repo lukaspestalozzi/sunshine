@@ -56,6 +56,14 @@ tap() {
   read -r left top right bottom < <(sed -n "s/$bounds/\1 \2 \3 \4/p" <<< "$button")
   phone input tap $(((left + right) / 2)) $(((top + bottom) / 2))
 }
+# Right after its first start a slow phone stands still for a second or two. The web view then takes the finger away from the
+# page, and the map goes back to where it was.
+swipe_moves_the_map() {
+  phone input swipe $((width * 7 / 10)) $((height / 2)) $((width * 3 / 10)) $((height / 2)) 800
+  sleep 3
+  moved=$(view)
+  [ -n "$moved" ] && [ "$moved" != "$alps" ]
+}
 expect_card() {
   sleep 2
   local now open=closed
@@ -70,10 +78,7 @@ expect_card() {
 phone pm clear $app > /dev/null
 start "$alps"
 read -r width height < <(phone wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
-phone input swipe $((width * 7 / 10)) $((height / 2)) $((width * 3 / 10)) $((height / 2)) 800
-sleep 3
-moved=$(view)
-[ -n "$moved" ] && [ "$moved" != "$alps" ] || fail "the map did not move"
+await swipe_moves_the_map
 tap 'Map information'
 await card_is_open
 
