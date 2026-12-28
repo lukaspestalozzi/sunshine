@@ -78,10 +78,10 @@ final class OverlayUITests: PhoneTestCase {
         XCTAssertEqual(opacity.value as? String, "60 %")
         // `Fast`, `Normal`, `Detailed`, `Custom`
         control("Shade resolution").tap()
-        XCTAssertTrue(app.buttons["Custom"].waitForExistence(timeout: 10))
+        XCTAssertTrue(control("Custom").waitForExistence(timeout: 10))
         sleep(1)
         add(picture("resolutions"))
-        app.buttons["Custom"].tap()
+        control("Custom").tap()
         XCTAssertTrue(control("Custom resolution").waitForExistence(timeout: 10))
         sleep(1)
         add(picture("opacity"))
