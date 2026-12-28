@@ -40,7 +40,7 @@ class TreeTest : PhoneTest() {
     private fun check(what: String, isThere: (List<String>) -> Boolean): Boolean {
         val first = tree()
         if (isThere(first)) return true
-        say("MISSING $what")
+        say("MISSING $what early=$early")
         first.forEach { say("  $it") }
         fun after(how: String) { Thread.sleep(1500); val now = tree(); say("  after $how: there ${isThere(now)}, lines ${now.size}") }
         after("1.5 s")
@@ -64,10 +64,18 @@ class TreeTest : PhoneTest() {
         phone.tapOn(selector)
     }
 
+    /** A screen reader that runs from the start asks for the page before anything is opened. */
+    private val early = InstrumentationRegistry.getArguments().getString("early") == "true"
+
+    private fun start(how: () -> Unit) {
+        how()
+        if (early) tree()
+    }
+
     @Test
     fun sliders() {
         keepSettings("shadeResolution" to "Custom")
-        launch()
+        start { launch() }
         phone.tapOn(".open-settings")
         front("Settings")
         tap("[data-opens=customResolution]")
@@ -77,18 +85,18 @@ class TreeTest : PhoneTest() {
         phone.page("{ const one = document.querySelector('.page:not([inert]) input[type=range]'); one.value = 2; one.dispatchEvent(new Event('input', { bubbles: true })); }")
         Thread.sleep(300)
         val still = check("sliders after a move", two)
-        say("ROUND sliders $good $still")
+        say("ROUND sliders early=$early $good $still")
     }
 
     @Test
     fun button() {
-        launch()
+        start { launch() }
         phone.tapOn(".open-settings")
         front("Settings")
         tap("[data-opens=reuseSearches]")
         front("Reuse searches for")
         phone.tapOn("dialog .row:nth-child(1)")
         front("Settings")
-        say("ROUND button ${check("button") { lines -> lines.any { "Clear saved places" in it } }}")
+        say("ROUND button early=$early ${check("button") { lines -> lines.any { "Clear saved places" in it } }}")
     }
 }

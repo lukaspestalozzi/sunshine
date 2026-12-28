@@ -158,10 +158,11 @@ jobs:
           adb=$ANDROID_HOME/platform-tools/adb
           "$adb" logcat -c
           "$adb" logcat -v brief -s TREE > "$RUNNER_TEMP/tree.txt" &
-          end=$((SECONDS + 1200)); n=0
+          end=$((SECONDS + 1380)); n=0
           while ((SECONDS < end)); do
             n=$((n + 1))
             timeout 200 "$adb" shell am instrument -w -e class com.sunshine.app.TreeTest#${{ matrix.part.name }} \
+              -e early $( ((n % 2)) && echo true || echo false) \
               com.sunshine.app.test/androidx.test.runner.AndroidJUnitRunner > one.txt || true
             grep -q "^OK" one.txt || { echo "TRY $n failed"; head -c 1500 one.txt; }
           done
