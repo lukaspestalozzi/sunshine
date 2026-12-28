@@ -49,9 +49,15 @@ abstract class PhoneTest {
         shell("settings put system font_scale 1.0")
     }
 
-    /** Puts a text in the place where the page finds it at the next start. */
-    protected fun keep(name: String, value: String) =
-        InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("settings", 0).edit(commit = true) { putString(name, value) }
+    /**
+     * Puts a text in the place where the page finds it at the next start. What a page that has just closed still wants to
+     * keep comes first.
+     */
+    protected fun keep(name: String, value: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.waitForIdleSync()
+        instrumentation.targetContext.getSharedPreferences("settings", 0).edit(commit = true) { putString(name, value) }
+    }
 
     /** What an earlier start has left: these settings, and that its user has seen the hint. */
     protected fun keepSettings(vararg settings: Pair<String, Any>) =
