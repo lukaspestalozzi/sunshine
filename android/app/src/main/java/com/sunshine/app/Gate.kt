@@ -61,7 +61,12 @@ class Gate(private val userAgent: String, private val limits: Limits) {
         /** Drops it when it is no longer needed. One that still waits is never sent. */
         fun drop() {
             isDropped = true
-            execute { if (!waiting.remove(this) && end(this)) call.cancel() }
+            execute {
+                if (waiting.remove(this) || this !in inProgress) return@execute
+                // First this, since the end of one lets the next one begin.
+                call.cancel()
+                end(this)
+            }
         }
     }
 
@@ -163,12 +168,10 @@ class Gate(private val userAgent: String, private val limits: Limits) {
         request.answered(answer)
     }
 
-    /** Whether the request was still in progress. */
-    private fun end(request: Request): Boolean {
-        if (!inProgress.remove(request)) return false
+    private fun end(request: Request) {
+        if (!inProgress.remove(request)) return
         request.watch?.cancel(false)
         pump()
-        return true
     }
 
     /** Fails the request when its time is over, or when it gets no connection. */
