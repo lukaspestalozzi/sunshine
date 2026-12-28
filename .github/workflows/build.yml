@@ -223,17 +223,21 @@ jobs:
         run: |
           until xcrun simctl list devices available | grep -F 'iPhone 17 ('; do sleep 5; done
           xcrun simctl bootstatus 'iPhone 17' -b
-      # First, because the app for the tests would leave its last view and its tiles to this one.
+      # First, because the app for the tests would leave its last view and its tiles to this one. The tests after it run in any
+      # case, so that one run shows all that is wrong.
       - name: Take pictures of the app with the real map (E01-REQ-15)
         run: |
           "$RUNNER_TEMP/tests" pictures -scheme Sunshine -destination 'platform=iOS Simulator,name=iPhone 17'
       - name: Start the tile server
+        if: ${{ !cancelled() }}
         run: node app/tests/tile-server.ts &
       - name: Run the tests on an iPhone
+        if: ${{ !cancelled() }}
         run: |
           "$RUNNER_TEMP/tests" iphone -scheme SunshineTesting -destination 'platform=iOS Simulator,name=iPhone 17'
       # Alone and completely started: beside the iPhone, the Mac runs out of memory and the app takes a minute to open.
       - name: Start the app on an iPad
+        if: ${{ !cancelled() }}
         run: |
           xcrun simctl shutdown all
           xcrun simctl bootstatus 'iPad (A16)' -b
