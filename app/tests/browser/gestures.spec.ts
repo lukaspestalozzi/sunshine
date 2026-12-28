@@ -99,19 +99,6 @@ test('E01-REQ-02: a pinch zooms about the middle of the fingers and moves with t
   expect(await sunshine.zoom()).toBeCloseTo(10, 1);
 });
 
-/** How far the colours of two pictures of the same size lie apart, at most, of 255. */
-function largestDifference({ page }: MapPage, ...pictures: readonly [Buffer, Buffer]): Promise<number> {
-  return page.evaluate(async (all) => {
-    const [one, other] = (await Promise.all(all.map(async (base64) => {
-      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))]));
-      const context = new OffscreenCanvas(image.width, image.height).getContext('2d') as OffscreenCanvasRenderingContext2D;
-      context.drawImage(image, 0, 0);
-      return context.getImageData(0, 0, image.width, image.height).data;
-    }))) as [Uint8ClampedArray, Uint8ClampedArray];
-    return one.reduce((most, value, i) => Math.max(most, Math.abs(value - (other[i] as number))), 0);
-  }, pictures.map((picture) => picture.toString('base64')));
-}
-
 test('E01-REQ-02: turning and tilting with two fingers does nothing', async ({ sunshine }) => {
   await sunshine.openMap();
   // The line to the sun changes when the horizon is there.
@@ -119,8 +106,11 @@ test('E01-REQ-02: turning and tilting with two fingers does nothing', async ({ s
   const { x, y } = CROSSHAIR;
   // The map above the panel.
   const clip = { x: 0, y: 160, width: 390, height: 440 };
-  // Chromium smooths the lower edge of the crosshair differently once the map has moved, and the line to the sun by a hair.
-  const picture = () => sunshine.page.screenshot({ clip, mask: [sunshine.page.locator('.crosshair')] });
+  // The map alone: Chromium smooths the edges of what lies on it differently once it has moved.
+  await sunshine.page.locator('.crosshair, .sun-line').evaluateAll((all) => {
+    for (const one of all as HTMLElement[]) one.style.visibility = 'hidden';
+  });
+  const picture = () => sunshine.page.screenshot({ clip });
   const before = await picture();
   const turn = (start: number) => (t: number): [number, number] => {
     const angle = start + (t * Math.PI) / 2;
@@ -133,7 +123,7 @@ test('E01-REQ-02: turning and tilting with two fingers does nothing', async ({ s
   await sunshine.fingers([(t) => [x - 40, up(t)], (t) => [x + 40, up(t)]]);
   await expect(sunshine.coordinates).toHaveText(ALPS);
   expect(await sunshine.zoom()).toBeCloseTo(10, 1);
-  expect(await largestDifference(sunshine, before, await picture())).toBeLessThanOrEqual(3);
+  expect((await picture()).equals(before)).toBe(true);
 });
 
 test('E01-REQ-02: a tap brings the point under the crosshair', async ({ sunshine }) => {
