@@ -361,7 +361,7 @@ for (const [width, height, covered] of [
         surface.evaluate((element, free) => {
           const wrong: string[] = [];
           if (element.scrollWidth > element.clientWidth) wrong.push(`wider than the window: ${element.scrollWidth}`);
-          for (const part of element.querySelectorAll<HTMLElement>('button, a, summary, p, h1, h2, small')) {
+          for (const part of element.querySelectorAll<HTMLElement>('button, input, a, summary, p, h1, h2, small')) {
             // In a notice that is closed.
             if (!part.checkVisibility()) continue;
             const name = part.innerText || part.ariaLabel;
@@ -370,7 +370,7 @@ for (const [width, height, covered] of [
             if (left < free.side || right > innerWidth - free.side) wrong.push(`${name}: from ${left} to ${right}`);
             if (high < innerHeight / 2 && (above < free.top - 1 || below > innerHeight - free.bottom + 1)) wrong.push(`${name}: ${above} to ${below}`);
             if (part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).display !== 'inline') wrong.push(`${name}: cut off`);
-            const least = part.matches('button, summary') ? 48 : part.matches('a') ? 24 : 0;
+            const least = part.matches('button, input, summary') ? 48 : part.matches('a') ? 24 : 0;
             if (wide < least || high < least) wrong.push(`${name}: ${wide} × ${high}`);
           }
           return wrong;
@@ -379,7 +379,7 @@ for (const [width, height, covered] of [
       await sunshine.settings.click();
       await sunshine.rest();
       expect(await check(page(sunshine, 'Settings'), free)).toEqual([]);
-      for (const name of ['Coordinates', 'Start at']) {
+      for (const name of ['Coordinates', 'Start at', 'Shade resolution']) {
         await sunshine.entry(name).click();
         const dialog = sunshine.page.getByRole('dialog', { name });
         await expect(dialog).toBeInViewport({ ratio: 1 });
@@ -390,6 +390,12 @@ for (const [width, height, covered] of [
         await sunshine.page.keyboard.press('Escape');
         await expect(dialog).toHaveCount(0);
       }
+      await sunshine.choose('Shade resolution', 'Custom');
+      await sunshine.entry('Custom resolution').click();
+      await sunshine.rest();
+      expect(await check(page(sunshine, 'Custom resolution'), free)).toEqual([]);
+      await sunshine.page.keyboard.press('Escape');
+      expect(await check(page(sunshine, 'Settings'), free)).toEqual([]);
       await sunshine.entry('Sources and licences').click();
       await sunshine.rest();
       const sources = page(sunshine, 'Sources and licences');

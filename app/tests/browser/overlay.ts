@@ -1,4 +1,6 @@
+import { expect, type Locator } from '@playwright/test';
 import { cellsOf, type MapView, SHADE, SUN } from '../../src/core/cells.ts';
+import type { Position } from '../../src/core/map.ts';
 import { overlaySun } from '../../src/core/overlay.ts';
 import { elevationTile } from '../height-tile.ts';
 import { tilePicture } from '../tile-picture.ts';
@@ -22,6 +24,8 @@ export interface Job {
   /** In whole minutes, in ms. The sun stands in its place up to 2 min from the step. */
   readonly instant: number;
   readonly visit: number;
+  /** Which cells: the corner, the size and the zoom of their area. */
+  readonly area: string;
   readonly cellPt: number;
   readonly zoom: number;
   readonly hasKnown: boolean;
@@ -31,7 +35,12 @@ export interface Job {
   ms?: number;
   unknown?: number;
   reused?: number;
+  /** What the worker's heights took then. */
+  bytes?: number;
 }
+
+/** At Interlaken */
+export const NOON = '2025-12-21T11:00:00Z';
 
 /** What a test does with the overlay of an open page. */
 export class OverlayPage {
@@ -46,7 +55,15 @@ export class OverlayPage {
     sunshine.maps.answer = () => PLAIN;
     await sunshine.page.addInitScript(() => {
       const jobs: Record<string, unknown>[] = [];
-      Object.assign(window, { overlayJobs: jobs });
+      const draws: number[] = [];
+      Object.assign(window, { overlayJobs: jobs, overlayDraws: draws });
+      const { prototype } = WebGL2RenderingContext;
+      const { texImage2D } = prototype;
+      prototype.texImage2D = function (this: WebGL2RenderingContext, ...values: unknown[]) {
+        // Nothing but the overlay has whole numbers.
+        if (values[2] === this.R8UI) draws.push(performance.now());
+        Reflect.apply(texImage2D, this, values);
+      };
       window.Worker = class extends Worker {
         private readonly isOverlay: boolean;
         constructor(url: string | URL, options?: WorkerOptions) {
@@ -55,7 +72,9 @@ export class OverlayPage {
           if (!this.isOverlay) return;
           this.addEventListener('message', ({ data }) => {
             const job = jobs.find(({ id }) => id === data.id);
-            if (job && 'ms' in data) Object.assign(job, { done: performance.now(), ms: data.ms, unknown: data.unknown, reused: data.reused });
+            if (!job || !('ms' in data)) return;
+            const { ms, unknown, reused, bytes } = data;
+            Object.assign(job, { done: performance.now(), ms, unknown, reused, bytes });
           });
         }
         // biome-ignore lint/suspicious/noExplicitAny: every worker's messages
@@ -64,7 +83,7 @@ export class OverlayPage {
             const area = message.area ?? message.check.area;
             jobs.push({
               id: message.id, kind: message.area ? 'step' : 'check', instant: message.sun.instant, visit: message.visit,
-              cellPt: area.cellPt, zoom: area.zoom, hasKnown: Boolean(message.known), sent: performance.now(),
+              area: Object.values(area).join(' '), cellPt: area.cellPt, zoom: area.zoom, hasKnown: Boolean(message.known), sent: performance.now(),
             });
           }
           super.postMessage(message, options);
@@ -96,6 +115,23 @@ export class OverlayPage {
   /** The clock times of the steps that were computed or begun, in the order in which they came. */
   async steps(): Promise<string[]> {
     return (await this.jobs()).filter(({ kind }) => kind === 'step').map(({ instant }) => timeOf(instant));
+  }
+
+  /** Waits until every step of the day is ready. The debug lines of the day have to be on. */
+  async dayIsReady(): Promise<void> {
+    await expect.poll(() => this.sunshine.debugValue('Steps ready'), { timeout: 50_000 }).toMatch(/^(\d+) of \1$/);
+  }
+
+  /** How long it takes from an action on an element of the page to the frame that draws another overlay, in ms. */
+  timeToShow(element: Locator, action: 'click' | 'ArrowRight' | 'ArrowLeft' = 'click'): Promise<number> {
+    return element.evaluate(async (target: HTMLElement, what) => {
+      const { overlayDraws } = window as unknown as { overlayDraws: number[] };
+      const [count, start] = [overlayDraws.length, performance.now()];
+      if (what === 'click') target.click();
+      else target.dispatchEvent(new KeyboardEvent('keydown', { key: what, bubbles: true, cancelable: true }));
+      while (overlayDraws.length === count && performance.now() - start < 5000) await new Promise(requestAnimationFrame);
+      return (overlayDraws[count] ?? Number.POSITIVE_INFINITY) - start;
+    }, action);
   }
 
   /** Takes everything away that stands above the map. */
@@ -134,6 +170,17 @@ export class OverlayPage {
   }
 }
 
+/** Opens the map at Interlaken with the switch on or off. */
+export async function open(
+  sunshine: MapPage,
+  { time = NOON, zoom = 12, settings = {} }: { time?: string; zoom?: number; settings?: Record<string, unknown> } = {},
+): Promise<OverlayPage> {
+  const overlay = await OverlayPage.of(sunshine);
+  await sunshine.openAt(time, { zoom, settings: { overlay: true, ...settings } });
+  if (settings.overlay !== false && zoom >= 11) await overlay.isThere();
+  return overlay;
+}
+
 const isNear = (a: readonly number[], b: readonly number[]) => a.every((part, i) => Math.abs(part - (b[i] as number)) <= 3);
 
 function lookOf(colour: readonly number[], opacity: number): Look {
@@ -149,8 +196,8 @@ const timeOf = (instant: number) => {
 };
 
 /** The cells of a view at a time, computed here from the tiles that the page gets, but one that is `missing`. */
-export async function cellsAt(view: MapView, time: string, { cellPt = 2, missing = '' } = {}): Promise<Found> {
-  const sun = overlaySun(Date.parse(time), view);
+export async function cellsAt(view: MapView, time: string, { cellPt = 2, missing = '', origin = view as Position } = {}): Promise<Found> {
+  const sun = overlaySun(Date.parse(time), origin);
   if (!sun) throw new Error('It is night');
   return findCells(cellsOf(view, cellPt), sun, ({ z, x, y }) =>
     `${z}/${x}/${y}` === missing ? 'unavailable' : readBytes(elevationTile(z, x, y)),

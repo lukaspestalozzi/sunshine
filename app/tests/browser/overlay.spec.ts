@@ -1,12 +1,11 @@
 import { INTERLAKEN as AT_13, type MapPage } from './map-page.ts';
-import { cellsAt, type Look, OverlayPage, samplesOf } from './overlay.ts';
+import { cellsAt, type Look, NOON, open, OverlayPage, samplesOf } from './overlay.ts';
 import { expect, test } from './test.ts';
 import { boxOf, dress, overlap, WINDOWS } from './windows.ts';
 
 test.use({ timezoneId: 'Europe/Zurich' });
 
 const INTERLAKEN = { ...AT_13, zoom: 12 };
-const NOON = '2025-12-21T11:00:00Z';
 const AFTERNOON = '2025-12-21T14:00:00Z';
 
 test.describe('E04-REQ-05, E04-REQ-08: each cell stands at its place, over the whole window, and its edges are sharp', () => {
@@ -33,20 +32,53 @@ test.describe('E04-REQ-05, E04-REQ-08: each cell stands at its place, over the w
   }
 });
 
+test.describe('E04-REQ-15, STATE-2, INV-1', () => {
+  test.use({ deviceScaleFactor: 0.25 });
+
+  test('held back by the website’s own limits, the overlay is still computed and nothing is hatched', async ({ sunshine }) => {
+    // More tiles than 10 s allow.
+    await sunshine.page.setViewportSize({ width: 3400, height: 3000 });
+    await sunshine.withoutHorizon();
+    const overlay = await OverlayPage.of(sunshine);
+    await sunshine.openAt(NOON, { zoom: 12, settings: { overlay: true, shadeResolution: 'Fast' } });
+    await expect(sunshine.notice).toHaveText(['Computing sun and shade …', 'Loading slowed to spare the free map servers.'], { timeout: 12_000 });
+    expect(sunshine.elevation.requests.length).toBeLessThanOrEqual(400);
+    await overlay.isThere();
+    expect((await overlay.jobs())[0]).toMatchObject({ unknown: 0 });
+    expect(sunshine.elevation.requests.length).toBeGreaterThan(400);
+  });
+});
+
+test.describe('E04-REQ-21, AD-7: the memory of the heights', () => {
+  test('at ten places, one after the other', async ({ sunshine }) => {
+    const overlay = await open(sunshine, { settings: { tiles: true } });
+    const used = [];
+    for (let i = 0; i < 10; i++) {
+      await sunshine.fingers([(t) => [200 + (i % 2 ? 700 : 100) * t, 300 - 900 * t]]);
+      await sunshine.rest();
+      await sunshine.sunIsThere();
+      await overlay.isThere();
+      used.push(Number.parseInt(await sunshine.debugValue('memory used'), 10));
+    }
+    expect(Math.max(...used)).toBeGreaterThan(128);
+    expect(Math.max(...used)).toBeLessThanOrEqual(256);
+  });
+
+  test('in a large window, whose overlay is computed in parts', async ({ sunshine }) => {
+    await sunshine.page.setViewportSize({ width: 1920, height: 1200 });
+    const overlay = await open(sunshine, { settings: { shadeResolution: 'Fast' } });
+    await sunshine.fingers([(t) => [300 + 1500 * t, 300]]);
+    await sunshine.rest();
+    await overlay.isThere();
+    const bytes = (await overlay.jobs()).map((job) => job.bytes ?? 0);
+    expect(Math.max(...bytes)).toBeGreaterThan(200 * 2 ** 19);
+    expect(Math.max(...bytes)).toBeLessThanOrEqual(512 * 2 ** 19);
+  });
+});
+
 /** Points all over the map, 13 pt apart. */
 const GRID = Array.from({ length: 30 * 60 }, (_, i) => [6 + 13 * (i % 30), 40 + 13 * Math.floor(i / 30)] as [number, number]);
 const count = (looks: readonly Look[], look: Look) => looks.filter((one) => one === look).length;
-
-/** Opens the map at Interlaken with the switch on or off. */
-async function open(
-  sunshine: MapPage,
-  { time = NOON, zoom = 12, settings = {} }: { time?: string; zoom?: number; settings?: Record<string, unknown> } = {},
-): Promise<OverlayPage> {
-  const overlay = await OverlayPage.of(sunshine);
-  await sunshine.openAt(time, { zoom, settings: { overlay: true, ...settings } });
-  if (settings.overlay !== false && zoom >= 11) await overlay.isThere();
-  return overlay;
-}
 
 test('E04-REQ-01, E04-REQ-03, INV-6: the switch by a tap on every part of it, by the keyboard and for a screen reader', async ({ sunshine }) => {
   const overlay = await OverlayPage.of(sunshine);
@@ -110,6 +142,19 @@ test('E04-REQ-03, STATE-4: the switch stays as it was left, and a stored value t
   await sunshine.page.reload();
   await expect(sunshine.debug).toBeVisible();
   await expect(overlay.switch).not.toBeChecked();
+});
+
+test('E04-REQ-03, E04-REQ-18: a phone app starts with the overlay as it was left', async ({ sunshine }) => {
+  const overlay = await OverlayPage.of(sunshine);
+  await sunshine.becomePhoneApp({ settings: { overlay: true, overlayOpacity: 90 } });
+  await sunshine.open();
+  await expect(overlay.switch).toBeChecked();
+  await sunshine.fingers([(t) => [150 - 100 * t, 300], (t) => [250 + 100 * t, 300]]);
+  await sunshine.fingers([(t) => [150 - 100 * t, 300], (t) => [250 + 100 * t, 300]]);
+  await overlay.isThere();
+  expect((await overlay.jobs()).at(-1)).toMatchObject({ kind: 'step' });
+  await overlay.click();
+  await expect.poll(async () => JSON.parse((await sunshine.told('sunshineSettings')).at(-1) ?? '{}')).toMatchObject({ overlay: false, overlayOpacity: 90 });
 });
 
 test('E04-REQ-04, OVL-2: below zoom 11 there is a notice in place of the overlay, by a double tap and by a pinch', async ({ sunshine }) => {
@@ -180,10 +225,7 @@ test('E04-REQ-41, NETW-8: a tile that fails is asked for again elsewhere, at ano
   expect(asked()).toBe(1);
   await sunshine.sun.press('ArrowRight');
   await overlay.isThere();
-  await sunshine.date.click();
-  await sunshine.page.getByRole('button', { name: 'Mon 22 December 2025', exact: true }).click();
-  await sunshine.page.getByRole('button', { name: 'OK', exact: true }).click();
-  await expect(sunshine.date).toHaveText('Mon 22 Dec');
+  await sunshine.chooseDate('Mon 22 December 2025');
   await overlay.isThere();
   await sunshine.rest();
   expect(asked()).toBe(1);

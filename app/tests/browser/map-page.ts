@@ -225,6 +225,14 @@ export class MapPage {
     return this.page.locator('.when button').nth(0);
   }
 
+  /** Selects a date of the month that is shown. */
+  async chooseDate(name: string): Promise<void> {
+    await this.date.click();
+    await this.page.getByRole('button', { name, exact: true }).click();
+    await this.page.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(this.date).toHaveText(name.slice(0, 10));
+  }
+
   get time() {
     return this.page.locator('.when button').nth(1);
   }
