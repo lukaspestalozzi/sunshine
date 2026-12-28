@@ -1,6 +1,6 @@
 import { CROSSHAIR, INTERLAKEN as AT_13, type MapPage } from './map-page.ts';
 import { cellsAt, type Look, NOON, open, OverlayPage, samplesOf } from './overlay.ts';
-import { ALONE, expect, test } from './test.ts';
+import { expect, test } from './test.ts';
 import { boxOf, dress, overlap, WINDOWS } from './windows.ts';
 
 test.use({ timezoneId: 'Europe/Zurich' });
@@ -376,7 +376,7 @@ test('E04-REQ-07, INV-4: on a day without sun, the overlay asks for nothing', as
   expect(sunshine.elevation.requests.length).toBeLessThanOrEqual(2);
 });
 
-test('E04-REQ-09, E04-REQ-38, INV-6: the opacity by finger and keyboard, without a computation, and it stays', ALONE, async ({ sunshine }) => {
+test('E04-REQ-09, E04-REQ-38, INV-6: the opacity by finger and keyboard, without a computation, and it stays', async ({ sunshine }) => {
   const overlay = await open(sunshine, { time: AFTERNOON });
   const slider = sunshine.page.getByRole('slider', { name: 'Overlay opacity', exact: true });
   const looks = async (opacity: number) => {
@@ -399,8 +399,8 @@ test('E04-REQ-09, E04-REQ-38, INV-6: the opacity by finger and keyboard, without
   await expect(slider).toHaveAttribute('aria-valuetext', '90 %');
   await slider.press('Home');
   await expect(slider).toHaveAttribute('aria-valuetext', '20 %');
-  // By a finger: the knob goes along with it. The tests' mouse, unlike a real one, loses a slider in Firefox when the page
-  // still slides in, and when another Firefox opens a window. So the test waits, and runs by itself.
+  // By a finger: the knob goes along with it. While the page still slides in, the tests' mouse loses a slider in Firefox. A
+  // real mouse doesn't.
   await sunshine.rest();
   const { x, y, width, height } = await boxOf(slider);
   await sunshine.page.mouse.move(x + 12, y + height / 2);
