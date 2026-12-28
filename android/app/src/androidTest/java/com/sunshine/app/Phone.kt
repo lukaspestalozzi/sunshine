@@ -234,7 +234,7 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
     }
 
     /** Does what a screen reader does when its user picks the control with this name. */
-    fun pick(name: String) {
+    fun pick(name: String) = orSayWhatThereIs {
         waitUntil("the control $name to be picked") {
             // A control that is gone by now says no.
             find(automation.rootInActiveWindow, name)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
@@ -251,14 +251,18 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         return all
     }
 
-    /** What there is for a screen reader, with what decides whether it is found. */
-    private fun everything(): List<String> {
-        val all = mutableListOf<String>()
-        find(automation.rootInActiveWindow) { node ->
-            all += "${node.className} ${node.text ?: node.contentDescription} ${if (node.isVisibleToUser) "" else "hidden"}".trim()
-            false
+    private fun <T> orSayWhatThereIs(wait: () -> T): T =
+        try {
+            wait()
+        } catch (error: AssertionError) {
+            throw AssertionError("${error.message}. There is only ${everything()}", error)
         }
-        return all
+
+    /** What there is for a screen reader, with what decides whether it is found. A child can be announced and not be there. */
+    private fun everything(node: AccessibilityNodeInfo? = automation.rootInActiveWindow): List<String> {
+        if (node == null || !node.refresh()) return listOf("nothing")
+        val itself = "${node.className} ${said(node)}${if (node.isVisibleToUser) "" else " hidden"} (${node.childCount})"
+        return listOf(itself) + (0 until node.childCount).flatMap { everything(node.getChild(it)) }
     }
 
     /** Whether a switch with this name is on, for a screen reader. Null when it finds none. */
@@ -272,24 +276,21 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
      * says of it.
      */
     fun adjustSlider(value: String, action: Int): String {
-        val slider =
-            try {
-                waitFor("the slider at $value") {
-                    find(automation.rootInActiveWindow) {
-                        it.className == "android.widget.SeekBar" && it.isVisibleToUser && value in said(it)
-                    }
+        val slider = orSayWhatThereIs {
+            waitFor("the slider at $value") {
+                find(automation.rootInActiveWindow) {
+                    it.className == "android.widget.SeekBar" && it.isVisibleToUser && value in said(it)
                 }
-            } catch (error: AssertionError) {
-                throw AssertionError("There is only ${everything()}", error)
             }
+        }
         val says = said(slider)
         waitUntil("the slider to move ($says)", 10) { slider.performAction(action) }
         return says
     }
 
     /** Web view 124 has a slider's name in the text. Coming ones have it in a field that the phones know since Android 16. */
-    private fun said(slider: AccessibilityNodeInfo) =
-        AccessibilityNodeInfoCompat.wrap(slider)
+    private fun said(node: AccessibilityNodeInfo) =
+        AccessibilityNodeInfoCompat.wrap(node)
             .run { listOfNotNull(supplementalDescription, text, contentDescription, hintText, stateDescription) }
             .joinToString()
 
