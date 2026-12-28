@@ -31,6 +31,8 @@ interface Place {
 }
 export const INTERLAKEN: Place = { lat: 46.6863, lon: 7.8632, zoom: 13 };
 export const LAUTERBRUNNEN: Place = { lat: 46.5935, lon: 7.9091, zoom: 13 };
+/** Where the crosshair stands in the usual window of 390 × 844 pt. */
+export const CROSSHAIR = { x: 195, y: 346.04 };
 
 /** Our answers in place of a server of tiles. */
 class Server {

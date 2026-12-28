@@ -142,6 +142,7 @@ test.describe('E01-REQ-27', () => {
     expect(sunshine.maps.requests.length).toBeGreaterThan(170);
     const starts = sunshine.maps.requests.map(({ start }) => start);
     expect((starts[150] as number) - (starts[0] as number)).toBeGreaterThanOrEqual(9500);
-    expect(await sunshine.colourAt(1690, 1380)).toEqual(tileColour(11, 1070, 721));
+    // At the upper left of the crosshair, where the line to the sun never goes.
+    expect(await sunshine.colourAt(1640, 1250)).toEqual(tileColour(11, 1070, 721));
   });
 });

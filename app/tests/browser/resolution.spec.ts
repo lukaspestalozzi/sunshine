@@ -18,8 +18,9 @@ test('E04-REQ-35, E04-REQ-11, OVL-9: each resolution has its cells and its steps
   for (const [name, cellPt, step, time] of [['Fast', 4, 10, '12:10'], ['Detailed', 1, 5, '12:10'], ['Normal', 2, 5, '12:10']] as const) {
     await sunshine.settings.click();
     await sunshine.choose('Shade resolution', name);
+    await expect(sunshine.page.getByRole('dialog')).toHaveCount(0);
     await sunshine.page.keyboard.press('Escape');
-    await expect(page(sunshine)).toHaveCount(0);
+    await expect(sunshine.front).toHaveCount(0);
     await sunshine.rest();
     await overlay.isThere();
     await expect(sunshine.time).toHaveText(time);

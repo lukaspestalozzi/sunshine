@@ -26,7 +26,8 @@ for (const { width, height, crosshair } of WINDOWS) {
         [Math.floor(1070.8053 + (x - width / 2) / 256), Math.floor(721.8492 + (y - crosshair) / 256)] as const;
       await sunshine.withoutPanel();
       for (const [x, y] of [
-        [width / 2 - 16, crosshair + 16],
+        // At the upper left of the crosshair, where the line to the sun never goes.
+        [width / 2 - 16, crosshair - 16],
         [2, height - 2],
         [width - 2, 2],
         [width - 2, height - 2],
@@ -89,6 +90,8 @@ for (const [zoom, tiles] of [[9.4, 10], [9.5, 11], [16.2, 17]] as const) {
 test('E01-REQ-07: a tile that is not available is Fog, the others stay', async ({ sunshine }) => {
   // The crosshair is in the tile 11/1070/721.
   sunshine.maps.answer = (_z, x, y) => (x === 1070 && y === 721 ? { status: 404 } : x === 1070 && y === 722 ? { status: 500 } : {});
+  // In the morning the line to the sun goes to the right, away from the places below.
+  await sunshine.page.clock.setFixedTime(new Date('2026-06-21T06:00:00Z'));
   await sunshine.openMap();
   const fog = [0xe1, 0xe6, 0xeb];
   expect(await sunshine.colourAt(180, 330)).toEqual(fog);

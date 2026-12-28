@@ -1,11 +1,10 @@
-import type { MapPage } from './map-page.ts';
+import { CROSSHAIR, type MapPage } from './map-page.ts';
 import { ALONE, expect, test } from './test.ts';
 
 /*
- * The window is 390 × 844 pt, so the crosshair stands at 195, 346. The expected positions were
- * worked out from Web Mercator without the app: at map zoom 10, 1 pt is 1/256 of a tile of zoom 11.
+ * The expected positions were worked out from Web Mercator without the app: at map zoom 10, 1 pt is 1/256 of a tile of
+ * zoom 11.
  */
-const CROSSHAIR = { x: 195, y: 346.04 };
 const ALPS = '46.8182° N, 8.2275° E';
 
 /** How the coordinates change from now on, with the time of each change in ms after `begin`. */
@@ -100,6 +99,19 @@ test('E01-REQ-02: a pinch zooms about the middle of the fingers and moves with t
   expect(await sunshine.zoom()).toBeCloseTo(10, 1);
 });
 
+/** How far the colours of two pictures of the same size lie apart, at most, of 255. */
+function largestDifference({ page }: MapPage, ...pictures: readonly [Buffer, Buffer]): Promise<number> {
+  return page.evaluate(async (all) => {
+    const [one, other] = (await Promise.all(all.map(async (base64) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))]));
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d') as OffscreenCanvasRenderingContext2D;
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, image.width, image.height).data;
+    }))) as [Uint8ClampedArray, Uint8ClampedArray];
+    return one.reduce((most, value, i) => Math.max(most, Math.abs(value - (other[i] as number))), 0);
+  }, pictures.map((picture) => picture.toString('base64')));
+}
+
 test('E01-REQ-02: turning and tilting with two fingers does nothing', async ({ sunshine }) => {
   await sunshine.openMap();
   // The line to the sun changes when the horizon is there.
@@ -107,7 +119,7 @@ test('E01-REQ-02: turning and tilting with two fingers does nothing', async ({ s
   const { x, y } = CROSSHAIR;
   // The map above the panel.
   const clip = { x: 0, y: 160, width: 390, height: 440 };
-  // Chromium smooths the lower edge of the crosshair a little differently once the map has moved.
+  // Chromium smooths the lower edge of the crosshair differently once the map has moved, and the line to the sun by a hair.
   const picture = () => sunshine.page.screenshot({ clip, mask: [sunshine.page.locator('.crosshair')] });
   const before = await picture();
   const turn = (start: number) => (t: number): [number, number] => {
@@ -121,7 +133,7 @@ test('E01-REQ-02: turning and tilting with two fingers does nothing', async ({ s
   await sunshine.fingers([(t) => [x - 40, up(t)], (t) => [x + 40, up(t)]]);
   await expect(sunshine.coordinates).toHaveText(ALPS);
   expect(await sunshine.zoom()).toBeCloseTo(10, 1);
-  expect((await picture()).equals(before)).toBe(true);
+  expect(await largestDifference(sunshine, before, await picture())).toBeLessThanOrEqual(3);
 });
 
 test('E01-REQ-02: a tap brings the point under the crosshair', async ({ sunshine }) => {

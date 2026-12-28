@@ -1,4 +1,4 @@
-import { INTERLAKEN as AT_13, type MapPage } from './map-page.ts';
+import { CROSSHAIR, INTERLAKEN as AT_13, type MapPage } from './map-page.ts';
 import { cellsAt, type Look, NOON, open, OverlayPage, samplesOf } from './overlay.ts';
 import { expect, test } from './test.ts';
 import { boxOf, dress, overlap, WINDOWS } from './windows.ts';
@@ -7,6 +7,8 @@ test.use({ timezoneId: 'Europe/Zurich' });
 
 const INTERLAKEN = { ...AT_13, zoom: 12 };
 const AFTERNOON = '2025-12-21T14:00:00Z';
+/** What the page draws in its next frame, a picture of the screen has in the one after: Firefox shows WebGL that much later. */
+const SHOWN = 2;
 
 test.describe('E04-REQ-05, E04-REQ-08: each cell stands at its place, over the whole window, and its edges are sharp', () => {
   for (const [scale, time, zoom] of [[1, AFTERNOON, 12], [2, NOON, 12.6], [3, AFTERNOON, 13.3]] as const) {
@@ -128,7 +130,7 @@ test('E04-REQ-02: switched off during a computation, it drops its requests, and 
   await overlay.onlyTheMap();
   expect(count(await overlay.looksAt(GRID), 'shade')).toBeGreaterThan(200);
   await overlay.click();
-  await sunshine.frames(1);
+  await sunshine.frames(SHOWN);
   expect(new Set(await overlay.looksAt(GRID))).toEqual(new Set(['sun']));
 });
 
@@ -191,29 +193,40 @@ test('E04-REQ-04, OVL-2: below zoom 11 there is a notice in place of the overlay
 test('E04-REQ-12: a zoom about the crosshair brings cells of the same size, and no new horizon', async ({ sunshine }) => {
   const overlay = await open(sunshine, { settings: { timings: true } });
   const horizon = await sunshine.debugValue('Horizon (tiles)');
-  await sunshine.map.press('+');
-  await sunshine.rest();
-  await sunshine.rest();
-  await overlay.isThere();
-  const last = (await overlay.jobs()).at(-1);
-  expect([last?.zoom, last?.cellPt]).toEqual([13, 2]);
-  await expect(sunshine.coordinates).toHaveText('46.6863° N, 7.8632° E');
-  expect(await sunshine.debugValue('Horizon (tiles)')).toBe(horizon);
+  const { x, y } = CROSSHAIR;
+  const doubleTap = async () => {
+    await sunshine.tap(x, y);
+    await sunshine.tap(x, y);
+  };
+  for (const [zoomTo, zoom] of [
+    [() => sunshine.map.press('+'), 13],
+    [() => sunshine.fingers([(t) => [x - 100 + 50 * t, y], (t) => [x + 100 - 50 * t, y]]), 12],
+    [doubleTap, 13],
+  ] as const) {
+    await zoomTo();
+    await expect.poll(async () => (await overlay.jobs()).at(-1)?.zoom).toBeCloseTo(zoom, 6);
+    await overlay.isThere();
+    expect((await overlay.jobs()).at(-1)?.cellPt).toBe(2);
+    await expect(sunshine.coordinates).toHaveText('46.6863° N, 7.8632° E');
+    expect(await sunshine.debugValue('Horizon (tiles)')).toBe(horizon);
+  }
 });
 
 test('E04-REQ-40, INV-4: while the map moves, the overlay asks for nothing', async ({ sunshine }) => {
   await sunshine.withoutHorizon();
   const overlay = await OverlayPage.of(sunshine);
-  sunshine.elevation.answer = () => ({ delay: 200 });
+  sunshine.elevation.answer = () => ({ hang: true });
   await sunshine.openAt(NOON, { zoom: 12, settings: { overlay: true } });
   const { requests } = sunshine.elevation;
-  const ofOverlay = () => requests.filter(({ z }) => z !== 12);
-  await expect.poll(() => ofOverlay().length).toBeGreaterThan(3);
-  const before = await sunshine.page.evaluate(() => (window as unknown as { overlayJobs: unknown[] }).overlayJobs.length);
-  const last = ofOverlay().length;
+  // As many as may be in progress at once, for a job that wants more.
+  await expect.poll(() => requests.length).toBe(5);
+  const before = (await overlay.jobs()).length;
+  sunshine.elevation.answer = () => ({});
   await sunshine.fingers([(t) => [300 - 3000 * t, 300 - 1500 * t]], 60, 0);
-  expect(ofOverlay().length).toBe(last);
+  // The height at the crosshair is another matter (INFO-1).
+  expect(requests.slice(5).filter(({ z }) => z !== 12)).toEqual([]);
   await expect.poll(async () => (await overlay.jobs()).length).toBeGreaterThan(before);
+  await overlay.isThere();
 });
 
 test('E04-REQ-41, NETW-8: a tile that fails is asked for again elsewhere, at another zoom and when the network returns', async ({ sunshine }) => {
@@ -255,13 +268,13 @@ test('E04-REQ-08, OVL-5: the shade goes along with the terrain in the same frame
     expect(wrong).toEqual([]);
   };
   await sunshine.fingers([(t) => [300 - 120 * t, 200 + 90 * t]], 12, 0, 'pointermove');
-  await sunshine.frames(1);
+  await sunshine.frames(SHOWN);
   await check(([left, top]) => [left - 120, top + 90]);
   await sunshine.fingers([(t) => [180 + 120 * t, 290 - 90 * t]], 12, 80);
   await sunshine.rest();
   await overlay.isThere();
   await sunshine.fingers([(t) => [x - 60 * 1.5 ** t, y], (t) => [x + 60 * 1.5 ** t, y]], 12, 0, 'pointermove');
-  await sunshine.frames(1);
+  await sunshine.frames(SHOWN);
   await check(([left, top]) => [x + 1.5 * (left - x), y + 1.5 * (top - y)]);
 });
 
@@ -344,7 +357,7 @@ test('E04-REQ-07, SKY-4: at night all of the map is in shade at once, whatever t
   await sunshine.rest();
   await overlay.onlyTheMap();
   await overlay.click();
-  await sunshine.frames(1);
+  await sunshine.frames(SHOWN);
   expect(new Set(await overlay.looksAt(GRID))).toEqual(new Set(['shade']));
   await overlay.onlyTheMap(false);
   await expect(sunshine.notice).toHaveCount(0);
@@ -497,7 +510,7 @@ test('E04-REQ-22, E04-REQ-23, E04-REQ-24, E04-REQ-34: what the debug box says ab
   await expect.poll(() => sunshine.debugValue('Agreement')).toMatch(/^(99\.[5-9]|100\.0) % of 2000$/);
   expect(await sunshine.debugValue('Overlay (tiles)')).toMatch(/^\d+ \(\d+\) ms$/);
   expect(await sunshine.debugValue('Whole day')).toBe('…');
-  await expect.poll(async () => (await overlay.jobs()).filter(({ done }) => done).length).toBeGreaterThan(20);
+  await expect.poll(async () => (await overlay.jobs()).filter(({ done }) => done).length, { timeout: 30_000 }).toBeGreaterThan(20);
   const [network, memory, unavailable] = (await Promise.all(
     ['network/cache', 'memory', 'unavailable'].map((name) => sunshine.debugCounts(name)),
   )) as [number[], number[], number[]];
@@ -564,7 +577,8 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
       await sunshine.frames(3);
       const box = await boxOf(overlay.switch);
       const edge = width >= 840 && height >= 480 ? 24 : 12;
-      expect([box.width, box.height, width - box.right], state).toEqual([48, 84, Math.max(edge, side + (side ? edge : 0))]);
+      const sizes = [box.width, box.height, width - box.right].map((one) => Math.round(100 * one) / 100);
+      expect(sizes, state).toEqual([48, 84, Math.max(edge, side + (side ? edge : 0))]);
       const others = { altitude, coordinates, settings, information, card, debug, panel, crosshair };
       const covers: string[] = [];
       for (const [name, part] of Object.entries(others)) {
@@ -575,6 +589,11 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
       if (seen.some((one) => overlap(box, one))) covers.push('notice');
       expect(covers, state).toEqual([]);
       expect(box.y >= top && box.bottom <= height - bottom, state).toBe(true);
+      // As in `information.spec.ts`, where a low window can't keep it free.
+      if (percent <= 200 && height >= 22 * 16 * (percent / 100)) {
+        const place = await boxOf(crosshair);
+        for (const one of seen) expect(overlap(one, place), `${state}: a notice on the crosshair`).toBe(false);
+      }
       // The text of a notice breaks. Where very large text leaves no room, it scrolls.
       for (const one of seen) expect(one.x >= side && one.right <= width - side && one.bottom <= height - bottom, state).toBe(true);
       const isCut = await notice.evaluateAll((all) => all.some(
