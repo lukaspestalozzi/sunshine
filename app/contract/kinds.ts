@@ -158,6 +158,18 @@ export const kinds: Record<string, (one: Case) => Promise<Fields>> = {
 const listed = (all: readonly Fields[]): Fields =>
   Object.fromEntries(Object.keys(all[0] as Fields).map((name) => [name, all.map((fields) => fields[name])]));
 
+/**
+ * The app finds all its horizons in one worker. Here each has its own, because a case may read its own tiles only, and it
+ * ends with the case: a phone has no memory for the tiles of them all.
+ */
+const horizonWorkers = new Set<Worker>();
+window.Worker = class extends Worker {
+  constructor(url: string | URL, options?: WorkerOptions) {
+    super(url, options);
+    if (`${url}`.includes('horizon-worker')) horizonWorkers.add(this);
+  }
+};
+
 /** The horizon from the case's pinned tiles, on the same way as in the app. They are all there, so that it is known on the map. */
 const skylineOf = (position: Position, port: Tiles) =>
   new Promise<Skyline>((resolve, reject) => {
@@ -173,6 +185,9 @@ const skylineOf = (position: Position, port: Tiles) =>
       }
     });
     finder.find(position);
+  }).finally(() => {
+    for (const worker of horizonWorkers) worker.terminate();
+    horizonWorkers.clear();
   });
 
 /** The horizon at these azimuths. Synthetic terrain is slow, so the other directions are left out. */

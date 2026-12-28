@@ -58,14 +58,7 @@ export class ElevationRequests {
     port.isOnline.subscribe((isOnline) => {
       if (isOnline) this.startAgain();
     });
-    let restedAt: Position | null = null;
-    followLocation(
-      () => {},
-      (location) => {
-        if (!isSamePosition(location, restedAt)) this.failed.clear();
-        restedAt = location;
-      },
-    );
+    clearAtRestElsewhere(this.failed);
   }
 
   /** What the kept tiles take. */
@@ -159,6 +152,17 @@ export class ElevationRequests {
     }
     this.bytes.value = bytes;
   }
+}
+
+function clearAtRestElsewhere(tiles: Set<string>): void {
+  let restedAt: Position | null = null;
+  followLocation(
+    () => {},
+    (location) => {
+      if (!isSamePosition(location, restedAt)) tiles.clear();
+      restedAt = location;
+    },
+  );
 }
 
 const sizeOf = (answer?: TileAnswer) => (answer?.kind === 'tile' ? answer.data.byteLength : 0);
