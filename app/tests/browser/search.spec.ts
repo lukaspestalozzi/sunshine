@@ -370,20 +370,21 @@ for (const [width, height] of [[840, 600], [1280, 800], [1920, 1080]] as const) 
 test('E05-REQ-02, LOOK-4: with reduced motion, the card is there and gone at once', async ({ sunshine }) => {
   await sunshine.page.setViewportSize({ width: 1280, height: 800 });
   await openNear(sunshine);
-  const moving = () =>
-    sunshine.page.evaluate(async () => {
-      await new Promise(requestAnimationFrame);
-      return document.getAnimations().length;
-    });
-  await sunshine.openSearch.click();
-  expect(await moving()).toBeGreaterThan(0);
-  await sunshine.back.click();
-  await sunshine.rest();
+  await sunshine.page.evaluate(() => document.addEventListener('transitionrun', () => performance.mark('motion')));
+  const motions = () => sunshine.page.evaluate(() => performance.getEntriesByName('motion').length);
+  const openAndClose = async () => {
+    await sunshine.openSearch.click();
+    await sunshine.rest();
+    await expect(sunshine.searchPage).toBeVisible();
+    await sunshine.back.click();
+    await sunshine.rest();
+  };
+  await openAndClose();
+  const before = await motions();
+  expect(before).toBeGreaterThan(0);
   await sunshine.reduceMotion();
-  await sunshine.openSearch.click();
-  expect(await moving()).toBe(0);
-  await sunshine.back.click();
-  expect(await moving()).toBe(0);
+  await openAndClose();
+  expect(await motions()).toBe(before);
   await expect(sunshine.searchPage).toBeHidden();
 });
 
