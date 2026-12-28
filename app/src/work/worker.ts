@@ -1,4 +1,5 @@
 import decoderUrl from '@jsquash/webp/codec/dec/webp_dec.wasm?url';
+import { limitMemory } from './decoder-memory';
 
 /** A worker that reads elevation tiles (AD-8). When it fails, the next message starts it anew. */
 export class TileWorker<Message, Answer> {
@@ -37,7 +38,7 @@ export class TileWorker<Message, Answer> {
     // The page gets the decoder, because in Android's web view 124 a worker gets no files of the app.
     const answer = await fetch(decoderUrl);
     if (!answer.ok) throw new Error(`No decoder: ${answer.status}`);
-    const decoder = await WebAssembly.compile(await answer.arrayBuffer());
+    const decoder = await WebAssembly.compile(limitMemory(await answer.arrayBuffer()));
     const started = this.create();
     started.onmessage = ({ data }: MessageEvent<Answer>) => this.onAnswer(data);
     started.onerror = () => {

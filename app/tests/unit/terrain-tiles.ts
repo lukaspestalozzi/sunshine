@@ -5,6 +5,7 @@ import { type Horizon, HorizonSearch } from '../../src/core/horizon';
 import type { Position } from '../../src/core/map';
 import type { DemTile } from '../../src/core/terrain';
 import { readTile } from '../../src/work/decoder';
+import { limitMemory } from '../../src/work/decoder-memory';
 import { HorizonTiles, type TileContent } from '../../src/work/horizon-tiles';
 
 /** What the decoder gives its picture in, which Node doesn't have. */
@@ -17,7 +18,9 @@ globalThis.ImageData ??= class {
 } as unknown as typeof ImageData;
 
 const decoder = createRequire(import.meta.url).resolve('@jsquash/webp/codec/dec/webp_dec.wasm');
-const isReady = WebAssembly.compile(readFileSync(decoder)).then((module) => init(module));
+/** The decoder's file. */
+export const decoderFile = (): ArrayBuffer => new Uint8Array(readFileSync(decoder)).buffer;
+const isReady = WebAssembly.compile(limitMemory(decoderFile())).then((module) => init(module));
 
 const PINNED = new URL('../../../spec/testdata/mapterhorn/', import.meta.url);
 
