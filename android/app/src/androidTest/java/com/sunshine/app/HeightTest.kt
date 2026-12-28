@@ -18,10 +18,10 @@ class HeightTest : PhoneTest() {
     @Test
     fun theApprovedCases() {
         launch()
-        val results = resultsOf("cases.html").filterValues { !it.startsWith("No code for the kind") }
+        val results = resultsOf("cases.html")
         report("CASES ${results.values.groupingBy { it }.eachCount()}")
         assertEquals(emptyMap<String, String>(), results.filterValues { it != "pass" })
-        assertEquals(91, results.size)
+        assertEquals(96, results.size)
     }
 
     @Test

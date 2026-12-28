@@ -1,6 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { ALPS_OVERVIEW, between, type Camera, cameraShowing, metresPerPt, positionAt } from '../../src/core/map';
+import {
+  ALPS_OVERVIEW,
+  between,
+  type Camera,
+  cameraShowing,
+  distance,
+  type Extent,
+  metresPerPt,
+  positionAt,
+  zoomShowing,
+} from '../../src/core/map';
 
 /** Everything in these tables was worked out by hand from EARTH-4 and Web Mercator, not with the app. */
 
@@ -76,4 +86,53 @@ describe('between', () => {
 
 test('VIEW-9: the Alps overview', () => {
   expect(ALPS_OVERVIEW).toEqual({ lat: 46.8182, lon: 8.2275, zoom: 10 });
+});
+
+describe('EARTH-6: distance', () => {
+  test.each<[string, [number, number], [number, number], number]>([
+    ['nowhere', [46.6863, 7.8632], [46.6863, 7.8632], 0],
+    ['a degree on the equator', [0, 7], [0, 8], 111_194.93],
+    ['a degree to the north', [46, 7], [47, 7], 111_194.93],
+    ['over the 180° meridian', [0, 179.5], [0, -179.5], 111_194.93],
+    ['to the other side of the earth', [0, 0], [0, 180], 20_015_086.8],
+  ])('%s', (_, [lat, lon], [toLat, toLon], metres) => {
+    expect(distance({ lat, lon }, { lat: toLat, lon: toLon })).toBeCloseTo(metres, 1);
+  });
+});
+
+describe('FIND-7: the zoom that shows an extent', () => {
+  const PHONE = { width: 411, height: 891, crosshair: { x: 205.5, y: 365.31 } };
+  const LAPTOP = { width: 1280, height: 800, crosshair: { x: 640, y: 320 } };
+  const LAUTERBRUNNEN: [Extent, number, number] = [[7.8063083, 46.6293943, 8.0070611, 46.4772577], 46.5939043, 7.9078016];
+  const GENEVE: [Extent, number, number] = [[6.1102325, 46.2318859, 6.1758454, 46.1777742], 46.2017559, 6.1466014];
+  const OESCHINENSEE: [Extent, number, number] = [[7.7137337, 46.5028526, 7.7371377, 46.4940417], 46.4984951, 7.7268429];
+
+  test.each([
+    ['Lauterbrunnen on a phone', ...LAUTERBRUNNEN, PHONE, 10.47],
+    ['Lauterbrunnen on a laptop', ...LAUTERBRUNNEN, LAPTOP, 10.96],
+    ['Genève on a phone', ...GENEVE, PHONE, 11.95],
+    ['Genève on a laptop', ...GENEVE, LAPTOP, 12.34],
+    ['Oeschinensee on a phone', ...OESCHINENSEE, PHONE, 13.42],
+  ] as const)('%s', (_, extent, lat, lon, view, zoom) => {
+    expect(zoomShowing(extent, { lat, lon }, view)).toBeCloseTo(zoom, 1);
+    // Each edge of the extent is in the view then, and one of them at its edge.
+    const camera = { lat, lon, zoom: zoomShowing(extent, { lat, lon }, view) };
+    const { crosshair, width, height } = view;
+    const [west, north, east, south] = extent;
+    const [topLeft, bottomRight] = [
+      positionAt(camera, { x: -crosshair.x, y: -crosshair.y }),
+      positionAt(camera, { x: width - crosshair.x, y: height - crosshair.y }),
+    ];
+    const room = [west - topLeft.lon, topLeft.lat - north, bottomRight.lon - east, south - bottomRight.lat];
+    expect(Math.min(...room)).toBeCloseTo(0, 9);
+  });
+
+  test('over the 180° meridian', () => {
+    const view = { width: 512, height: 512, crosshair: { x: 256, y: 256 } };
+    expect(zoomShowing([170, 1, -170, -1], { lat: 0, lon: 180 }, view)).toBeCloseTo(Math.log2(18), 9);
+  });
+
+  test('a single point fits at every zoom', () => {
+    expect(zoomShowing([8, 46, 8, 46], { lat: 46, lon: 8 }, PHONE)).toBe(Number.POSITIVE_INFINITY);
+  });
 });

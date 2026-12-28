@@ -1,13 +1,9 @@
-import { type Camera, northing, type Offset, type Position } from './map';
+import { type Camera, northing, type Offset, type Position, type ViewSize } from './map';
 
 const RADIANS = Math.PI / 180;
 
 /** What the map view shows: its camera, its size and the place of the crosshair in it, in pt from the top left. */
-export interface MapView extends Camera {
-  readonly width: number;
-  readonly height: number;
-  readonly crosshair: Offset;
-}
+export interface MapView extends Camera, ViewSize {}
 
 /**
  * Square cells that cover a map view (OVL-3). They lie on a grid that is fixed to the terrain at one map zoom, and count from

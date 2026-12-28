@@ -15,6 +15,13 @@ export interface Offset {
   readonly y: number;
 }
 
+/** The size of the map view and the place of the crosshair in it, in pt. */
+export interface ViewSize {
+  readonly width: number;
+  readonly height: number;
+  readonly crosshair: Offset;
+}
+
 /** Where Web Mercator's square world ends (EARTH-2). */
 export const MAX_LATITUDE = 85.0511287798;
 
@@ -40,6 +47,13 @@ const worldWidthPt = (zoom: number) => 512 * 2 ** zoom;
 /** EARTH-4 */
 export function metresPerPt(lat: number, zoom: number): number {
   return (2 * Math.PI * EARTH_RADIUS_M * Math.cos(lat * RADIANS)) / worldWidthPt(zoom);
+}
+
+/** The distance on the great circle in metres (EARTH-6). */
+export function distance(one: Position, other: Position): number {
+  const half = (from: number, to: number) => Math.sin(((to - from) * RADIANS) / 2) ** 2;
+  const square = half(one.lat, other.lat) + Math.cos(one.lat * RADIANS) * Math.cos(other.lat * RADIANS) * half(one.lon, other.lon);
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(Math.min(1, square)));
 }
 
 /** Web Mercator's northward coordinate on the unit sphere. */
@@ -75,4 +89,21 @@ export function between(start: Camera, target: Camera, progress: number): Camera
     lon: wrapLongitude(start.lon + wrapLongitude(target.lon - start.lon) * share),
     zoom: start.zoom + levels * progress,
   };
+}
+
+/** The edges of something on the map in degrees: west, north, east, south. */
+export type Extent = readonly [west: number, north: number, east: number, south: number];
+
+/** The largest zoom at which a view of this size, with `centre` under its crosshair, shows all of `extent`. */
+export function zoomShowing([west, north, east, south]: Extent, centre: Position, view: ViewSize): number {
+  const { width, height, crosshair } = view;
+  const middle = northing(centre.lat);
+  // On each side of the crosshair: the share of the world that has to fit, and the room for it in pt.
+  const sides = [
+    [wrapLongitude(centre.lon - west) / 360, crosshair.x],
+    [wrapLongitude(east - centre.lon) / 360, width - crosshair.x],
+    [(northing(north) - middle) / (2 * Math.PI), crosshair.y],
+    [(middle - northing(south)) / (2 * Math.PI), height - crosshair.y],
+  ] as const;
+  return Math.min(...sides.map(([share, room]) => (share > 0 ? Math.log2(room / (512 * share)) : Number.POSITIVE_INFINITY)));
 }

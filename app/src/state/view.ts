@@ -1,6 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import type { MapView } from '../core/cells';
-import { ALPS_OVERVIEW, type Camera, type Offset, type Position } from '../core/map';
+import { ALPS_OVERVIEW, type Camera, type Position, type ViewSize } from '../core/map';
 
 /** What the map shows. Its position is the selected location (VIEW-7). */
 export const camera = signal<Camera>(ALPS_OVERVIEW);
@@ -19,7 +19,7 @@ export const selectedLocation = computed<Position>(() => {
 });
 
 /** The size of the map view and the place of the crosshair in it, in pt, as soon as the map has them. */
-export const viewSize = signal<{ readonly width: number; readonly height: number; readonly crosshair: Offset } | null>(null);
+export const viewSize = signal<ViewSize | null>(null);
 /** Everything that the map shows. */
 export const mapView = computed<MapView | null>(() => viewSize.value && { ...camera.value, ...viewSize.value });
 

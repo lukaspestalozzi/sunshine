@@ -1,8 +1,8 @@
 import encode from '@jsquash/webp/encode';
 import { effect, signal } from '@preact/signals';
-import { type CoordinateFormat, formatPosition, toSwissGrid } from '../src/core/coordinates';
+import { type CoordinateFormat, formatPosition, fromSwissGrid, positionIn, toSwissGrid } from '../src/core/coordinates';
 import { DIRECTIONS, heightBound, HorizonSearch, horizonAt, sunDirections } from '../src/core/horizon';
-import { metresPerPt, type Position } from '../src/core/map';
+import { distance, metresPerPt, type Position } from '../src/core/map';
 import { apparentElevation, HORIZON_DEGREES, sunAt, sunEvents } from '../src/core/sun';
 import { type Skyline, sunPeriods, sunshine, sunshineAt } from '../src/core/sunshine';
 import { heightOfColour, spotAt, TILE_PX } from '../src/core/terrain';
@@ -72,6 +72,28 @@ export const kinds: Record<string, (one: Case) => Promise<Fields>> = {
     const position = lat_dms && lon_dms ? { lat: degreesOf(lat_dms), lon: degreesOf(lon_dms) } : { lat, lon };
     const grid = toSwissGrid(position);
     return { defined: grid !== null, e_m: grid?.east, n_m: grid?.north };
+  },
+
+  'lv95-to-wgs84': async ({ input }) => {
+    const { e_m, n_m } = only<{ e_m: number; n_m: number }>(input, 'e_m', 'n_m');
+    return { ...fromSwissGrid(e_m, n_m) };
+  },
+
+  'coordinate-search': async ({ input }) => {
+    const { texts } = only<{ texts: string[] }>(input, 'texts');
+    return {
+      positions: texts.map((text) => {
+        const position = positionIn(text);
+        if (!position) throw new Error(`Searched as a name: ${text}`);
+        return [position.lat, position.lon];
+      }),
+    };
+  },
+
+  distance: async ({ input }) => {
+    const { from, to } = only<{ from: [number, number]; to: [number, number][] }>(input, 'from', 'to');
+    const position = ([lat, lon]: [number, number]) => ({ lat, lon });
+    return { distances_m: to.map((one) => distance(position(from), position(one))) };
   },
 
   'coordinate-text': async ({ input }) => {

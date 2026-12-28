@@ -72,9 +72,9 @@ final class PageTests: XCTestCase {
 
     /// INV-2, E01-REQ-16: with the code of the app, in the phone's own web view.
     func testTheApprovedCases() async throws {
-        let results = try await results(of: "cases.html").filter { !$0.value.hasPrefix("No code for the kind") }
+        let results = try await results(of: "cases.html")
         print("CASES", results.count, "run,", results.values.filter { $0 == "pass" }.count, "pass")
-        XCTAssertEqual(results.count, 91)
+        XCTAssertEqual(results.count, 96)
         for (name, result) in results { XCTAssertEqual(result, "pass", name) }
     }
 
