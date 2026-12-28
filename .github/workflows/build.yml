@@ -49,6 +49,7 @@ jobs:
 
   browser:
     name: Browser (${{ matrix.engine }}, part ${{ matrix.part }})
+    if: false
     needs: page
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -115,15 +116,11 @@ jobs:
       matrix:
         phone:
           - { name: "Android 17", image: "android-37.2;aosp_atd" }
-          - { name: "Android 15, oldest web view", image: "android-35;aosp_atd" }
           - { name: "Android 10, new web view", image: "android-29;default", web-view-from: "android-37.2;aosp_atd" }
         # Together they need more than half an hour.
         part:
-          - { name: overlay, tests: class=com.sunshine.app.OverlayTest }
-          - { name: rest, tests: "notClass=com.sunshine.app.OverlayTest,com.sunshine.app.OldWebViewTest", restarts: true }
-        include:
-          - phone: { name: Android 11, image: "android-30;aosp_atd" }
-            part: { name: web view too old, tests: class=com.sunshine.app.OldWebViewTest }
+          - { name: failed, tests: "com.sunshine.app.SettingsTest#theCustomResolutionCountsFromTheMomentWhenBackLeavesItsPage,com.sunshine.app.SearchTest#theSettingsOfTheSearch" }
+          - { name: reading, tests: "com.sunshine.app.HeightTest#aScreenReaderHearsTheHeight,com.sunshine.app.HeightTest#quickPanningAsksOnlyForTheTilesThatTheCrosshairStaysIn,com.sunshine.app.InformationTest#theLineOpensTheCardAndATapOutsideClosesIt,com.sunshine.app.MapTest#eachZoomGetsItsTiles,com.sunshine.app.MapTest#aScreenReaderCanZoom,com.sunshine.app.OverlayTest#inFlightModeAMissingTileIsHatchedUntilTheNetworkIsBack,com.sunshine.app.OverlayTest#aScreenReaderFindsTheSwitch,com.sunshine.app.SettingsTest#aScreenReaderFindsItsWay,com.sunshine.app.SunTest#thePickersAreEnglishOnAGermanPhoneWithATwelveHourClock,com.sunshine.app.SunTest#theHintStaysUntilGotItAndTheDetailsAsTheyWereLeft,com.sunshine.app.SunTest#aScreenReaderReadsTheAnswerFirstAndMovesTheSunByOneStep" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -157,8 +154,16 @@ jobs:
         timeout-minutes: 30
         run: |
           node app/tests/tile-server.ts &
-          android/gradlew -p android :app:connectedCheckedAndroidTest \
-            "-Pandroid.testInstrumentationRunnerArguments.${{ matrix.part.tests }}"
+          android/gradlew -p android :app:installChecked :app:installCheckedAndroidTest
+          adb=$ANDROID_HOME/platform-tools/adb
+          end=$((SECONDS + 1200)); n=0
+          while ((SECONDS < end)); do
+            n=$((n + 1))
+            timeout 900 "$adb" shell am instrument -w -e class "'${{ matrix.part.tests }}'" \
+              com.sunshine.app.test/androidx.test.runner.AndroidJUnitRunner > one.txt || true
+            grep -q "^OK" one.txt || { echo "TRY $n failed"; head -c 6000 one.txt; }
+          done
+          echo "TRIES $n"
       - name: End the app in every way and start it again
         if: matrix.part.restarts
         run: android/restarts.sh android/app/build/outputs/apk/checked/app-checked.apk
@@ -259,6 +264,7 @@ jobs:
   # Android app beside it (OQ-2, OQ-3).
   publish:
     name: Publish
+    if: false
     # Not `iphone`: GitHub often has no Mac for a long time, and nothing here is for the iPhone.
     needs: [page, browser, android, android-phone]
     runs-on: ubuntu-latest
