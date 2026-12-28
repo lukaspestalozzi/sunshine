@@ -1,7 +1,7 @@
 ---
 title: "Architecture of Sunshine"
 template: arch-spine
-version: 1.1.0
+version: 1.2.0
 status: final
 created: "2026-12-25"
 updated: "2026-12-28"
@@ -96,7 +96,7 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 
 - **Binds:** E01, E03, E04, E05, E07
 - **Prevents:** two features that each keep the limits and break them together (INV-4), and a request that leaks the position (INV-5).
-- **Rule:** Each platform has one gate that sends every request and applies NETW-1 to NETW-9. On the website the gate is part of `platform`, one per tab. In the apps it is native and also owns the tile storage. MapLibre gets its tiles from the gate too. The gate answers a tile request with the tile and where it came from (the network or the storage), "not published" or "unavailable", and nothing else.
+- **Rule:** Each platform has one gate that sends every request and applies NETW-1 to NETW-9. On the website the gate is part of `platform`, one per tab. In the apps it is native and also owns the tile storage. MapLibre gets its tiles from the gate too. The gate answers a tile request with the tile and where it came from (the network or the storage), "not published" or "unavailable", and nothing else. It answers a search with the text that Photon sent, or with "unavailable".
 - **Rule:** A content security policy enforces the gate. It allows the website the three servers of SRC-1 and allows the page in the apps no server at all.
 - **Why native in the apps:** a download goes on after the system has stopped the page.
 - **Rule:** In the apps, the tiles of each server are in one SQLite database, outside every backup, and REG-7 limits its size. Every change to it is a single statement, so a failure on the way (damage, a full phone) leaves a storage that works. E07 adds its regions here; their tiles never make room for others.
@@ -140,7 +140,7 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 
 - **Binds:** E02, E05, E07
 - **Prevents:** saved places in a backup (PRIVACY-3), and data that the system throws away with the web view's own storage (KEEP-1).
-- **Rule:** The port has one box for settings, which backups include, and one for places and searches, which they don't. In the apps both are native storage, and the page keeps nothing in the web view. Settings are there before the first frame of the map (STATE-4). On the website, every stored name starts with `sunshine2:`, because the old website uses the same storage and its values must not be read by mistake.
+- **Rule:** The port has one box for settings, which backups include, and one for places and searches, which they don't. In the apps both are native storage, and the page keeps nothing in the web view. Settings are there before the first frame of the map (STATE-4). The second box is a database of its own: SQLite in the apps, beside the ones for the tiles, and IndexedDB on the website. The page reads all saved places from it when the search first opens, and matches them itself. A storage that fails holds nothing up; the search then works without it. On the website, every stored name starts with `sunshine2:`, because the old website uses the same storage and its values must not be read by mistake.
 
 ### AD-11 — The shell decides what a launch is
 
@@ -241,7 +241,7 @@ The fixed test key is public, like the repository. Anyone could sign an app with
 | E02 Settings and debug | `state`, `ui`, both shells for storage | AD-3, AD-10, AD-11 |
 | E03 Sun at one place | `core`, `work`, `state`, `ui`, both shells for the time zone and the pickers | AD-3 to AD-9, AD-11 |
 | E04 Sun and shade map | `core`, `work`, `state`, `ui` | AD-5 to AD-9, AD-12 |
-| E05 Place search | `core`, `state`, `ui`, the gate | AD-3, AD-4, AD-10 |
+| E05 Place search | `core`, `state`, `ui`, both shells for the gate, the database and the keyboard | AD-3, AD-4, AD-5, AD-10, AD-11 |
 | E06 My location | `ui`, both shells | AD-3, AD-9 |
 | E07 Offline maps | both shells, `core` for the tile ranges | AD-4, AD-5, AD-10 |
 

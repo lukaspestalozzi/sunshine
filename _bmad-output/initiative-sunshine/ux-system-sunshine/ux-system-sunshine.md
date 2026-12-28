@@ -22,6 +22,8 @@ The design of the three apps, approved by Q on 25 December 2026.
 
 ## Changes
 
+- 28 December 2026: the search with its recent entries, coordinates, notice line and wide window, drawn in [12-search.png](mockups/12-search.png). Q approved it with the plan of the fifth epic and chose 2a there: a large place shows at map zoom 12 at least.
+- 28 December 2026: the sliders, the page `Custom resolution`, unknown areas on the map and the lines of the overlay in the debug box, drawn in [11-sun-and-shade.png](mockups/11-sun-and-shade.png). Q approved them with the plan of the fourth epic.
 - 27 December 2026: the website's dialogs for date and time, the open details in a wide window and on a phone on its side, and the lines of the horizon in the debug box, drawn in [10-panel-dialogs-details.png](mockups/10-panel-dialogs-details.png). The last ridge fades from the first movement on, and the panel ends at a page beside the map. Q approved them with the plan of the third epic.
 - 27 December 2026: the choice behind a setting, a switch that is on, the debug box and the settings beside the map in a wide window, drawn in [9-settings-choice-and-debug.png](mockups/9-settings-choice-and-debug.png). Q approved them with the plan of the second epic.
 - 26 December 2026: a switch replaces the round button for sun and shade. Q chose C, "Sunrise, upright", from three on the [logo canvas](https://claude.ai/artifact/XE614LZyV8ajcWt8RvSwim#play-Switch-C-on-the-map) (private to Q). The idea came from logo 65. The switch is 36 pt higher than the button, so on the phone on its side the Settings button moves into the search pill.
