@@ -181,8 +181,9 @@ function followSize(window: HTMLElement): () => void {
 function useWaysBack(trail: Trail): void {
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
-      // A dialog closes by itself.
-      if (event.key !== 'Escape' || event.isComposing || document.querySelector('dialog[open]')) return;
+      // A dialog closes by itself. On the map alone, the browser may leave its full screen.
+      if (event.key !== 'Escape' || event.isComposing || trail.steps.peek().length === 0) return;
+      if (document.querySelector('dialog[open]')) return;
       // The browser would empty the field of the search.
       event.preventDefault();
       trail.back();

@@ -1298,8 +1298,12 @@ summary .icon {
 .wide .search {
   inset: var(--top-edge) auto auto var(--left-edge);
   width: min(400px, var(--left-half));
-  max-height: max(var(--room), var(--spacing-touch));
+  max-height: max(
+    min(var(--room), 100% - var(--top-edge) - var(--keyboard) - var(--spacing-2)),
+    var(--spacing-touch)
+  );
   padding: 0;
+  scroll-padding-bottom: 0;
   border: 0;
   border-radius: calc(var(--spacing-touch) / 2);
   box-shadow: var(--shadow);
@@ -1313,6 +1317,12 @@ summary .icon {
   clip-path: inset(0 30% calc(100% - var(--spacing-touch)) 0 round calc(var(--spacing-touch) / 2));
   transition-property: visibility, opacity, clip-path;
   translate: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wide .search {
+    transition: none;
+  }
 }
 
 .wide .search header {

@@ -84,6 +84,24 @@ final class GateTests: XCTestCase {
         XCTAssertEqual(answers, 120)
     }
 
+    /// A long walk over the map must not fill the memory with the tiles of every place.
+    func testNothingHoldsARequestAfterItsAnswerOrItsDrop() async throws {
+        weak var answered: Gate.Request?
+        weak var dropped: Gate.Request?
+        weak var waiting: Gate.Request?
+        await withCheckedContinuation { done in
+            answered = tiles.get(tile) { _ in done.resume() }
+        }
+        try await TileServer.setRule(.init(delay: 1000))
+        do {
+            let requests = (0..<30).map { tiles.get(TileId(z: 10, x: $0, y: 1)) { _ in } }
+            (dropped, waiting) = (requests[0], requests[29])
+            try await eventually("the requests") { try await TileServer.log().count == 21 }
+            for request in requests { request.drop() }
+        }
+        try await eventually("no request in memory") { answered == nil && dropped == nil && waiting == nil }
+    }
+
     /// NETW-9
     func testNothingIsSentWhileTheServerAsksForAPause() async throws {
         let elevation = newTiles(.elevation, newStore(.elevation))

@@ -1,5 +1,4 @@
 import { type Signal, useSignal } from '@preact/signals';
-import { useEffect } from 'preact/hooks';
 import { version } from '../../package.json';
 import { COORDINATE_FORMATS, formatPosition } from '../core/coordinates';
 import type { Port, Trail } from '../platform/port';
@@ -17,6 +16,8 @@ import { licence, texts } from './texts';
 /** The page `Settings` with the dialogs of its entries (CFG-1). */
 export function Settings({ port: { trail, keepScreenOn, keptTiles }, search }: { port: Port; search: Pick<Search, 'clear'> }) {
   const steps = trail.steps.value;
+  /** What an entry says about its clearing ends with the page. */
+  const visit = String(steps.includes('settings'));
   return (
     <>
       <Page step="settings" title={texts.settings} trail={trail}>
@@ -53,15 +54,15 @@ export function Settings({ port: { trail, keepScreenOn, keptTiles }, search }: {
               opens="browsedTilesLimit"
               trail={trail}
             />
-            <Clear name={texts.clearBrowsedTiles} messages={[texts.cleared, texts.notCleared]} clear={keptTiles.clear} trail={trail} />
+            <Clear key={visit} name={texts.clearBrowsedTiles} messages={[texts.cleared, texts.notCleared]} clear={keptTiles.clear} />
           </>
         )}
         <Entry name={texts.reuseSearches} value={settings.reuseSearches.value} opens="reuseSearches" trail={trail} />
         <Clear
+          key={visit}
           name={texts.clearSavedPlaces}
           messages={[texts.placesCleared, texts.placesNotCleared]}
           clear={() => search.clear()}
-          trail={trail}
         />
         <h2>{texts.debug}</h2>
         <Switch name={texts.timings} setting={settings.timings} />
@@ -133,17 +134,11 @@ interface ClearProps {
   /** What it says when it worked, and when not. */
   readonly messages: readonly [string, string];
   readonly clear: () => Promise<boolean>;
-  readonly trail: Trail;
 }
 
 /** Removes something that is kept without asking, and says how that went (REG-7, CFG-2). */
-function Clear({ name, messages: [worked, failed], clear, trail }: ClearProps) {
+function Clear({ name, messages: [worked, failed], clear }: ClearProps) {
   const message = useSignal('');
-  const isOpen = trail.steps.value.includes('settings');
-  // What it says ends with the page.
-  useEffect(() => {
-    if (!isOpen) message.value = '';
-  }, [isOpen]);
   const clearAndSay = async () => {
     // A screen reader says the same words again only when they are new.
     message.value = '';

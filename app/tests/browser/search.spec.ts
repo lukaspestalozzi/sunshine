@@ -367,6 +367,26 @@ for (const [width, height] of [[840, 600], [1280, 800], [1920, 1080]] as const) 
   });
 }
 
+test('E05-REQ-02, LOOK-4: with reduced motion, the card is there and gone at once', async ({ sunshine }) => {
+  await sunshine.page.setViewportSize({ width: 1280, height: 800 });
+  await openNear(sunshine);
+  const moving = () =>
+    sunshine.page.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      return document.getAnimations().length;
+    });
+  await sunshine.openSearch.click();
+  expect(await moving()).toBeGreaterThan(0);
+  await sunshine.back.click();
+  await sunshine.rest();
+  await sunshine.reduceMotion();
+  await sunshine.openSearch.click();
+  expect(await moving()).toBe(0);
+  await sunshine.back.click();
+  expect(await moving()).toBe(0);
+  await expect(sunshine.searchPage).toBeHidden();
+});
+
 test('E05-REQ-02, INFO-10: the line to the sun ends before the open search, and nowhere else before it', async ({ sunshine }) => {
   await sunshine.page.setViewportSize({ width: 1000, height: 700 });
   // The sun stands in the west.
@@ -457,8 +477,8 @@ for (const { width, height, covered, percents } of WINDOWS) {
       expect(await cut()).toEqual([]);
       await sunshine.searchFor('lau');
       expect(await cut()).toEqual([]);
-      const isWide = width >= 840 && height >= 480;
-      const keyboard = isWide ? 0 : Math.round(height * 0.4);
+      // The one of a tablet on its side covers about half of the window.
+      const keyboard = Math.round(height * (width >= 840 && height >= 480 ? 0.5 : 0.4));
       await sunshine.searchPage.evaluate((page, pt) => page.style.setProperty('--keyboard', `${pt}px`), keyboard);
       const field = await boxOf(sunshine.field);
       for (const entry of await sunshine.entries.getByRole('button').all()) {

@@ -66,6 +66,15 @@ for (const [works, message] of [
     await expect(sunshine.front).toHaveCount(0);
     await sunshine.settings.click();
     await expect(status).toHaveText('');
+
+    // Nor does an answer that comes after the page was left.
+    await row.click();
+    await sunshine.back.click();
+    await sunshine.rest();
+    await sunshine.page.evaluate(() => dispatchEvent(new CustomEvent('sunshinecleared', { detail: true })));
+    await sunshine.settings.click();
+    await sunshine.frames(2);
+    await expect(status).toHaveText('', { timeout: 1 });
   });
 }
 

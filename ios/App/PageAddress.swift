@@ -19,8 +19,8 @@ final class PageAddress: NSObject, WKURLSchemeHandler {
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         let url = task.request.url!
-        // The first is the folder of the page's own files.
-        let steps = Array(url.pathComponents.dropFirst(2))
+        // What the page asks for stands behind the folder of its own files, however deep that one lies.
+        let steps = Array(url.pathComponents.drop { !["tiles", "search", "shelves"].contains($0) })
         switch steps.first {
         case "tiles":
             let numbers = steps.dropFirst(2).compactMap { Int($0) }

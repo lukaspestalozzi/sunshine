@@ -452,6 +452,20 @@ test('E02-REQ-27, SITE-4: everything can be done with the keyboard, and the focu
   await isAt(sunshine.settings);
 });
 
+test('SITE-4: on the map alone, Escape stays the browser’s own, which may leave its full screen with it', async ({ sunshine }) => {
+  await sunshine.openMap();
+  await sunshine.page.evaluate(() => {
+    const taken: boolean[] = [];
+    Object.assign(window, { taken });
+    window.addEventListener('keydown', (event) => taken.push(event.defaultPrevented));
+  });
+  await sunshine.settings.click();
+  await sunshine.page.keyboard.press('Escape');
+  await expect(sunshine.front).toHaveCount(0);
+  await sunshine.page.keyboard.press('Escape');
+  expect(await sunshine.page.evaluate(() => (window as unknown as { taken: boolean[] }).taken)).toEqual([true, false]);
+});
+
 for (const [width, height] of [[390, 844], [844, 390], [1280, 800]] as const) {
   test(`E02-REQ-27, SITE-4: at ${width} × ${height} no control hides under the header when the keyboard goes back to it`, async ({ sunshine }) => {
     await sunshine.page.setViewportSize({ width, height });

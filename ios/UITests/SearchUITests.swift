@@ -20,6 +20,14 @@ final class SearchUITests: PhoneTestCase {
     /// The start of an entry's name.
     private func entry(_ title: String) -> XCUIElement { control(title) }
 
+    /// A finger in the middle of the screen that moves up or down and then rests, so that nothing slides on.
+    private func swipe(from y: Double, by distance: Double) {
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width / 2, dy: y))
+        let end = start.withOffset(CGVector(dx: 0, dy: distance))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 600, thenHoldForDuration: 0.3)
+        sleep(1)
+    }
+
     /// E05-REQ-01, E05-REQ-02, E05-REQ-08, E05-REQ-14, E05-REQ-21, E05-REQ-24, E05-REQ-37: on an iPhone that speaks French.
     func testAPlaceIsFoundWithTheKeyboardAndThenLiesUnderTheCrosshair() async throws {
         app.launchArguments += ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_CH"]
@@ -32,21 +40,21 @@ final class SearchUITests: PhoneTestCase {
         add(picture("search-lau"))
         let questions = try await TileServer.searchLog()
         XCTAssertEqual(questions, ["q=lau&lat=46.8&lon=8.2&limit=10&lang=default"])
-        // The last line can be read above the keyboard.
-        let sources = control("Photon")
-        for _ in 0..<6 where !sources.isHittable || sources.frame.maxY > keyboard.frame.minY {
-            let list = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width / 2, dy: keyboard.frame.minY - 20))
-            list.press(forDuration: 0.05, thenDragTo: list.withOffset(CGVector(dx: 0, dy: -200)), withVelocity: 600, thenHoldForDuration: 0.3)
-            sleep(1)
-        }
-        add(picture("search-end"))
-        XCTAssertLessThanOrEqual(sources.frame.maxY, keyboard.frame.minY)
-        XCTAssertGreaterThan(sources.frame.minY, field.frame.maxY)
         control("Clear").tap()
         XCTAssertTrue(entry(first).waitForNonExistence(timeout: 10))
         XCTAssertTrue(keyboard.exists, "The keyboard stays")
         field.typeText("lau")
         XCTAssertTrue(entry(first).waitForExistence(timeout: 20))
+        // The last line can be read above the keyboard. Its suggestions and the bar above them aren't part of its frame.
+        let sources = control("Photon")
+        let bar = app.toolbars.firstMatch
+        for _ in 0..<6 where sources.frame.maxY > bar.frame.minY { swipe(from: bar.frame.minY - 30, by: -200) }
+        add(picture("search-end"))
+        XCTAssertLessThanOrEqual(sources.frame.maxY, bar.frame.minY)
+        XCTAssertGreaterThan(sources.frame.minY, field.frame.maxY)
+        // A swipe that begins on the suggestions is the keyboard's. The app goes on as before.
+        swipe(from: keyboard.frame.minY - 20, by: -200)
+        swipe(from: 200, by: 250)
         entry(first).tap()
         XCTAssertTrue(app.staticTexts["46.5939° N, 7.9078° E"].waitForExistence(timeout: 20))
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10))

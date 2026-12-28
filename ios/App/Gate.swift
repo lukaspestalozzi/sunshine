@@ -30,7 +30,8 @@ final class Gate: NSObject {
     final class Request {
         private unowned let gate: Gate
         fileprivate var message: URLRequest!
-        fileprivate var answered: ((Answer?) -> Void)!
+        /// Who asked may hold the request in here, so it is given up with the last use.
+        fileprivate var answered: ((Answer?) -> Void)?
         /// Whether nobody needs its answer any more.
         private(set) var isDropped = false
         fileprivate var task: URLSessionDataTask?
@@ -53,6 +54,7 @@ final class Gate: NSObject {
         /// Drops it when it is no longer needed. One that still waits is never sent.
         func drop() {
             isDropped = true
+            answered = nil
             gate.waiting.removeAll { $0 === self }
             if let task {
                 task.cancel()
@@ -143,7 +145,9 @@ final class Gate: NSObject {
 
     private func completed(_ id: Int, _ response: HTTPURLResponse?, failed: Bool) {
         guard let request = end(id) else { return }
-        request.answered(response.flatMap { failed && $0.statusCode == 200 ? nil : Answer(response: $0, body: request.data) })
+        let answered = request.answered
+        request.answered = nil
+        answered?(response.flatMap { failed && $0.statusCode == 200 ? nil : Answer(response: $0, body: request.data) })
     }
 
     /// NETW-9
