@@ -143,13 +143,34 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         send(MotionEvent.ACTION_UP, 1, 1.0)
     }
 
-    fun tap(x: Double, y: Double, waits: Boolean = true) = fingers({ x to y }, ms = 0, waits = waits)
+    fun tap(x: Double, y: Double) {
+        quiet()
+        touch(x, y)
+    }
 
     /** Were the app waited for between the two, they would be single taps on a slow phone. */
     fun doubleTap(x: Double, y: Double) {
-        tap(x, y, waits = false)
+        quiet()
+        touch(x, y, waits = false)
         Thread.sleep(80)
-        tap(x, y)
+        touch(x, y)
+    }
+
+    private fun touch(x: Double, y: Double, waits: Boolean = true) = fingers({ x to y }, ms = 0, waits = waits)
+
+    /**
+     * Waits until the app has answered at once for a second. At its first drawing, the simulated phone stands still for 2 to
+     * 3 s. When that begins between the two events of a tap, the tap is a long press.
+     */
+    private fun quiet() {
+        var answers = 0
+        waitUntil("the app to stand still no more") {
+            Thread.sleep(100)
+            val asked = SystemClock.uptimeMillis()
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {}
+            answers = if (SystemClock.uptimeMillis() - asked < 100) answers + 1 else 0
+            answers == 10
+        }
     }
 
     /** Taps on the middle of an element, or of its first line. */
