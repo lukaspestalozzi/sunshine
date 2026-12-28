@@ -1,0 +1,35 @@
+# The stories of E04, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "The map shows sun and shade"
+description = "A user turns a switch on Android, on iPhone or in the browser, and the map shows which slopes are in the sun and which in shade at the selected time. After every move of the map and every change of the time, the shade is computed for the whole screen."
+verify = "On Q's phone, sun and shade over a valley that Q can see match the slopes outside. In an area seen before, the shade stands within 3 seconds after the map comes to rest."
+covers = ["E04-REQ-01", "E04-REQ-02", "E04-REQ-03", "E04-REQ-04", "E04-REQ-05", "E04-REQ-06", "E04-REQ-07", "E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11", "E04-REQ-12", "E04-REQ-13", "E04-REQ-14", "E04-REQ-15", "E04-REQ-16", "E04-REQ-17", "E04-REQ-18", "E04-REQ-19", "E04-REQ-20", "E04-REQ-21", "E04-REQ-22", "E04-REQ-23", "E04-REQ-24", "E04-REQ-38", "E04-REQ-39", "E04-REQ-40", "E04-REQ-41"]
+okrs = ["OKR-1", "OKR-3", "OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "spec/cases/README.md", "spec/testdata/SETS.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/2-night-details-loading-offline.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/3-zoomed-out-first-start-information-search.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/5-web.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/7-overlay-switch.svg", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/8-overlay-switch-phone-on-its-side.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/11-sun-and-shade.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-5 to AD-11)"]
+after = ["2.2", "3.2"]
+hitl = false
+risk = "high"
+refine = true
+done_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "The whole day at once"
+description = "Sunshine computes the whole day in the background, so that a user drags the sun from morning to evening and sees every step at once, also after going back to a day. The user chooses how fine the cells and the steps are."
+verify = "On Q's phone, a whole day in an area seen before is ready within 110 seconds. After that, dragging the sun shows each step at once, and the longest pause stays at most 100 ms."
+covers = ["E04-REQ-11", "E04-REQ-20", "E04-REQ-21", "E04-REQ-25", "E04-REQ-26", "E04-REQ-27", "E04-REQ-28", "E04-REQ-29", "E04-REQ-30", "E04-REQ-31", "E04-REQ-32", "E04-REQ-33", "E04-REQ-34", "E04-REQ-35", "E04-REQ-36", "E04-REQ-37", "E04-REQ-38", "E04-REQ-39", "E04-REQ-40", "E04-REQ-41"]
+okrs = ["OKR-1", "OKR-3", "OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/6-settings.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/11-sun-and-shade.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-7 to AD-10)"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+done_checkpoint = true
