@@ -167,6 +167,27 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
   });
 }
 
+test('INFO-3: the row with the buttons stays when the details grow on after the panel has reached its limit', async ({ sunshine }) => {
+  const [width, height, bottom] = [402, 874, 34];
+  await sunshine.page.setViewportSize({ width, height });
+  await sunshine.reduceMotion();
+  await sunshine.openAt(NOON);
+  await dress(sunshine, [62, 0, bottom], 160);
+  await sunshine.rest();
+  // One frame of the opening details in which the texts are just as high as the panel can be.
+  await sunshine.panel.evaluate((panel) => {
+    const [body, all] = [panel.querySelector('.body') as HTMLElement, panel.querySelector('.details') as HTMLElement];
+    all.style.height = `${Number.parseFloat(getComputedStyle(body).maxHeight) - body.getBoundingClientRect().height}px`;
+  });
+  await toggle(sunshine).click();
+  await sunshine.frames(2);
+  const before = await boxOf(sunshine.panel.locator('.body'));
+  await details(sunshine).evaluate((all) => all.style.removeProperty('height'));
+  await sunshine.frames(2);
+  expect(await boxOf(sunshine.panel.locator('.body'))).toEqual(before);
+  expect((await boxOf(sunshine.date)).bottom).toBeLessThanOrEqual(height - bottom);
+});
+
 for (const [width, height, percent] of [[1280, 800, 100], [1280, 800, 200], [840, 900, 100], [840, 900, 200], [1024, 500, 100]] as const) {
   test(`E03-REQ-14, VIEW-11: the panel beside the open settings at ${width} × ${height} and ${percent} %`, async ({ sunshine }) => {
     await sunshine.page.setViewportSize({ width, height });

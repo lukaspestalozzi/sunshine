@@ -86,8 +86,8 @@ export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(all);
-    observer.observe(lines);
-    observer.observe(row);
+    // While the details open, the panel stands still at its limit, but what is in it grows on.
+    for (const part of all.children) observer.observe(part);
     return () => observer.disconnect();
   }, []);
 
