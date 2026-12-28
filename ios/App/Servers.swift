@@ -15,8 +15,8 @@ enum Server: String, CaseIterable {
 
     var limits: Limits {
         switch self {
-        case .map: Limits(inProgress: 20, silence: .seconds(10))
-        case .elevation: Limits(inProgress: 5, silence: .seconds(20))
+        case .map: Limits(inProgress: 20, timeout: .seconds(10))
+        case .elevation: Limits(inProgress: 5, timeout: .seconds(20))
         }
     }
 

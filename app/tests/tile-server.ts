@@ -15,7 +15,8 @@ import { tilePicture } from './tile-picture.ts';
  * GET /log, DELETE /log  every request since the last DELETE, which also drops the rule
  *
  * No map shows zoom 4, so its tiles serve the contract page: 4/4/y is not published, 4/5/y fails and
- * 4/0/y never answers. For the same reason a search for `fails` fails, and one for `never` never gets an answer.
+ * 4/0/y never answers. For the same reason a search for `fails` fails, one for `never` never gets an answer, and the
+ * one for `slow` gets one that never ends.
  */
 
 interface Rule {
@@ -102,6 +103,11 @@ createServer(async (request, response) => {
   entry.status = status;
   if (path.startsWith('/api/?')) {
     response.writeHead(status, { 'Content-Type': 'application/json', ...(retryAfter === undefined ? {} : { 'Retry-After': retryAfter }) });
+    if (path.startsWith('/api/?q=slow&')) {
+      const timer = setInterval(() => response.write(' '), 1000);
+      response.on('close', () => clearInterval(timer));
+      return;
+    }
     response.end(status === 200 ? (body ?? answerTo(new URLSearchParams(path.slice('/api/?'.length)).get('q') ?? '')) : '');
     return;
   }

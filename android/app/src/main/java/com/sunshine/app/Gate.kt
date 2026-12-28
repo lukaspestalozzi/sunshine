@@ -14,60 +14,54 @@ import okhttp3.Callback
 import okhttp3.Connection
 import okhttp3.Dispatcher
 import okhttp3.EventListener
+import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import okio.Buffer
 
-/** Where a tile came from: whether a request was needed for it. */
-enum class Origin {
-    NETWORK,
-    STORAGE,
-}
-
-sealed interface TileAnswer {
-    class Tile(val data: ByteArray, val origin: Origin) : TileAnswer
-
-    /** The server has no such tile: a 404, and nothing else (NETW-6). */
-    data object NotPublished : TileAnswer
-
-    data object Unavailable : TileAnswer
-}
-
-/** At most this many requests in progress (NETW-4). One fails when nothing has arrived for so long (NETW-6). */
-class Limits(val inProgress: Int, val silenceSeconds: Long)
+/** What a server has said. Only an answer with the [status] 200 has its [body]. */
+class Answer(val status: Int, val headers: Headers, val body: ByteArray)
 
 /**
- * Gives the tiles of a server: from the [store] where it may, else from the server, whose limits it keeps (AD-4,
- * NETW-1 to NETW-9). The website has the same gate without a store in `app/src/platform/gate.ts`, and the iPhone has
- * it in `Gate.swift`.
- *
- * All its state belongs to one thread of its own, and all answers come on that thread.
+ * At most this many requests in progress (NETW-4). One fails when nothing has arrived for so long, or, where its answer
+ * must be complete by then, so long after its start (NETW-6).
  */
-class Gate(
-    private val userAgent: String,
-    private val server: Server,
-    private val address: String,
-    private val store: TileStore,
-    private val isOnline: () -> Boolean,
-) {
-    private val limits = server.limits
+class Limits(val inProgress: Int, val timeoutSeconds: Long, val mustBeComplete: Boolean = false)
 
-    inner class Request internal constructor(internal val id: TileId, internal val answer: (TileAnswer) -> Unit) {
-        /** The tile in the store, whose time has run out. */
-        internal var kept: KeptTile? = null
-        internal var call: Call? = null
-        internal var silence: ScheduledFuture<*>? = null
+/**
+ * Sends every request to one server and keeps its limits (AD-4, NETW-1 to NETW-9). The website has the same gate in
+ * `app/src/platform/gate.ts`, and the iPhone has it in `Gate.swift`.
+ *
+ * All its state belongs to one thread of its own, and so does what stands on it, such as a store.
+ */
+class Gate(private val userAgent: String, private val limits: Limits) {
+    inner class Request internal constructor() {
+        internal lateinit var answered: (Answer?) -> Unit
+        internal lateinit var call: Call
+        internal var watch: ScheduledFuture<*>? = null
         @Volatile internal var heardAt = 0L
         @Volatile internal var isConnected = false
-        @Volatile internal var isDropped = false
 
-        /** Drops the request when it is no longer needed. One that still waits is never sent. */
+        /** Whether nobody needs its answer any more. */
+        @Volatile
+        var isDropped = false
+            private set
+
+        /**
+         * Sends it as soon as the limits allow it. [answered] gets what the server says, or nothing for a failure, on the
+         * gate's thread. A request that was dropped on its way gets its answer, too, if that has arrived.
+         */
+        fun send(message: okhttp3.Request.Builder, answered: (Answer?) -> Unit) {
+            this.answered = answered
+            call = client.newCall(message.header("User-Agent", userAgent).tag(Request::class.java, this).build())
+            waiting.addLast(this)
+            pump()
+        }
+
+        /** Drops it when it is no longer needed. One that still waits is never sent. */
         fun drop() {
             isDropped = true
-            thread.execute {
-                waiting.remove(this)
-                if (end(this)) call?.cancel()
-            }
+            execute { if (!waiting.remove(this) && end(this)) call.cancel() }
         }
     }
 
@@ -85,7 +79,7 @@ class Gate(
             // Only a backstop: the gate watches the time itself.
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
-            // All tiles share one connection. When the phone changes its network, the old one is dead, and only a
+            // All requests share one connection. When the phone changes its network, the old one is dead, and only a
             // ping without an answer makes the client open a new one.
             .pingInterval(10, TimeUnit.SECONDS)
             .eventListener(
@@ -105,38 +99,15 @@ class Gate(
             }
             .build()
 
-    /** Gets a tile as soon as the limits allow it. [answer] is called once, unless the request is dropped. */
-    fun get(id: TileId, answer: (TileAnswer) -> Unit): Request {
-        val request = Request(id, answer)
-        thread.execute {
-            if (request.isDropped) return@execute
-            val kept = store.find(id)
-            if (kept != null && (System.currentTimeMillis() < kept.freshUntil || !isOnline())) {
-                answer(kept.answer(Origin.STORAGE))
-            } else {
-                // Without a kept tile the server is asked offline, too, in case the phone is wrong about its network.
-                request.kept = kept
-                waiting.addLast(request)
-                pump()
-            }
-        }
+    /** Begins a request on the gate's thread, unless it is dropped by then. [begin] sends it, or finds that there is no need to. */
+    fun ask(begin: (Request) -> Unit): Request {
+        val request = Request()
+        execute { if (!request.isDropped) begin(request) }
         return request
     }
 
-    /** Keeps at most this much from now on. */
-    fun limitKept(bytes: Long) =
-        thread.execute {
-            store.limitBytes = bytes
-            shrink()
-        }
-
-    /** In steps, so that tiles can be had in between. */
-    private fun shrink() {
-        if (store.shrink()) thread.execute(::shrink)
-    }
-
-    /** Removes all kept tiles. [answer] is called with whether that worked. */
-    fun clearKept(answer: (Boolean) -> Unit) = thread.execute { answer(store.clear()) }
+    /** Runs something on the gate's thread, after everything that was asked for before. */
+    fun execute(run: () -> Unit) = thread.execute(run)
 
     private fun pump() {
         wakeUp?.cancel(false)
@@ -151,89 +122,61 @@ class Gate(
     }
 
     private fun send(request: Request) {
-        val (z, x, y) = request.id
-        val message =
-            okhttp3.Request.Builder()
-                .url("$address/$z/$x/$y.${server.type}")
-                .header("User-Agent", userAgent)
-                .tag(Request::class.java, request)
-        val etag = request.kept?.etag
-        val lastModified = request.kept?.lastModified
-        if (etag != null) message.header("If-None-Match", etag)
-        else if (lastModified != null) message.header("If-Modified-Since", lastModified)
-        val call = client.newCall(message.build())
-        request.call = call
         request.heardAt = System.nanoTime()
         inProgress += request
         watch(request)
-        call.enqueue(
+        request.call.enqueue(
             object : Callback {
-                override fun onFailure(call: Call, e: IOException) = answered(request, null, null)
+                override fun onFailure(call: Call, e: IOException) = execute { answered(request, null) }
 
-                override fun onResponse(call: Call, response: Response) =
-                    answered(request, response, response.use { read(request, it) })
+                override fun onResponse(call: Call, response: Response) {
+                    val answer = response.use { read(request, it) }
+                    execute {
+                        obeyPause(response)
+                        answered(request, answer)
+                    }
+                }
             },
         )
     }
 
-    /** What the server says about the tile, or nothing for a failure (NETW-6). Runs on a thread of the network. */
-    private fun read(request: Request, response: Response): KeptTile? {
-        request.heardAt = System.nanoTime()
-        return when (response.code) {
-            200 ->
-                try {
-                    val tile = Buffer()
-                    while (response.body.source().read(tile, PART_BYTES) >= 0) request.heardAt = System.nanoTime()
-                    val data = tile.readByteArray()
-                    if (server.isPicture(data)) {
-                        KeptTile(data, freshUntil(response), response.header("ETag"), response.header("Last-Modified"))
-                    } else {
-                        null
-                    }
-                } catch (_: IOException) {
-                    null
-                }
-            304 ->
-                request.kept?.let {
-                    val lastModified = response.header("Last-Modified") ?: it.lastModified
-                    KeptTile(it.data, freshUntil(response), response.header("ETag") ?: it.etag, lastModified)
-                }
-            404 -> KeptTile(null, freshUntil(response), null, null)
-            else -> null
+    /** The whole answer, or nothing when it breaks off. Runs on a thread of the network. */
+    private fun read(request: Request, response: Response): Answer? {
+        val body = Buffer()
+        hear(request)
+        if (response.code == 200) {
+            try {
+                while (response.body.source().read(body, PART_BYTES) >= 0) hear(request)
+            } catch (_: IOException) {
+                return null
+            }
         }
+        return Answer(response.code, response.headers, body.readByteArray())
     }
 
-    /** NETW-5 */
-    private fun freshUntil(response: Response): Long {
-        val now = System.currentTimeMillis()
-        val maxAge = response.cacheControl.maxAgeSeconds
-        if (maxAge >= 0) return now + TimeUnit.SECONDS.toMillis(maxAge - (response.header("Age")?.toLongOrNull() ?: 0))
-        if (response.header("Expires") == null) return now + DEFAULT_FRESH_MS
-        // What is no date, such as 0, is in the past (RFC 9111).
-        return response.headers.getDate("Expires")?.time ?: now
+    private fun hear(request: Request) {
+        if (!limits.mustBeComplete) request.heardAt = System.nanoTime()
     }
 
-    private fun answered(request: Request, response: Response?, tile: KeptTile?) =
-        thread.execute {
-            response?.let(::obeyPause)
-            if (tile != null) store.keep(request.id, tile)
-            if (end(request)) request.answer(tile?.answer(Origin.NETWORK) ?: request.kept?.answer(Origin.STORAGE) ?: TileAnswer.Unavailable)
-        }
+    private fun answered(request: Request, answer: Answer?) {
+        end(request)
+        request.answered(answer)
+    }
 
     /** Whether the request was still in progress. */
     private fun end(request: Request): Boolean {
         if (!inProgress.remove(request)) return false
-        request.silence?.cancel(false)
+        request.watch?.cancel(false)
         pump()
         return true
     }
 
-    /** Fails the request when nothing is heard for too long, or when it gets no connection. */
+    /** Fails the request when its time is over, or when it gets no connection. */
     private fun watch(request: Request) {
-        val limit = if (request.isConnected) limits.silenceSeconds else CONNECT_SECONDS
+        val limit = if (request.isConnected) limits.timeoutSeconds else CONNECT_SECONDS
         val left = request.heardAt + TimeUnit.SECONDS.toNanos(limit) - System.nanoTime()
-        if (left <= 0) request.call?.cancel()
-        else request.silence = thread.schedule({ watch(request) }, left, TimeUnit.NANOSECONDS)
+        if (left <= 0) request.call.cancel()
+        else request.watch = thread.schedule({ watch(request) }, left, TimeUnit.NANOSECONDS)
     }
 
     /** NETW-9 */
@@ -259,9 +202,6 @@ class Gate(
     private companion object {
         /** NETW-6: a request fails when it has no connection after this long. */
         const val CONNECT_SECONDS = 10L
-
-        /** NETW-5: how long a tile is fresh when the server says nothing. */
-        val DEFAULT_FRESH_MS = TimeUnit.DAYS.toMillis(7)
 
         /** NETW-9: the pause after a 429 without `Retry-After`. */
         val DEFAULT_PAUSE_NANOS = TimeUnit.SECONDS.toNanos(5)

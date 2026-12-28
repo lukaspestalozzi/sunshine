@@ -14,7 +14,8 @@ import type { Pickers, Port, Shelves, Start, TileAnswer, Trail } from './port';
  * - `tiles/<source>/<z>/<x>/<y>`: a tile;
  * - `search?<question>`: Photon's answer to the question, which goes to it as it is;
  * - `shelves/<shelf>`: every text on a shelf, the one that was put there first before the others, each on its own line;
- * - `shelves/<shelf>?<key>`: the text under a key. "Not published" says that there is none.
+ * - `shelves/<shelf>?<key>`: the text under a key. "Not published" says that there is none. The key is a question, so it holds
+ *   nothing that an address would write in another way.
  *
  * On the iPhone, the page fetches the path from its own address. The shell answers 200 with the content and where it came
  * from in the header `Sunshine-From`, `network` or `storage`, 404 for "not published" and 503 for "unavailable". Aborting

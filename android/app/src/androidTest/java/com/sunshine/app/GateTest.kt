@@ -8,6 +8,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.util.Optional
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -19,13 +20,13 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The gate against the tests' own tile server, without the page. */
+/** The gate and the kept tiles against the tests' own tile server, without the page. */
 @RunWith(AndroidJUnit4::class)
 class GateTest {
     private val folder = InstrumentationRegistry.getInstrumentation().targetContext.noBackupFilesDir.resolve("tests")
     private var isOnline = true
     private val store = storeOf(Server.MAP)
-    private val gate = gateOf(Server.MAP, store)
+    private val tiles = tilesOf(Server.MAP, store)
     private val tile = TileId(11, 1070, 721)
 
     @Before
@@ -36,12 +37,12 @@ class GateTest {
 
     private fun storeOf(server: Server) = TileStore(folder.resolve("${server.type}.db"), 1L shl 30)
 
-    private fun gateOf(server: Server, store: TileStore, address: String = BuildConfig.MAP_SERVER) =
-        Gate("Tests", server, address, store) { isOnline }
+    private fun tilesOf(server: Server, store: TileStore, address: String = BuildConfig.MAP_SERVER) =
+        KeptTiles(Gate("Tests", server.limits), server, address, store) { isOnline }
 
-    private fun ask(id: TileId = tile, gate: Gate = this.gate): TileAnswer {
+    private fun ask(id: TileId = tile, tiles: KeptTiles = this.tiles): TileAnswer {
         val answer = CompletableFuture<TileAnswer>()
-        gate.get(id, answer::complete)
+        tiles.get(id, answer::complete)
         return answer.get(30, TimeUnit.SECONDS)
     }
 
@@ -71,7 +72,7 @@ class GateTest {
                 }
             }
             val start = SystemClock.elapsedRealtime()
-            val elevation = gateOf(Server.ELEVATION, storeOf(Server.ELEVATION), "http://127.0.0.1:${server.localPort}")
+            val elevation = tilesOf(Server.ELEVATION, storeOf(Server.ELEVATION), "http://127.0.0.1:${server.localPort}")
             assertEquals(TileAnswer.Unavailable, ask(TileId(1, 2, 3), elevation))
             val waited = SystemClock.elapsedRealtime() - start
             assertTrue("$waited", waited in 9_900..14_000)
@@ -83,10 +84,10 @@ class GateTest {
     @Test
     fun eachServerHasItsOwnLimit() {
         TileServer.rule("delay" to 300)
-        val gates = Server.entries.map { gateOf(it, storeOf(it)) }
-        val all = gates.flatMap { gate -> List(40) { gate to it } }
+        val servers = Server.entries.map { tilesOf(it, storeOf(it)) }
+        val all = servers.flatMap { tiles -> List(40) { tiles to it } }
         val answers = CountDownLatch(all.size)
-        for ((gate, x) in all) gate.get(TileId(12, x, 1)) { answers.countDown() }
+        for ((tiles, x) in all) tiles.get(TileId(12, x, 1)) { answers.countDown() }
         assertTrue(answers.await(30, TimeUnit.SECONDS))
         fun together(log: List<TileServer.Entry>) = log.maxOf { one -> log.count { it.start <= one.start && it.end!! > one.start } }
         val (map, elevation) = together(TileServer.log()) to together(TileServer.elevationLog())
@@ -100,7 +101,7 @@ class GateTest {
         val first = data(ask())
         assertArrayEquals(first, data(ask()))
         // As after a restart of the app.
-        assertArrayEquals(first, data(ask(gate = gateOf(Server.MAP, storeOf(Server.MAP)))))
+        assertArrayEquals(first, data(ask(tiles = tilesOf(Server.MAP, storeOf(Server.MAP)))))
         assertEquals(1, TileServer.log().size)
     }
 
@@ -168,7 +169,7 @@ class GateTest {
 
     private fun clear(): Boolean {
         val answer = CompletableFuture<Boolean>()
-        gate.clearKept(answer::complete)
+        tiles.clear(answer::complete)
         return answer.get(30, TimeUnit.SECONDS)
     }
 
@@ -176,9 +177,9 @@ class GateTest {
     @Test
     fun theKeptTilesCanBeLimitedAndClearedWithoutARequest() {
         ask()
-        gate.limitKept(0)
+        tiles.limit(0)
         assertEquals(Origin.NETWORK, origin(ask()))
-        gate.limitKept(1L shl 30)
+        tiles.limit(1L shl 30)
         assertTrue(clear())
         assertEquals(2, TileServer.log().size)
         assertEquals(Origin.NETWORK, origin(ask()))
@@ -189,9 +190,9 @@ class GateTest {
     @Test
     fun aLowerLimitAndClearingChangeNothingForTheRequestsOnTheirWay() {
         TileServer.rule("delay" to 300)
-        val answers = List(60) { x -> CompletableFuture<TileAnswer>().also { gate.get(TileId(12, x, 1), it::complete) } }
+        val answers = List(60) { x -> CompletableFuture<TileAnswer>().also { tiles.get(TileId(12, x, 1), it::complete) } }
         Thread.sleep(400)
-        gate.limitKept(1000)
+        tiles.limit(1000)
         assertTrue(clear())
         for (answer in answers) assertEquals(Origin.NETWORK, origin(answer.get(30, TimeUnit.SECONDS)))
         val log = TileServer.log()
@@ -207,10 +208,10 @@ class GateTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.noBackupFilesDir.resolve("tiles").deleteRecursively()
         context.getSharedPreferences("settings", 0).edit(commit = true) { putInt("tilesLimit", 0) }
-        lateinit var gate: Gate
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { gate = Sunshine.of(context).gates.getValue(Server.MAP) }
+        lateinit var tiles: KeptTiles
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { tiles = Sunshine.of(context).tiles.getValue(Server.MAP) }
         // A single tile always has room.
-        val origins = listOf(1, 1, 2, 1).map { origin(ask(TileId(11, it, 1), gate)) }
+        val origins = listOf(1, 1, 2, 1).map { origin(ask(TileId(11, it, 1), tiles)) }
         context.deleteSharedPreferences("settings")
         assertEquals(listOf(Origin.NETWORK, Origin.STORAGE, Origin.NETWORK, Origin.NETWORK), origins)
     }
@@ -272,5 +273,72 @@ class GateTest {
         isOnline = true
         ask()
         assertEquals(2, TileServer.log().size)
+    }
+
+    private val photon = Photon(Gate("Tests", Photon.LIMITS), BuildConfig.SEARCH_SERVER)
+
+    /** What Photon gives for a text, or nothing. */
+    private fun search(text: String): String? {
+        val answer = CompletableFuture<Optional<String>>()
+        photon.get(question(text)) { answer.complete(Optional.ofNullable(it?.decodeToString())) }
+        return answer.get(30, TimeUnit.SECONDS).orElse(null)
+    }
+
+    private fun question(text: String) = "q=$text&lat=46.6&lon=8.0&limit=10&lang=default"
+
+    /** E05-REQ-34, NETW-2 */
+    @Test
+    fun aSearchSendsTheQuestionAsItIs() {
+        assertTrue("Lauteraar Rothörner" in search("lauteraar%20roth")!!)
+        assertEquals(listOf("/api/?${question("lauteraar%20roth")}" to "Tests"), TileServer.everything().map { it.path to it.userAgent })
+    }
+
+    /** E05-REQ-09, E05-REQ-35, NETW-4: one at a time, and none that was dropped while it waited. */
+    @Test
+    fun searchesGoOneByOne() {
+        TileServer.rule("delay" to 300)
+        val answers = CountDownLatch(4)
+        val requests = "abcdef".map { letter -> photon.get(question("$letter")) { answers.countDown() } }
+        Thread.sleep(150)
+        requests[0].drop()
+        requests[2].drop()
+        assertTrue(answers.await(30, TimeUnit.SECONDS))
+        val log = TileServer.everything()
+        assertEquals("abdef", log.joinToString("") { it.path.substringAfter("q=").take(1) })
+        for ((one, next) in log.zipWithNext()) assertTrue("${one.end} and ${next.start}", next.start >= one.end!!)
+    }
+
+    /** E05-REQ-35, NETW-6: for a search, everything but a whole answer is a failure. */
+    @Test
+    fun aSearchWithoutAWholeAnswerFails() {
+        for (status in listOf(404, 500, 302)) {
+            TileServer.rule("status" to status)
+            assertEquals("$status", null, search("lau"))
+        }
+        // One space a second: it is never silent, but never whole.
+        val start = SystemClock.elapsedRealtime()
+        assertEquals(null, search("slow"))
+        val waited = SystemClock.elapsedRealtime() - start
+        assertTrue("$waited", waited in 9_900..14_000)
+    }
+
+    /** E05-REQ-35, NETW-9 */
+    @Test
+    fun aSearchWaitsForTheEndOfThePauseThatPhotonAsksFor() {
+        for ((rule, least) in
+            listOf(
+                mapOf("status" to 429, "retryAfter" to "3") to 3000,
+                mapOf("status" to 503, "retryAfter" to "2") to 2000,
+                mapOf("status" to 429) to 5000,
+                mapOf("status" to 503) to 0,
+            )) {
+            TileServer.reset()
+            TileServer.rule(*rule.toList().toTypedArray())
+            assertEquals("$rule", null, search("lau"))
+            TileServer.rule()
+            assertTrue("$rule", search("lau") != null)
+            val (first, second) = TileServer.everything()
+            assertTrue("$rule: ${second.start - first.end!!}", second.start - first.end in least - 100L..least + 2500L)
+        }
     }
 }

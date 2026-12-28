@@ -16,23 +16,31 @@ class Sunshine private constructor(context: Context) {
     /** The phone's backup includes this file, and nothing else (`res/xml/backup.xml`). */
     val settings: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    /** The one gate to each server (AD-4). */
-    val gates =
+    /** The folder that Android leaves out of backups and transfers (PRIVACY-3) and never clears by itself (KEEP-1). */
+    private val folder = context.noBackupFilesDir
+
+    /** The one way to the tiles of each server (AD-4). */
+    val tiles =
         mapOf(Server.MAP to BuildConfig.MAP_SERVER, Server.ELEVATION to BuildConfig.ELEVATION_SERVER).mapValues { (server, address) ->
-            // A folder that Android leaves out of backups and transfers (PRIVACY-3) and never clears by itself (KEEP-1).
-            val store = TileStore(context.noBackupFilesDir.resolve("tiles/${server.name.lowercase()}.db"), bytes(settings.getInt(TILES_LIMIT, DEFAULT_TILES_LIMIT)))
-            Gate(USER_AGENT, server, address, store) { internet.isThere }
+            val limit = bytes(settings.getInt(TILES_LIMIT, DEFAULT_TILES_LIMIT))
+            val store = TileStore(folder.resolve("tiles/${server.name.lowercase()}.db"), limit)
+            KeptTiles(Gate(USER_AGENT, server.limits), server, address, store) { internet.isThere }
         }
+
+    /** The one way to Photon. */
+    val photon = Photon(Gate(USER_AGENT, Photon.LIMITS), BuildConfig.SEARCH_SERVER)
+
+    val shelves = Shelves(folder.resolve("searches/searches.db"))
 
     /** Keeps at most so many MiB for each server, also at the next start, before the page can say it again (CFG-1). */
     fun limitKeptTiles(mebibytes: Int) {
         settings.edit { putInt(TILES_LIMIT, mebibytes) }
-        gates.values.forEach { it.limitKept(bytes(mebibytes)) }
+        tiles.values.forEach { it.limit(bytes(mebibytes)) }
     }
 
     /** Removes all kept tiles. [answer] is called on another thread with whether that worked for all servers. */
     fun clearKeptTiles(answer: (Boolean) -> Unit) {
-        val answers = gates.values.map { gate -> CompletableFuture<Boolean>().also { gate.clearKept(it::complete) } }
+        val answers = tiles.values.map { one -> CompletableFuture<Boolean>().also { one.clear(it::complete) } }
         CompletableFuture.allOf(*answers.toTypedArray()).thenRun { answer(answers.all { it.join() }) }
     }
 

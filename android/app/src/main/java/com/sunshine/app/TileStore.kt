@@ -2,7 +2,6 @@ package com.sunshine.app
 
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteException
 import java.io.File
 
 /** A tile of a server. */
@@ -23,14 +22,21 @@ class KeptTile(val data: ByteArray?, val freshUntil: Long, val etag: String?, va
  * The tiles of one server that the phone keeps (REG-1, KEEP-1, KEEP-2). It belongs to the thread of the server's gate.
  * The iPhone has the same store in `TileStore.swift`.
  *
- * A database that fails never stops the app: a tile that can't be read is not kept, and one that can't be written is
- * used without being kept.
+ * On a failure, a tile that can't be read is not kept, and one that can't be written is used without being kept.
  */
-class TileStore(private val file: File, limitBytes: Long) {
+class TileStore(file: File, limitBytes: Long) {
     /** What is beyond a lower one goes with [shrink]. */
     var limitBytes = limitBytes
 
-    private var database: SQLiteDatabase? = null
+    private val database =
+        Database(file) { database ->
+            for (statement in TABLES) database.execSQL(statement)
+            database.rawQuery("SELECT total(size), max(used) FROM tile", null).use {
+                it.moveToFirst()
+                size = it.getLong(0)
+                uses = it.getLong(1)
+            }
+        }
     /** The bytes of all tiles. */
     private var size = 0L
     /** Counts the uses, so that the tile with the lowest number is the least recently used one. */
@@ -39,14 +45,14 @@ class TileStore(private val file: File, limitBytes: Long) {
     /** The tile, if it is kept. It then counts as used. */
     fun find(id: TileId): KeptTile? {
         val (row, tile) =
-            attempt { database ->
+            database.attempt { database ->
                 database.rawQuery("SELECT rowid, fresh_until, etag, last_modified, data FROM tile $WHERE", id.key).use {
                     if (it.moveToFirst()) it.getLong(0) to KeptTile(it.getBlob(4), it.getLong(1), it.getString(2), it.getString(3))
                     else null
                 }
             } ?: return null
         // On a full phone this fails, and the tile is there all the same.
-        attempt { it.execSQL("UPDATE tile SET used = ? WHERE rowid = ?", arrayOf(++uses, row)) }
+        database.attempt { it.execSQL("UPDATE tile SET used = ? WHERE rowid = ?", arrayOf(++uses, row)) }
         return tile
     }
 
@@ -56,7 +62,7 @@ class TileStore(private val file: File, limitBytes: Long) {
      * Each statement stands for itself: when one fails, the store is right as it is then.
      */
     fun keep(id: TileId, tile: KeptTile) {
-        attempt { database ->
+        database.attempt { database ->
             // The rows of a table begin at 1.
             val (replaced, replacedBytes) = database.tile("SELECT rowid, size FROM tile $WHERE", *id.key) ?: Place(0, 0)
             val more = (tile.data?.size ?: 0) - replacedBytes
@@ -84,7 +90,7 @@ class TileStore(private val file: File, limitBytes: Long) {
      * @return whether there are more of them
      */
     fun shrink(): Boolean =
-        attempt { database ->
+        database.attempt { database ->
             if (size <= limitBytes) return@attempt false
             if (database.makeRoom()) return@attempt true
             // Only then the file gets smaller.
@@ -92,17 +98,8 @@ class TileStore(private val file: File, limitBytes: Long) {
             false
         } ?: false
 
-    /**
-     * Removes all tiles with their file, so that it also works on a full phone and with a damaged file.
-     *
-     * @return whether no tile is left
-     */
-    fun clear(): Boolean {
-        database?.close()
-        database = null
-        SQLiteDatabase.deleteDatabase(file)
-        return !file.exists()
-    }
+    /** Removes all tiles, and says whether none is left. */
+    fun clear(): Boolean = database.clear()
 
     private data class Place(val row: Long, val size: Long)
 
@@ -123,38 +120,6 @@ class TileStore(private val file: File, limitBytes: Long) {
 
     private fun SQLiteDatabase.tile(query: String, vararg key: String): Place? =
         rawQuery(query, key).use { if (it.moveToFirst()) Place(it.getLong(0), it.getLong(1)) else null }
-
-    private fun <T> attempt(use: (SQLiteDatabase) -> T): T? =
-        try {
-            use(database ?: open().also { database = it })
-        } catch (_: SQLiteException) {
-            // Android closes and removes a database that is damaged. The next use begins a new one.
-            if (database?.isOpen == false) database = null
-            null
-        }
-
-    private fun open(): SQLiteDatabase {
-        file.parentFile!!.mkdirs()
-        val how =
-            SQLiteDatabase.OpenParams.Builder()
-                .addOpenFlags(SQLiteDatabase.CREATE_IF_NECESSARY or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING)
-                // A tile that is lost with the phone's power costs a request.
-                .setSynchronousMode("NORMAL")
-                .build()
-        val database = SQLiteDatabase.openDatabase(file, how)
-        try {
-            for (statement in TABLES) database.execSQL(statement)
-            database.rawQuery("SELECT total(size), max(used) FROM tile", null).use {
-                it.moveToFirst()
-                size = it.getLong(0)
-                uses = it.getLong(1)
-            }
-        } catch (e: SQLiteException) {
-            database.close()
-            throw e
-        }
-        return database
-    }
 
     private companion object {
         const val WHERE = "WHERE z = ? AND x = ? AND y = ?"

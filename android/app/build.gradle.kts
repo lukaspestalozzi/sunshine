@@ -27,6 +27,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "MAP_SERVER", "\"https://tile.opentopomap.org\"")
         buildConfigField("String", "ELEVATION_SERVER", "\"https://tiles.mapterhorn.com\"")
+        buildConfigField("String", "SEARCH_SERVER", "\"https://photon.komoot.io\"")
         manifestPlaceholders["cleartext"] = "false"
     }
     signingConfigs {
@@ -48,6 +49,7 @@ android {
             isDebuggable = true
             buildConfigField("String", "MAP_SERVER", "\"http://127.0.0.1:8123\"")
             buildConfigField("String", "ELEVATION_SERVER", "\"http://127.0.0.1:8123\"")
+            buildConfigField("String", "SEARCH_SERVER", "\"http://127.0.0.1:8123\"")
             manifestPlaceholders["cleartext"] = "true"
         }
     }

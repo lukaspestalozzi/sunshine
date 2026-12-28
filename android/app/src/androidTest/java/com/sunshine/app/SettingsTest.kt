@@ -338,7 +338,7 @@ class SettingsTest : PhoneTest() {
                 "return box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight || part.scrollWidth > part.clientWidth + 1 })" +
                 ".filter((part) => getComputedStyle(part).display !== 'inline' && part.checkVisibility()).map((part) => part.textContent).join()"
         assertEquals("", phone.page(cutOff))
-        phone.page("document.querySelector('.page').scrollTo(0, 0)")
+        phone.page("document.querySelector('.page:not([inert])').scrollTo(0, 0)")
         open("coordinates", "Coordinates")
         phone.picture("largest-text-choice")
         assertEquals("", phone.page(cutOff))

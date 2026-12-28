@@ -2,14 +2,15 @@ import XCTest
 
 @testable import Sunshine
 
-/// The gate against the tests' own tile server, without the page.
+/// The gate and the kept tiles against the tests' own tile server, without the page.
 @MainActor
 final class GateTests: XCTestCase {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "gate-tests")
     private let tile = TileId(z: 11, x: 1070, y: 721)
     private var isOnline = true
     private var store: TileStore!
-    private var gate: Gate!
+    private var tiles: KeptTiles!
+    private let photon = Photon(userAgent: "Tests")
 
     override func setUp() async throws {
         // The app that carries the tests must ask for no tiles of its own.
@@ -18,21 +19,21 @@ final class GateTests: XCTestCase {
         try await TileServer.reset()
         isOnline = true
         store = newStore(.map)
-        gate = newGate(.map, store)
+        tiles = newTiles(.map, store)
     }
 
     private func newStore(_ server: Server) -> TileStore {
         TileStore(folder.appending(path: "\(server.rawValue).db"), limitBytes: 1 << 30)
     }
 
-    private func newGate(_ server: Server, _ store: TileStore) -> Gate {
-        Gate(userAgent: "Tests", server: server, store: store) { self.isOnline }
+    private func newTiles(_ server: Server, _ store: TileStore) -> KeptTiles {
+        KeptTiles(Gate(userAgent: "Tests", limits: server.limits), server: server, store: store) { self.isOnline }
     }
 
-    private func ask(_ id: TileId? = nil, _ gate: Gate? = nil) async -> TileAnswer {
-        let (id, gate) = (id ?? tile, gate ?? self.gate!)
+    private func ask(_ id: TileId? = nil, _ tiles: KeptTiles? = nil) async -> TileAnswer {
+        let (id, tiles) = (id ?? tile, tiles ?? self.tiles!)
         return await withCheckedContinuation { answer in
-            _ = gate.get(id) { answer.resume(returning: $0) }
+            _ = tiles.get(id) { answer.resume(returning: $0) }
         }
     }
 
@@ -66,8 +67,9 @@ final class GateTests: XCTestCase {
         try await TileServer.setRule(.init(delay: 300))
         var answers = 0
         var requests: [Gate.Request] = []
-        for gate in [gate!, newGate(.elevation, newStore(.elevation))] {
-            for x in 0..<80 { requests.append(gate.get(TileId(z: 10, x: x, y: 1)) { _ in answers += 1 }) }
+        let both: [KeptTiles] = [tiles, newTiles(.elevation, newStore(.elevation))]
+        for tiles in both {
+            for x in 0..<80 { requests.append(tiles.get(TileId(z: 10, x: x, y: 1)) { _ in answers += 1 }) }
         }
         // The first ones are on their way, the last 20 of each still wait.
         try await Task.sleep(for: .milliseconds(150))
@@ -84,7 +86,7 @@ final class GateTests: XCTestCase {
 
     /// NETW-9
     func testNothingIsSentWhileTheServerAsksForAPause() async throws {
-        let elevation = newGate(.elevation, newStore(.elevation))
+        let elevation = newTiles(.elevation, newStore(.elevation))
         try await TileServer.setRule(.init(path: "webp$", status: 503, retryAfter: "5"))
         assertUnavailable(await ask(TileId(z: 10, x: 1, y: 1), elevation))
         try await TileServer.setRule(.init(status: 200))
@@ -109,12 +111,12 @@ final class GateTests: XCTestCase {
     /// NETW-6
     func testARequestFailsAfterItsTimeOfSilence() async throws {
         for (server, seconds) in [(Server.map, 10.0), (.elevation, 20)] {
-            let gate = newGate(server, newStore(server))
+            let tiles = newTiles(server, newStore(server))
             // The server answers, and so there is a connection to it.
             try await TileServer.reset()
-            _ = data(await ask(TileId(z: 10, x: 1, y: 1), gate))
+            _ = data(await ask(TileId(z: 10, x: 1, y: 1), tiles))
             try await TileServer.setRule(.init(delay: -1))
-            let waited = await timeToFail(gate)
+            let waited = await timeToFail(tiles)
             XCTAssertTrue(waited >= .seconds(seconds - 0.1) && waited < .seconds(seconds + 4), "\(waited)")
         }
     }
@@ -123,13 +125,13 @@ final class GateTests: XCTestCase {
     /// of its server, and so there is no connection as far as it knows.
     func testARequestWithoutAConnectionFailsAfter10Seconds() async throws {
         try await TileServer.setRule(.init(delay: -1))
-        let waited = await timeToFail(newGate(.elevation, newStore(.elevation)))
+        let waited = await timeToFail(newTiles(.elevation, newStore(.elevation)))
         XCTAssertTrue(waited >= .seconds(9.9) && waited < .seconds(14), "\(waited)")
     }
 
-    private func timeToFail(_ gate: Gate) async -> Duration {
+    private func timeToFail(_ tiles: KeptTiles) async -> Duration {
         let start = ContinuousClock.now
-        assertUnavailable(await ask(TileId(z: 10, x: 2, y: 1), gate))
+        assertUnavailable(await ask(TileId(z: 10, x: 2, y: 1), tiles))
         return ContinuousClock.now - start
     }
 
@@ -138,7 +140,7 @@ final class GateTests: XCTestCase {
         let first = data(await ask())
         assertTile(first, await ask())
         // As after a restart of the app.
-        assertTile(first, await ask(nil, newGate(.map, newStore(.map))))
+        assertTile(first, await ask(nil, newTiles(.map, newStore(.map))))
         let log = try await TileServer.log()
         XCTAssertEqual(log.count, 1)
     }
@@ -205,12 +207,12 @@ final class GateTests: XCTestCase {
     /// E02-REQ-19, E02-REQ-20
     func testTheKeptTilesCanBeLimitedAndClearedWithoutARequest() async throws {
         _ = await ask()
-        gate.limitKept(0)
+        tiles.limit(0)
         // Nobody hears when that is done.
         try await eventually("the lower limit") { await store.find(tile) == nil }
         assertFrom(.network, await ask())
-        gate.limitKept(1 << 30)
-        let isCleared = await gate.clearKept()
+        tiles.limit(1 << 30)
+        let isCleared = await tiles.clear()
         XCTAssertTrue(isCleared)
         let log = try await TileServer.log()
         XCTAssertEqual(log.count, 2)
@@ -222,10 +224,10 @@ final class GateTests: XCTestCase {
     func testALowerLimitAndClearingChangeNothingForTheRequestsOnTheirWay() async throws {
         try await TileServer.setRule(.init(delay: 300))
         var answers: [TileAnswer] = []
-        for x in 0..<60 { _ = gate.get(TileId(z: 12, x: x, y: 1)) { answers.append($0) } }
+        for x in 0..<60 { _ = tiles.get(TileId(z: 12, x: x, y: 1)) { answers.append($0) } }
         try await Task.sleep(for: .milliseconds(400))
-        gate.limitKept(1000)
-        let isCleared = await gate.clearKept()
+        tiles.limit(1000)
+        let isCleared = await tiles.clear()
         XCTAssertTrue(isCleared)
         try await eventually("60 answers") { answers.count == 60 }
         for answer in answers { assertFrom(.network, answer) }
@@ -239,10 +241,10 @@ final class GateTests: XCTestCase {
     func testTheChosenLimitHoldsFromTheStart() async {
         Kept.tilesLimit.text = "0"
         defer { Kept.tilesLimit.text = nil }
-        let gate = (UIApplication.shared.delegate as! AppDelegate).newGates(in: folder)[.map]!
+        let tiles = Services(in: folder) { true }.tiles[.map]!
         // A single tile always has room.
         for (x, origin) in [(1, Origin.network), (1, .storage), (2, .network), (1, .network)] {
-            assertFrom(origin, await ask(TileId(z: 11, x: x, y: 1), gate))
+            assertFrom(origin, await ask(TileId(z: 11, x: x, y: 1), tiles))
         }
     }
 
@@ -305,5 +307,72 @@ final class GateTests: XCTestCase {
         _ = await ask()
         let online = try await TileServer.log()
         XCTAssertEqual(online.count, 2)
+    }
+
+    private func question(_ text: String) -> String { "q=\(text)&lat=46.6&lon=8.0&limit=10&lang=default" }
+
+    /// What Photon gives for a text, or nothing.
+    private func search(_ text: String) async -> String? {
+        await withCheckedContinuation { answer in
+            _ = photon.get(question(text)) { answer.resume(returning: $0.map { String(decoding: $0, as: UTF8.self) }) }
+        }
+    }
+
+    /// E05-REQ-34, NETW-2
+    func testASearchSendsTheQuestionAsItIs() async throws {
+        let text = await search("lauteraar%20roth")
+        XCTAssertEqual(text?.contains("Lauteraar Rothörner"), true)
+        let log = try await TileServer.everything()
+        XCTAssertEqual(log.map(\.path), ["/api/?\(question("lauteraar%20roth"))"])
+        XCTAssertEqual(log.first?.userAgent, "Tests")
+    }
+
+    /// E05-REQ-09, E05-REQ-35, NETW-4: one at a time, and none that was dropped while it waited.
+    func testSearchesGoOneByOne() async throws {
+        try await TileServer.setRule(.init(delay: 300))
+        var answers = 0
+        let requests = "abcdef".map { photon.get(question(String($0))) { _ in answers += 1 } }
+        try await Task.sleep(for: .milliseconds(150))
+        requests[0].drop()
+        requests[2].drop()
+        try await eventually("four answers") { answers == 4 }
+        let log = try await TileServer.everything()
+        XCTAssertEqual(log.compactMap { $0.path.split(separator: "=")[1].first }.map(String.init).joined(), "abdef")
+        for (one, next) in zip(log, log.dropFirst()) { XCTAssertGreaterThanOrEqual(next.start, try XCTUnwrap(one.end) - 1) }
+    }
+
+    /// E05-REQ-35, NETW-6: for a search, everything but a whole answer is a failure.
+    func testASearchWithoutAWholeAnswerFails() async throws {
+        for status in [404, 500, 302] {
+            try await TileServer.setRule(.init(status: status))
+            let text = await search("lau")
+            XCTAssertNil(text, "\(status)")
+        }
+        // Spaces that never end: it is never silent, but never whole.
+        let start = ContinuousClock.now
+        let text = await search("slow")
+        XCTAssertNil(text)
+        let waited = ContinuousClock.now - start
+        XCTAssertTrue((.milliseconds(9900)...(.seconds(14))).contains(waited), "\(waited)")
+    }
+
+    /// E05-REQ-35, NETW-9
+    func testASearchWaitsForTheEndOfThePauseThatPhotonAsksFor() async throws {
+        let rules: [(TileServer.Rule, Double)] = [
+            (.init(status: 429, retryAfter: "3"), 3000), (.init(status: 503, retryAfter: "2"), 2000),
+            (.init(status: 429), 5000), (.init(status: 503), 0),
+        ]
+        for (rule, least) in rules {
+            try await TileServer.reset()
+            try await TileServer.setRule(rule)
+            let first = await search("lau")
+            XCTAssertNil(first, "\(rule)")
+            try await TileServer.setRule(.init())
+            let second = await search("lau")
+            XCTAssertNotNil(second, "\(rule)")
+            let log = try await TileServer.everything()
+            let waited = try log[1].start - XCTUnwrap(log[0].end)
+            XCTAssertTrue((least - 100...least + 2500).contains(waited), "\(rule): \(waited)")
+        }
     }
 }

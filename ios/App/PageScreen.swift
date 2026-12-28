@@ -20,9 +20,15 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
             "sunshineScreenOn": { UIApplication.shared.isIdleTimerDisabled = $0 == "true" },
             "sunshineTilesLimit": { [weak self] in
                 Kept.tilesLimit.text = $0
-                self?.address.gates.values.forEach { $0.limitKept(Kept.tilesLimitBytes) }
+                self?.address.services.tiles.values.forEach { $0.limit(Kept.tilesLimitBytes) }
             },
             "sunshineClearTiles": { [weak self] _ in Task { await self?.clearKeptTiles() } },
+            "sunshineShelve": { [weak self] in
+                self?.address.services.shelves.put(try! JSONDecoder().decode(NewTexts.self, from: Data($0.utf8)))
+            },
+            "sunshineClearShelves": { [weak self] _ in
+                self?.address.services.shelves.clear { self?.answer("sunshineshelvescleared", String($0)) }
+            },
             "sunshinePickDate": { [weak self] in self?.pick(.date, $0) },
             "sunshinePickTime": { [weak self] in self?.pick(.time, $0) },
         ]
@@ -44,7 +50,7 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
 
     private func clearKeptTiles() async {
         var isDone = true
-        for gate in address.gates.values where await !gate.clearKept() { isDone = false }
+        for tiles in address.services.tiles.values where await !tiles.clear() { isDone = false }
         answer("sunshinecleared", String(isDone))
     }
 
@@ -73,8 +79,8 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
         return view
     }()
 
-    init(gates: [Server: Gate], internet: Internet) {
-        address = PageAddress(gates: gates)
+    init(_ services: Services, internet: Internet) {
+        address = PageAddress(services)
         self.internet = internet
         super.init(nibName: nil, bundle: nil)
     }

@@ -12,11 +12,13 @@
         android:label="@string/app_name"
         android:theme="@style/Theme.Sunshine"
         android:usesCleartextTraffic="${cleartext}">
-        <!-- The page keeps its state itself: no change of the window starts it again (VIEW-4). -->
+        <!-- The page keeps its state itself: no change of the window starts it again (VIEW-4). Android 10 says how high the
+             keyboard is only to an app that wants to be resized for it. The page then makes room itself. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|keyboard|keyboardHidden|navigation|layoutDirection|locale|fontWeightAdjustment|colorMode|touchscreen"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

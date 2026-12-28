@@ -40,11 +40,13 @@ class MainActivity : ComponentActivity() {
         private set
 
     private val sunshine by lazy { Sunshine.of(this) }
-    private val tiles by lazy { Tiles(sunshine.gates) }
+    private val asking by lazy { Asking(sunshine) }
     private val pickers = Pickers(this) { web?.evaluateJavascript(event("sunshinepicked", it?.let(JSONObject::quote)), null) }
     /** How the app started, for the page. */
     private lateinit var start: String
     private var insets: Insets? = null
+    /** How far the keyboard reaches up from the lower edge of the window. */
+    private var keyboard = 0
     private var startScript: ScriptHandler? = null
     private val tellInternet = { runOnUiThread { web?.let { tell(it, "sunshineonline") } } }
 
@@ -72,7 +74,7 @@ class MainActivity : ComponentActivity() {
         pickers.close()
         web?.let {
             sunshine.internet.listeners -= tellInternet
-            tiles.dropAll()
+            asking.dropAll()
             it.destroy()
         }
         super.onDestroy()
@@ -112,7 +114,7 @@ class MainActivity : ComponentActivity() {
         web.isVerticalScrollBarEnabled = false
         web.isHorizontalScrollBarEnabled = false
         web.webViewClient = PageFiles()
-        WebViewCompat.addWebMessageListener(web, "sunshineTiles", setOf(ORIGIN), tiles)
+        WebViewCompat.addWebMessageListener(web, "sunshineAsk", setOf(ORIGIN), asking)
         fun listen(name: String, take: (String) -> Unit) =
             WebViewCompat.addWebMessageListener(web, name, setOf(ORIGIN)) { _, message, _, _, _ -> take(message.data!!) }
         listen("sunshineState") { sunshine.settings.edit { putString("state", it) } }
@@ -125,11 +127,15 @@ class MainActivity : ComponentActivity() {
             window.setFlags(if (it.toBooleanStrict()) flag else 0, flag)
         }
         listen("sunshineTilesLimit") { sunshine.limitKeptTiles(it.toInt()) }
-        listen("sunshineClearTiles") {
-            sunshine.clearKeptTiles { isDone ->
-                runOnUiThread { web.evaluateJavascript(event("sunshinecleared", isDone), null) }
-            }
+        fun cleared(name: String) = { isDone: Boolean -> runOnUiThread { web.evaluateJavascript(event(name, isDone), null) } }
+        listen("sunshineClearTiles") { sunshine.clearKeptTiles(cleared("sunshinecleared")) }
+        listen("sunshineShelve") { text ->
+            val message = JSONObject(text)
+            val rows = message.getJSONArray("rows")
+            val texts = List(rows.length()) { i -> rows.getJSONArray(i).run { getString(0) to getString(1) } }
+            sunshine.shelves.put(Shelf.valueOf(message.getString("shelf").uppercase()), message.getInt("limit"), texts)
         }
+        listen("sunshineClearShelves") { sunshine.shelves.clear(cleared("sunshineshelvescleared")) }
         listen("sunshinePickDate", pickers::openDate)
         listen("sunshinePickTime", pickers::openTime)
         sunshine.internet.listeners += tellInternet
@@ -138,9 +144,11 @@ class MainActivity : ComponentActivity() {
         // the insets for itself, although the page lies below the bars.
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, all ->
             val now = all.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val keyboardNow = all.getInsets(WindowInsetsCompat.Type.ime()).bottom
             val first = insets == null
-            if (now != insets) {
+            if (now != insets || keyboardNow != keyboard) {
                 insets = now
+                keyboard = keyboardNow
                 tell(web, "sunshinewindow")
             }
             if (first) web.loadUrl(PAGE)
@@ -159,7 +167,7 @@ class MainActivity : ComponentActivity() {
         val (top, right, bottom, left) = listOf(covered.top, covered.right, covered.bottom, covered.left).map { it / density }
         val script =
             "window.sunshineWindow = { textScale: ${resources.configuration.fontScale}, " +
-                "insets: { top: $top, right: $right, bottom: $bottom, left: $left } }; " +
+                "insets: { top: $top, right: $right, bottom: $bottom, left: $left }, keyboard: ${keyboard / density} }; " +
                 "window.sunshineOnline = ${sunshine.internet.isThere}; " +
                 "window.sunshineTimeZone = ${JSONObject.quote(TimeZone.getDefault().id)}; " +
                 "window.sunshineStart = $start"
@@ -208,7 +216,7 @@ class MainActivity : ComponentActivity() {
             return true
         }
 
-        override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) = tiles.dropAll()
+        override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) = asking.dropAll()
 
         /** Android ends the page's process when it needs the memory. Then the page starts anew. */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {

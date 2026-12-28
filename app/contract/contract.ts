@@ -67,7 +67,7 @@ const checks: Record<string, () => Promise<string | undefined>> = {
   },
   'the shelves keep texts, the newest ones': async () => {
     const { shelves } = port;
-    const key = 'q=zürich%20hb&lat=46.6&lon=8.0';
+    const key = `q=${encodeURIComponent("zürich hb (l'art)*!~")}&lat=46.6&lon=8.0`;
     const seen: unknown[] = [await shelves.clear(), await shelves.all('recent'), await shelves.get('answers', key)];
     shelves.put('recent', 3, [['a', '{"text":"Ä"}'], ['b', '{"text":"b"}'], ['c', '{"text":"c"}']]);
     shelves.put('recent', 3, [['a', '{"text":"a"}'], ['d', '{"text":"d"}']]);

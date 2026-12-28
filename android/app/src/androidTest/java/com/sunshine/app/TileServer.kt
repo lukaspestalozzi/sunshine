@@ -17,8 +17,11 @@ object TileServer {
         val end: Long?,
         val status: Int?,
     ) {
-        val zoom = path.split('/')[1].toInt()
-        val column = path.split('/')[2].toInt()
+        val zoom
+            get() = path.split('/')[1].toInt()
+
+        val column
+            get() = path.split('/')[2].toInt()
     }
 
     /** The requests for map tiles. */
@@ -26,6 +29,9 @@ object TileServer {
 
     /** The requests for elevation tiles. */
     fun elevationLog() = everything().filter { it.path.endsWith(".webp") }
+
+    /** The questions to Photon. */
+    fun searchLog() = everything().filter { it.path.startsWith("/api/") }.map { it.path.substringAfter('?') }
 
     fun everything(): List<Entry> {
         val log = JSONArray(send("GET", "log"))

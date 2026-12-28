@@ -1,51 +1,79 @@
 import UniformTypeIdentifiers
 import WebKit
 
-/// Answers the page's requests to its own address: its files, and tiles from the servers
+/// Answers the page's requests to its own address: its files, and what it asks the shell for by a path
 /// (`app/src/platform/shell.ts`).
 @MainActor
 final class PageAddress: NSObject, WKURLSchemeHandler {
     static let scheme = "sunshine"
     static let page = URL(string: "sunshine://app/dist/index.html")!
 
-    /// The one gate to each server (AD-4). The tests put others in their place.
-    var gates: [Server: Gate]
-    private var requests: [ObjectIdentifier: Gate.Request] = [:]
+    /// The tests put others in their place.
+    var services: Services
+    /// What drops each question that has no answer yet.
+    private var open: [ObjectIdentifier: () -> Void] = [:]
 
-    init(gates: [Server: Gate]) {
-        self.gates = gates
+    init(_ services: Services) {
+        self.services = services
     }
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         let url = task.request.url!
-        if let (server, tile) = Self.tile(url) {
-            requests[ObjectIdentifier(task)] = gates[server]!.get(tile) { [weak self] answer in
-                self?.requests[ObjectIdentifier(task)] = nil
+        // The first is the folder of the page's own files.
+        let steps = Array(url.pathComponents.dropFirst(2))
+        switch steps.first {
+        case "tiles":
+            let numbers = steps.dropFirst(2).compactMap { Int($0) }
+            guard numbers.count == 3, let server = Server(rawValue: steps[1]) else { preconditionFailure("Not a tile: \(url)") }
+            let request = services.tiles[server]!.get(TileId(z: numbers[0], x: numbers[1], y: numbers[2])) { [weak self] answer in
                 switch answer {
-                case .tile(let data, let origin):
-                    Self.finish(task, 200, "image/\(server.type)", data, ["Sunshine-From": origin.rawValue])
-                case .notPublished: Self.finish(task, 404)
-                case .unavailable: Self.finish(task, 503)
+                case .tile(let data, let origin): self?.answer(task, "image/\(server.type)", data, from: origin)
+                case .notPublished: self?.answer(task, 404)
+                case .unavailable: self?.answer(task, 503)
                 }
             }
-        } else if let file = Self.file(url), let data = try? Data(contentsOf: file) {
-            Self.finish(task, 200, Self.mimeType(file), data)
-        } else {
-            Self.finish(task, 404)
+            open[ObjectIdentifier(task)] = request.drop
+        case "search":
+            let request = services.photon.get(url.query(percentEncoded: true)!) { [weak self] text in
+                if let text { self?.answer(task, Self.text, text, from: .network) } else { self?.answer(task, 503) }
+            }
+            open[ObjectIdentifier(task)] = request.drop
+        case "shelves":
+            guard steps.count == 2, let shelf = Shelf(rawValue: steps[1]) else { preconditionFailure("Not a shelf: \(url)") }
+            open[ObjectIdentifier(task)] = {}
+            if let key = url.query(percentEncoded: true) {
+                services.shelves.get(shelf, key) { [weak self] text in
+                    if let text { self?.answer(task, Self.text, Data(text.utf8), from: .storage) } else { self?.answer(task, 404) }
+                }
+            } else {
+                services.shelves.all(shelf) { [weak self] texts in
+                    self?.answer(task, Self.text, Data(texts.joined(separator: "\n").utf8), from: .storage)
+                }
+            }
+        default:
+            if let file = Self.file(url), let data = try? Data(contentsOf: file) {
+                Self.finish(task, 200, Self.mimeType(file), data)
+            } else {
+                Self.finish(task, 404)
+            }
         }
     }
 
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {
-        requests.removeValue(forKey: ObjectIdentifier(task))?.drop()
+        open.removeValue(forKey: ObjectIdentifier(task))?()
     }
 
-    /// `…/tiles/<source>/<z>/<x>/<y>`
-    private static func tile(_ url: URL) -> (Server, TileId)? {
-        let parts = Array(url.pathComponents.suffix(5))
-        guard parts.first == "tiles" else { return nil }
-        let numbers = parts[2...].compactMap { Int($0) }
-        guard let server = Server(rawValue: parts[1]), numbers.count == 3 else { preconditionFailure("Not a tile: \(url)") }
-        return (server, TileId(z: numbers[0], x: numbers[1], y: numbers[2]))
+    private static let text = "text/plain; charset=utf-8"
+
+    private func answer(_ task: any WKURLSchemeTask, _ type: String, _ data: Data, from origin: Origin) {
+        // The page may have dropped it.
+        guard open.removeValue(forKey: ObjectIdentifier(task)) != nil else { return }
+        Self.finish(task, 200, type, data, ["Sunshine-From": origin.rawValue])
+    }
+
+    private func answer(_ task: any WKURLSchemeTask, _ status: Int) {
+        guard open.removeValue(forKey: ObjectIdentifier(task)) != nil else { return }
+        Self.finish(task, status)
     }
 
     /// A file of the page in the app's bundle.

@@ -17,8 +17,7 @@ final class PageTests: XCTestCase {
         showing address: URL = PageAddress.page, rule: TileServer.Rule? = nil, kept: [Kept: String] = [:]
     ) async throws -> PageScreen {
         let screen = try await emptyScreen()
-        let app = UIApplication.shared.delegate as! AppDelegate
-        screen.address.gates = app.newGates(in: .temporaryDirectory.appending(path: UUID().uuidString))
+        screen.address.services = Services(in: .temporaryDirectory.appending(path: UUID().uuidString)) { screen.internet.isThere }
         for one in Kept.allCases { one.text = kept[one] }
         // Most tests begin after the hint of the first start.
         if kept[.settings] == nil { Kept.settings.text = known() }
@@ -406,7 +405,10 @@ final class PageTests: XCTestCase {
 
     /// The title of the dialog or the page that the user sees, or `Map`.
     private func front(_ screen: PageScreen) async throws -> String? {
-        let script = "(document.querySelector('dialog h2') ?? document.querySelector('.page:not([inert]) h1'))?.textContent ?? 'Map'"
+        let script = """
+            (document.querySelector('dialog h2') ?? document.querySelector('.page:not([inert]) h1'))?.textContent
+              ?? document.querySelector('.page:not([inert])')?.ariaLabel ?? 'Map'
+            """
         return try? await screen.webView.evaluateJavaScript(script) as? String
     }
 
@@ -437,6 +439,70 @@ final class PageTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(500))
         let title = try await front(screen)
         XCTAssertEqual(title, "Map")
+    }
+
+    private func titles(_ screen: PageScreen) async throws -> [String] {
+        let script = "return [...document.querySelectorAll('.search .row > span')].map((row) => row.firstChild.textContent)"
+        return try await run(script, on: screen) as! [String]
+    }
+
+    private func type(_ words: String, on screen: PageScreen) async throws {
+        let script = """
+            const field = document.querySelector('.search input');
+            field.value = words;
+            field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+            """
+        _ = try await screen.webView.callAsyncJavaScript(script, arguments: ["words": words], contentWorld: .page)
+    }
+
+    private func status(_ screen: PageScreen) async throws -> String { try await text(".search [role=status]", on: screen) }
+
+    /// E05-REQ-07, E05-REQ-10, E05-REQ-11, E05-REQ-24, E05-REQ-27, E05-REQ-28, E05-REQ-30, E05-REQ-33, E05-REQ-34
+    func testWhatWasFoundIsThereAfterARestartAndWithoutANetwork() async throws {
+        let screen = try await screen(kept: [.state: #"{"view":{"lat":46.58,"lon":7.964,"zoom":14}}"#])
+        defer { screen.internet.set(true) }
+        let lake = "46.4985° N, 7.7268° E"
+        try await tap(".open-search", on: screen)
+        try await type("oeschinensee", on: screen)
+        try await eventually("the place") { try await titles(screen).first == "Oeschinensee" }
+        let questions = try await TileServer.searchLog()
+        XCTAssertEqual(questions, ["q=oeschinensee&lat=46.6&lon=8.0&limit=10&lang=default"])
+        try await tap(".search .row", on: screen)
+        try await eventually("the map at the place") { try await coordinates(screen) == lake }
+        try await tap(".open-search", on: screen)
+        try await type("lobhorn", on: screen)
+        try await eventually("no place") { try await status(screen) == "No places found" }
+
+        // A return shows the search, empty.
+        try await reopen(screen, isLaunch: false, at: lake)
+        try await eventually("the search after a return") { try await front(screen) != "Map" }
+        let field = try await run("return document.querySelector('.search input').value", on: screen) as? String
+        XCTAssertEqual(field, "")
+        try await reopen(screen, isLaunch: true, at: lake)
+        try await tap(".open-search", on: screen)
+        try await eventually("the recent entries") { try await titles(screen) == ["lobhorn", "Oeschinensee"] }
+
+        screen.internet.set(false)
+        try await TileServer.reset()
+        try await type("oe", on: screen)
+        try await eventually("the saved place") { try await titles(screen).first == "Oeschinensee" }
+        let offline = try await status(screen)
+        XCTAssertEqual(offline, "Offline · showing saved places")
+        let sent = try await TileServer.searchLog()
+        XCTAssertEqual(sent, [])
+        screen.internet.set(true)
+        try await tap(".search .back", on: screen)
+
+        try await tap(".open-settings", on: screen)
+        let clear = "[...document.querySelectorAll('.action')].find((row) => row.textContent.startsWith('Clear saved places'))"
+        try await run("\(clear).click()", on: screen)
+        try await eventually("the message") {
+            try await run("return \(clear).querySelector('small').textContent", on: screen) as? String == "Saved places cleared"
+        }
+        try await reopen(screen, isLaunch: true, at: lake)
+        try await tap(".open-search", on: screen)
+        let recent = try await titles(screen)
+        XCTAssertEqual(recent, [])
     }
 
     /// E02-REQ-12
@@ -474,7 +540,7 @@ final class PageTests: XCTestCase {
         XCTAssertEqual(start, "46.8182° N, 8.2275° E")
     }
 
-    /// E02-REQ-27, INV-6: with the iPhone's largest text everything can be brought into view, in full.
+    /// E02-REQ-27, E05-REQ-37, INV-6: with the iPhone's largest text everything can be brought into view, in full.
     func testNothingIsCutOffWithTheLargestText() async throws {
         let screen = try await screen()
         screen.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
@@ -505,6 +571,12 @@ final class PageTests: XCTestCase {
         try await tap("[data-opens=sources]", on: screen)
         let inSources = try await cutOff()
         XCTAssertEqual(inSources, "")
+        for _ in 0..<2 { try await tap(".page:not([inert]) .back", on: screen) }
+        try await tap(".open-search", on: screen)
+        try await type("lau", on: screen)
+        try await eventually("the places") { try await titles(screen).first == "Lauterbrunnen" }
+        let inSearch = try await cutOff()
+        XCTAssertEqual(inSearch, "")
     }
 
     private let interlaken = "46.6863° N, 7.8632° E"

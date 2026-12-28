@@ -2,26 +2,9 @@ import UIKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
-    /// How the app introduces itself (NETW-2).
-    private static var userAgent: String {
-        let bundle = Bundle.main
-        let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as! String
-        return "Sunshine/\(version) (iOS; \(bundle.bundleIdentifier!))"
-    }
-
     let internet = Internet()
     /// In the folder that the iPhone never clears by itself (KEEP-1).
-    private(set) lazy var gates = newGates(in: .applicationSupportDirectory.appending(path: "tiles"))
-
-    /// The one gate to each server (AD-4), with its tiles in a folder.
-    func newGates(in folder: URL) -> [Server: Gate] {
-        var gates: [Server: Gate] = [:]
-        for server in Server.allCases {
-            let store = TileStore(folder.appending(path: "\(server.rawValue).db"), limitBytes: Kept.tilesLimitBytes)
-            gates[server] = Gate(userAgent: Self.userAgent, server: server, store: store) { [internet] in internet.isThere }
-        }
-        return gates
-    }
+    private(set) lazy var services = Services(in: .applicationSupportDirectory) { [internet] in internet.isThere }
 
     #if TESTING
         func application(
@@ -29,7 +12,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         ) -> Bool {
             // The tests' way to a fresh install.
             if ProcessInfo.processInfo.arguments.contains("--fresh") {
-                try? FileManager.default.removeItem(at: .applicationSupportDirectory.appending(path: "tiles"))
+                for folder in ["tiles", "searches"] {
+                    try? FileManager.default.removeItem(at: .applicationSupportDirectory.appending(path: folder))
+                }
                 for kept in Kept.allCases { kept.text = nil }
             }
             return true
@@ -57,7 +42,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         let app = UIApplication.shared.delegate as! AppDelegate
-        let screen = PageScreen(gates: app.gates, internet: app.internet)
+        let screen = PageScreen(app.services, internet: app.internet)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = screen
         window.makeKeyAndVisible()
