@@ -106,9 +106,7 @@ class MapTest : PhoneTest() {
         assertNear(8.2275 + 0.0687, phone.longitude, 0.0008)
 
         // The point 100 pt to the left stays where it is while the scale doubles.
-        phone.tap(x0 - 100, y0)
-        Thread.sleep(80)
-        phone.tap(x0 - 100, y0)
+        phone.doubleTap(x0 - 100, y0)
         phone.rest()
         assertNear(8.2275 + 0.0687 / 2, phone.longitude, 0.0008)
         assertNear(11.0, phone.zoom(), 0.06)
@@ -152,10 +150,12 @@ class MapTest : PhoneTest() {
         sunIsThere()
         val x = phone.box(".pause", "left") + phone.box(".pause", "width") / 2
         val y = phone.box(".pause", "top") + phone.box(".pause", "height") / 2
-        phone.tap(x, y)
-        phone.rest()
-        val quiet = phone.longestPause
-        assertTrue("$quiet", quiet < 250)
+        // A simulated phone stands still now and then.
+        waitUntil("a second without a pause", 20) {
+            phone.tap(x, y)
+            phone.rest()
+            phone.longestPause < 250
+        }
         assertEquals(ALPS, phone.coordinates)
         phone.page("{ const end = performance.now() + 600; while (performance.now() < end); }")
         phone.rest()

@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
@@ -12,6 +11,7 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -92,7 +92,7 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         get() = (page("innerHeight") as Number).toDouble()
 
     /** Moves fingers on the screen: `paths[i](t)` is the place of finger i in the window at t from 0 to 1. */
-    fun fingers(vararg paths: (Double) -> Pair<Double, Double>, ms: Long = 300) {
+    fun fingers(vararg paths: (Double) -> Pair<Double, Double>, ms: Long = 300, waits: Boolean = true) {
         val down = SystemClock.uptimeMillis()
         fun send(action: Int, count: Int, t: Double) {
             val properties =
@@ -119,7 +119,7 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
                 )
             // The simulated phone can stand still for 3 s. Were the app waited for in the middle of a tap, the finger would
             // lift so late that the tap is a long press.
-            automation.injectInputEvent(event, ms > 0 || action == MotionEvent.ACTION_UP)
+            automation.injectInputEvent(event, ms > 0 || waits && action == MotionEvent.ACTION_UP)
             event.recycle()
         }
         fun second(action: Int) = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
@@ -143,7 +143,14 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         send(MotionEvent.ACTION_UP, 1, 1.0)
     }
 
-    fun tap(x: Double, y: Double) = fingers({ x to y }, ms = 0)
+    fun tap(x: Double, y: Double, waits: Boolean = true) = fingers({ x to y }, ms = 0, waits = waits)
+
+    /** Were the app waited for between the two, they would be single taps on a slow phone. */
+    fun doubleTap(x: Double, y: Double) {
+        tap(x, y, waits = false)
+        Thread.sleep(80)
+        tap(x, y)
+    }
 
     /** Taps on the middle of an element, or of its first line. */
     fun tapOn(selector: String) {
@@ -226,8 +233,11 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
     /** Does what a screen reader does when its user swipes up or down on the only slider. Gives back what the reader says of it. */
     fun adjustSlider(action: Int): String {
         val slider = waitFor("the slider") { find(automation.rootInActiveWindow) { it.className == "android.widget.SeekBar" } }
-        val state = if (Build.VERSION.SDK_INT >= 30) slider.stateDescription else null
-        val says = listOfNotNull(slider.text, slider.contentDescription, slider.hintText, state).joinToString()
+        // The name is in the hint of old web views. New ones (149) have it in a field that the phones know since Android 16.
+        val says =
+            AccessibilityNodeInfoCompat.wrap(slider)
+                .run { listOfNotNull(supplementalDescription, text, contentDescription, hintText, stateDescription) }
+                .joinToString()
         waitUntil("the slider to move ($says)", 10) { slider.performAction(action) }
         return says
     }

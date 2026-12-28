@@ -62,6 +62,8 @@ case $1 in
       await booted
     fi
     await unlocked
+    # Else the log holds only the last ten minutes of the tests.
+    "$adb" logcat -G 16M
     # A network counts as working internet (ANDROID-3) without a word from Google's server, which a test may not reach.
     # The phone looks at this only when it connects.
     "$adb" shell "settings put global captive_portal_mode 0; svc wifi disable; svc data disable; sleep 2; svc wifi enable; svc data enable"
