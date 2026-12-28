@@ -246,7 +246,7 @@ class MapTest : PhoneTest() {
     }
 
     @Test
-    fun onlyTheServersOfTilesAreAskedAndTheAppSaysWhoItIs() {
+    fun onlyItsServersAreAskedAndTheAppSaysWhoItIs() {
         // The addresses that the app is connected to; the shell may see them.
         val uid = InstrumentationRegistry.getInstrumentation().targetContext.applicationInfo.uid.toString()
         val asked = mutableSetOf<String>()
@@ -264,6 +264,13 @@ class MapTest : PhoneTest() {
             phone.fingers({ 300 - 200 * it to phone.freeMap }, ms = 100)
             look()
         }
+        // The web view could ask its maker how to fill in the form of the search.
+        phone.tapOn(".open-search")
+        waitUntil("the search", 10) { phone.page("document.activeElement.type") == "search" }
+        shell("input text lau")
+        waitUntil("a place", 20) { phone.page("document.querySelector('.search .row') !== null") == true }
+        phone.tapOn(".search .row")
+        look()
         // 127.0.0.1:8123, backwards and in hexadecimal digits.
         assertEquals(setOf("0100007F:1FBB"), asked)
         assertEquals(

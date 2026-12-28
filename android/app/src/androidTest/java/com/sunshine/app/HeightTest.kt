@@ -96,8 +96,13 @@ class HeightTest : PhoneTest() {
         assertTrue("$together", together <= 5)
         assertTrue("${log.size}", log.size > 5)
         // The way leads ever further to the south-east, so that every tile is needed once. When a slow phone lets the map
-        // rest between two fingers, the horizon asks as well, and the next finger drops its requests.
-        val again = log.filter { it.end == null || it.status != null }.groupBy({ it.path }, { "${it.start} to ${it.end}" }).filterValues { it.size > 1 }
+        // rest between two fingers, the horizon asks as well, and the next finger drops its requests. An answer that the
+        // server has just sent can be lost with them.
+        val again =
+            log.filter { it.end == null || it.status != null }.groupBy { it.path }.mapValues { (_, all) ->
+                all.zipWithNext().filter { (one, next) -> one.end == null || next.start - one.end > 100 }
+                    .map { (one, next) -> "${one.start} to ${one.end}, again at ${next.start}" }
+            }.filterValues { it.isNotEmpty() }
         assertEquals(emptyMap<String, List<String>>(), again)
     }
 

@@ -11,6 +11,12 @@ import { jumpTo } from './motion';
 import { showInFull } from './Page';
 import { searchSources, texts } from './texts';
 
+/**
+ * The form is never sent. By this address, Chrome and Android's web view know that it is a search. The shape of any other form
+ * they send to a server of Google, to learn how to fill it in (PRIVACY-2).
+ */
+const SEARCH = 'search';
+
 const NOTICES = { offline: texts.searchOffline, running: texts.searching, failed: texts.searchUnavailable };
 
 /** The page `Search` or, in the wide layout, the card into which the pill grows (section 3.7 of the spec, DESIGN.md). */
@@ -51,7 +57,7 @@ export function SearchPage({ port: { trail, keyboard }, search }: { port: Port; 
       onFocusIn={showInFull}
     >
       <header>
-        <form class="query" onSubmit={askNow}>
+        <form class="query" action={SEARCH} onSubmit={askNow}>
           <button type="button" class="back" aria-label={texts.back} onClick={trail.back}>
             <Icon name="arrow_back" />
           </button>

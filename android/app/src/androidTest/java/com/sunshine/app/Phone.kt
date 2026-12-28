@@ -251,6 +251,16 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         return all
     }
 
+    /** What there is for a screen reader, with what decides whether it is found. */
+    private fun everything(): List<String> {
+        val all = mutableListOf<String>()
+        find(automation.rootInActiveWindow) { node ->
+            all += "${node.className} ${node.text ?: node.contentDescription} ${if (node.isVisibleToUser) "" else "hidden"}".trim()
+            false
+        }
+        return all
+    }
+
     /** Whether a switch with this name is on, for a screen reader. Null when it finds none. */
     fun isChecked(name: String): Boolean? =
         find(automation.rootInActiveWindow) { it.isCheckable && (it.text?.toString() == name || it.contentDescription?.toString() == name) }
@@ -263,9 +273,13 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
      */
     fun adjustSlider(action: Int, number: Int = 0): String {
         val slider =
-            waitFor("the slider") {
-                var before = 0
-                find(automation.rootInActiveWindow) { it.className == "android.widget.SeekBar" && it.isVisibleToUser && before++ == number }
+            try {
+                waitFor("the slider") {
+                    var before = 0
+                    find(automation.rootInActiveWindow) { it.className == "android.widget.SeekBar" && it.isVisibleToUser && before++ == number }
+                }
+            } catch (error: AssertionError) {
+                throw AssertionError("There is only ${everything()}", error)
             }
         // Web view 124 has the name in the text. Coming ones have it in a field that the phones know since Android 16.
         val says =
