@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { init } from '@jsquash/webp/decode';
+import { init } from '@jsquash/webp/decode.js';
 import { type Horizon, HorizonSearch } from '../../src/core/horizon';
 import type { Position } from '../../src/core/map';
 import type { DemTile } from '../../src/core/terrain';
@@ -28,9 +28,12 @@ const PINNED = new URL('../../../spec/testdata/mapterhorn/', import.meta.url);
 export async function pinnedTile({ z, x, y }: DemTile): Promise<TileContent> {
   const file = new URL(`${z}/${x}/${y}.webp`, PINNED);
   if (!existsSync(file)) throw new Error(`Not pinned: ${z}/${x}/${y}`);
+  return readBytes(readFileSync(file));
+}
+
+export async function readBytes({ buffer, byteOffset, byteLength }: Buffer): Promise<TileContent> {
   await isReady;
-  const data = readFileSync(file);
-  return (await readTile(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength))) ?? 'unavailable';
+  return (await readTile((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength))) ?? 'unavailable';
 }
 
 /** Finds a horizon as the worker does, with the tiles that `answer` gives, one after the other. */

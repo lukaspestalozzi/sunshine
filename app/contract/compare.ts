@@ -1,4 +1,5 @@
 import type { Fields } from './kinds';
+import type { CellRow } from './overlay';
 
 /** Allowed on top of every tolerance, for binary floating point only (README 2.7). */
 const FLOATING_POINT = 1e-9;
@@ -71,6 +72,21 @@ function withoutSlivers(all: Periods, sliver: number): Periods[] {
   return [all, ...shorter.flatMap((list) => withoutSlivers(list, sliver))];
 }
 
+interface Region {
+  readonly north_from_m?: number;
+  readonly north_to_m?: number;
+  readonly state: string;
+}
+
+/** README 3.10 */
+const regions: Own = (value, { computed, allowed }) => {
+  const edge = allowed('edge_cells') * (computed.cell_m as number);
+  return (value as Region[]).every(({ north_from_m: from = -Infinity, north_to_m: to = Infinity, state }) => {
+    const rows = (computed.cell_rows as CellRow[]).filter(({ north_m }) => north_m > from + edge && north_m < to - edge);
+    return rows.length > 0 && rows.every((row) => row.state === state);
+  });
+};
+
 /** The fields that a kind compares in its own way (README 2.7). */
 const OWN: Readonly<Record<string, Own>> = {
   azimuth_deg: (value, { computed, allowed }) => {
@@ -88,6 +104,8 @@ const OWN: Readonly<Record<string, Own>> = {
     return String((computed.order as string[]).filter((name) => names.includes(name))) === String(names);
   },
   periods,
+  regions,
+  min_point_agreement_percent: (value, { computed }) => (computed.min_point_agreement_percent as number) >= (value as number),
   min_period_count: (value, { computed }) => (computed.min_period_count as number) >= (value as number),
 };
 

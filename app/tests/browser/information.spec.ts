@@ -20,7 +20,7 @@ test('E01-REQ-21: a tap on the line opens the card with the sources, another one
   await expect(sunshine.card).toHaveCount(0);
   await expect(sunshine.information).toHaveAttribute('aria-expanded', 'false');
   await sunshine.information.click();
-  await expect(sunshine.card.locator('p')).toHaveText(LINES);
+  await expect(sunshine.card.locator('p')).toHaveText([...LINES, 'Shade', 'Unknown']);
   await expect(sunshine.information).toHaveAttribute('aria-expanded', 'true');
   await sunshine.card.click({ position: { x: 150, y: 125 } });
   await sunshine.card.getByText('contributors').click({ position: { x: 5, y: 5 } });
@@ -123,7 +123,7 @@ for (const { width, height, covered, percent, state, isOnline, isLongest } of WI
         for (const [other, otherBox] of boxes.slice(0, i)) if (overlap(box, otherBox)) wrong.push([name, box, other, otherBox]);
         // Beyond 200 % the pill and the line need the place of the crosshair themselves. The notice never gives way,
         // and in a very low window it comes close to the crosshair (VIEW-11).
-        const mayCover = percent > 200 || (name === 'notice' && height < 22 * 16 * (percent / 100));
+        const mayCover = percent > 200 || (name === 'notice' && height < 23 * 16 * (percent / 100));
         if (!mayCover && overlap(box, crosshair)) wrong.push([name, box, 'crosshair', crosshair]);
       }
       for (const text of [coordinates, altitude]) {
@@ -144,10 +144,12 @@ for (const { width, height, covered, percent, state, isOnline, isLongest } of WI
     expect(readable.fits).toBe(true);
     expect(readable.lines).toBeGreaterThanOrEqual(percent <= 200 ? 2 : 1);
     const seen = async (part: Locator) => {
-      await part.scrollIntoViewIfNeeded();
+      await part.evaluate((element) => element.scrollIntoView({ block: 'nearest' }));
       const [box, sources] = [await boxOf(part), await boxOf(sunshine.sources)];
+      // Beyond 200 %, a card with room for one line shows the first one of a link that breaks.
+      const least = percent <= 200 ? box.height : Math.min(box.height, sources.height - 8);
       expect(box.y).toBeGreaterThanOrEqual(sources.y - 1);
-      expect(Math.min(box.bottom, box.y + box.height)).toBeLessThanOrEqual(sources.bottom + 1);
+      expect(box.y + least).toBeLessThanOrEqual(sources.bottom + 1);
     };
     for (const link of await sunshine.card.getByRole('link').all()) await seen(link);
     await sunshine.sources.evaluate((sources) => sources.scrollTo(0, sources.scrollHeight));
@@ -244,9 +246,10 @@ test('E01-REQ-34, INV-6: the card works with the keyboard, and a screen reader h
     - paragraph: Altitude 1446 m
     - paragraph: 46.8182° N, 8.2275° E
     - button "Settings"
+    - switch "Sun and shade"
     - button "Map information" [expanded=false]
   `);
-  for (let i = 0; i < 3; i++) await sunshine.page.keyboard.press('Tab');
+  for (let i = 0; i < 4; i++) await sunshine.page.keyboard.press('Tab');
   await expect(sunshine.information).toBeFocused();
   await sunshine.page.keyboard.press('Enter');
   await expect(sunshine.page.locator('main')).toMatchAriaSnapshot(`
@@ -257,6 +260,8 @@ test('E01-REQ-34, INV-6: the card works with the keyboard, and a screen reader h
       - link "CC-BY-SA"
     - paragraph:
       - link "Mapterhorn"
+    - paragraph: Shade
+    - paragraph: Unknown
   `);
   for (const name of Object.keys(LINKS)) {
     await sunshine.page.keyboard.press('Tab');

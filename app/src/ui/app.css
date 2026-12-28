@@ -752,6 +752,13 @@ button.information {
   }
 }
 
+/* With large text on a narrow phone, a notice needs its whole width for its text. */
+@container (width < 13.5rem) {
+  .notice .icon {
+    display: none;
+  }
+}
+
 /* Where the notice leaves no room, it scrolls (VIEW-11). */
 @container (height < 8rem) {
   .head:has(.notice) {
@@ -765,6 +772,13 @@ button.information {
 
   main:not(.side) .top:has(.card) .head:has(.notice) {
     max-height: calc(100% - 44px - 4.5rem);
+  }
+
+  /* The largest text leaves the card one line, and the notice one of its own. */
+  @container (width < 9rem) {
+    main:not(.side) .top:has(.card) .head:has(.notice) {
+      max-height: calc(100% - 44px - 3rem);
+    }
   }
 
   main:not(.side) .debug-room,

@@ -160,7 +160,7 @@ export function followOverlay({ isOnline }: Pick<Port, 'isOnline'>, requests: El
     const { area } = day;
     const states = day.at(step);
     if (kind === 'step') worker.post({ id, visit, sun, area, known: kept.known(day, step) });
-    else worker.post({ id, visit, sun, check: { area, states: states as Uint8Array<ArrayBuffer> }, count: CHECKED_CELLS });
+    else worker.post({ id, visit, sun, check: { area, states: states as Uint8Array<ArrayBuffer> }, cells: someCells(area) });
   }
 
   function hear(answer: OverlayAnswer): void {
@@ -308,6 +308,9 @@ export function followOverlay({ isOnline }: Pick<Port, 'isOnline'>, requests: El
   });
   return { shown, isComputing, isTooFarOut, counts, time, dayMs, dayState, agreement, usedBytes };
 }
+
+const someCells = ({ columns, rows }: CellArea) =>
+  Uint32Array.from({ length: CHECKED_CELLS }, () => Math.floor(Math.random() * columns * rows));
 
 const isSameView = (a: MapView, b: MapView | null) =>
   isSamePosition(a, b) && a.zoom === b?.zoom && a.width === b.width && a.height === b.height;

@@ -52,12 +52,15 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port, { sho
     // `core` keeps the camera within its limits. The crosshair may reach the edge of the world.
     transformConstrain: (center, zoom) => ({ center, zoom }),
   });
-  map.once('style.load', () => {
+  // Once more when the system has taken the graphics from the page: MapLibre then builds its source anew, and not this layer.
+  map.on('style.load', () => {
     tiles.follow(map.getSource('map') as RasterTileSource);
+    map.addLayer(new OverlayLayer(shown));
+  });
+  map.once('style.load', () => {
     port.isOnline.subscribe((isOnline) => {
       if (isOnline) tiles.retry(map, 'map');
     });
-    map.addLayer(new OverlayLayer(shown));
   });
   effect(() => {
     // The map draws them with its next frame.

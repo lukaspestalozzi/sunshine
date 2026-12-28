@@ -118,6 +118,8 @@ function load(gl: WebGL2RenderingContext, shown: Shown): void {
   const states = shown === 'night' ? new Uint8Array([SHADE]) : shown.states;
   const [width, height] = shown === 'night' ? [1, 1] : [rowBytes(shown.area.columns), shown.area.rows];
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8UI, width, height, 0, gl.RED_INTEGER, gl.UNSIGNED_BYTE, states);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);

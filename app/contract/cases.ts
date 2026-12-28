@@ -57,7 +57,7 @@ async function run(text: string): Promise<string> {
     },
   };
   const instant = (time: string) => instantOf(time, input.date as string, input.zone as string);
-  const computed = await compute({ input, dem, port: pinned });
+  const computed = await compute({ input, dem, port: pinned, expected });
   const wrong = [...strays.map((tile) => `read ${tile}`), ...compare(computed, expected, tolerance, instant)];
   return wrong.join('; ') || 'pass';
 }

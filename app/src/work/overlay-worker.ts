@@ -26,8 +26,8 @@ interface Job {
 export type OverlayMessage =
   /** The states of an area's cells, except those that an earlier area knows at the same time (OVL-8). */
   | (Job & { readonly area: CellArea; readonly known: Cells | null })
-  /** So many of the cells against the horizon of their own point (CFG-4). */
-  | (Job & { readonly check: Cells; readonly count: number })
+  /** Some of the cells, by their number row by row, against the horizon of their own point (CFG-4). */
+  | (Job & { readonly check: Cells; readonly cells: Uint32Array<ArrayBuffer> })
   | { readonly tile: DemTile; readonly content: ArrayBuffer | 'not published' | 'unavailable' }
   | 'stop';
 
@@ -184,18 +184,18 @@ function inParts(area: CellArea, count: number): CellArea[] {
 
 const STATES: Readonly<Record<Sunshine, number>> = { sun: SUN, shade: SHADE, unknown: UNKNOWN };
 
-function checkOf({ id, check: { area, states }, sun, count }: Extract<OverlayMessage, { check: unknown }>): Task {
+function checkOf({ id, check: { area, states }, sun, cells }: Extract<OverlayMessage, { check: unknown }>): Task {
   // One after the other from the top, so that neighbours find their tiles here.
-  const cells = Array.from({ length: count }, () => Math.floor(Math.random() * area.columns * area.rows)).sort((a, b) => b - a);
+  cells.sort();
   const terrain = new TileTerrain((tile) => tiles.heights(tile));
-  let agreeing = 0;
+  let [checked, agreeing] = [0, 0];
   let search: HorizonSearch | null = null;
   return {
     id,
     ms: 0,
     advance(isTimeUp) {
       for (;;) {
-        const cell = cells.at(-1);
+        const cell = cells[checked];
         if (cell === undefined) return 'done';
         if (isTimeUp()) return 'time is up';
         const [column, row] = [cell % area.columns, Math.floor(cell / area.columns)];
@@ -203,7 +203,7 @@ function checkOf({ id, check: { area, states }, sun, count }: Extract<OverlayMes
         const skyline = search.advance();
         if (!skyline) return 'waits';
         search = null;
-        cells.pop();
+        checked++;
         if (stateAt(states, area.columns, column, row) === STATES[sunshine(sun.azimuth, sun.edge, skyline)]) agreeing++;
       }
     },

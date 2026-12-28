@@ -13,6 +13,7 @@ import { HorizonFinder } from '../src/state/horizon';
 import { ElevationRequests, keyOf } from '../src/state/requests';
 import type { Result } from '../src/state/result';
 import { startReadingHeights } from '../src/work/heights';
+import { type OverlayInput, overlayAt, syntheticOverlay } from './overlay';
 import { SyntheticTerrain, type TerrainInput } from './terrain';
 import { dateOf, instantOf } from './times';
 
@@ -22,6 +23,8 @@ export interface Case {
   readonly dem: readonly string[];
   /** Answers with those tiles, and fails the case for every other one. */
   readonly port: Tiles;
+  /** Only so that nothing slow is computed that the case doesn't ask for. */
+  readonly expected: Fields;
 }
 
 export type Fields = Record<string, unknown>;
@@ -151,6 +154,29 @@ export const kinds: Record<string, (one: Case) => Promise<Fields>> = {
     const skyline = terrain ? syntheticSkyline(position, terrain, [sun_azimuth_deg]) : await skylineOf(position, port);
     if (!times) return { states: upper_edge_deg.map((edge) => sunshine(sun_azimuth_deg, edge, skyline)) };
     return { states: times.map((time) => sunshineAt(instantOf(time, date, zone), position, skyline)) };
+  },
+
+  overlay: async ({ input, port, expected }) => {
+    const { terrain, date, time, zone, sun_azimuth_deg, upper_edge_deg, ...view } = only<
+      OverlayInput & DayInput & { time: string; terrain?: TerrainInput; sun_azimuth_deg: number; upper_edge_deg: number }
+    >(
+      input, 'lat', 'lon', 'zoom', 'width_pt', 'height_pt', 'resolution', 'terrain', 'date', 'time', 'zone', 'sun_azimuth_deg',
+      'upper_edge_deg',
+    );
+    if (terrain) {
+      const sun = { azimuth: sun_azimuth_deg, edge: upper_edge_deg };
+      return syntheticOverlay(view, sun, terrain, 'all_cells' in expected || 'regions' in expected);
+    }
+    let isRead = false;
+    const requests = requestsTo({
+      tile: (...tile) => {
+        isRead = true;
+        return port.tile(...tile);
+      },
+    });
+    const isChecked = 'min_point_agreement_percent' in expected;
+    const fields = await overlayAt(view, instantOf(time, date, zone), requests, isChecked);
+    return { ...fields, shade5_tiles_only: !isRead };
   },
 };
 

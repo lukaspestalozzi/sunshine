@@ -14,7 +14,7 @@ test('E02-REQ-07, E02-REQ-08, E02-REQ-19, E02-REQ-29: a phone app hears the limi
   await sunshine.openMap();
   expect(await sunshine.told('sunshineTilesLimit')).toEqual(['256']);
   await sunshine.settings.click();
-  await expect(sunshine.front.locator('h2')).toHaveText(['Display', 'Map', 'Storage', 'Debug', 'About']);
+  await expect(sunshine.front.locator('h2')).toHaveText(['Display', 'Map', 'Calculation', 'Storage', 'Debug', 'About']);
   const entry = sunshine.entry('Browsed tiles limit');
   await expect(entry).toHaveText('Browsed tiles limit256 MiB each for map and elevation');
 

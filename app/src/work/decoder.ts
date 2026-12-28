@@ -1,4 +1,4 @@
-import decode, { init } from '@jsquash/webp/decode';
+import decode, { init } from '@jsquash/webp/decode.js';
 import { type Heights, heightsOf } from '../core/terrain';
 
 /** What a worker gets first: the decoder of elevation tiles (AD-6). */

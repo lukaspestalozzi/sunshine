@@ -343,7 +343,7 @@ export class MapPage {
     return line.filter({ has: this.page.getByText(name, { exact: true }) }).locator('span:last-child').innerText();
   }
 
-  /** The numbers of a line in the table of the tiles: for the height and for the horizon. */
+  /** The numbers of a line in the table of the tiles: for the height, the overlay and the horizon. */
   async debugCounts(name: string): Promise<number[]> {
     return (await this.debugValue(name)).trim().split(/\s+/).map(Number);
   }

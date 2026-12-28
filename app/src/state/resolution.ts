@@ -9,7 +9,7 @@ export interface Resolution {
   readonly stepMs: number;
 }
 
-const FIXED: Readonly<Record<'Fast' | 'Normal' | 'Detailed', Resolution>> = {
+export const RESOLUTION: Readonly<Record<'Fast' | 'Normal' | 'Detailed', Resolution>> = {
   Fast: { cellPt: 4, stepMs: 10 * MINUTE_MS },
   Normal: { cellPt: 2, stepMs: 5 * MINUTE_MS },
   Detailed: { cellPt: 1, stepMs: 5 * MINUTE_MS },
@@ -17,9 +17,9 @@ const FIXED: Readonly<Record<'Fast' | 'Normal' | 'Detailed', Resolution>> = {
 
 export const resolution = computed<Resolution>(() => {
   const name = settings.shadeResolution.value;
-  if (name !== 'Custom') return FIXED[name];
+  if (name !== 'Custom') return RESOLUTION[name];
   return { cellPt: settings.customCell.value, stepMs: settings.customStep.value * MINUTE_MS };
 });
 
 /** The step of the selected time (INFO-5). */
-export const stepMs = computed(() => (settings.overlay.value ? resolution.value.stepMs : FIXED.Normal.stepMs));
+export const stepMs = computed(() => (settings.overlay.value ? resolution.value.stepMs : RESOLUTION.Normal.stepMs));

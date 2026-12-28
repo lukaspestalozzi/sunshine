@@ -102,10 +102,14 @@ test('E01-REQ-02: a pinch zooms about the middle of the fingers and moves with t
 
 test('E01-REQ-02: turning and tilting with two fingers does nothing', async ({ sunshine }) => {
   await sunshine.openMap();
+  // The line to the sun changes when the horizon is there.
+  await sunshine.sunIsThere();
   const { x, y } = CROSSHAIR;
   // The map above the panel.
   const clip = { x: 0, y: 160, width: 390, height: 440 };
-  const before = await sunshine.page.screenshot({ clip });
+  // Chromium smooths the lower edge of the crosshair a little differently once the map has moved.
+  const picture = () => sunshine.page.screenshot({ clip, mask: [sunshine.page.locator('.crosshair')] });
+  const before = await picture();
   const turn = (start: number) => (t: number): [number, number] => {
     const angle = start + (t * Math.PI) / 2;
     return [x + 80 * Math.cos(angle), y + 80 * Math.sin(angle)];
@@ -117,8 +121,7 @@ test('E01-REQ-02: turning and tilting with two fingers does nothing', async ({ s
   await sunshine.fingers([(t) => [x - 40, up(t)], (t) => [x + 40, up(t)]]);
   await expect(sunshine.coordinates).toHaveText(ALPS);
   expect(await sunshine.zoom()).toBeCloseTo(10, 1);
-  const after = await sunshine.page.screenshot({ clip });
-  expect(after.equals(before)).toBe(true);
+  expect((await picture()).equals(before)).toBe(true);
 });
 
 test('E01-REQ-02: a tap brings the point under the crosshair', async ({ sunshine }) => {

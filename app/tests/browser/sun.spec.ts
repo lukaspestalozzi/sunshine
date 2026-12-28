@@ -443,9 +443,9 @@ test('E03-REQ-21, E03-REQ-22: the debug box says how long the horizon took and w
   const { requests } = sunshine.elevation;
   const read = async () => {
     const [network, memory, unavailable] = await Promise.all(
-      ['network or cache', 'memory', 'unavailable'].map((name) => sunshine.debugCounts(name)),
+      ['network/cache', 'memory', 'unavailable'].map((name) => sunshine.debugCounts(name)),
     ) as [number[], number[], number[]];
-    return { height: [network[0], memory[0], unavailable[0]], horizon: [network[1], memory[1], unavailable[1]] };
+    return { height: [network[0], memory[0], unavailable[0]], horizon: [network[2], memory[2], unavailable[2]] };
   };
   const first = await read();
   // One tile is needed by both, and was asked for once.

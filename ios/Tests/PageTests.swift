@@ -74,7 +74,7 @@ final class PageTests: XCTestCase {
     func testTheApprovedCases() async throws {
         let results = try await results(of: "cases.html").filter { !$0.value.hasPrefix("No code for the kind") }
         print("CASES", results.count, "run,", results.values.filter { $0 == "pass" }.count, "pass")
-        XCTAssertEqual(results.count, 79)
+        XCTAssertEqual(results.count, 91)
         for (name, result) in results { XCTAssertEqual(result, "pass", name) }
     }
 

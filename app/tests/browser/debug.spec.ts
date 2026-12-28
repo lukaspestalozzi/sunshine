@@ -29,14 +29,14 @@ test('E02-REQ-07, E02-REQ-09, E02-REQ-22: each switch shows its lines at once, a
   await sunshine.openMap();
   await expect(sunshine.debug).toHaveCount(0);
   await sunshine.settings.click();
-  await expect(sunshine.front.locator('h2')).toHaveText(['Display', 'Map', 'Debug', 'About']);
-  await expect(sunshine.front.getByRole('switch')).toHaveText(['Keep screen on', 'Timings', 'Tiles']);
-  for (const name of ['Timings', 'Tiles']) await expect(sunshine.switch(name)).not.toBeChecked();
+  await expect(sunshine.front.locator('h2')).toHaveText(['Display', 'Map', 'Calculation', 'Debug', 'About']);
+  await expect(sunshine.front.getByRole('switch')).toHaveText(['Keep screen on', 'Timings', 'Tiles', 'Day state', 'Agreement check']);
+  for (const name of ['Timings', 'Tiles', 'Day state', 'Agreement check']) await expect(sunshine.switch(name)).not.toBeChecked();
   await sunshine.switch('Timings').click();
-  await expect(sunshine.debug).toHaveText(/^Longest pause \d+ msHorizon \(tiles\) \d+ \(\d+\) msSun periods \d+ ms$/);
+  await expect(sunshine.debug).toHaveText(/^Longest pause \d+ msHorizon \(tiles\) \d+ \(\d+\) msSun periods \d+ msOverlay \(tiles\) …Whole day …$/);
   await sunshine.switch('Tiles').click();
   await expect(sunshine.debug).toHaveText(
-    /^Longest pause .*Sun periods \d+ msTiles height +horizonnetwork or cache \d+ +\d+memory \d+ +\d+unavailable \d+ +\d+memory used \d+ MiB$/,
+    /^Longest pause .*Whole day …Tiles height +overlay +horizonnetwork\/cache \d+ +0 +\d+memory \d+ +0 +\d+unavailable \d+ +0 +\d+memory used \d+ MiB$/,
   );
   await sunshine.switch('Timings').click();
   await expect(sunshine.debug).toHaveText(/^Tiles/);
@@ -64,7 +64,7 @@ test('E02-REQ-24, E02-REQ-25: the box counts the tiles of the height, and those 
   await sunshine.remember(BOTH);
   await sunshine.openMap();
   const values = async () => {
-    const names = ['network or cache', 'memory', 'unavailable'];
+    const names = ['network/cache', 'memory', 'unavailable'];
     const counts = await Promise.all(names.map(async (name) => (await sunshine.debugCounts(name))[0]));
     return [...counts, await sunshine.debugValue('memory used')];
   };
@@ -126,15 +126,15 @@ test('E02-REQ-27: the box looks as DESIGN.md says', async ({ sunshine }) => {
   expect(new Set(edges.map(([, value]) => Math.round(value?.right ?? 0)))).toEqual(new Set([Math.round(box.right - 12)]));
 });
 
-/** How many of the website's eight lines there must be room for at least, with and without network, alone and beside the card. */
+/** How many of the website's ten lines there must be room for at least, with and without network, alone and beside the card. */
 const LEAST: Record<string, { readonly alone: readonly [number, number]; readonly besideCard?: readonly [number, number] }> = {
-  '390 × 844 and 100 %': { alone: [8, 6] },
-  '390 × 844 and 200 %': { alone: [2, 0] },
-  '844 × 390 and 100 %': { alone: [3, 1], besideCard: [0, 4] },
-  '1280 × 800 and 100 %': { alone: [8, 8], besideCard: [8, 8] },
-  '1280 × 800 and 200 %': { alone: [8, 4], besideCard: [1, 0] },
-  '840 × 900 and 100 %': { alone: [8, 8], besideCard: [8, 8] },
-  '840 × 900 and 200 %': { alone: [6, 4] },
+  '390 × 844 and 100 %': { alone: [10, 6] },
+  '390 × 844 and 200 %': { alone: [1, 0] },
+  '844 × 390 and 100 %': { alone: [3, 1], besideCard: [0, 2] },
+  '1280 × 800 and 100 %': { alone: [10, 10], besideCard: [10, 8] },
+  '1280 × 800 and 200 %': { alone: [8, 4] },
+  '840 × 900 and 100 %': { alone: [10, 10], besideCard: [10, 10] },
+  '840 × 900 and 200 %': { alone: [5, 3] },
   '390 × 480 and 100 %': { alone: [3, 0] },
   '402 × 874 and 100 %': { alone: [8, 5] },
   '375 × 667 and 100 %': { alone: [6, 3] },
@@ -197,7 +197,7 @@ for (const { width, height, covered, percent, isOnline } of WINDOWS.flatMap((win
 test('E01-REQ-11, INV-6: the longest pause is a control that can be reached and seen', async ({ sunshine }) => {
   await sunshine.remember({ settings: { timings: true } });
   await sunshine.openMap();
-  for (let i = 0; i < 4; i++) await sunshine.page.keyboard.press('Tab');
+  for (let i = 0; i < 5; i++) await sunshine.page.keyboard.press('Tab');
   await expect(sunshine.pause).toBeFocused();
   expect((await styles(sunshine.pause, ['outline-style', 'outline-width']))).toEqual({ 'outline-style': 'solid', 'outline-width': '3px' });
   const reach = await sunshine.pause.evaluate((element) => {

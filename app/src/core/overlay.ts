@@ -269,7 +269,8 @@ export class CellSearch {
     return SUN;
   }
 
-  private heightAt(level: Level, x: number, y: number): number {
+  /** `Infinity` while the tile has yet to come. */
+  protected heightAt(level: Level, x: number, y: number): number {
     const isWithin = (x & (TILE_PX - 1)) < TILE_PX - 1 && (y & (TILE_PX - 1)) < TILE_PX - 1 && y >= 0;
     if (!isWithin) return this.terrain.heightAt(level.z, x, y);
     const relief = level.reliefAt(x, y);

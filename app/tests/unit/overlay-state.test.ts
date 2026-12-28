@@ -423,7 +423,7 @@ describe('E04-REQ-24: the check', () => {
     await turnOn();
     await finish();
     const check = jobs().at(-1) as Check;
-    expect([said().at(-1), check.count]).toEqual(['check 12:00', 2000]);
+    expect([said().at(-1), check.cells.length]).toEqual(['check 12:00', 2000]);
     await answer({ id: check.id, ms: 5, fromMemory: 0, bytes: 1000, agreeing: 1998 });
     expect(overlay.agreement.value).toEqual({ agreeing: 1998, checked: 2000 });
     expect(said().at(-1)).toBe('12:05');
