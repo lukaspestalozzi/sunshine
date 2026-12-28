@@ -49,6 +49,8 @@ class OfflineTest : PhoneTest() {
         assertEquals(null, notice)
         waitUntil("the height") { phone.altitude == "Altitude 1446 m" }
         waitUntil("the map", 10) { colour() == alps }
+        // Those of the horizon, too: the page asks for them last.
+        tilesArrive()
 
         Phone.disconnect()
         waitUntil("the notice", 5) { notice == "You are offline. Map tiles may be missing." }
