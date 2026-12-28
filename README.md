@@ -9,10 +9,14 @@ when the sun clears it.
 
 ## What is here
 
-This branch restarts the work from the specification. So far the app shows the map with the coordinates
-and the height under its crosshair. The settings offer three formats for the coordinates, among them the
-Swiss grid. The phone apps keep the tiles and work without network where you have been before; the settings
-limit and clear them. Two switches under `Debug` show how smoothly the map moves and where its height tiles
+This branch restarts the work from the specification. So far the app says for one place, the point under
+the crosshair of its map, whether the sun shines there, until when, and in which periods of the day. It
+counts the mountains up to 150 km away. Drag the sun to choose the time, or pick any day from 2000 to 2100.
+What is missing is the picture of sun and shade on the map itself.
+
+The settings offer three formats for the coordinates, among them the Swiss grid. The phone apps keep the
+tiles and work without network where you have been before; the settings limit and clear them. Two switches
+under `Debug` show how smoothly the map moves, how long the calculations take and where the height tiles
 come from.
 
 | Path | What |
