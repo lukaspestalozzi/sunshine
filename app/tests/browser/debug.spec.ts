@@ -147,6 +147,8 @@ for (const { width, height, covered, percent, isOnline } of WINDOWS.flatMap((win
   test(`E02-REQ-22, E02-REQ-27, VIEW-11: the box at ${window}${isOnline ? '' : ', offline,'} gives way before anything else`, async ({ sunshine }) => {
     await sunshine.page.setViewportSize({ width, height });
     await sunshine.openMap();
+    // The panel changes its height when its answer comes, and the card stands above it.
+    await sunshine.sunIsThere();
     await expect(sunshine.altitude).toHaveText(/ m$/);
     await dress(sunshine, covered, percent);
     if (!isOnline) await sunshine.goOffline();
