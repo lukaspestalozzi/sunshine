@@ -268,27 +268,30 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
             ?.let { AccessibilityNodeInfoCompat.wrap(it).checked == AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE }
 
     /**
-     * Does what a screen reader does when its user swipes up or down on a slider, the first one or a later one. Gives back what
-     * the reader says of it.
+     * Does what a screen reader does when its user swipes up or down on the slider with this value. Gives back what the reader
+     * says of it.
      */
-    fun adjustSlider(action: Int, number: Int = 0): String {
+    fun adjustSlider(value: String, action: Int): String {
         val slider =
             try {
-                waitFor("the slider") {
-                    var before = 0
-                    find(automation.rootInActiveWindow) { it.className == "android.widget.SeekBar" && it.isVisibleToUser && before++ == number }
+                waitFor("the slider at $value") {
+                    find(automation.rootInActiveWindow) {
+                        it.className == "android.widget.SeekBar" && it.isVisibleToUser && value in said(it)
+                    }
                 }
             } catch (error: AssertionError) {
                 throw AssertionError("There is only ${everything()}", error)
             }
-        // Web view 124 has the name in the text. Coming ones have it in a field that the phones know since Android 16.
-        val says =
-            AccessibilityNodeInfoCompat.wrap(slider)
-                .run { listOfNotNull(supplementalDescription, text, contentDescription, hintText, stateDescription) }
-                .joinToString()
+        val says = said(slider)
         waitUntil("the slider to move ($says)", 10) { slider.performAction(action) }
         return says
     }
+
+    /** Web view 124 has a slider's name in the text. Coming ones have it in a field that the phones know since Android 16. */
+    private fun said(slider: AccessibilityNodeInfo) =
+        AccessibilityNodeInfoCompat.wrap(slider)
+            .run { listOfNotNull(supplementalDescription, text, contentDescription, hintText, stateDescription) }
+            .joinToString()
 
     private fun find(node: AccessibilityNodeInfo?, name: String): AccessibilityNodeInfo? =
         find(node) { it.isClickable && (it.text?.toString() == name || it.contentDescription?.toString() == name) }

@@ -336,14 +336,13 @@ class SunTest : PhoneTest() {
         choose(12, 3)
         val wanted = listOf("In the sun until 14:51", "Sun 10:09–14:51, 15:11–15:52", "Sun 21 Dec 2025", "12:03", "Now")
         waitUntil("$wanted in this order", 20) { phone.heard().filter { it in wanted }.distinct() == wanted }
-        val says = phone.adjustSlider(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-        assertTrue(says, "12:03" in says)
+        val says = phone.adjustSlider("12:03", AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
         // Web view 149 drops the name of a slider whose value is a text (its browser_accessibility_android.cc, line 991). That
         // the page gives it one is tested in the browsers.
         val webView = WebView.getCurrentWebViewPackage()!!.versionName!!.substringBefore('.').toInt()
         if (webView < 149) assertTrue(says, "Time of day" in says)
         waitUntil("12:05", 10) { time == "12:05" }
-        phone.adjustSlider(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+        phone.adjustSlider("12:05", AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
         waitUntil("12:00", 10) { time == "12:00" }
         phone.pick("Later")
         waitUntil("12:05 again", 10) { time == "12:05" }

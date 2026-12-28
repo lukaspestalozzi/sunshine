@@ -274,11 +274,9 @@ class SettingsTest : PhoneTest() {
         openSettings()
         assertEquals("2 pt, 5 min", value("customResolution"))
         open("customResolution", "Custom resolution")
-        val cell = phone.adjustSlider(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-        assertTrue(cell, "2 pt" in cell)
+        phone.adjustSlider("2 pt", AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
         waitUntil("3 pt", 10) { sliders == listOf("3 pt", "5 min") }
-        val step = phone.adjustSlider(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, 1)
-        assertTrue(step, "5 min" in step)
+        phone.adjustSlider("5 min", AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
         waitUntil("10 min", 10) { sliders == listOf("3 pt", "10 min") }
         phone.picture("custom-resolution")
         Phone.turn(UiAutomation.ROTATION_FREEZE_90)
@@ -294,7 +292,7 @@ class SettingsTest : PhoneTest() {
         waitUntil("a new page") { phone.page("window.before === undefined") == true && front == "Custom resolution" }
         phone.rest()
         assertEquals(listOf("2 pt", "5 min"), sliders)
-        phone.adjustSlider(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        phone.adjustSlider("2 pt", AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
         waitUntil("3 pt again", 10) { sliders == listOf("3 pt", "5 min") }
         back()
         waitForFront("Settings")
