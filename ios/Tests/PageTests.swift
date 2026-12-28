@@ -472,8 +472,10 @@ final class PageTests: XCTestCase {
         try await tap(".open-search", on: screen)
         try await type("lobhorn", on: screen)
         try await eventually("no place") { try await status(screen) == "No places found" }
+        try await tap(".search .back", on: screen)
 
         // A return shows the search, empty.
+        try await tap(".open-search", on: screen)
         try await reopen(screen, isLaunch: false, at: lake)
         try await eventually("the search after a return") { try await front(screen) != "Map" }
         let field = try await run("return document.querySelector('.search input').value", on: screen) as? String
@@ -495,7 +497,7 @@ final class PageTests: XCTestCase {
 
         try await tap(".open-settings", on: screen)
         let clear = "[...document.querySelectorAll('.action')].find((row) => row.textContent.startsWith('Clear saved places'))"
-        try await run("\(clear).click()", on: screen)
+        try await run("\(clear).querySelector('button').click()", on: screen)
         try await eventually("the message") {
             try await run("return \(clear).querySelector('small').textContent", on: screen) as? String == "Saved places cleared"
         }
