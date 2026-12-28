@@ -63,11 +63,13 @@ class HeightTest : PhoneTest() {
     @Test
     fun aServerThatNeverAnswersMakesTheHeightUnknown() {
         TileServer.rule("path" to "webp$", "delay" to -1)
+        // The request can't be older than this. A slow phone notices it seconds later.
+        val before = System.currentTimeMillis()
         launch()
         waitUntil("the request") { TileServer.elevationLog().isNotEmpty() }
-        Thread.sleep(17_000)
+        Thread.sleep(before + 17_000 - System.currentTimeMillis())
         assertEquals("Altitude …", phone.altitude)
-        waitUntil("the end of the request", 8) { phone.altitude == "Altitude unknown" }
+        waitUntil("the end of the request", 15) { phone.altitude == "Altitude unknown" }
         Thread.sleep(3000)
         // The horizon needs this tile, too.
         val all = TileServer.elevationLog()
