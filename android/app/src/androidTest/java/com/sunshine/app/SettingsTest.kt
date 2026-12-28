@@ -271,6 +271,7 @@ class SettingsTest : PhoneTest() {
     fun theCustomResolutionCountsFromTheMomentWhenBackLeavesItsPage() {
         keepSettings("shadeResolution" to "Custom")
         launchMap()
+        phone.startScreenReader()
         openSettings()
         assertEquals("2 pt, 5 min", value("customResolution"))
         open("customResolution", "Custom resolution")
@@ -289,6 +290,7 @@ class SettingsTest : PhoneTest() {
         // Android has ended the app: the page is open again with the last values that count.
         phone.page("window.before = 'the same page'")
         scenario.recreate()
+        phone.startScreenReader()
         waitUntil("a new page") { phone.page("window.before === undefined") == true && front == "Custom resolution" }
         phone.rest()
         assertEquals(listOf("2 pt", "5 min"), sliders)
@@ -358,6 +360,7 @@ class SettingsTest : PhoneTest() {
     fun aScreenReaderFindsItsWay() {
         keep("settings", """{"timings":true,"tiles":true}""")
         launchMap()
+        phone.startScreenReader()
         for (line in listOf("Tiles height +overlay +horizon", "network 1 +0 +\\d+", "storage 0 +0 +0", "memory used \\d+ MiB")) waitUntilHeard(Regex(line))
         phone.pick("Settings")
         waitForFront("Settings")

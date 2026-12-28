@@ -233,18 +233,41 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         return listOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
     }
 
+    /** Whether the app has been read once since its page is there. */
+    private var isRead = false
+
+    /**
+     * A screen reader that runs from the start reads the page as soon as it is there. Web view 149 keeps its list of what has
+     * controls inside up to date only from the first reading on: whoever reads for the first time after a page was opened finds
+     * some boxes empty, and they stay empty. A test calls this right after each launch, before it opens anything.
+     */
+    fun startScreenReader() {
+        waitUntil("the page for a screen reader") {
+            find(automation.rootInActiveWindow) { it.className == "android.webkit.WebView" && it.childCount > 0 } != null
+        }
+        isRead = true
+        heard()
+    }
+
+    /** Where a screen reader begins to read. */
+    private val screen: AccessibilityNodeInfo?
+        get() {
+            check(isRead) { "The test must call startScreenReader() right after the launch" }
+            return automation.rootInActiveWindow
+        }
+
     /** Does what a screen reader does when its user picks the control with this name. */
     fun pick(name: String) = orSayWhatThereIs {
         waitUntil("the control $name to be picked") {
             // A control that is gone by now says no.
-            find(automation.rootInActiveWindow, name)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+            find(screen, name)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
         }
     }
 
     /** What a screen reader finds on the screen, in its order. */
     fun heard(): List<String> {
         val all = mutableListOf<String>()
-        find(automation.rootInActiveWindow) { node ->
+        find(screen) { node ->
             all += listOfNotNull(node.text, node.contentDescription).map(CharSequence::toString)
             false
         }
@@ -259,7 +282,7 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         }
 
     /** What there is for a screen reader, with what decides whether it is found. A child can be announced and not be there. */
-    private fun everything(node: AccessibilityNodeInfo? = automation.rootInActiveWindow): List<String> {
+    private fun everything(node: AccessibilityNodeInfo? = screen): List<String> {
         if (node == null || !node.refresh()) return listOf("nothing")
         val itself = "${node.className} ${said(node)}${if (node.isVisibleToUser) "" else " hidden"} (${node.childCount})"
         return listOf(itself) + (0 until node.childCount).flatMap { everything(node.getChild(it)) }
@@ -267,7 +290,7 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
 
     /** Whether a switch with this name is on, for a screen reader. Null when it finds none. */
     fun isChecked(name: String): Boolean? =
-        find(automation.rootInActiveWindow) { it.isCheckable && (it.text?.toString() == name || it.contentDescription?.toString() == name) }
+        find(screen) { it.isCheckable && (it.text?.toString() == name || it.contentDescription?.toString() == name) }
             // The web view of Android 17 knows `isChecked` only as its older form.
             ?.let { AccessibilityNodeInfoCompat.wrap(it).checked == AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE }
 
@@ -278,7 +301,7 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
     fun adjustSlider(value: String, action: Int): String {
         val slider = orSayWhatThereIs {
             waitFor("the slider at $value") {
-                find(automation.rootInActiveWindow) {
+                find(screen) {
                     it.className == "android.widget.SeekBar" && it.isVisibleToUser && value in said(it)
                 }
             }
@@ -315,7 +338,7 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
     /** Whether a screen reader finds this text as one piece. */
     fun hears(text: String) = hears(Regex.fromLiteral(text))
 
-    fun hears(text: Regex) = find(automation.rootInActiveWindow) { text.matches(it.text ?: "") } != null
+    fun hears(text: Regex) = find(screen) { text.matches(it.text ?: "") } != null
 
     companion object {
         /** A file that Gradle takes off the phone after the tests. */

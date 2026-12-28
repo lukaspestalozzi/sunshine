@@ -236,6 +236,7 @@ class SearchTest : PhoneTest() {
     @Test
     fun theSettingsOfTheSearch() {
         launchNear()
+        phone.startScreenReader()
         openSearch()
         find("lau", "Lauterbrunnen")
         phone.tapOn(".search .back")

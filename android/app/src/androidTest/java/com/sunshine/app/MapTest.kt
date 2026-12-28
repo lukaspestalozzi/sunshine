@@ -115,6 +115,7 @@ class MapTest : PhoneTest() {
     @Test
     fun eachZoomGetsItsTiles() {
         launchMap()
+        phone.startScreenReader()
         val (x0, y0) = phone.width / 2 to phone.height * 0.41
         // From zoom 10 to 9.4: tiles of zoom 10. Then to 9.5: tiles of zoom 11 (EARTH-4).
         for ((levels, tiles) in listOf(-0.6 to 10, 0.12 to 11)) {
@@ -135,6 +136,7 @@ class MapTest : PhoneTest() {
     @Test
     fun aScreenReaderCanZoom() {
         launchMap()
+        phone.startScreenReader()
         phone.pick("Zoom in")
         phone.rest()
         assertNear(11.0, phone.zoom(), 0.06)

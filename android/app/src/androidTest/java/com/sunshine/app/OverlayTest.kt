@@ -105,6 +105,7 @@ class OverlayTest : PhoneTest() {
         // The tile under the crosshair, 110 pt to the left of it and 18 pt to the right.
         TileServer.rule("path" to "^/14/8549/5783.webp$", "status" to 500)
         launchAtInterlaken(12)
+        phone.startScreenReader()
         choose(2025, 12, 21)
         choose(12, 0)
         overlayIsThere()
@@ -134,6 +135,7 @@ class OverlayTest : PhoneTest() {
     @Test
     fun aScreenReaderFindsTheSwitch() {
         launchAtInterlaken(12)
+        phone.startScreenReader()
         waitUntil("the switch, off", 20) { phone.isChecked("Sun and shade") == false }
         phone.pick("Sun and shade")
         waitUntil("the switch, on", 20) { phone.isChecked("Sun and shade") == true && isOn }

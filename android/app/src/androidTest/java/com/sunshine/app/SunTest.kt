@@ -105,6 +105,7 @@ class SunTest : PhoneTest() {
         shell("settings put system time_12_24 12")
         try {
             launchAtInterlaken()
+            phone.startScreenReader()
             shell("cmd locale set-app-locales com.sunshine.app --locales de-CH")
             waitUntil("the German phone", 10) { Locale.getDefault().language == "de" }
             phone.rest()
@@ -274,6 +275,7 @@ class SunTest : PhoneTest() {
         assertNotEquals(LV95, view)
         scenario.close()
         launch(view)
+        phone.startScreenReader()
         waitUntil("the hint again", 10) { phone.text(".hint") != null }
         phone.pick("Got it")
         waitUntil("the end of the hint", 10) { phone.text(".hint") == null }
@@ -332,6 +334,7 @@ class SunTest : PhoneTest() {
     @Test
     fun aScreenReaderReadsTheAnswerFirstAndMovesTheSunByOneStep() {
         launchAtInterlaken()
+        phone.startScreenReader()
         choose(2025, 12, 21)
         choose(12, 3)
         val wanted = listOf("In the sun until 14:51", "Sun 10:09–14:51, 15:11–15:52", "Sun 21 Dec 2025", "12:03", "Now")

@@ -23,6 +23,7 @@ class InformationTest : PhoneTest() {
     @Test
     fun theLineOpensTheCardAndATapOutsideClosesIt() {
         launchMap()
+        phone.startScreenReader()
         phone.tapOn(".information")
         waitForCard(open = true)
         assertEquals(

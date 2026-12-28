@@ -27,6 +27,7 @@ class HeightTest : PhoneTest() {
     @Test
     fun aScreenReaderHearsTheHeight() {
         launch()
+        phone.startScreenReader()
         waitUntil("the height") { phone.hears("Altitude 1446 m") }
     }
 
@@ -82,6 +83,7 @@ class HeightTest : PhoneTest() {
     @Test
     fun quickPanningAsksOnlyForTheTilesThatTheCrosshairStaysIn() {
         launchMap()
+        phone.startScreenReader()
         repeat(2) { phone.pick("Zoom in"); phone.rest() }
         tilesArrive()
         TileServer.reset()
