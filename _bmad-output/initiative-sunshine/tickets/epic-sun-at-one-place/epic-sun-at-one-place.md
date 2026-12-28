@@ -165,3 +165,4 @@ Both stories are built and tried together, as version 0.9.0.
 - Assumption: The horizon is computed in directions in which the sun can stand at that place on any day of the year, so that another date needs no new one.
 - Risk: The horizon needs up to 53 tiles of about 140 kB. In an area that is new to the phone, the answer comes only as fast as the network and the limit of 5 requests at a time allow (NETW-4). BUDGET-4 sets no time for that case.
 - Risk: The website may ask for 2000 elevation tiles an hour, and the browser's cache counts, too (NETW-4). A horizon in the Alps reads about 40, so about 50 places an hour are possible if nothing stays in memory. The website therefore keeps the tiles of the places around.
+- Decision: 2026-12-28 — Q tried version 0.9.0 and accepted both stories, and with them this epic ("works. shortest time 65ms").
