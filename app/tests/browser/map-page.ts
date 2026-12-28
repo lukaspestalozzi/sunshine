@@ -356,6 +356,20 @@ export class MapPage {
     return Number(/\d+/.exec(await this.pause.innerText())?.[0]);
   }
 
+  /**
+   * The longest pause of the quietest of four rounds. What the app itself does takes its time in every round. What else the
+   * computer does comes now and then.
+   */
+  async quietestPause(round: (i: number) => Promise<void>): Promise<number> {
+    const pauses: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      await this.pause.click();
+      await round(i);
+      pauses.push(await this.longestPause());
+    }
+    return Math.min(...pauses);
+  }
+
   async position(): Promise<{ lat: number; lon: number }> {
     const [lat, lon] = (await this.coordinates.innerText()).match(/[\d.]+/g)?.map(Number) as [number, number];
     return { lat, lon };

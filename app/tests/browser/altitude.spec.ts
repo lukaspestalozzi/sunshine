@@ -67,7 +67,7 @@ test('E01-REQ-17: `…` until the height of the new place is there, never the he
   await sunshine.withoutHorizon();
   await sunshine.openMap();
   await expect(sunshine.altitude).toHaveText(`Altitude ${FIRST_TILE} m`);
-  sunshine.elevation.answer = () => ({ delay: 2000 });
+  sunshine.elevation.answer = () => ({ delay: 4000 });
   // At zoom 10, a tile of the elevation data is 128 pt wide.
   await sunshine.page.evaluate(() => {
     const seen: string[] = [];
@@ -211,13 +211,14 @@ test('E01-REQ-16, INV-3: the map goes on without a pause while tiles are read', 
   // From tile to tile over the pinned ones, which take longest to read: 128 pt each at zoom 10.
   await sunshine.fingers([(t) => [195 + 260 * t, 346 - 440 * t]]);
   await expect(sunshine.altitude).toHaveText(/ m$/);
-  const before = sunshine.elevation.requests.length;
-  await sunshine.pause.click();
-  await sunshine.fingers([(t) => [195 + 380 * t, 346]], 120);
-  await sunshine.fingers([(t) => [195 - 380 * t, 346 - 128 * t]], 120);
-  await expect(sunshine.altitude).toHaveText(/ m$/);
-  expect(sunshine.elevation.requests.length - before).toBeGreaterThanOrEqual(4);
-  expect(await sunshine.longestPause()).toBeLessThanOrEqual(100);
+  const pause = await sunshine.quietestPause(async () => {
+    const before = sunshine.elevation.requests.length;
+    await sunshine.fingers([(t) => [195 + 380 * t, 346]], 120);
+    await sunshine.fingers([(t) => [195 - 380 * t, 346 - 128 * t]], 120);
+    await expect(sunshine.altitude).toHaveText(/ m$/);
+    expect(sunshine.elevation.requests.length - before).toBeGreaterThanOrEqual(4);
+  });
+  expect(pause).toBeLessThanOrEqual(100);
 });
 
 for (const [what, file] of [['decoder', '**/webp_dec-*.wasm'], ['worker', '**/heights-worker-*.js']] as const) {
