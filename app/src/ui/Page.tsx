@@ -39,8 +39,11 @@ export function Page({ step, title, trail, children }: PageProps) {
   );
 }
 
-/** Firefox leaves a control where it is that the header hides in part. Under a mouse button nothing may move. */
-function showInFull({ target }: FocusEvent): void {
+/**
+ * Firefox leaves a control where it is that the header hides in part. Under a mouse button nothing may move, nor when only
+ * the window gets the focus back, as with the first touch after a return to a phone app: then the focus comes from nowhere.
+ */
+function showInFull({ target, relatedTarget }: FocusEvent): void {
   const control = target as HTMLElement;
-  if (control.matches(':focus-visible') && !control.closest('header')) control.scrollIntoView({ block: 'nearest' });
+  if (relatedTarget && control.matches(':focus-visible') && !control.closest('header')) control.scrollIntoView({ block: 'nearest' });
 }

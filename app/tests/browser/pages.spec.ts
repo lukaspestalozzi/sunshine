@@ -464,6 +464,21 @@ for (const [width, height] of [[390, 844], [844, 390], [1280, 800]] as const) {
   });
 }
 
+test('E02-REQ-27: a page doesn’t scroll back to its control with the focus when the window gets the focus again', async ({ sunshine }) => {
+  await sunshine.page.setViewportSize({ width: 411, height: 500 });
+  await sunshine.open();
+  await sunshine.settings.click();
+  await sunshine.page.keyboard.press('Tab');
+  const focused = sunshine.page.locator('.page :focus-visible');
+  await expect(focused).toHaveAttribute('data-opens', 'coordinates');
+  await sunshine.page.locator('[data-opens=sources]').scrollIntoViewIfNeeded();
+  await expect(focused).not.toBeInViewport();
+  // The first touch of a phone's page after a return does it, too, and the tap would meet something else.
+  await focused.dispatchEvent('focusin', { bubbles: true, relatedTarget: null });
+  await sunshine.frames(2);
+  await expect(focused).not.toBeInViewport();
+});
+
 test('E02-REQ-10: the coordinates have one line in every format, also beside the panel', async ({ sunshine }) => {
   await sunshine.openMap();
   const broken = [];
