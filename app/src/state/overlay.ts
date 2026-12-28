@@ -73,8 +73,9 @@ export function followOverlay({ isOnline }: Pick<Port, 'isOnline'>, requests: El
   const isOn = computed(() => settings.overlay.value && camera.value.zoom >= OVERLAY_MIN_ZOOM);
   const isTooFarOut = computed(() => settings.overlay.value && !isOn.value);
   const isNight = computed(() => now.value.edge <= 0);
+  const lastRest = signal<MapView | null>(null);
   /** Where the map rests, and null while it moves. */
-  const rest = signal<MapView | null>(null);
+  const rest = computed(() => (lastRest.value === mapView.value ? lastRest.value : null));
   const kept = new KeptDays();
   /** The day in use. It stays while the map moves. */
   let used: OverlayDay | null = null;
@@ -266,14 +267,13 @@ export function followOverlay({ isOnline }: Pick<Port, 'isOnline'>, requests: El
   let timer: ReturnType<typeof setTimeout> | undefined;
   effect(() => {
     const view = mapView.value;
-    rest.value = null;
     untracked(stop);
     clearTimeout(timer);
     if (view) timer = setTimeout(comeToRest, REST_MS, view);
   });
   function comeToRest(view: MapView): void {
     beginVisit();
-    rest.value = view;
+    lastRest.value = view;
   }
 
   effect(() => {

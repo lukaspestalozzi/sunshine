@@ -139,7 +139,8 @@ export class ElevationRequests {
     request.controller = controller;
     try {
       const answer = await this.port.tile('elevation', tile.z, tile.x, tile.y, controller.signal);
-      if (request.controller !== controller) return;
+      // It was dropped or sent again in the very moment in which the answer came.
+      if (controller.signal.aborted) return;
       this.open.delete(keyOf(tile));
       if (answer.kind === 'unavailable') this.failed.add(keyOf(tile));
       else this.keep(keyOf(tile), answer);

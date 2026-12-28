@@ -109,6 +109,8 @@ for (const [what, leave, comeBack] of [
     const overlay = await openDay(sunshine, { shadeResolution: 'Normal' });
     if (what === 'with another resolution') await sunshine.settings.click();
     await expect.poll(async () => stepsOf(await overlay.jobs()).filter(({ done }) => done).length).toBeGreaterThan(5);
+    // An answer that comes when the work has just been stopped is dropped.
+    const ready = stepsOf(await overlay.jobs()).filter(({ done }) => done).map(({ instant }) => instant);
     await leave(sunshine, overlay);
     const left = await overlay.jobs();
     await sunshine.page.waitForTimeout(600);
@@ -120,7 +122,6 @@ for (const [what, leave, comeBack] of [
     await overlay.isThere();
     await overlay.dayIsReady();
     const { area } = left[0] as Job;
-    const ready = stepsOf(left).filter(({ done }) => done).map(({ instant }) => instant);
     const later = (await stepsSince(overlay, count)).filter((job) => job.area === area).map(({ instant }) => instant);
     expect(later.length).toBeGreaterThan(20);
     expect(later.filter((instant) => ready.includes(instant))).toEqual([]);

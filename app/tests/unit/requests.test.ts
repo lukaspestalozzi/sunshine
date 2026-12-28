@@ -117,6 +117,21 @@ describe('E03-REQ-18, INV-4: the requests for elevation tiles', () => {
     expect(await settled(height)).toBe('network 10');
   });
 
+  test('E04-REQ-12: an answer that comes just when nobody needs it any more takes nothing from the next one that asks', async () => {
+    for (let x = 0; x < 4; x++) read(x);
+    const first = new AbortController();
+    const dropped = read(4, 'horizon', first);
+    read(5, 'height');
+    // The answer is here, but nobody has it yet.
+    sent[4]?.answer(content());
+    first.abort();
+    const next = read(4, 'overlay');
+    expect(await settled(dropped)).toBe('dropped');
+    for (const one of sent.slice(0, 4)) await one.answer(content());
+    for (const one of sent.slice(5)) await one.answer(content());
+    expect(await settled(next)).toBe('network 10');
+  });
+
   test('E03-REQ-17: when the network returns, the requests on their way start again', async () => {
     isOnline.value = false;
     const waiting = read(1);
