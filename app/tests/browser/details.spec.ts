@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { styles } from './design.ts';
 import { INTERLAKEN, type MapPage } from './map-page.ts';
-import { expect, test } from './test.ts';
+import { ALONE, expect, test } from './test.ts';
 import { boxOf, dress, overlap, WINDOWS } from './windows.ts';
 
 test.use({ timezoneId: 'Europe/Zurich' });
@@ -85,7 +85,7 @@ test('E03-REQ-35: the details stay as they were left, from start to start', asyn
   await expect(toggle(sunshine)).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('LOOK-4: the details open within 300 ms, and at once with reduced motion', async ({ sunshine }) => {
+test('LOOK-4: the details open within 300 ms, and at once with reduced motion', ALONE, async ({ sunshine }) => {
   await sunshine.openAt(NOON);
   const open = async () => {
     const heights = sunshine.panel.evaluate(async (panel) => {

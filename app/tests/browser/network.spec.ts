@@ -1,7 +1,7 @@
 import { tileColour } from '../tile-picture.ts';
-import { expect, test } from './test.ts';
+import { ALONE, expect, test } from './test.ts';
 
-test('E01-REQ-10, INV-3: the map follows the finger while every request hangs', async ({ sunshine }) => {
+test('E01-REQ-10, INV-3: the map follows the finger while every request hangs', ALONE, async ({ sunshine }) => {
   sunshine.maps.answer = () => ({ hang: true });
   await sunshine.remember({ settings: { timings: true } });
   await sunshine.open();

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'smol-toml';
 import { heightOfTile, heightTile } from '../height-tile.ts';
 import type { Answer } from './map-page.ts';
-import { expect, test } from './test.ts';
+import { ALONE, expect, test } from './test.ts';
 
 /** The tile of the first view, which is not pinned. */
 const FIRST_TILE = heightOfTile(2141, 1443);
@@ -221,7 +221,7 @@ test('E01-REQ-26, NETW-9: a pause of the elevation server holds back its tiles a
   expect(sunshine.elevation.requests[1]?.start).toBeGreaterThan(asked + 4900);
 });
 
-test('E01-REQ-16, INV-3: the map goes on without a pause while tiles are read', async ({ sunshine }) => {
+test('E01-REQ-16, INV-3: the map goes on without a pause while tiles are read', ALONE, async ({ sunshine }) => {
   await sunshine.remember({ settings: { timings: true, tiles: true } });
   // The requests don't say how many tiles are read: the horizon may have asked for them before.
   await sunshine.page.addInitScript(() => {

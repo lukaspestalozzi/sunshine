@@ -1,5 +1,5 @@
 import type { MapPage } from './map-page.ts';
-import { expect, test } from './test.ts';
+import { ALONE, expect, test } from './test.ts';
 
 /*
  * The window is 390 × 844 pt, so the crosshair stands at 195, 346. The expected positions were
@@ -72,7 +72,7 @@ test('E01-REQ-29: a swipe that the system takes for itself, such as to leave the
   expect(await sunshine.zoom()).toBeCloseTo(10, 1);
 });
 
-test('E01-REQ-02: a quick drag glides on, slower and slower, and rests within 300 ms', async ({ sunshine }) => {
+test('E01-REQ-02: a quick drag glides on, slower and slower, and rests within 300 ms', ALONE, async ({ sunshine }) => {
   await sunshine.openMap();
   const recorded = await record(sunshine);
   const ends: number[] = [];

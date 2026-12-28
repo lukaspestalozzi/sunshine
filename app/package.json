@@ -9,7 +9,8 @@
     "build": "vite build && vite build -c vite.contract.config.ts",
     "types": "tsc -p .",
     "unit": "vitest run",
-    "browser": "playwright test --trace off"
+    "browser": "playwright test --trace off --grep-invert @alone",
+    "browser:alone": "playwright test --trace off --grep @alone --workers 1 --output test-results/alone"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-mono": "6.0.0",

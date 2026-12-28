@@ -41,6 +41,7 @@ pnpm --dir app build
 pnpm --dir app types
 pnpm --dir app unit
 pnpm --dir app browser --project=chromium
+pnpm --dir app browser:alone --project=chromium
 ```
 
 The phone apps include `app/dist`, so build the app first. For Android you need Java 21 and the Android

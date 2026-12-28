@@ -1,6 +1,6 @@
 import { colour, styles } from './design.ts';
 import type { MapPage } from './map-page.ts';
-import { expect, test } from './test.ts';
+import { ALONE, expect, test } from './test.ts';
 import { boxOf, dress, overlap, WINDOWS } from './windows.ts';
 
 const BOTH = { settings: { timings: true, tiles: true } };
@@ -284,7 +284,7 @@ test('E01-REQ-11: the time in the background does not count', async ({ sunshine 
 });
 
 for (const [what, y] of [['the map moves', 200], ['the sun is dragged', null]] as const) {
-  test(`E03-REQ-23: no pause of more than 100 ms while a horizon is computed and ${what}`, async ({ sunshine }) => {
+  test(`E03-REQ-23: no pause of more than 100 ms while a horizon is computed and ${what}`, ALONE, async ({ sunshine }) => {
     await sunshine.openAt('2025-12-21T12:00:00+01:00', { settings: { timings: true } });
     const { mouse } = sunshine.page;
     const horizons = new Set<string>();

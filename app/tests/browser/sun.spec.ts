@@ -1,6 +1,6 @@
 import { heightTile } from '../height-tile.ts';
 import { INTERLAKEN, LAUTERBRUNNEN, type MapPage } from './map-page.ts';
-import { expect, test } from './test.ts';
+import { ALONE, expect, test } from './test.ts';
 
 test.use({ timezoneId: 'Europe/Zurich' });
 
@@ -475,7 +475,7 @@ test('E03-REQ-21, E03-REQ-22: the debug box says how long the horizon took and w
   expect((await read()).horizon[2]).toBeGreaterThan(0);
 });
 
-test('E03-REQ-19: a place whose tiles are here has its answer at once', async ({ sunshine }) => {
+test('E03-REQ-19: a place whose tiles are here has its answer at once', ALONE, async ({ sunshine }) => {
   await sunshine.openAt(NOON, { settings: { timings: true } });
   const took: number[] = [];
   for (let i = 0; i < 5; i++) {
@@ -487,7 +487,7 @@ test('E03-REQ-19: a place whose tiles are here has its answer at once', async ({
   expect(took.toSorted((a, b) => a - b)[2]).toBeLessThan(1000);
 });
 
-test('LOOK-4: another ridge takes its shape within 300 ms, and at once with reduced motion', async ({ sunshine }) => {
+test('LOOK-4: another ridge takes its shape within 300 ms, and at once with reduced motion', ALONE, async ({ sunshine }) => {
   await sunshine.openAt(NOON);
   const record = () =>
     sunshine.page.evaluate(() => {
