@@ -57,6 +57,11 @@ class PhoneTestCase: XCTestCase {
         sleep(1)
     }
 
+    func swipeBack() {
+        let edge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 1, dy: app.frame.height / 2))
+        edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: 250, dy: 0)), withVelocity: 600, thenHoldForDuration: 0)
+    }
+
     func picture(_ name: String) -> XCTAttachment {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name

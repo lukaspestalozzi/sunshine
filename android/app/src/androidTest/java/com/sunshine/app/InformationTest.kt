@@ -27,7 +27,7 @@ class InformationTest : PhoneTest() {
         waitForCard(open = true)
         assertEquals(
             "Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)" +
-                "Elevation: © Mapterhorn and its sources",
+                "Elevation: © Mapterhorn and its sources" + "ShadeUnknown",
             card,
         )
         phone.rest()

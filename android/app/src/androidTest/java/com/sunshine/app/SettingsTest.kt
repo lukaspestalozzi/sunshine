@@ -2,6 +2,7 @@ package com.sunshine.app
 
 import android.app.UiAutomation
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.webkit.WebViewCompat
@@ -78,8 +79,8 @@ class SettingsTest : PhoneTest() {
         assertEquals("Alps overview", value("startAt"))
         choose("browsedTilesLimit", "Browsed tiles limit", 1)
         assertEquals("128 MiB each for map and elevation", value("browsedTilesLimit"))
-        phone.tapOn("[role=switch]")
-        waitUntil("the switch", 10) { phone.page("document.querySelector('[role=switch]').ariaChecked") == "true" }
+        phone.tapOn(".page [role=switch]")
+        waitUntil("the switch", 10) { phone.page("document.querySelector('.page [role=switch]').ariaChecked") == "true" }
         phone.tapOn(".page:not([inert]) .back")
         waitForFront("Map")
         assertEquals(LV95, phone.coordinates)
@@ -225,7 +226,7 @@ class SettingsTest : PhoneTest() {
         launchMap()
         assertEquals(false, keepsScreenOn())
         openSettings()
-        phone.tapOn("[role=switch]")
+        phone.tapOn(".page [role=switch]")
         phone.rest()
         assertEquals("behind the page", false, keepsScreenOn())
         back()
@@ -233,7 +234,7 @@ class SettingsTest : PhoneTest() {
         assertEquals("on the map", true, keepsScreenOn())
         openSettings()
         assertEquals("behind the page again", false, keepsScreenOn())
-        phone.tapOn("[role=switch]")
+        phone.tapOn(".page [role=switch]")
         back()
         waitForFront("Map")
         assertEquals("switched off", false, keepsScreenOn())
@@ -261,6 +262,69 @@ class SettingsTest : PhoneTest() {
         assertEquals("Decimal", value("coordinates"))
     }
 
+    /** The values of the sliders of the page in front, as a screen reader hears them. */
+    private val sliders: List<String>
+        get() = (phone.page("[...document.querySelectorAll('.page:not([inert]) input')].map((one) => one.getAttribute('aria-valuetext')).join()") as String).split(",")
+
+    /** E04-REQ-36, E04-REQ-37, E04-REQ-38, VIEW-4 */
+    @Test
+    fun theCustomResolutionCountsFromTheMomentWhenBackLeavesItsPage() {
+        keepSettings("shadeResolution" to "Custom")
+        launchMap()
+        openSettings()
+        assertEquals("2 pt, 5 min", value("customResolution"))
+        open("customResolution", "Custom resolution")
+        val cell = phone.adjustSlider(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        assertTrue(cell, "2 pt" in cell)
+        waitUntil("3 pt", 10) { sliders == listOf("3 pt", "5 min") }
+        val step = phone.adjustSlider(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, 1)
+        assertTrue(step, "5 min" in step)
+        waitUntil("10 min", 10) { sliders == listOf("3 pt", "10 min") }
+        phone.picture("custom-resolution")
+        Phone.turn(UiAutomation.ROTATION_FREEZE_90)
+        waitUntil("the phone on its side") { phone.width > phone.height }
+        phone.rest()
+        assertEquals(listOf("3 pt", "10 min"), sliders)
+        Phone.turn(UiAutomation.ROTATION_FREEZE_0)
+        waitUntil("the phone upright again") { phone.width < phone.height }
+        phone.rest()
+        // Android has ended the app: the page is open again with the last values that count.
+        phone.page("window.before = 'the same page'")
+        scenario.recreate()
+        waitUntil("a new page") { phone.page("window.before === undefined") == true && front == "Custom resolution" }
+        phone.rest()
+        assertEquals(listOf("2 pt", "5 min"), sliders)
+        phone.adjustSlider(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        waitUntil("3 pt again", 10) { sliders == listOf("3 pt", "5 min") }
+        back()
+        waitForFront("Settings")
+        assertEquals("3 pt, 5 min", value("customResolution"))
+        scenario.close()
+        launch()
+        assertEquals("3 pt, 5 min", value("customResolution"))
+    }
+
+    /** E04-REQ-09, E04-REQ-38 */
+    @Test
+    fun theOpacityFollowsTheFingerAndIsKept() {
+        launchMap()
+        openSettings()
+        phone.page("document.querySelector('.slider').scrollIntoView({ block: 'center' })")
+        phone.rest()
+        assertEquals(listOf("60 %"), sliders)
+        val y = phone.box(".slider input", "top") + phone.box(".slider input", "height") / 2
+        val (left, width) = phone.box(".slider input", "left") to phone.box(".slider input", "width")
+        phone.fingers({ left + width * (0.57 + 0.4 * it) to y })
+        phone.rest()
+        assertEquals(listOf("90 %"), sliders)
+        assertEquals("Settings", front)
+        phone.picture("opacity")
+        scenario.close()
+        launch()
+        openSettings()
+        assertEquals(listOf("90 %"), sliders)
+    }
+
     /** E02-REQ-27, INV-6: with the phone's largest text everything can be brought into view, in full. */
     @Test
     fun theLargestTextCanBeReadInFull() {
@@ -283,6 +347,12 @@ class SettingsTest : PhoneTest() {
         open("sources", "Sources and licences")
         phone.picture("largest-text-sources")
         assertEquals("", phone.page(cutOff))
+        back()
+        waitForFront("Settings")
+        choose("shadeResolution", "Shade resolution", 4)
+        open("customResolution", "Custom resolution")
+        phone.picture("largest-text-custom-resolution")
+        assertEquals("", phone.page(cutOff))
     }
 
     /** E02-REQ-27 */
@@ -290,7 +360,7 @@ class SettingsTest : PhoneTest() {
     fun aScreenReaderFindsItsWay() {
         keep("settings", """{"timings":true,"tiles":true}""")
         launchMap()
-        for (line in listOf("Tiles height +horizon", "network 1 +\\d+", "storage 0 +0", "memory used \\d+ MiB")) waitUntilHeard(Regex(line))
+        for (line in listOf("Tiles height +overlay +horizon", "network 1 +0 +\\d+", "storage 0 +0 +0", "memory used \\d+ MiB")) waitUntilHeard(Regex(line))
         phone.pick("Settings")
         waitForFront("Settings")
         phone.pick("Coordinates Decimal")

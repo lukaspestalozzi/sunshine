@@ -445,7 +445,7 @@ final class PageTests: XCTestCase {
         func isOn() -> Bool { UIApplication.shared.isIdleTimerDisabled }
         XCTAssertFalse(isOn())
         try await tap(".open-settings", on: screen)
-        try await tap("[role=switch]", on: screen)
+        try await tap(".page [role=switch]", on: screen)
         XCTAssertFalse(isOn(), "behind the page")
         try await tap(".page:not([inert]) .back", on: screen)
         XCTAssertTrue(isOn(), "on the map")
@@ -453,7 +453,7 @@ final class PageTests: XCTestCase {
         try await eventually("the setting after a restart") { isOn() }
         try await tap(".open-settings", on: screen)
         XCTAssertFalse(isOn(), "behind the page again")
-        try await tap("[role=switch]", on: screen)
+        try await tap(".page [role=switch]", on: screen)
         try await tap(".page:not([inert]) .back", on: screen)
         XCTAssertFalse(isOn(), "switched off")
     }
@@ -619,6 +619,114 @@ final class PageTests: XCTestCase {
         let after = try await minutes()
         let offsets = ["Asia/Kolkata", "Europe/Zurich"].map { TimeZone(identifier: $0)!.secondsFromGMT() / 60 }
         XCTAssertEqual((after - before + 1440) % 1440, offsets[0] - offsets[1])
+    }
+
+    /// Whether the overlay of the selected time covers the map. While the page is being replaced, it says nothing.
+    private func overlayIsThere(_ screen: PageScreen) async throws {
+        let script = """
+            const overlay = document.querySelector('.overlay-switch');
+            return window.before === undefined && overlay?.ariaChecked === 'true' && overlay.dataset.computing === 'false';
+            """
+        try await eventually("the overlay") { (try? await run(script, on: screen)) as? Bool == true }
+        // The sun of the switch rises.
+        try await Task.sleep(for: .seconds(1))
+    }
+
+    /// The colours of the page at places that are given from the crosshair, as the screen shows them.
+    private func colours(at places: [(Double, Double)], on screen: PageScreen) async throws -> [[Int]] {
+        let script = """
+            const { left, top, width, height } = document.querySelector('.crosshair').getBoundingClientRect();
+            return [left + width / 2, top + height / 2];
+            """
+        let crosshair = try await run(script, on: screen) as! [Double]
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.preferredRange = .standard
+        let view = screen.webView
+        let picture = UIGraphicsImageRenderer(bounds: view.bounds, format: format).image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
+        }
+        let attachment = XCTAttachment(image: picture)
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        return places.map { dx, dy in
+            let (x, y) = ((crosshair[0] + dx).rounded(.down), (crosshair[1] + dy).rounded(.down))
+            let pixel = picture.cgImage!.cropping(to: CGRect(x: x, y: y, width: 1, height: 1))!
+            var colour = [UInt8](repeating: 0, count: 4)
+            let context = CGContext(
+                data: &colour, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return colour.prefix(3).map(Int.init)
+        }
+    }
+
+    /// E04-REQ-01, E04-REQ-03, E04-REQ-05, E04-REQ-08, on `ref-58-overlay`, with the places of Android's `OverlayTest`
+    func testTheShadeLiesOnTheMapAndTheSwitchStaysAsItWasLeft() async throws {
+        let screen = try await screen(kept: [.state: #"{"view":{"lat":46.6863,"lon":7.8632,"zoom":12}}"#])
+        bring(screen, to: "Europe/Zurich")
+        try await sunIsThere(screen)
+        try await choose("date", "2025-12-21T00:00:00Z", on: screen)
+        try await choose("time", "2000-01-01T15:00:00Z", on: screen)
+        try await TileServer.mapTilesArrive()
+        try await Task.sleep(for: .seconds(1))
+        // The first place lies in the shade, the others in the sun.
+        let places = [(0.0, 55.0), (45, 20), (45, 50), (110, 50)]
+        let before = try await colours(at: places, on: screen)
+        try await tap(".overlay-switch", on: screen)
+        try await overlayIsThere(screen)
+        let after = try await colours(at: places, on: screen)
+        // LOOK-1: shade at 60 % over the map.
+        let shade = zip(before[0], [0x3a, 0x64, 0x96]).map { 0.4 * Double($0) + 0.6 * Double($1) }
+        for (now, expected) in zip(after[0], shade) { XCTAssertEqual(Double(now), expected, accuracy: 4, "\(after) from \(before)") }
+        for (now, map) in zip(after.dropFirst().joined(), before.dropFirst().joined()) {
+            XCTAssertEqual(Double(now), Double(map), accuracy: 4, "\(after) from \(before)")
+        }
+
+        // The iPhone ends the page alone when it needs the memory.
+        try await run("window.before = 'the last page'", on: screen)
+        screen.webView.perform(NSSelectorFromString("_killWebContentProcess"))
+        try await overlayIsThere(screen)
+        let time = try await selected(screen)
+        XCTAssertEqual(time, ["Sun 21 Dec 2025", "15:00"])
+        let again = try await colours(at: places, on: screen)
+        for (now, then) in zip(again.joined(), after.joined()) { XCTAssertEqual(Double(now), Double(then), accuracy: 4) }
+
+        try await reopen(screen, isLaunch: true, at: interlaken)
+        try await overlayIsThere(screen)
+        try await tap(".overlay-switch", on: screen)
+        try await reopen(screen, isLaunch: true, at: interlaken)
+        try await sunIsThere(screen)
+        let isOn = try await run("return document.querySelector('.overlay-switch').ariaChecked", on: screen) as? String
+        XCTAssertEqual(isOn, "false")
+    }
+
+    /// E04-REQ-18, E04-REQ-20, E04-REQ-33: a simulated iPhone is no measure, so that its times are only reported.
+    func testHowLongTheOverlayTakes() async throws {
+        for zoom in [12, 11] {
+            let screen = try await screen(kept: [
+                .state: "{\"view\":{\"lat\":46.6863,\"lon\":7.8632,\"zoom\":\(zoom)}}",
+                .settings: known(#""overlay":true,"timings":true,"dayState":true"#),
+            ])
+            bring(screen, to: "Europe/Zurich")
+            try await choose("date", "2025-12-21T00:00:00Z", on: screen)
+            try await choose("time", "2000-01-01T12:00:00Z", on: screen)
+            try await overlayIsThere(screen)
+            func line(_ name: String) async throws -> String {
+                let script = """
+                    const line = [...document.querySelectorAll('.debug > *')].find((line) => line.firstElementChild.textContent === '\(name)');
+                    return line?.lastElementChild.textContent ?? '';
+                    """
+                return try await run(script, on: screen) as! String
+            }
+            print("OVERLAY at \(zoom):", try await line("Overlay (tiles)"))
+            guard zoom == 12 else { continue }
+            try await eventually("the whole day", within: 220) {
+                let steps = try await line("Steps ready").split(whereSeparator: { !$0.isNumber })
+                return steps.count == 2 && steps[0] == steps[1]
+            }
+            print("DAY", try await line("Whole day"))
+        }
     }
 
     private var version: String {

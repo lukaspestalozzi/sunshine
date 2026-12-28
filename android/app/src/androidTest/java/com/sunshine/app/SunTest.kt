@@ -1,13 +1,8 @@
 package com.sunshine.app
 
 import android.app.UiAutomation
-import android.view.View
-import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.webkit.WebView
-import android.view.inspector.WindowInspector
-import android.widget.DatePicker
-import android.widget.TimePicker
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,70 +30,10 @@ class SunTest : PhoneTest() {
     private val headline: String?
         get() = phone.text(".panel h2")
 
-    private val date: String?
-        get() = phone.text("[data-opens=date]")
-
-    private val time: String?
-        get() = phone.text("[data-opens=time]")
-
     @After
     fun resetThePhone() {
         Phone.connect()
         setTimeZone("Europe/Zurich")
-    }
-
-    private fun launchAtInterlaken() {
-        keep("state", """{"view":{"lat":46.6863,"lon":7.8632,"zoom":13}}""")
-        launch(INTERLAKEN)
-        sunIsThere()
-    }
-
-    private fun onMain(run: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(run)
-
-    private fun <T : View> find(kind: Class<T>, view: View): T? =
-        if (kind.isInstance(view)) kind.cast(view)
-        else (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { find(kind, group.getChildAt(it)) } }
-
-    /** One of the phone's own pickers, while it is open. */
-    private fun <T : View> picker(kind: Class<T>): T? {
-        var found: T? = null
-        onMain { found = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { find(kind, it) } }
-        return found
-    }
-
-    private val datePicker: DatePicker?
-        get() = picker(DatePicker::class.java)
-
-    private val timePicker: TimePicker?
-        get() = picker(TimePicker::class.java)
-
-    private fun openDatePicker(): DatePicker {
-        phone.tapOn("[data-opens=date]")
-        return waitFor("the date picker", 10) { datePicker }.also { phone.rest() }
-    }
-
-    private fun openTimePicker(): TimePicker {
-        phone.tapOn("[data-opens=time]")
-        return waitFor("the clock picker", 10) { timePicker }.also { phone.rest() }
-    }
-
-    private fun waitUntilClosed() {
-        waitUntil("the picker to close", 10) { datePicker == null && timePicker == null }
-        phone.rest()
-    }
-
-    private fun choose(year: Int, month: Int, day: Int) {
-        val picker = openDatePicker()
-        onMain { picker.updateDate(year, month - 1, day) }
-        phone.press("OK")
-        waitUntilClosed()
-    }
-
-    private fun choose(hour: Int, minute: Int) {
-        val picker = openTimePicker()
-        onMain { picker.hour = hour; picker.minute = minute }
-        phone.press("OK")
-        waitUntilClosed()
     }
 
     /** E03-REQ-26 to E03-REQ-29, E03-REQ-31, on `ref-60` */
@@ -222,12 +157,6 @@ class SunTest : PhoneTest() {
         assertEquals("15:30", time)
     }
 
-    private fun turnToItsSide() {
-        Phone.turn(UiAutomation.ROTATION_FREEZE_90)
-        waitUntil("the phone on its side") { phone.width > phone.height }
-        phone.rest()
-    }
-
     private fun middle(selector: String) =
         phone.box(selector, "left") + phone.box(selector, "width") / 2 to phone.box(selector, "top") + phone.box(selector, "height") / 2
 
@@ -288,17 +217,6 @@ class SunTest : PhoneTest() {
         phone.rest()
         assertNotEquals(between, phone.coordinates)
         assertEquals("12:00", time)
-    }
-
-    private fun leave() {
-        shell("input keyevent KEYCODE_HOME")
-        waitUntil("the app in the background") { scenario.state == Lifecycle.State.CREATED }
-    }
-
-    private fun comeBack() {
-        shell("am start -n com.sunshine.app/.MainActivity --activity-single-top")
-        waitUntil("the app in front") { scenario.state == Lifecycle.State.RESUMED }
-        phone.rest()
     }
 
     /** E03-REQ-07 */
@@ -459,9 +377,5 @@ class SunTest : PhoneTest() {
             line("storage")
         }
         assertEquals(0, phone.debugCounts("network").last())
-    }
-
-    private companion object {
-        const val INTERLAKEN = "46.6863° N, 7.8632° E"
     }
 }

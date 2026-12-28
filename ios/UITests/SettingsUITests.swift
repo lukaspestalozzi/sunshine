@@ -18,11 +18,6 @@ final class SettingsUITests: PhoneTestCase {
         assertIn(sign, line: line)
     }
 
-    private func swipeBack() {
-        let edge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 1, dy: app.frame.height / 2))
-        edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: 250, dy: 0)), withVelocity: 600, thenHoldForDuration: 0)
-    }
-
     /// E02-REQ-01, E02-REQ-08, E02-REQ-09, E02-REQ-15
     func testAChoiceIsOnTheMapAtOnceAndStillThereAfterARestart() {
         launch()

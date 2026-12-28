@@ -1,10 +1,17 @@
 package com.sunshine.app
 
 import android.app.UiAutomation
+import android.view.View
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
+import android.widget.DatePicker
+import android.widget.TimePicker
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sunshine.app.Phone.Companion.shell
+import com.sunshine.app.Phone.Companion.waitFor
 import com.sunshine.app.Phone.Companion.waitUntil
 import java.util.TimeZone
 import kotlin.math.abs
@@ -73,6 +80,83 @@ abstract class PhoneTest {
 
     protected fun sunIsThere() = waitUntil("the sun of the place") { !periods.isNullOrEmpty() }
 
+    protected val date: String?
+        get() = phone.text("[data-opens=date]")
+
+    protected val time: String?
+        get() = phone.text("[data-opens=time]")
+
+    protected fun launchAtInterlaken(zoom: Int = 13) {
+        keep("state", """{"view":{"lat":46.6863,"lon":7.8632,"zoom":$zoom}}""")
+        launch(INTERLAKEN)
+        sunIsThere()
+    }
+
+    protected fun onMain(run: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(run)
+
+    private fun <T : View> find(kind: Class<T>, view: View): T? =
+        if (kind.isInstance(view)) kind.cast(view)
+        else (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { find(kind, group.getChildAt(it)) } }
+
+    /** One of the phone's own pickers, while it is open. */
+    private fun <T : View> picker(kind: Class<T>): T? {
+        var found: T? = null
+        onMain { found = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { find(kind, it) } }
+        return found
+    }
+
+    protected val datePicker: DatePicker?
+        get() = picker(DatePicker::class.java)
+
+    protected val timePicker: TimePicker?
+        get() = picker(TimePicker::class.java)
+
+    protected fun openDatePicker(): DatePicker {
+        phone.tapOn("[data-opens=date]")
+        return waitFor("the date picker", 10) { datePicker }.also { phone.rest() }
+    }
+
+    protected fun openTimePicker(): TimePicker {
+        phone.tapOn("[data-opens=time]")
+        return waitFor("the clock picker", 10) { timePicker }.also { phone.rest() }
+    }
+
+    protected fun waitUntilClosed() {
+        waitUntil("the picker to close", 10) { datePicker == null && timePicker == null }
+        phone.rest()
+    }
+
+    protected fun choose(year: Int, month: Int, day: Int) {
+        val picker = openDatePicker()
+        onMain { picker.updateDate(year, month - 1, day) }
+        phone.press("OK")
+        waitUntilClosed()
+    }
+
+    protected fun choose(hour: Int, minute: Int) {
+        val picker = openTimePicker()
+        onMain { picker.hour = hour; picker.minute = minute }
+        phone.press("OK")
+        waitUntilClosed()
+    }
+
+    protected fun turnToItsSide() {
+        Phone.turn(UiAutomation.ROTATION_FREEZE_90)
+        waitUntil("the phone on its side") { phone.width > phone.height }
+        phone.rest()
+    }
+
+    protected fun leave() {
+        shell("input keyevent KEYCODE_HOME")
+        waitUntil("the app in the background") { scenario.state == Lifecycle.State.CREATED }
+    }
+
+    protected fun comeBack() {
+        shell("am start -n com.sunshine.app/.MainActivity --activity-single-top")
+        waitUntil("the app in front") { scenario.state == Lifecycle.State.RESUMED }
+        phone.rest()
+    }
+
     protected fun tilesArrive() {
         var before = emptyList<Long?>()
         waitUntil("the tiles") {
@@ -97,5 +181,6 @@ abstract class PhoneTest {
         const val ALPS = "46.8182° N, 8.2275° E"
         /** The same in the Swiss grid. */
         const val LV95 = "2'660'201, 1'185'530"
+        const val INTERLAKEN = "46.6863° N, 7.8632° E"
     }
 }

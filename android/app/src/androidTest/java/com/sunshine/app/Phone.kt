@@ -251,9 +251,22 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         return all
     }
 
-    /** Does what a screen reader does when its user swipes up or down on the only slider. Gives back what the reader says of it. */
-    fun adjustSlider(action: Int): String {
-        val slider = waitFor("the slider") { find(automation.rootInActiveWindow) { it.className == "android.widget.SeekBar" } }
+    /** Whether a switch with this name is on, for a screen reader. Null when it finds none. */
+    fun isChecked(name: String): Boolean? =
+        find(automation.rootInActiveWindow) { it.isCheckable && (it.text?.toString() == name || it.contentDescription?.toString() == name) }
+            // The web view of Android 17 knows `isChecked` only as its older form.
+            ?.let { AccessibilityNodeInfoCompat.wrap(it).checked == AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE }
+
+    /**
+     * Does what a screen reader does when its user swipes up or down on a slider, the first one or a later one. Gives back what
+     * the reader says of it.
+     */
+    fun adjustSlider(action: Int, number: Int = 0): String {
+        val slider =
+            waitFor("the slider") {
+                var before = 0
+                find(automation.rootInActiveWindow) { it.className == "android.widget.SeekBar" && it.isVisibleToUser && before++ == number }
+            }
         // Web view 124 has the name in the text. Coming ones have it in a field that the phones know since Android 16.
         val says =
             AccessibilityNodeInfoCompat.wrap(slider)
