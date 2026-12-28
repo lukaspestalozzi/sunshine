@@ -1,0 +1,57 @@
+# A trial, to be removed: how often the first tap after a start is lost on Android 15.
+name: Trial of the first tap
+
+on:
+  push:
+    branches: [claude/project-thread-ooasfw]
+    paths: [.github/trial/**]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tap:
+    name: First tap (${{ matrix.copy }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { version: "10.28.0" }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "26.15.1" }
+      - run: pnpm --dir app install --frozen-lockfile
+      - run: pnpm --dir app build
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Give the runner KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+      - run: android/phone.sh start "android-35;aosp_atd"
+      - name: Tap 24 times in the old way and in the new
+        timeout-minutes: 25
+        run: |
+          cp .github/trial/TapTrial.kt android/app/src/androidTest/java/com/sunshine/app/
+          node app/tests/tile-server.ts &
+          android/gradlew -p android :app:connectedCheckedAndroidTest \
+            -Pandroid.testInstrumentationRunnerArguments.class=com.sunshine.app.TapTrial
+      - name: Say what the taps did
+        if: always()
+        run: find android/app/build/outputs/connected_android_test_additional_output -name report.txt -exec cat {} +
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: trial-${{ matrix.copy }}
+          path: android/app/build/outputs/connected_android_test_additional_output
