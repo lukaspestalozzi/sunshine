@@ -93,6 +93,7 @@ self.onmessage = async ({ data: message }: MessageEvent<WebAssembly.Module | Ove
       tiles.begin();
       foundBefore = 0;
     }
+    tiles.askAnew();
     task = 'check' in message ? checkOf(message) : cellsOf(message);
   }
   goOnSoon();

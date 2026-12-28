@@ -14,6 +14,7 @@ import {
   timeText,
 } from '../core/time';
 import type { Port } from '../platform/port';
+import { stepMs } from '../state/resolution';
 import { settings } from '../state/settings';
 import type { Sun } from '../state/sun';
 import {
@@ -21,7 +22,6 @@ import {
   LAST_DATE,
   lookAgain,
   lookedAt,
-  STEP_MS,
   selectClock,
   selectDate,
   selectedTime,
@@ -290,7 +290,7 @@ const GRAB_PT = 3;
 function SunHandle({ sun: { day, state }, picture }: { sun: Sun; picture: Picture }) {
   const place = picture.sun.value;
   const drag = useRef<{ id: number; from: number; offset: number; moves: boolean } | null>(null);
-  const index = useComputed(() => Math.round((selectedTime.value - day.value.start) / STEP_MS));
+  const index = useComputed(() => Math.round((selectedTime.value - day.value.start) / stepMs.value));
   const time = useComputed(() => timeText(day.value, selectedTime.value));
   const step = (direction: 'earlier' | 'later') => selectNeighbour(day.peek(), direction);
   const follow = (event: PointerEvent) => {
@@ -329,7 +329,7 @@ function SunHandle({ sun: { day, state }, picture }: { sun: Sun; picture: Pictur
             aria-label={texts.timeOfDay}
             aria-valuetext={time}
             min={0}
-            max={stepCount(day.value, STEP_MS) - 1}
+            max={stepCount(day.value, stepMs.value) - 1}
             step={1}
             value={index}
             onKeyDown={(event) => {

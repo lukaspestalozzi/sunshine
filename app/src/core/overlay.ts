@@ -20,6 +20,11 @@ export interface OverlaySun {
   readonly edge: number;
 }
 
+/** The sun of an overlay at a time, with the instant at which it stands there. */
+export interface TimedSun extends OverlaySun {
+  readonly instant: number;
+}
+
 /** The overlay's instant lies within 2 min of the selected time (OVL-3). */
 const MOST_MS = 115_000;
 const FOUND_MS = 50;
@@ -29,12 +34,31 @@ const FOUND_MS = 50;
  * horizon (TERR-4), so that one ray decides a cell. The sun gets there within a few seconds, or else the nearest direction
  * is taken, which is nearer than SKY-1 asks for.
  */
-export function overlaySun(instant: number, origin: Position): OverlaySun | null {
+export function overlaySun(instant: number, origin: Position): TimedSun | null {
   const now = sunAt(instant, origin);
   if (upperEdge(now.elevation) <= 0) return null;
   const azimuth = (Math.round(now.azimuth / DEGREES_PER_DIRECTION) * DEGREES_PER_DIRECTION) % 360;
-  const edge = upperEdge(sunAt(passageOf(azimuth, instant, origin), origin).elevation);
-  return edge <= 0 ? null : { azimuth, edge };
+  const passage = passageOf(azimuth, instant, origin);
+  const edge = upperEdge(sunAt(passage, origin).elevation);
+  return edge <= 0 ? null : { azimuth, edge, instant: passage };
+}
+
+/** An overlay may keep its sun after a move while it differs by no more than this from the one at the new centre. */
+const SAME_SUN_DEGREES = 0.1;
+/** SKY-1 allows this for the azimuth, also where the nearest direction stands for the sun's. */
+const AZIMUTH_DEGREES = 0.2;
+
+/** Whether the suns that were found for one place hold for another one near it. */
+export function holdsAt(suns: Iterable<TimedSun | null>, origin: Position, place: Position): boolean {
+  const apart = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+  for (const sun of suns) {
+    if (!sun) continue;
+    const { azimuth, instant } = sun;
+    const [there, here] = [sunAt(instant, origin), sunAt(instant, place)];
+    if (Math.abs(there.elevation - here.elevation) > SAME_SUN_DEGREES) return false;
+    if (apart(there.azimuth, here.azimuth) > SAME_SUN_DEGREES || apart(azimuth, here.azimuth) > AZIMUTH_DEGREES) return false;
+  }
+  return true;
 }
 
 /** When the sun passes an azimuth, near an instant. The instant itself where it doesn't, as at noon near the equator. */

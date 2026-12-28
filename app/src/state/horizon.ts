@@ -7,8 +7,8 @@ import { TileWorker } from '../work/worker';
 import { countOne, type ElevationRequests, NO_TILES, type TileCounts } from './requests';
 import { type Result, UNAVAILABLE } from './result';
 
-/** How long a horizon took, and which part of it went into its tiles (CFG-4). */
-export interface HorizonTime {
+/** How long a calculation with terrain took, and which part of it went into its tiles (CFG-4). */
+export interface WorkTime {
   readonly ms: number;
   readonly tilesMs: number;
 }
@@ -33,7 +33,7 @@ export class HorizonFinder {
   private search: Search | null = null;
   private lastId = 0;
   private readonly counted = signal<TileCounts>(NO_TILES);
-  private readonly took = signal<HorizonTime | null>(null);
+  private readonly took = signal<WorkTime | null>(null);
   private readonly bytes = signal(0);
 
   constructor(requests: ElevationRequests, onFound: (position: Position, horizon: Result<Horizon>) => void) {
@@ -47,7 +47,7 @@ export class HorizonFinder {
   }
 
   /** How long the last one took. */
-  get time(): ReadonlySignal<HorizonTime | null> {
+  get time(): ReadonlySignal<WorkTime | null> {
     return this.took;
   }
 

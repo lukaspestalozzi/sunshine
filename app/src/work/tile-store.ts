@@ -16,9 +16,11 @@ export class TileStore<Kept extends TileHeights> {
   private unavailable = new Set<string>();
   /** Tiles that aren't published, with heights missing in place of theirs, because a coarser tile is unavailable. */
   private incomplete = new Map<string, Kept>();
+  /** What the calculation has asked for, so that it asks once. */
   private asked = new Set<string>();
   private wanted: DemTile[] = [];
-  /** The tiles that the search has read, except those that it asked for. */
+  /** The tiles that weren't here since `begin`, and those that were. */
+  private fetched = new Set<string>();
   private found = new Set<string>();
 
   constructor(pack: (heights: Heights) => Kept, limit: number) {
@@ -31,10 +33,16 @@ export class TileStore<Kept extends TileHeights> {
   begin(): TileTerrain {
     this.unavailable = new Set();
     this.incomplete = new Map();
-    this.asked = new Set();
+    this.fetched = new Set();
     this.found = new Set();
-    this.wanted = [];
+    this.askAnew();
     return new TileTerrain((tile) => this.heights(tile));
+  }
+
+  /** Another calculation of the same search asks for its tiles, also for those that are on their way. */
+  askAnew(): void {
+    this.asked = new Set();
+    this.wanted = [];
   }
 
   /** Wants tiles that aren't here, before the search comes to them. */
@@ -55,7 +63,7 @@ export class TileStore<Kept extends TileHeights> {
     else this.keep(key, content === 'not published' ? content : this.pack(content));
   }
 
-  /** How many tiles the search found here. */
+  /** How many tiles were here already since `begin`. */
   get foundCount(): number {
     return this.found.size;
   }
@@ -72,13 +80,14 @@ export class TileStore<Kept extends TileHeights> {
       if (this.unavailable.has(key)) return 'unavailable';
       if (!this.asked.has(key)) {
         this.asked.add(key);
+        this.fetched.add(key);
         this.wanted.push(tile);
       }
       return 'to come';
     }
     this.keep(key, kept);
     if (kept !== 'not published') {
-      if (!this.asked.has(key)) this.found.add(key);
+      if (!this.fetched.has(key)) this.found.add(key);
       return kept;
     }
     return tile.z <= SEA_ZOOM ? this.openSea : (this.incomplete.get(key) ?? this.fromCoarser(tile, key));
@@ -88,7 +97,7 @@ export class TileStore<Kept extends TileHeights> {
   private fromCoarser(tile: DemTile, key: string): HeightsNow<Kept> {
     const heights = heightsFromCoarser(tile, new TileTerrain((coarser) => this.heights(coarser)));
     if (!heights) return 'to come';
-    this.asked.add(key);
+    this.fetched.add(key);
     const packed = this.pack(heights);
     if (heights.includes(Number.NaN)) this.incomplete.set(key, packed);
     else this.keep(key, packed);

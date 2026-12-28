@@ -1,11 +1,9 @@
 import { signal } from '@preact/signals';
 import { type CalendarDate, clockMinutes, type Day, instantOf, isSameDate, nearestStep, neighbourStep } from '../core/time';
 import type { Interval } from '../core/sun';
+import { stepMs } from './resolution';
 
 const MINUTE_MS = 60_000;
-
-/** The step of the selected time (INFO-5). */
-export const STEP_MS = 5 * MINUTE_MS;
 
 /** The dates that can be chosen (INFO-4). */
 export const FIRST_DATE: CalendarDate = { year: 2000, month: 1, day: 1 };
@@ -32,11 +30,11 @@ export function lookAgain(): void {
 
 /** Selects the step nearest to an instant, within a part of the day (CLOCK-4). */
 export function selectNearest(day: Day, { start, end }: Interval, instant: number): void {
-  selectedTime.value = nearestStep(day, Math.min(end, Math.max(start, instant)), STEP_MS);
+  selectedTime.value = nearestStep(day, Math.min(end, Math.max(start, instant)), stepMs.peek());
 }
 
 export function selectNeighbour(day: Day, direction: 'earlier' | 'later'): void {
-  selectedTime.value = neighbourStep(day, selectedTime.peek(), STEP_MS, direction);
+  selectedTime.value = neighbourStep(day, selectedTime.peek(), stepMs.peek(), direction);
 }
 
 /** Selects a date at the same wall-clock time (INFO-4). The date that is already selected changes nothing. */

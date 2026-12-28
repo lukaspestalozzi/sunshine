@@ -1,5 +1,6 @@
 import { computed, signal } from '@preact/signals';
-import { ALPS_OVERVIEW, type Camera, type Position } from '../core/map';
+import type { MapView } from '../core/cells';
+import { ALPS_OVERVIEW, type Camera, type Offset, type Position } from '../core/map';
 
 /** What the map shows. Its position is the selected location (VIEW-7). */
 export const camera = signal<Camera>(ALPS_OVERVIEW);
@@ -16,6 +17,11 @@ export const selectedLocation = computed<Position>(() => {
   if (!isSamePosition(last, camera.value)) last = { lat, lon };
   return last;
 });
+
+/** The size of the map view and the place of the crosshair in it, in pt, as soon as the map has them. */
+export const viewSize = signal<{ readonly width: number; readonly height: number; readonly crosshair: Offset } | null>(null);
+/** Everything that the map shows. */
+export const mapView = computed<MapView | null>(() => viewSize.value && { ...camera.value, ...viewSize.value });
 
 /** Whether the information card is open (VIEW-13). */
 export const informationOpen = signal(false);

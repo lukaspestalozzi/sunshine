@@ -30,8 +30,12 @@ export const countOne = (counts: TileCounts, source: keyof TileCounts): TileCoun
 
 export const keyOf = ({ z, x, y }: DemTile) => `${z}/${x}/${y}`;
 
+/** What needs a tile, in the order in which it gets it: the overlay is that of the selected time, the day its other times. */
+const NEEDS = ['height', 'horizon', 'overlay', 'day'] as const;
+export type Need = (typeof NEEDS)[number];
+
 interface Reader {
-  readonly isFirst: boolean;
+  readonly need: () => Need;
   readonly resolve: (answer: ElevationAnswer) => void;
   readonly reject: (error: unknown) => void;
 }
@@ -66,8 +70,8 @@ export class ElevationRequests {
     return this.bytes;
   }
 
-  /** Reads a tile. The height at the crosshair comes before the horizon. `signal` drops the request, unless another needs it. */
-  read(tile: DemTile, need: 'height' | 'horizon', signal: AbortSignal): Promise<ElevationAnswer> {
+  /** Reads a tile. What needs it can change while it waits. `signal` drops the request, unless another needs it. */
+  read(tile: DemTile, need: Need | (() => Need), signal: AbortSignal): Promise<ElevationAnswer> {
     const key = keyOf(tile);
     const kept = this.kept.get(key);
     if (kept) {
@@ -79,7 +83,7 @@ export class ElevationRequests {
       signal.throwIfAborted();
       const request = this.open.get(key) ?? { tile, readers: new Set(), controller: null };
       this.open.set(key, request);
-      const reader: Reader = { isFirst: need === 'height', resolve, reject };
+      const reader: Reader = { need: typeof need === 'string' ? () => need : need, resolve, reject };
       request.readers.add(reader);
       signal.addEventListener(
         'abort',
@@ -106,6 +110,11 @@ export class ElevationRequests {
     this.failed.add(key);
   }
 
+  /** What failed can be asked for again: the map rests in another area (NETW-8). */
+  forgetFailures(): void {
+    this.failed.clear();
+  }
+
   /** The network has returned: the requests on their way may hang (STATE-2). */
   private startAgain(): void {
     this.failed.clear();
@@ -119,9 +128,9 @@ export class ElevationRequests {
   private sendNext(): void {
     const all = [...this.open.values()];
     const waiting = all.filter(({ controller }) => !controller);
-    const isFirst = ({ readers }: Request) => [...readers].some((reader) => reader.isFirst);
-    const inOrder = [...waiting.filter(isFirst), ...waiting.filter((request) => !isFirst(request))];
-    for (const request of inOrder.slice(0, Math.max(0, IN_PROGRESS - all.length + waiting.length))) this.send(request);
+    const rank = ({ readers }: Request) => Math.min(...[...readers].map((reader) => NEEDS.indexOf(reader.need())));
+    const inOrder = waiting.map((request) => ({ request, rank: rank(request) })).sort((a, b) => a.rank - b.rank);
+    for (const { request } of inOrder.slice(0, Math.max(0, IN_PROGRESS - all.length + waiting.length))) this.send(request);
   }
 
   private async send(request: Request): Promise<void> {

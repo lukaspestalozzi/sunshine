@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { DemTile } from '../../src/core/terrain';
 import type { TileAnswer } from '../../src/platform/port';
-import { type ElevationAnswer, ElevationRequests } from '../../src/state/requests';
+import { type ElevationAnswer, ElevationRequests, type Need } from '../../src/state/requests';
 import { camera } from '../../src/state/view';
 
 interface Sent {
@@ -35,7 +35,7 @@ beforeEach(() => {
   });
 });
 
-const read = (x: number, need: 'height' | 'horizon' = 'horizon', controller = new AbortController()) =>
+const read = (x: number, need: Need | (() => Need) = 'horizon', controller = new AbortController()) =>
   requests.read(tile(x), need, controller.signal);
 /** What came of a request, by the time everything has settled. */
 async function settled(answer: Promise<ElevationAnswer>): Promise<string> {
@@ -64,6 +64,32 @@ describe('E03-REQ-18, INV-4: the requests for elevation tiles', () => {
     expect(await settled(height)).toBe('network 10');
     expect(await settled(waiting[2] as Promise<ElevationAnswer>)).toBe('network 10');
     expect(await settled(waiting[0] as Promise<ElevationAnswer>)).toBe('open');
+  });
+
+  test('E04-REQ-12: the height, the horizon, the shown shade, the rest of the day, in this order', async () => {
+    const chosen = { x: 21 };
+    const step = (x: number) => () => (x === chosen.x ? 'overlay' : 'day');
+    for (let x = 0; x < 5; x++) read(x);
+    read(20, step(20));
+    read(21, step(21));
+    read(22, step(22));
+    read(30);
+    read(40, 'height');
+    // Another time is chosen while they wait.
+    chosen.x = 22;
+    for (let i = 0; i < 5; i++) await sent[i]?.answer(content());
+    expect(keys().slice(5)).toEqual([40, 30, 22, 20, 21].map((x) => `12/${x}/1`));
+  });
+
+  test('E04-REQ-41: failures can be forgotten without a move', async () => {
+    const first = read(1);
+    await sent[0]?.answer({ kind: 'unavailable' });
+    expect(await settled(first)).toBe('unavailable');
+    expect(await settled(read(1))).toBe('unavailable');
+    expect(sent.length).toBe(1);
+    requests.forgetFailures();
+    read(1);
+    expect(sent.length).toBe(2);
   });
 
   test('NETW-3: a tile that the height and the horizon need is requested once, and each gets its own bytes', async () => {

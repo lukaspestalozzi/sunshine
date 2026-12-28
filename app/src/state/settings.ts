@@ -9,14 +9,29 @@ export const START_VIEWS = ['Last view', 'Alps overview'] as const;
 /** `Browsed tiles limit`, for each source (CFG-1). */
 export const TILES_LIMITS = ['128 MiB', '256 MiB', '512 MiB', '1024 MiB', '2048 MiB'] as const;
 
+/** `Overlay opacity` in percent (CFG-1). */
+export const OPACITIES = [20, 30, 40, 50, 60, 70, 80, 90] as const;
+
+/** `Shade resolution`, and the values of its page `Custom resolution`: the cell in pt and the time step in minutes (OVL-9). */
+export const RESOLUTIONS = ['Fast', 'Normal', 'Detailed', 'Custom'] as const;
+export const CELL_SIZES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+export const TIME_STEPS = [5, 10, 15, 20, 30] as const;
+
 interface Values {
   coordinates: CoordinateFormat;
   keepScreenOn: boolean;
   startAt: (typeof START_VIEWS)[number];
   browsedTilesLimit: (typeof TILES_LIMITS)[number];
+  overlayOpacity: (typeof OPACITIES)[number];
+  shadeResolution: (typeof RESOLUTIONS)[number];
+  customCell: (typeof CELL_SIZES)[number];
+  customStep: (typeof TIME_STEPS)[number];
   timings: boolean;
   tiles: boolean;
-  /** Not in `Settings`: the panel's details (INFO-9) and the first-run hint (VIEW-12). */
+  dayState: boolean;
+  agreementCheck: boolean;
+  /** Not in `Settings`: the switch `Sun and shade` (OVL-1), the panel's details (INFO-9) and the first-run hint (VIEW-12). */
+  overlay: boolean;
   detailsOpen: boolean;
   hintDismissed: boolean;
 }
@@ -28,8 +43,15 @@ const CHOICES: { readonly [Name in keyof Values]: readonly Values[Name][] } = {
   keepScreenOn: SWITCH,
   startAt: START_VIEWS,
   browsedTilesLimit: TILES_LIMITS,
+  overlayOpacity: OPACITIES,
+  shadeResolution: RESOLUTIONS,
+  customCell: CELL_SIZES,
+  customStep: TIME_STEPS,
   timings: SWITCH,
   tiles: SWITCH,
+  dayState: SWITCH,
+  agreementCheck: SWITCH,
+  overlay: SWITCH,
   detailsOpen: SWITCH,
   hintDismissed: SWITCH,
 };
@@ -38,8 +60,15 @@ const DEFAULTS: Readonly<Values> = {
   keepScreenOn: false,
   startAt: 'Last view',
   browsedTilesLimit: '512 MiB',
+  overlayOpacity: 60,
+  shadeResolution: 'Normal',
+  customCell: 2,
+  customStep: 5,
   timings: false,
   tiles: false,
+  dayState: false,
+  agreementCheck: false,
+  overlay: false,
   detailsOpen: false,
   hintDismissed: false,
 };
