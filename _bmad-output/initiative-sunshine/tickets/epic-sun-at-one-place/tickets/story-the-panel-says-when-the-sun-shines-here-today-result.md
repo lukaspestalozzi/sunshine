@@ -20,17 +20,17 @@ Paths of tests: B = `app/tests/browser/`, U = `app/tests/unit/`, A = `android/ap
 
 Published on 28 December 2026 at 03:49 UTC by [run 52216379949](https://github.com/lukaspestalozzi/sunshine/actions/runs/52216379949) (commit `25e02bb`). In that run: 226 unit tests, 429 tests in each of the three engines, and 75 tests on each of the three Android phones, of which each phone skipped one that needs another Android (each of the two ran on at least one phone). The files behind both links are byte for byte those that the run tested.
 
-NOT VERIFIED: the iPhone. Its tests hadn't ended when the website and the Android app were published, and Q doesn't wait for them (27 December 2026).
+The iPhone app followed in the same run at 04:14 UTC: 52 tests inside the app, 23 of its operation on an iPhone (one skipped, which needs the wide window of an iPad) and 3 on an iPad. I have looked at the pictures of both.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 | --- | --- | --- | --- |
-| INV-2, E03-REQ-03, E03-REQ-04 | `core/horizon.ts:102`, `core/sunshine.ts:24`, `:41`, `core/sun.ts:14` | The 79 approved cases that have code, 50 of them of this epic, each within its tolerance and without a tile outside its sets: B`cases.spec.ts`, A`HeightTest` "theApprovedCases", I`PageTests` "testTheApprovedCases" | PASS: all 79 in the engines and on Android |
+| INV-2, E03-REQ-03, E03-REQ-04 | `core/horizon.ts:102`, `core/sunshine.ts:24`, `:41`, `core/sun.ts:14` | The 79 approved cases that have code, 50 of them of this epic, each within its tolerance and without a tile outside its sets: B`cases.spec.ts`, A`HeightTest` "theApprovedCases", I`PageTests` "testTheApprovedCases" | PASS: all 79 in the engines on Android and the iPhone |
 | E03-REQ-04 | `core/horizon.ts:44`, `:102` | U`horizon.test.ts` "the plausibility horizons of SETS.md" (five places), "every direction in which the sun can stand", "places at the edges of the map" | PASS: unit |
 | E03-REQ-01 | `core/sunshine.ts:69`, `ui/Panel.tsx:156` | U`sunshine.test.ts` the headlines on both sides of each boundary; B`sun.spec.ts` "Interlaken on 21 December 2025, from one end of the day to the other", "on a day with a clock change, times say their offset where it differs" | PASS: unit, engines |
 | E03-REQ-02 | `core/sunshine.ts:36`, `ui/Panel.tsx:179` | U`sunshine.test.ts`; B`sun.spec.ts` "a place without sun", "Interlaken on 21 December 2025 …" | PASS: unit, engines |
 | E03-REQ-05 | `work/horizon-tiles.ts:91` | U`horizon.test.ts` "tiles that are not published"; B`sun.spec.ts` "where the finest tiles are not published, the coarser ones count" | PASS: unit, engines |
 | E03-REQ-06 | `state/time.ts:20`, `:29` | B`sun.spec.ts` "the current minute at a launch and after `Now` …", "a page that is left open overnight knows what day it is" | PASS: engines |
-| E03-REQ-07 | `state/sun.ts:51`, `MainActivity.kt:68`, `PageScreen.swift:112` | B`sun.spec.ts` "another time zone of the phone gives the same moment another clock"; A`SunTest` "anotherTimeZoneShowsTheSameInstant"; I`PageTests` the same | PASS: engines, Android |
+| E03-REQ-07 | `state/sun.ts:51`, `MainActivity.kt:68`, `PageScreen.swift:112` | B`sun.spec.ts` "another time zone of the phone gives the same moment another clock"; A`SunTest` "anotherTimeZoneShowsTheSameInstant"; I`PageTests` the same | PASS: engines, Android, iPhone |
 | E03-REQ-08, E03-REQ-09 | `core/picture.ts:15`, `:29`, `ui/picture.ts:29`, `ui/Panel.tsx:229` | B`sun.spec.ts` "ridge and path cross where the periods begin and end" (Interlaken and Lauterbrunnen in December and June), "on a summit whose horizon lies below 0° …", "over the open sea …" | PASS: engines |
 | E03-REQ-10 | `core/time.ts:94`, `ui/Panel.tsx:229` | U`time.test.ts` 23 and 25 hours; U`sun.test.ts` the shown span without a sunset; B`sun.spec.ts` "the hours of the day stand below the path" | PASS: unit, engines |
 | E03-REQ-11, E03-REQ-12 | `ui/Panel.tsx:290`, `ui/SunLine.tsx:23` | B`sun.spec.ts` "Interlaken …", "while a new place is computed …", "a tile is missing" (disc and line of each state) | PASS: engines; pictures of all phones looked at |
@@ -45,7 +45,7 @@ NOT VERIFIED: the iPhone. Its tests hadn't ended when the website and the Androi
 | E03-REQ-20 | `core/horizon.ts:102` | U`horizon.test.ts`: Interlaken 43 tiles, Lauterbrunnen at most 53 | PASS: unit |
 | E03-REQ-21, E03-REQ-22 | `ui/DebugBox.tsx:33`, `:47` | B`sun.spec.ts` "the debug box says how long the horizon took and where its tiles came from"; A`SettingsTest` "aScreenReaderFindsItsWay" | PASS: engines, Android |
 | E03-REQ-23 | `work/horizon-worker.ts`, `ui/pause.ts` | B`debug.spec.ts` "no pause of more than 100 ms while a horizon is computed and the map moves" | PASS: engines. NOT VERIFIED on Q's phone |
-| E03-REQ-33, INV-7 | `state/kept.ts`, `state/time.ts` | A`SunTest` "aReturnShowsTheSelectedTimeWithoutThePicker"; I`PageTests` the same | PASS: Android |
+| E03-REQ-33, INV-7 | `state/kept.ts`, `state/time.ts` | A`SunTest` "aReturnShowsTheSelectedTimeWithoutThePicker"; I`PageTests` the same | PASS: Android, iPhone |
 | LOOK-4 | `ui/picture.ts:110` | B`sun.spec.ts` "another ridge takes its shape within 300 ms, and at once with reduced motion" | PASS: engines |
 | INV-6 | `ui/Panel.tsx:203` | B`sun.spec.ts` "a screen reader reads the answer first, and hears a new one once, at rest"; B`details.spec.ts` "the controls of the panel are large, named, and seen while focused"; A`SunTest` "aScreenReaderReadsTheAnswerFirstAndMovesTheSunByOneStep" | PASS: engines, Android |
 | The stories before work as before | | All tests of E01 and E02 | PASS: unit, engines, Android |
