@@ -159,11 +159,14 @@ jobs:
           end=$((SECONDS + 1200)); n=0
           while ((SECONDS < end)); do
             n=$((n + 1))
-            timeout 900 "$adb" shell am instrument -w -e class "'${{ matrix.part.tests }}'" \
-              com.sunshine.app.test/androidx.test.runner.AndroidJUnitRunner > one.txt || true
-            grep -q "^OK" one.txt || { echo "TRY $n failed"; head -c 6000 one.txt; }
+            # Each test in a process of its own, as the orchestrator does it.
+            for one in $(tr , ' ' <<< "${{ matrix.part.tests }}"); do
+              timeout 400 "$adb" shell am instrument -w -e class "'$one'" \
+                com.sunshine.app.test/androidx.test.runner.AndroidJUnitRunner > one.txt || true
+              grep -q "^OK" one.txt && echo "PASS $one" >> all.txt || { echo "FAIL $one" >> all.txt; echo "TRY $n failed"; head -c 5000 one.txt; }
+            done
           done
-          echo "TRIES $n"
+          echo "TRIES $n"; sort all.txt | uniq -c
       - name: End the app in every way and start it again
         if: matrix.part.restarts
         run: android/restarts.sh android/app/build/outputs/apk/checked/app-checked.apk
