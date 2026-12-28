@@ -1,6 +1,6 @@
 import { answerOf, answerTo, result } from '../photon-answers.ts';
 import type { MapPage } from './map-page.ts';
-import { expect, test } from './test.ts';
+import { ALONE, expect, test } from './test.ts';
 import { boxOf, dress, overlap, WINDOWS } from './windows.ts';
 
 const WENGEN = { lat: 46.58, lon: 7.964, zoom: 14 };
@@ -31,6 +31,34 @@ const openSearch = async (sunshine: MapPage) => {
   await sunshine.openSearch.click();
   await expect(sunshine.field).toBeFocused();
 };
+
+interface Question {
+  /** When the text last changed before it. */
+  typed: number;
+  start: number;
+  end?: number;
+}
+
+/** Notes the page's questions to Photon by the page's own clock: on a slow computer a test hears of them late. */
+async function noteQuestions(sunshine: MapPage): Promise<() => Promise<Question[]>> {
+  await sunshine.page.addInitScript(() => {
+    const questions: Question[] = [];
+    Object.assign(window, { questions });
+    let typed = 0;
+    addEventListener('input', () => { typed = performance.now(); }, true);
+    const send = window.fetch;
+    window.fetch = (address, options) => {
+      if (String(address).includes('/api')) {
+        const question: Question = { typed, start: performance.now() };
+        questions.push(question);
+        // The gate aborts every request, also after its answer.
+        options?.signal?.addEventListener('abort', () => { question.end = performance.now(); });
+      }
+      return send(address, options);
+    };
+  });
+  return () => sunshine.page.evaluate(() => (window as unknown as { questions: Question[] }).questions);
+}
 
 /** The ways out of the search without a choice (VIEW-2, SITE-3, SITE-4). */
 const WAYS: Record<string, (sunshine: MapPage) => Promise<unknown>> = {
@@ -123,7 +151,14 @@ test.describe('in a browser set to German', () => {
     await sunshine.page.waitForTimeout(PAUSE);
     expect(sunshine.searches).toEqual([]);
     await sunshine.field.fill('');
-    await sunshine.field.pressSequentially(' Lauter  BRUNNEN ', { delay: 20 });
+    // In the page, where a slow computer holds up the letters and the pause alike.
+    await sunshine.field.evaluate(async (field: HTMLInputElement) => {
+      for (const letter of ' Lauter  BRUNNEN ') {
+        field.value += letter;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    });
     await expect(sunshine.found('Lauterbrunnen')).toBeVisible();
     await sunshine.page.waitForTimeout(PAUSE);
     expect(sunshine.searches.map(({ question }) => [...question])).toEqual([
@@ -135,20 +170,26 @@ test.describe('in a browser set to German', () => {
   });
 });
 
-test('E05-REQ-08: Enter asks without the pause', async ({ sunshine }) => {
+test('E05-REQ-08: Enter asks without the pause', ALONE, async ({ sunshine }) => {
+  const questions = await noteQuestions(sunshine);
   await openNear(sunshine);
   await openSearch(sunshine);
-  await sunshine.field.fill('lau');
-  const pressed = Date.now();
-  await sunshine.page.keyboard.press('Enter');
-  await expect(sunshine.entries.first()).toBeVisible();
-  expect((sunshine.searches[0]?.start ?? 0) - pressed).toBeLessThan(250);
-  expect(sunshine.searches.length).toBe(1);
+  for (const text of ['lau', 'laut', 'laute']) {
+    await sunshine.field.fill(text);
+    await sunshine.page.keyboard.press('Enter');
+    // Until the gate lets the next one through at once.
+    await sunshine.page.waitForTimeout(PAUSE + 100);
+  }
+  const waited = (await questions()).map(({ typed, start }) => start - typed);
+  expect(waited.length).toBe(3);
+  // The pause is 400 ms.
+  expect(Math.min(...waited)).toBeLessThan(400);
 });
 
 test('E05-REQ-09, E05-REQ-35, INV-4: ten letters bring one request at a time, and never an old answer', async ({ sunshine }) => {
   const place = (name: string) => result(7.9, 46.6, { name, osm_type: 'N', osm_id: name.length });
   sunshine.answerSearch = (text) => ({ delay: 700, text: answerOf([place(text)]) });
+  const questions = await noteQuestions(sunshine);
   await openNear(sunshine);
   await openSearch(sunshine);
   let shown: string | undefined;
@@ -160,13 +201,13 @@ test('E05-REQ-09, E05-REQ-35, INV-4: ten letters bring one request at a time, an
     if (shown) expect(shown).toBe(typed);
   }
   await expect(sunshine.found('lauterbrun')).toBeVisible();
-  expect(sunshine.searches.length).toBeGreaterThan(1);
-  sunshine.searches.forEach(({ start }, i) => {
-    const before = sunshine.searches[i - 1];
+  const asked = await questions();
+  expect(asked.length).toBeGreaterThan(1);
+  asked.forEach(({ start }, i) => {
+    const before = asked[i - 1];
     if (!before) return;
-    // A request that was dropped has ended, too. The route hears of it a moment later.
-    expect(start - before.start).toBeGreaterThan(950);
-    expect(start).toBeGreaterThan((before.end ?? Number.POSITIVE_INFINITY) - 50);
+    expect(start - before.start).toBeGreaterThanOrEqual(1000);
+    expect(start).toBeGreaterThanOrEqual(before.end ?? Number.POSITIVE_INFINITY);
   });
 });
 

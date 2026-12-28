@@ -3,6 +3,8 @@ import type { Shelf, Shelves } from './port';
 /** The old website uses the same browser storage (AD-10). */
 const DATABASE = 'sunshine2:shelves';
 const NAMES: readonly Shelf[] = ['places', 'answers', 'recent'];
+/** So many rows come in one piece: with 20 000 at once, Firefox stands still for 50 ms and more. */
+const PIECE = 1000;
 
 /** A text with its key. The database numbers the rows, so that the one with the lowest number was put there first. */
 interface Row {
@@ -39,8 +41,12 @@ export function browserShelves(): Shelves {
   };
   return {
     all: async (shelf) => {
-      const rows = await attempt('readonly', shelf, (all) => resultOf<Row[]>(all.getAll()));
-      return rows?.map(({ text }) => text) ?? [];
+      const pieces = await attempt('readonly', shelf, async (all) => {
+        const numbers = await resultOf(all.getAllKeys());
+        const firsts = numbers.filter((_, i) => i % PIECE === 0);
+        return Promise.all(firsts.map((first) => resultOf<Row[]>(all.getAll(IDBKeyRange.lowerBound(first), PIECE))));
+      });
+      return pieces?.flat().map(({ text }) => text) ?? [];
     },
     get: async (shelf, key) => {
       const row = await attempt('readonly', shelf, (all) => resultOf<Row | undefined>(all.index('key').get(key)));
