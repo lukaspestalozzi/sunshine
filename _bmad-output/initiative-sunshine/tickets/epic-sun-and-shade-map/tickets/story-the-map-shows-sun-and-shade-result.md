@@ -1,7 +1,7 @@
 ---
 title: "The map shows sun and shade"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "548a165"

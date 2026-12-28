@@ -1,7 +1,7 @@
 ---
 title: "The whole day at once"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "548a165"
