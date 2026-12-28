@@ -3,7 +3,7 @@ import type { Position } from '../core/map';
 import type { DemTile } from '../core/terrain';
 import type { Port, TileAnswer } from '../platform/port';
 import { followLocation } from './location';
-import { isSamePosition } from './view';
+import { isSamePosition, mapView } from './view';
 
 /** NETW-4. The gate has the same limit. It is kept here, too, because the gate can't let one request pass another. */
 const IN_PROGRESS = 5;
@@ -12,6 +12,11 @@ const IN_PROGRESS = 5;
  * Alps. In the plains of the north one horizon needs 250, which are smaller.
  */
 const KEPT_BYTES = 48 * 1024 * 1024;
+/**
+ * In a very large window the worker of the overlay can't hold the heights of one time, and asks for them again at the next
+ * one. At zoom 11, the tiles of such a window take up to 14 bytes for each square pt.
+ */
+const KEPT_BYTES_PER_SQUARE_PT = 20;
 
 export type ElevationAnswer =
   | { readonly kind: 'tile'; readonly from: 'network' | 'storage' | 'memory'; readonly data: ArrayBuffer }
@@ -158,8 +163,10 @@ export class ElevationRequests {
     let bytes = this.bytes.peek() - sizeOf(this.kept.get(key)) + sizeOf(answer);
     this.kept.delete(key);
     this.kept.set(key, answer);
+    const { width, height } = mapView.peek() ?? { width: 0, height: 0 };
+    const limit = Math.max(KEPT_BYTES, KEPT_BYTES_PER_SQUARE_PT * width * height);
     for (const [oldest, one] of this.kept) {
-      if (bytes <= KEPT_BYTES) break;
+      if (bytes <= limit) break;
       bytes -= sizeOf(one);
       this.kept.delete(oldest);
     }

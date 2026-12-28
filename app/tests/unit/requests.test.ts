@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import type { DemTile } from '../../src/core/terrain';
 import type { TileAnswer } from '../../src/platform/port';
 import { type ElevationAnswer, ElevationRequests, type Need } from '../../src/state/requests';
-import { camera } from '../../src/state/view';
+import { camera, viewSize } from '../../src/state/view';
 
 interface Sent {
   readonly key: string;
@@ -192,4 +192,17 @@ test('CFG-4: the memory that the kept tiles take, the longest unused leaving fir
   requests.forget(tile(0));
   expect(requests.keptBytes.value).toBe(47 * mebibyte);
   expect(await settled(read(0))).toBe('unavailable');
+});
+
+test('NETW-3: a very large window keeps the tiles of a whole overlay', async () => {
+  viewSize.value = { width: 3840, height: 2000, crosshair: { x: 1920, y: 800 } };
+  const mebibyte = 2 ** 20;
+  // As many bytes as its 730 tiles at zoom 11 take.
+  for (let x = 0; x < 105; x++) {
+    const one = read(x);
+    await sent.at(-1)?.answer(content(mebibyte));
+    await one;
+  }
+  viewSize.value = null;
+  expect(await settled(read(0))).toBe(`memory ${mebibyte}`);
 });

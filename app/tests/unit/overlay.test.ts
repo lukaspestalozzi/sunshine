@@ -192,6 +192,15 @@ describe('OVL-4, TERR-4: from zoom 11 up to 12', () => {
   );
 });
 
+test('E04-REQ-06, LIGHT-1: no flat ground is in shade while the upper edge of the sun stands beyond the zenith', async () => {
+  const nairobi = { lat: -1.2921, lon: 36.8219 };
+  const sun = overlaySun(Date.parse('2026-03-17T09:40Z'), nairobi);
+  if (!sun) throw new Error('It is night');
+  expect(sun.edge).toBeGreaterThan(90);
+  const found = await findCells(cellsOf(viewAt(nairobi), 4), sun, hills(1600, 1600));
+  expect(share(found, SUN)).toBe(1);
+});
+
 describe('E04-REQ-16, TERR-5: tiles that are missing', () => {
   const area = cellsOf(viewAt(INTERLAKEN), 4);
   const sun = overlaySun(Date.parse('2025-12-21T12:20Z'), INTERLAKEN);
@@ -211,6 +220,14 @@ describe('E04-REQ-16, TERR-5: tiles that are missing', () => {
     const found = await findCells(area, sun, answer);
     expect(share(found, UNKNOWN)).toBeGreaterThan(0.02);
     expect(share(found, UNKNOWN)).toBeLessThan(0.7);
+    expect(await agreement(found, 1000, answer)).toBeGreaterThanOrEqual(0.995);
+  }, 20_000);
+
+  test('no cell is unknown for a tile over which its ray stands higher than any terrain', async () => {
+    const high = overlaySun(Date.parse('2025-06-21T14:20Z'), INTERLAKEN);
+    if (!high) throw new Error('It is night');
+    const answer = without('12/2136/1446');
+    const found = await findCells(cellsOf(viewAt(INTERLAKEN, 13.5), 4), high, answer);
     expect(await agreement(found, 1000, answer)).toBeGreaterThanOrEqual(0.995);
   }, 20_000);
 

@@ -49,13 +49,14 @@ ${Object.entries(COLOURS).map(([name, colour]) => `const vec3 ${name} = ${vector
 in vec2 cell;
 out vec4 colour;
 void main() {
+  float across = (cell.x + cell.y) * cellPt / sqrt(2.0) + firstStripe;
+  // Only here, where all pixels go the same way, is the difference to the next one defined.
+  float pixel = fwidth(across);
   ivec2 at = clamp(ivec2(floor(cell)), ivec2(0), ivec2(size) - 1);
   uint state = (texelFetch(states, ivec2(at.x >> 2, at.y), 0).r >> uint(2 * (at.x & 3))) & 3u;
   if (state == ${SUN}u) discard;
   vec3 tint = shade;
   if (state != ${SHADE}u) {
-    float across = (cell.x + cell.y) * cellPt / sqrt(2.0) + firstStripe;
-    float pixel = fwidth(across);
     float middle = abs(mod(across, ${PERIOD_PT.toFixed(1)}) - ${(PERIOD_PT / 2).toFixed(1)});
     tint = mix(hatch, fog, clamp((middle - ${(STRIPE_PT / 2).toFixed(2)}) / pixel + 0.5, 0.0, 1.0));
   }

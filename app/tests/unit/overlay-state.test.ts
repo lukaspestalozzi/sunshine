@@ -373,6 +373,20 @@ describe('the tiles', () => {
     expect(sent.map(({ x }) => x)).toEqual([1, 2, 3, 4, 5, 7, 8, 9, 6]);
   });
 
+  test('E04-REQ-13, NETW-4: what only another day or resolution needed is no longer asked for', async () => {
+    settings.overlay.value = true;
+    await rest();
+    await want(1, 2, 3, 4, 5, 6, 7);
+    expect(open()).toEqual([1, 2, 3, 4, 5]);
+    await choose(at(12, 0, { ...WINTER, day: 22 }));
+    expect(open()).toEqual([]);
+    await want(6, 8);
+    expect(open()).toEqual([6, 8]);
+    settings.shadeResolution.value = 'Fast';
+    await settle();
+    expect(open()).toEqual([]);
+  });
+
   test('E04-REQ-41: a tile that failed is asked for again after a zoom, but not after a change of the time', async () => {
     await turnOn();
     await want(1);

@@ -251,6 +251,8 @@ export function followOverlay({ isOnline }: Pick<Port, 'isOnline'>, requests: El
       usedFor = wants;
       const before = used;
       used = kept.use(rest.value, day.value, resolution.value);
+      // The tiles of another day or resolution are no longer needed (NETW-4).
+      if (used !== before) stop();
       // Shown again, it can have become complete (OVL-8).
       if (used !== before && isOnline.peek()) used.outdate();
       noteChange();

@@ -241,7 +241,7 @@ export class CellSearch {
             const closer = this.lookCloser(level, x, y, line, look - 1, eye);
             if (closer !== SUN) return closer;
           }
-          if (Number.isNaN(height)) state = UNKNOWN;
+          if (Number.isNaN(height) && eye + (rises[from + look] as number) <= bound) state = UNKNOWN;
           before = last;
           last = above;
         }
@@ -330,7 +330,8 @@ class RowOfRays {
     this.zooms = BANDS.map(({ z }) => (z === EYE_ZOOM ? nearZoom : z));
     this.sine = Math.sin(azimuth * RADIANS);
     this.cosine = Math.cos(azimuth * RADIANS);
-    const slope = Math.tan(edge * RADIANS);
+    // Under a sun that stands nearly overhead no terrain shades anything, and its edge can lie beyond the zenith.
+    const slope = Math.tan(Math.min(edge, 89.9) * RADIANS);
     const riseAt = (metres: number) => metres * slope + metres ** 2 * DROP;
     const farthest = Math.max(...[0, area.rows - 1].map((row) => Math.abs(positionOf(area, 0, row).lat)));
     // No terrain lies lower than this (TERR-1), so no ray goes farther than one from there.
