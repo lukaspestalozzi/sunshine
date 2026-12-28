@@ -10,7 +10,7 @@ import { dayOf, stepCount } from '../src/core/time';
 import type { Tiles } from '../src/platform/port';
 import { ElevationTiles, elevationAt } from '../src/state/elevation';
 import { HorizonFinder } from '../src/state/horizon';
-import { ElevationRequests } from '../src/state/requests';
+import { ElevationRequests, keyOf } from '../src/state/requests';
 import type { Result } from '../src/state/result';
 import { startReadingHeights } from '../src/work/heights';
 import { SyntheticTerrain, type TerrainInput } from './terrain';
@@ -158,12 +158,20 @@ export const kinds: Record<string, (one: Case) => Promise<Fields>> = {
 const listed = (all: readonly Fields[]): Fields =>
   Object.fromEntries(Object.keys(all[0] as Fields).map((name) => [name, all.map((fields) => fields[name])]));
 
-/** The horizon from the case's pinned tiles, on the same way as in the app. */
+/** The horizon from the case's pinned tiles, on the same way as in the app. They are all there, so that it is known on the map. */
 const skylineOf = (position: Position, port: Tiles) =>
-  new Promise<Skyline>((resolve) => {
-    const finder = new HorizonFinder(requestsTo(port), (_, horizon) =>
-      resolve(horizon.kind === 'known' ? horizon.value : 'no horizon'),
-    );
+  new Promise<Skyline>((resolve, reject) => {
+    const requests = requestsTo(port);
+    const [start, spoilt] = [performance.now(), [] as string[]];
+    requests.forget = (tile) => spoilt.push(keyOf(tile));
+    const finder = new HorizonFinder(requests, (_, horizon) => {
+      if (horizon.kind === 'known') resolve(horizon.value);
+      else if (horizon.kind === 'unknown' && horizon.reason === 'beyond the map') resolve('no horizon');
+      else {
+        const [ms, counts] = [Math.round(performance.now() - start), JSON.stringify(finder.counts.value)];
+        reject(new Error(`No horizon after ${ms} ms, tiles ${counts}, spoilt [${spoilt}]`));
+      }
+    });
     finder.find(position);
   });
 

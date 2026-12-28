@@ -28,6 +28,10 @@ const setsOfTile = new Map(
 
 const port = connect();
 
+/** What went wrong in the page or in a worker during a case. It fails the case. */
+const errors: string[] = [];
+window.addEventListener('error', ({ message }) => errors.push(message));
+
 /** What is wrong with the result of a case, or `pass`. */
 async function run(text: string): Promise<string> {
   const { kind, dem, input, expected, tolerance } = parse(text) as unknown as {
@@ -61,7 +65,8 @@ async function run(text: string): Promise<string> {
 const results: Record<string, string> = {};
 for (const [path, text] of Object.entries(files)) {
   const name = path.split('/').at(-2) as string;
-  results[name] = await run(text).catch(String);
+  const result = await run(text).catch(String);
+  results[name] = [...errors.splice(0), result].join('; ');
 }
 document.body.textContent = JSON.stringify(results);
 document.body.dataset.msForOneHeight = String(await msForOneHeight());
