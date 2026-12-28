@@ -16,17 +16,19 @@ export function Slider<T>({ name, values, value, text, onChange }: SliderProps<T
       <p aria-hidden="true">
         <span>{name}</span> <span>{text(value)}</span>
       </p>
-      <input
-        type="range"
-        aria-label={name}
-        aria-valuetext={text(value)}
-        min={0}
-        max={last}
-        step={1}
-        value={at}
-        style={{ '--share': at / last }}
-        onInput={({ currentTarget }) => onChange(values[Number(currentTarget.value)] as T)}
-      />
+      <div class="bar">
+        <span class="track" style={{ '--share': at / last }} />
+        <input
+          type="range"
+          aria-label={name}
+          aria-valuetext={text(value)}
+          min={0}
+          max={last}
+          step={1}
+          value={at}
+          onInput={({ currentTarget }) => onChange(values[Number(currentTarget.value)] as T)}
+        />
+      </div>
     </div>
   );
 }

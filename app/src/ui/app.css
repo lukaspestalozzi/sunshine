@@ -235,6 +235,13 @@ main[data-card-room='false']:has(.card) {
   }
 }
 
+/* On a phone on its side, large text needs a part of the space at its left for the longest coordinates in one line. */
+@container (width < 22rem) {
+  .side .pill:has(.open-settings) .coordinates {
+    padding-left: 12px;
+  }
+}
+
 /* As wide as the window, not as its longest line, because the largest widths are a part of it. */
 .head {
   align-self: stretch;
@@ -422,6 +429,30 @@ button.information {
   height: 1.25rem;
 }
 
+/*
+ * With large text on an upright phone, a notice has no room above the crosshair. It then ends at the left of it, as long as
+ * its lines have room above the panel (VIEW-11).
+ */
+@container (width >= 10rem) and (height >= 4rem) and (height < 10rem) {
+  main:not(.side) .notices {
+    max-width: var(--left-half);
+  }
+
+  @container (width < calc(240px + 17rem)) {
+    main:not(.side):has(.notice):not(:has(.card)) .altitude {
+      position: absolute;
+      top: calc(var(--crosshair-top) + 9px - var(--top-edge));
+    }
+  }
+}
+
+/* With the largest text, the line of sources is higher than the switch beside it, and what follows has the whole width. */
+@container (width < 9rem) {
+  main:not(.side) .notices {
+    max-width: 100%;
+  }
+}
+
 .altitude {
   /* At the right of the crosshair, or as far to the left of that as very large text needs. */
   margin-left: min(var(--half) + 15px - var(--left-edge), 100% - 5em);
@@ -582,6 +613,12 @@ button.information {
   .information,
   .notices {
     max-width: var(--left-half);
+  }
+}
+
+@container (width < 9rem) {
+  main:not(.side) .card {
+    width: 100%;
   }
 }
 
@@ -1003,56 +1040,65 @@ summary .icon {
   color: var(--slate);
 }
 
-/* The track stands in the middle of the 48 pt that a finger can touch. */
-.slider input {
-  --track: linear-gradient(to right, var(--ink) calc(9px + var(--share) * (100% - 18px)), var(--fog) 0);
-  appearance: none;
+.bar {
+  position: relative;
   width: 100%;
   height: var(--spacing-touch);
-  margin: -8px 0 0;
+  margin-top: -8px;
+}
+
+.track {
+  position: absolute;
+  inset: calc(50% - 3px) 0 auto;
+  height: 6px;
+  background: linear-gradient(to right, var(--ink) calc(9px + var(--share) * (100% - 18px)), var(--fog) 0);
+  border: 1px solid var(--ink);
+  border-radius: var(--rounded-full);
+}
+
+/*
+ * The iPhone moves a slider only from its thumb. So the thumb is as large as a finger, with the knob drawn in its middle,
+ * and the slider is so much longer than its track that the knob still ends where the track ends.
+ */
+.bar input {
+  --knob: radial-gradient(circle, var(--ink) 9px, transparent 9.6px);
+  appearance: none;
+  position: absolute;
+  inset: 0 -15px;
+  width: calc(100% + 30px);
+  height: 100%;
+  margin: 0;
   background: none;
   cursor: pointer;
   touch-action: pan-y;
 }
 
 /* The ring stands around the knob, because the area for the finger reaches into the texts. */
-.slider input:focus-visible {
-  --ring: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink);
+.bar input:focus-visible {
+  --knob: radial-gradient(circle, var(--ink) 9px, var(--paper) 9.6px 11px, var(--ink) 11.6px 14px, transparent 14.6px);
   outline: none;
 }
 
-.slider input::-webkit-slider-runnable-track {
-  height: 6px;
-  background: var(--track);
-  border: 1px solid var(--ink);
-  border-radius: var(--rounded-full);
+.bar input::-webkit-slider-runnable-track {
+  height: 100%;
 }
 
-.slider input::-moz-range-track {
-  box-sizing: border-box;
-  height: 6px;
-  background: var(--track);
-  border: 1px solid var(--ink);
-  border-radius: var(--rounded-full);
-}
-
-.slider input::-webkit-slider-thumb {
+.bar input::-webkit-slider-thumb {
   appearance: none;
-  width: 18px;
-  height: 18px;
-  margin-top: -7px;
-  background: var(--ink);
-  border-radius: var(--rounded-full);
-  box-shadow: var(--ring, none);
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  background: var(--knob);
 }
 
-.slider input::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  background: var(--ink);
+.bar input::-moz-range-track {
+  background: none;
+}
+
+.bar input::-moz-range-thumb {
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  background: var(--knob);
   border: 0;
-  border-radius: var(--rounded-full);
-  box-shadow: var(--ring, none);
 }
 
 .switch {

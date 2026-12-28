@@ -123,7 +123,7 @@ for (const { width, height, covered, percent, state, isOnline, isLongest } of WI
         for (const [other, otherBox] of boxes.slice(0, i)) if (overlap(box, otherBox)) wrong.push([name, box, other, otherBox]);
         // Beyond 200 % the pill and the line need the place of the crosshair themselves. The notice never gives way,
         // and in a very low window it comes close to the crosshair (VIEW-11).
-        const mayCover = percent > 200 || (name === 'notice' && height < 23 * 16 * (percent / 100));
+        const mayCover = percent > 200 || (name === 'notice' && height < 22 * 16 * (percent / 100));
         if (!mayCover && overlap(box, crosshair)) wrong.push([name, box, 'crosshair', crosshair]);
       }
       for (const text of [coordinates, altitude]) {
