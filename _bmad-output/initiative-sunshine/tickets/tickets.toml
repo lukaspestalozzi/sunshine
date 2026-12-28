@@ -42,7 +42,7 @@ title = "Place search"
 description = "A user finds a place by name or coordinates, and the map goes there."
 covers = ["CAP-5"]
 okrs = ["OKR-1", "OKR-4"]
-after = [{ epic = 1, needs = "the map screen and the gate for requests" }]
+after = [{ epic = 1, needs = "the map screen and the gate for requests" }, { epic = 2, needs = "the pages and the settings" }]
 
 [[epic]]
 id = 6
