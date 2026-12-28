@@ -116,6 +116,22 @@ test('E01-REQ-18, NETW-8: a failed tile is asked for again only after a rest at 
   expect(sunshine.elevation.requests.map(({ x, y }) => [x, y])).toEqual([[2141, 1443], [2141, 1443]]);
 });
 
+test('NETW-8: the horizon asks for no tile again that failed for the height', async ({ sunshine }) => {
+  // On a slow phone the horizon starts after the height has failed.
+  await sunshine.page.route('**/horizon-worker-*.js', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  sunshine.elevation.answer = () => ({ status: 500 });
+  await sunshine.openMap();
+  await expect(sunshine.altitude).toHaveText('Altitude unknown');
+  const asked = () => sunshine.elevation.requests.map(({ z, x, y }) => `${z}/${x}/${y}`);
+  expect(asked()).toEqual(['12/2141/1443']);
+  await expect(sunshine.panel).toContainText('The height data for this place is missing.');
+  expect(asked().length).toBeGreaterThan(1);
+  expect(asked().filter((key, i, all) => all.indexOf(key) !== i)).toEqual([]);
+});
+
 test('E01-REQ-18, NETW-6: a server that never answers makes the height unknown after 20 s', async ({ sunshine }) => {
   await sunshine.withoutHorizon();
   sunshine.elevation.answer = () => ({ hang: true });

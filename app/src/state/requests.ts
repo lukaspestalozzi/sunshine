@@ -1,6 +1,9 @@
 import { type ReadonlySignal, signal } from '@preact/signals';
+import type { Position } from '../core/map';
 import type { DemTile } from '../core/terrain';
 import type { Port, TileAnswer } from '../platform/port';
+import { followLocation } from './location';
+import { isSamePosition } from './view';
 
 /** NETW-4. The gate has the same limit. It is kept here, too, because the gate can't let one request pass another. */
 const IN_PROGRESS = 5;
@@ -45,6 +48,8 @@ export class ElevationRequests {
   private readonly port: Pick<Port, 'tile'>;
   /** The longest unused first. */
   private readonly kept = new Map<string, Exclude<TileAnswer, { kind: 'unavailable' }>>();
+  /** Nobody asks for these again, until the map rests at another location or the network returns (NETW-8). */
+  private readonly failed = new Set<string>();
   private readonly open = new Map<string, Request>();
   private readonly bytes = signal(0);
 
@@ -53,6 +58,14 @@ export class ElevationRequests {
     port.isOnline.subscribe((isOnline) => {
       if (isOnline) this.startAgain();
     });
+    let restedAt: Position | null = null;
+    followLocation(
+      () => {},
+      (location) => {
+        if (!isSamePosition(location, restedAt)) this.failed.clear();
+        restedAt = location;
+      },
+    );
   }
 
   /** What the kept tiles take. */
@@ -68,6 +81,7 @@ export class ElevationRequests {
       this.keep(key, kept);
       return Promise.resolve(copyOf(kept, 'memory'));
     }
+    if (this.failed.has(key)) return Promise.resolve({ kind: 'unavailable' });
     return new Promise((resolve, reject) => {
       signal.throwIfAborted();
       const request = this.open.get(key) ?? { tile, readers: new Set(), controller: null };
@@ -91,15 +105,17 @@ export class ElevationRequests {
     });
   }
 
-  /** The tile was none (TERR-1). */
+  /** The tile was none (TERR-1), so it has failed. */
   forget(tile: DemTile): void {
     const key = keyOf(tile);
     this.bytes.value -= sizeOf(this.kept.get(key));
     this.kept.delete(key);
+    this.failed.add(key);
   }
 
   /** The network has returned: the requests on their way may hang (STATE-2). */
   private startAgain(): void {
+    this.failed.clear();
     for (const request of this.open.values()) {
       request.controller?.abort();
       request.controller = null;
@@ -123,7 +139,8 @@ export class ElevationRequests {
       const answer = await this.port.tile('elevation', tile.z, tile.x, tile.y, controller.signal);
       if (request.controller !== controller) return;
       this.open.delete(keyOf(tile));
-      if (answer.kind !== 'unavailable') this.keep(keyOf(tile), answer);
+      if (answer.kind === 'unavailable') this.failed.add(keyOf(tile));
+      else this.keep(keyOf(tile), answer);
       for (const [i, reader] of [...readers].entries()) reader.resolve(i === 0 ? copyOf(answer) : copyOf(answer, 'memory'));
       this.sendNext();
     } catch (error) {

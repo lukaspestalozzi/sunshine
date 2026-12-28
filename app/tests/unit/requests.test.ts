@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import type { DemTile } from '../../src/core/terrain';
 import type { TileAnswer } from '../../src/platform/port';
 import { type ElevationAnswer, ElevationRequests } from '../../src/state/requests';
+import { camera } from '../../src/state/view';
 
 interface Sent {
   readonly key: string;
@@ -45,6 +46,11 @@ async function settled(answer: Promise<ElevationAnswer>): Promise<string> {
   return Promise.race([text, new Promise<string>((resolve) => setTimeout(() => resolve('open'), 5))]);
 }
 const keys = () => sent.map(({ key }) => key);
+const moveTo = (position: { lat: number; lon: number }, zoom = 12) => {
+  camera.value = { ...position, zoom };
+};
+/** Until the map rests (VIEW-8). */
+const rest = () => new Promise((resolve) => setTimeout(resolve, 120));
 
 describe('E03-REQ-18, INV-4: the requests for elevation tiles', () => {
   test('NETW-4: never more than five at a time, the height first', async () => {
@@ -95,15 +101,36 @@ describe('E03-REQ-18, INV-4: the requests for elevation tiles', () => {
     expect(await settled(waiting)).toBe('network 10');
   });
 
-  test('NETW-8: what is not published is kept, and what failed is asked for again', async () => {
-    const [none, failed] = [read(1), read(2)];
+  test('NETW-8: what is not published is kept, and what failed is asked for again after a rest at another location', async () => {
+    moveTo({ lat: 46.7, lon: 7.9 });
+    await rest();
+    const [none, failed, spoilt] = [read(1), read(2), read(3)];
     await sent[0]?.answer({ kind: 'not published' });
     await sent[1]?.answer({ kind: 'unavailable' });
-    expect(await Promise.all([none, failed].map(settled))).toEqual(['not published', 'unavailable']);
-    expect(await settled(read(1))).toBe('not published');
-    expect(sent.length).toBe(2);
-    expect(await settled(read(2))).toBe('open');
+    await sent[2]?.answer(content());
+    expect(await Promise.all([none, failed, spoilt].map(settled))).toEqual(['not published', 'unavailable', 'network 10']);
+    requests.forget(tile(3));
+    const again = async () => Promise.all([read(1), read(2), read(3)].map(settled));
+    expect(await again()).toEqual(['not published', 'unavailable', 'unavailable']);
+    moveTo({ lat: 46.7, lon: 7.9 }, 14);
+    await rest();
+    expect(await again()).toEqual(['not published', 'unavailable', 'unavailable']);
     expect(sent.length).toBe(3);
+    moveTo({ lat: 46.8, lon: 7.9 });
+    expect(await again()).toEqual(['not published', 'unavailable', 'unavailable']);
+    await rest();
+    expect(await again()).toEqual(['not published', 'open', 'open']);
+    expect(keys().slice(3)).toEqual(['12/2/1', '12/3/1']);
+  });
+
+  test('NETW-8: what failed is asked for again when the network returns', async () => {
+    isOnline.value = false;
+    const failed = read(1);
+    await sent[0]?.answer({ kind: 'unavailable' });
+    expect(await settled(failed)).toBe('unavailable');
+    isOnline.value = true;
+    expect(await settled(read(1))).toBe('open');
+    expect(sent.length).toBe(2);
   });
 });
 
@@ -123,5 +150,5 @@ test('CFG-4: the memory that the kept tiles take, the longest unused leaving fir
   expect(await settled(read(5))).toBe('open');
   requests.forget(tile(0));
   expect(requests.keptBytes.value).toBe(47 * mebibyte);
-  expect(await settled(read(0))).toBe('open');
+  expect(await settled(read(0))).toBe('unavailable');
 });
