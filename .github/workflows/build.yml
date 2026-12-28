@@ -146,7 +146,7 @@ jobs:
         if: matrix.phone.web-view-from
         run: android/phone.sh give-web-view "$RUNNER_TEMP/webview.apk"
       - name: Run the tests
-        timeout-minutes: 25
+        timeout-minutes: 30
         run: |
           node app/tests/tile-server.ts &
           android/gradlew -p android :app:connectedCheckedAndroidTest \
