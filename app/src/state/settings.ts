@@ -9,6 +9,9 @@ export const START_VIEWS = ['Last view', 'Alps overview'] as const;
 /** `Browsed tiles limit`, for each source (CFG-1). */
 export const TILES_LIMITS = ['128 MiB', '256 MiB', '512 MiB', '1024 MiB', '2048 MiB'] as const;
 
+/** `Reuse searches for` (CFG-1). */
+export const REUSE_TIMES = ['1 hour', '1 day', '7 days', '30 days', '365 days'] as const;
+
 /** `Overlay opacity` in percent (CFG-1). */
 export const OPACITIES = [20, 30, 40, 50, 60, 70, 80, 90] as const;
 
@@ -22,6 +25,7 @@ interface Values {
   keepScreenOn: boolean;
   startAt: (typeof START_VIEWS)[number];
   browsedTilesLimit: (typeof TILES_LIMITS)[number];
+  reuseSearches: (typeof REUSE_TIMES)[number];
   overlayOpacity: (typeof OPACITIES)[number];
   shadeResolution: (typeof RESOLUTIONS)[number];
   customCell: (typeof CELL_SIZES)[number];
@@ -43,6 +47,7 @@ const CHOICES: { readonly [Name in keyof Values]: readonly Values[Name][] } = {
   keepScreenOn: SWITCH,
   startAt: START_VIEWS,
   browsedTilesLimit: TILES_LIMITS,
+  reuseSearches: REUSE_TIMES,
   overlayOpacity: OPACITIES,
   shadeResolution: RESOLUTIONS,
   customCell: CELL_SIZES,
@@ -60,6 +65,7 @@ const DEFAULTS: Readonly<Values> = {
   keepScreenOn: false,
   startAt: 'Last view',
   browsedTilesLimit: '512 MiB',
+  reuseSearches: '30 days',
   overlayOpacity: 60,
   shadeResolution: 'Normal',
   customCell: 2,

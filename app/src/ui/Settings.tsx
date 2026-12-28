@@ -1,8 +1,10 @@
 import { type Signal, useSignal } from '@preact/signals';
+import { useEffect } from 'preact/hooks';
 import { version } from '../../package.json';
 import { COORDINATE_FORMATS, formatPosition } from '../core/coordinates';
 import type { Port, Trail } from '../platform/port';
-import { OPACITIES, RESOLUTIONS, START_VIEWS, settings, TILES_LIMITS } from '../state/settings';
+import type { Search } from '../state/search';
+import { OPACITIES, RESOLUTIONS, REUSE_TIMES, START_VIEWS, settings, TILES_LIMITS } from '../state/settings';
 import type { Step } from '../state/trail';
 import { camera } from '../state/view';
 import { Choice } from './Choice';
@@ -13,7 +15,7 @@ import { Slider } from './Slider';
 import { licence, texts } from './texts';
 
 /** The page `Settings` with the dialogs of its entries (CFG-1). */
-export function Settings({ port: { trail, keepScreenOn, keptTiles } }: { port: Port }) {
+export function Settings({ port: { trail, keepScreenOn, keptTiles }, search }: { port: Port; search: Pick<Search, 'clear'> }) {
   const steps = trail.steps.value;
   return (
     <>
@@ -42,19 +44,25 @@ export function Settings({ port: { trail, keepScreenOn, keptTiles } }: { port: P
             trail={trail}
           />
         )}
+        <h2>{texts.storage}</h2>
         {keptTiles && (
           <>
-            <h2>{texts.storage}</h2>
             <Entry
               name={texts.browsedTilesLimit}
               value={texts.forEach(settings.browsedTilesLimit.value)}
               opens="browsedTilesLimit"
               trail={trail}
             />
-            {/* What it says ends with the page. */}
-            <ClearTiles key={String(steps.includes('settings'))} clear={keptTiles.clear} />
+            <Clear name={texts.clearBrowsedTiles} messages={[texts.cleared, texts.notCleared]} clear={keptTiles.clear} trail={trail} />
           </>
         )}
+        <Entry name={texts.reuseSearches} value={settings.reuseSearches.value} opens="reuseSearches" trail={trail} />
+        <Clear
+          name={texts.clearSavedPlaces}
+          messages={[texts.placesCleared, texts.placesNotCleared]}
+          clear={() => search.clear()}
+          trail={trail}
+        />
         <h2>{texts.debug}</h2>
         <Switch name={texts.timings} setting={settings.timings} />
         <Switch name={texts.tiles} setting={settings.tiles} />
@@ -82,6 +90,9 @@ export function Settings({ port: { trail, keepScreenOn, keptTiles } }: { port: P
       )}
       {steps.includes('browsedTilesLimit') && (
         <Choice title={texts.browsedTilesLimit} values={TILES_LIMITS} setting={settings.browsedTilesLimit} back={trail.back} />
+      )}
+      {steps.includes('reuseSearches') && (
+        <Choice title={texts.reuseSearches} values={REUSE_TIMES} setting={settings.reuseSearches} back={trail.back} />
       )}
     </>
   );
@@ -117,19 +128,32 @@ function Switch({ name, setting }: { name: string; setting: Signal<boolean> }) {
   );
 }
 
-/** Removes the kept tiles without asking, and says how that went (REG-7). */
-function ClearTiles({ clear }: { clear: () => Promise<boolean> }) {
+interface ClearProps {
+  readonly name: string;
+  /** What it says when it worked, and when not. */
+  readonly messages: readonly [string, string];
+  readonly clear: () => Promise<boolean>;
+  readonly trail: Trail;
+}
+
+/** Removes something that is kept without asking, and says how that went (REG-7, CFG-2). */
+function Clear({ name, messages: [worked, failed], clear, trail }: ClearProps) {
   const message = useSignal('');
+  const isOpen = trail.steps.value.includes('settings');
+  // What it says ends with the page.
+  useEffect(() => {
+    if (!isOpen) message.value = '';
+  }, [isOpen]);
   const clearAndSay = async () => {
     // A screen reader says the same words again only when they are new.
     message.value = '';
-    message.value = (await clear()) ? texts.cleared : texts.notCleared;
+    message.value = (await clear()) ? worked : failed;
   };
   return (
     <div class="row action">
       <span>
         <button type="button" onClick={clearAndSay}>
-          {texts.clearBrowsedTiles}
+          {name}
         </button>
         <small role="status">{message}</small>
       </span>

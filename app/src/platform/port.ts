@@ -4,6 +4,7 @@ import type { CalendarDate } from '../core/time';
 /** The servers of tiles (SRC-1). */
 export type TileSource = 'map' | 'elevation';
 
+/** What a gate gives for a request. It holds the answers to a search, too, as if they were tiles. */
 export type TileAnswer =
   /** The website counts its browser's cache as the network, because a browser doesn't say which of them it was. */
   | { readonly kind: 'tile'; readonly from: 'network' | 'storage'; readonly data: ArrayBuffer }
@@ -29,6 +30,8 @@ export interface Trail {
   open(step: string): void;
   /** Closes the last one. */
   back(): void;
+  /** Closes all of them, and opens this one in their place. */
+  replace(step: string): void;
 }
 
 /** The platform's own pickers (INFO-4). Each closes with what `OK` has chosen, and with null in every other way. */
@@ -38,6 +41,23 @@ export interface Pickers {
   time(selected: number): Promise<number | null>;
 }
 
+/** What is kept of the searches: places and answers (FIND-5), and the recent entries (FIND-8). */
+export type Shelf = 'places' | 'answers' | 'recent';
+
+/**
+ * The box for places and searches, which no backup includes (AD-10). On each shelf, texts lie under their keys. A storage
+ * that fails gives nothing back and keeps nothing.
+ */
+export interface Shelves {
+  /** Every text on a shelf, the one that was put there first before the others. */
+  all(shelf: Shelf): Promise<readonly string[]>;
+  get(shelf: Shelf, key: string): Promise<string | null>;
+  /** Puts texts there in place of those with the same keys, and removes the oldest beyond the limit. */
+  put(shelf: Shelf, limit: number, rows: readonly (readonly [key: string, text: string])[]): void;
+  /** Clears all shelves, and says whether that worked. */
+  clear(): Promise<boolean>;
+}
+
 /** The only way from the app to the outside (AD-3). */
 export interface Port {
   /**
@@ -45,6 +65,13 @@ export interface Port {
    * wait there. `signal` drops the request; then, and only then, the promise is rejected.
    */
   tile(source: TileSource, z: number, x: number, y: number, signal: AbortSignal): Promise<TileAnswer>;
+
+  /**
+   * Asks Photon through the same gate. The question is the part of the address after `?`. The answer is null when there is
+   * none that can be used (NETW-6). `signal` works as for a tile.
+   */
+  search(question: string, signal: AbortSignal): Promise<string | null>;
+  readonly shelves: Shelves;
 
   readonly start: Start;
   /** Keeps the state of the app for its next start. */
@@ -56,6 +83,9 @@ export interface Port {
   keepSettings(settings: string): void;
 
   readonly trail: Trail;
+
+  /** How much of the window the phone's keyboard covers, in pt from the lower edge. */
+  readonly keyboard: ReadonlySignal<number>;
 
   /** The tiles that the phone keeps. The website keeps none (REG-7). */
   readonly keptTiles?: {

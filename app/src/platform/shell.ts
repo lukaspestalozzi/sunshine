@@ -1,6 +1,8 @@
-import { type ReadonlySignal, signal } from '@preact/signals';
+import { computed, type ReadonlySignal, signal } from '@preact/signals';
 import type { CalendarDate } from '../core/time';
-import type { Pickers, Port, Start, TileAnswer, Trail } from './port';
+import { textOf } from './gate';
+import { windowKeyboard } from './keyboard';
+import type { Pickers, Port, Shelves, Start, TileAnswer, Trail } from './port';
 
 /*
  * What a phone app's shell and the page say to each other (AD-2). Both shells keep to this file.
@@ -8,14 +10,19 @@ import type { Pickers, Port, Start, TileAnswer, Trail } from './port';
  * Window. Before the page runs, the shell sets `window.sunshineWindow`. At every change it sets it
  * again and sends the event `sunshinewindow` to the window.
  *
- * Tiles on the iPhone. The page fetches `tiles/<source>/<z>/<x>/<y>` from its own address. The shell
- * answers 200 with the tile and where it came from in the header `Sunshine-From`, `network` or `storage`,
- * 404 for "not published" and 503 for "unavailable". Aborting the fetch drops the request.
+ * Asking. The page asks the shell for paths:
+ * - `tiles/<source>/<z>/<x>/<y>`: a tile;
+ * - `search?<question>`: Photon's answer to the question, which goes to it as it is;
+ * - `shelves/<shelf>`: every text on a shelf, the one that was put there first before the others, each on its own line;
+ * - `shelves/<shelf>?<key>`: the text under a key. "Not published" says that there is none.
  *
- * Tiles on Android. The shell gives the page the object `sunshineTiles`. The page sends it
- * `get <id> <source>/<z>/<x>/<y>` and `drop <id>`. The shell answers a `get` that was not dropped
- * with one ArrayBuffer: the id and the number of the answer (`ANSWERS`) as 32-bit little-endian numbers,
- * and after them the tile.
+ * On the iPhone, the page fetches the path from its own address. The shell answers 200 with the content and where it came
+ * from in the header `Sunshine-From`, `network` or `storage`, 404 for "not published" and 503 for "unavailable". Aborting
+ * the fetch drops the request.
+ *
+ * On Android, the shell gives the page the object `sunshineAsk`. The page sends it `get <id> <path>` and `drop <id>`. The
+ * shell answers a `get` that was not dropped with one ArrayBuffer: the id and the number of the answer (`ANSWERS`) as 32-bit
+ * little-endian numbers, and after them the content.
  * (Android's web view would hold a thread for each fetch that waits in the shell's gate.)
  *
  * Start, state and settings. Before the page runs, the shell sets `window.sunshineStart`.
@@ -33,6 +40,10 @@ import type { Pickers, Port, Start, TileAnswer, Trail } from './port';
  *   start, too, but by then the shell knows it from the last time.
  * - `sunshineClearTiles`: an empty text, to remove all kept tiles. The shell answers with the event `sunshinecleared`
  *   to the window, a `CustomEvent` whose `detail` says whether that worked, `true` or `false`.
+ * - `sunshineShelve`: texts to put on a shelf, as JSON: `{ "shelf": …, "limit": …, "rows": [[key, text], …] }`. Each takes the
+ *   place of the one with the same key. The shell then removes the oldest beyond the limit. No text has a line break.
+ * - `sunshineClearShelves`: an empty text, to clear all shelves. The answer is the event `sunshineshelvescleared`, as for the
+ *   tiles.
  * - `sunshinePickDate`: opens the phone's date picker. The text has three dates such as `2026-12-27`, with a space
  *   between them: the selected one, and the first and the last that can be chosen.
  * - `sunshinePickTime`: opens the phone's clock picker at a time such as `15:30`.
@@ -52,10 +63,12 @@ export interface ShellWindow {
   readonly textScale: number;
   /** What the system covers, in pt. Without it, the page asks the web view. */
   readonly insets?: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
+  /** How far the keyboard reaches up from the window's lower edge, in pt. Without it, the page asks the web view. */
+  readonly keyboard?: number;
 }
 
-/** Android's object for tiles. */
-export interface ShellTiles {
+/** Android's object for asking. */
+export interface ShellAsk {
   postMessage(message: string): void;
   onmessage: ((event: MessageEvent<ArrayBuffer>) => void) | null;
 }
@@ -68,6 +81,8 @@ type ShellInbox =
   | 'sunshineScreenOn'
   | 'sunshineTilesLimit'
   | 'sunshineClearTiles'
+  | 'sunshineShelve'
+  | 'sunshineClearShelves'
   | 'sunshinePickDate'
   | 'sunshinePickTime';
 type ShellInboxes = { readonly [Name in ShellInbox]: { postMessage(message: string): void } };
@@ -75,7 +90,7 @@ type ShellInboxes = { readonly [Name in ShellInbox]: { postMessage(message: stri
 declare global {
   interface Window extends Partial<ShellInboxes> {
     sunshineWindow?: ShellWindow;
-    sunshineTiles?: ShellTiles;
+    sunshineAsk?: ShellAsk;
     sunshineStart?: Start & Pick<Port, 'settings'>;
     sunshineOnline?: boolean;
     sunshineTimeZone?: string;
@@ -102,6 +117,18 @@ export function followShellWindow(): void {
   };
   apply();
   window.addEventListener('sunshinewindow', apply);
+}
+
+/** How much of the window the keyboard covers, as the shell or the web view says it. Old web views on Android say nothing. */
+export function followShellKeyboard(): ReadonlySignal<number> {
+  const ofShell = signal(0);
+  const read = () => {
+    ofShell.value = window.sunshineWindow?.keyboard ?? 0;
+  };
+  read();
+  window.addEventListener('sunshinewindow', read);
+  const ofWindow = windowKeyboard();
+  return computed(() => Math.max(ofShell.value, ofWindow.value));
 }
 
 /** Whether the phone has working internet, as the shell says it. */
@@ -140,19 +167,32 @@ export function tellShell(inbox: ShellInbox, text: string): void {
   object.postMessage(text);
 }
 
+/** Tells the shell to clear something, and gives back what it says in the end. */
+const clearing = (inbox: ShellInbox, event: string) => () =>
+  new Promise<boolean>((resolve) => {
+    window.addEventListener(event, (answer) => resolve((answer as CustomEvent<boolean>).detail), { once: true });
+    tellShell(inbox, '');
+  });
+
 /** The tiles that the phone keeps. */
 export const shellKeptTiles: Port['keptTiles'] = {
   limit: (mebibytes) => tellShell('sunshineTilesLimit', String(mebibytes)),
-  clear: () =>
-    new Promise((resolve) => {
-      const answer = (event: Event) => resolve((event as CustomEvent<boolean>).detail);
-      window.addEventListener('sunshinecleared', answer, { once: true });
-      tellShell('sunshineClearTiles', '');
-    }),
+  clear: clearing('sunshineClearTiles', 'sunshinecleared'),
 };
 
+/** The shelves in the phone's own storage. */
+export function shellShelves(ask: Ask): Shelves {
+  const text = async (path: string) => textOf(await ask(path, new AbortController().signal));
+  return {
+    all: async (shelf) => (await text(`shelves/${shelf}`))?.split('\n').filter(Boolean) ?? [],
+    get: (shelf, key) => text(`shelves/${shelf}?${key}`),
+    put: (shelf, limit, rows) => tellShell('sunshineShelve', JSON.stringify({ shelf, limit, rows })),
+    clear: clearing('sunshineClearShelves', 'sunshineshelvescleared'),
+  };
+}
+
 const two = (value: number) => String(value).padStart(2, '0');
-const textOf = ({ year, month, day }: CalendarDate) => `${year}-${two(month)}-${two(day)}`;
+const dateText = ({ year, month, day }: CalendarDate) => `${year}-${two(month)}-${two(day)}`;
 
 /** Opens a picker of the phone, and gives back what it says in the end. */
 const pick = (inbox: ShellInbox, text: string) =>
@@ -168,7 +208,7 @@ const pick = (inbox: ShellInbox, text: string) =>
 /** The phone's pickers. */
 export const shellPickers: Pickers = {
   date: async (...dates) => {
-    const [year, month, day] = (await pick('sunshinePickDate', dates.map(textOf).join(' '))) ?? [];
+    const [year, month, day] = (await pick('sunshinePickDate', dates.map(dateText).join(' '))) ?? [];
     return year && month && day ? { year, month, day } : null;
   },
   time: async (selected) => {
@@ -190,7 +230,7 @@ export function shellTrail(): Trail {
   };
   window.addEventListener('sunshineback', back);
   dropFingerThatSwipes();
-  return { steps, open: (step) => change([...steps.peek(), step]), back };
+  return { steps, open: (step) => change([...steps.peek(), step]), back, replace: (step) => change([step]) };
 }
 
 /**
@@ -211,14 +251,15 @@ function dropFingerThatSwipes(): void {
   });
 }
 
-export type GetTile = (path: string, signal: AbortSignal) => Promise<TileAnswer>;
+/** Asks the shell for a path. Its content can be something else than a tile. */
+export type Ask = (path: string, signal: AbortSignal) => Promise<TileAnswer>;
 
 /** The iPhone's way. */
-export const fetchTile: GetTile = async (path, signal) => {
-  const response = await fetch(`tiles/${path}`, { signal });
+export const fetchFromShell: Ask = async (path, signal) => {
+  const response = await fetch(path, { signal });
   if (response.status === 200) {
     const from = response.headers.get('Sunshine-From');
-    if (from !== 'network' && from !== 'storage') throw new Error(`The shell gave a tile from ${from}`);
+    if (from !== 'network' && from !== 'storage') throw new Error(`The shell gave ${path} from ${from}`);
     return { kind: 'tile', from, data: await response.arrayBuffer() };
   }
   if (response.status === 404) return { kind: 'not published' };
@@ -227,10 +268,10 @@ export const fetchTile: GetTile = async (path, signal) => {
 };
 
 /** Android's way. */
-export function messageTiles(tiles: ShellTiles): GetTile {
+export function messageShell(shell: ShellAsk): Ask {
   const open = new Map<number, (answer: TileAnswer) => void>();
   let lastId = 0;
-  tiles.onmessage = ({ data }) => {
+  shell.onmessage = ({ data }) => {
     const header = new DataView(data);
     const id = header.getUint32(0, true);
     const answer = ANSWERS[header.getUint32(4, true)];
@@ -244,7 +285,7 @@ export function messageTiles(tiles: ShellTiles): GetTile {
       const id = ++lastId;
       const drop = () => {
         open.delete(id);
-        tiles.postMessage(`drop ${id}`);
+        shell.postMessage(`drop ${id}`);
         reject(signal.reason);
       };
       signal.addEventListener('abort', drop, { once: true });
@@ -253,6 +294,6 @@ export function messageTiles(tiles: ShellTiles): GetTile {
         signal.removeEventListener('abort', drop);
         resolve(answer);
       });
-      tiles.postMessage(`get ${id} ${path}`);
+      shell.postMessage(`get ${id} ${path}`);
     });
 }

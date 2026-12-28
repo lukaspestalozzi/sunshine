@@ -29,7 +29,7 @@ test('E02-REQ-07, E02-REQ-09, E02-REQ-22: each switch shows its lines at once, a
   await sunshine.openMap();
   await expect(sunshine.debug).toHaveCount(0);
   await sunshine.settings.click();
-  await expect(sunshine.front.locator('h2')).toHaveText(['Display', 'Map', 'Calculation', 'Debug', 'About']);
+  await expect(sunshine.front.locator('h2')).toHaveText(['Display', 'Map', 'Calculation', 'Storage', 'Debug', 'About']);
   await expect(sunshine.front.getByRole('switch')).toHaveText(['Keep screen on', 'Timings', 'Tiles', 'Day state', 'Agreement check']);
   for (const name of ['Timings', 'Tiles', 'Day state', 'Agreement check']) await expect(sunshine.switch(name)).not.toBeChecked();
   await sunshine.switch('Timings').click();
@@ -197,7 +197,7 @@ for (const { width, height, covered, percent, isOnline } of WINDOWS.flatMap((win
 test('E01-REQ-11, INV-6: the longest pause is a control that can be reached and seen', async ({ sunshine }) => {
   await sunshine.remember({ settings: { timings: true } });
   await sunshine.openMap();
-  for (let i = 0; i < 5; i++) await sunshine.page.keyboard.press('Tab');
+  for (let i = 0; i < 6; i++) await sunshine.page.keyboard.press('Tab');
   await expect(sunshine.pause).toBeFocused();
   expect((await styles(sunshine.pause, ['outline-style', 'outline-width']))).toEqual({ 'outline-style': 'solid', 'outline-width': '3px' });
   const reach = await sunshine.pause.evaluate((element) => {

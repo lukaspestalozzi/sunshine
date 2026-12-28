@@ -22,6 +22,9 @@ function trailOf(...steps: string[]): Trail {
     back: () => {
       all.value = all.peek().slice(0, -1);
     },
+    replace: (step) => {
+      all.value = [step];
+    },
   };
 }
 

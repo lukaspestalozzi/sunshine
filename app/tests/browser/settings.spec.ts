@@ -210,6 +210,7 @@ test('E02-REQ-15: after the update from version 0.5.0 the last view is there, an
     customCell: 2,
     customStep: 5,
     browsedTilesLimit: '512 MiB',
+    reuseSearches: '30 days',
     timings: false,
     tiles: false,
     dayState: false,
@@ -254,6 +255,7 @@ test('E02-REQ-18, SRC-2: the sources, the licences and their links, which open o
   await expect(sunshine.front.locator('> p')).toHaveText([
     'Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)',
     'Elevation: © Mapterhorn and its sources',
+    'Search: Photon by komoot, © OpenStreetMap contributors',
     'Icons: Material Symbols (Apache License 2.0)',
     'Font: Atkinson Hyperlegible Next and Mono (SIL Open Font License 1.1)',
   ]);
@@ -263,6 +265,8 @@ test('E02-REQ-18, SRC-2: the sources, the licences and their links, which open o
     ['OpenTopoMap', 'https://opentopomap.org/', '_blank'],
     ['CC-BY-SA', 'https://creativecommons.org/licenses/by-sa/3.0/', '_blank'],
     ['Mapterhorn', 'https://mapterhorn.com/attribution/', '_blank'],
+    ['Photon', 'https://photon.komoot.io/', '_blank'],
+    ['OpenStreetMap', 'https://www.openstreetmap.org/copyright', '_blank'],
   ]);
   // That no library of the build is missing, the build itself checks (licences.ts).
   const names = await sunshine.front.locator('summary').allInnerTexts();

@@ -1,5 +1,6 @@
-import { expect, type Page, type Request } from '@playwright/test';
+import { expect, type Page, type Request, type Route } from '@playwright/test';
 import { elevationTile } from '../height-tile.ts';
+import { answerTo } from '../photon-answers.ts';
 import { tilePicture } from '../tile-picture.ts';
 
 export interface TileRequest {
@@ -47,12 +48,29 @@ class Server {
   }
 }
 
+/** A request to Photon. */
+export interface SearchRequest {
+  /** What it asks, as Photon gets it. */
+  readonly question: URLSearchParams;
+  readonly start: number;
+  end?: number;
+  readonly headers: Record<string, string>;
+}
+
+/** What Photon answers: a text, the status of a failure, or nothing at all. It can take its time. */
+export interface SearchAnswer extends Pick<Answer, 'status' | 'headers' | 'hang' | 'delay' | 'hangUp'> {
+  readonly text?: string;
+}
+
 const TILE_PATH = /^\/(\d+)\/(\d+)\/(\d+)\.(?:png|webp)$/;
 
 /** Sunshine in a browser, with our own answers in place of OpenTopoMap's and Mapterhorn's. */
 export class MapPage {
   readonly maps = new Server('image/png', tilePicture);
   readonly elevation = new Server('image/webp', elevationTile);
+  /** Photon's part. */
+  readonly searches: SearchRequest[] = [];
+  answerSearch: (text: string) => SearchAnswer = () => ({});
   /** Every other address that the page asked. */
   readonly others: string[] = [];
   /** Whether the user has seen the hint of the first start. */
@@ -68,7 +86,7 @@ export class MapPage {
       'https://tile.opentopomap.org': this.maps,
       'https://tiles.mapterhorn.com': this.elevation,
     };
-    const onItsWay = new Map<Request, TileRequest>();
+    const onItsWay = new Map<Request, { end?: number }>();
     // The page may drop a request.
     this.page.on('requestfailed', (request) => {
       const dropped = onItsWay.get(request);
@@ -76,6 +94,11 @@ export class MapPage {
     });
     await this.page.route((url) => url.hostname !== 'localhost', async (route) => {
       const url = new URL(route.request().url());
+      if (url.origin === 'https://photon.komoot.io' && url.pathname === '/api/') {
+        const search: SearchRequest = { question: url.searchParams, start: Date.now(), headers: await route.request().allHeaders() };
+        onItsWay.set(route.request(), search);
+        return this.search(search, route);
+      }
       const server = servers[url.origin];
       const [z, x, y] = (TILE_PATH.exec(url.pathname) ?? []).slice(1).map(Number) as [number, number, number];
       if (!server || y === undefined) {
@@ -104,6 +127,25 @@ export class MapPage {
     await this.page.goto(address);
   }
 
+  /** Photon answers with what it is known to say, or as a test has it. */
+  private async search(request: SearchRequest, route: Route): Promise<void> {
+    this.searches.push(request);
+    const text = request.question.get('q') ?? '';
+    const { status = 200, headers = {}, hang, hangUp, delay = 0, text: body = answerTo(text) } = this.answerSearch(text);
+    if (hang) return;
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    request.end ??= Date.now();
+    if (hangUp) return route.abort();
+    await route
+      .fulfill({
+        status,
+        contentType: 'application/json',
+        headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store', 'Sunshine-From': 'network', ...headers },
+        body: status === 200 ? body : '',
+      })
+      .catch(() => undefined);
+  }
+
   /** For tests of the height alone: every elevation tile is then asked for the height. */
   async withoutHorizon(): Promise<void> {
     await this.page.route('**/horizon-worker-*.js', (route) => route.abort());
@@ -129,7 +171,7 @@ export class MapPage {
 
   /**
    * The page starts as in a phone app: with what the iPhone's shell gives it, and our servers behind the shell's gate.
-   * `told` has what the page says to the shell, and `clears` is how clearing the kept tiles goes.
+   * `told` has what the page says to the shell, and `clears` is how clearing the kept tiles goes. The shelves are empty.
    */
   async becomePhoneApp(kept: { settings?: Record<string, unknown> } = {}): Promise<void> {
     await this.page.addInitScript((settings) => {
@@ -141,11 +183,12 @@ export class MapPage {
           if (name === 'sunshineClearTiles' && clears !== undefined) {
             setTimeout(() => dispatchEvent(new CustomEvent('sunshinecleared', { detail: clears })), 50);
           }
+          if (name === 'sunshineClearShelves') dispatchEvent(new CustomEvent('sunshineshelvescleared', { detail: true }));
         },
       });
       const names = [
         'sunshineState', 'sunshineSettings', 'sunshineBack', 'sunshineScreenOn', 'sunshineTilesLimit', 'sunshineClearTiles',
-        'sunshinePickDate', 'sunshinePickTime',
+        'sunshineShelve', 'sunshineClearShelves', 'sunshinePickDate', 'sunshinePickTime',
       ];
       Object.assign(window, {
         told,
@@ -157,6 +200,14 @@ export class MapPage {
         webkit: { messageHandlers: Object.fromEntries(names.map((name) => [name, inbox(name)])) },
       });
     }, JSON.stringify({ hintDismissed: this.knowsHint, ...kept.settings }));
+    await this.page.route('**/shelves/*', (route) => {
+      const isKey = new URL(route.request().url()).search !== '';
+      return route.fulfill({ status: isKey ? 404 : 200, headers: { 'Sunshine-From': 'storage' }, body: '' });
+    });
+    await this.page.route('**/search?*', (route) => {
+      const question = new URL(route.request().url()).searchParams;
+      return this.search({ question, start: Date.now(), headers: {} }, route);
+    });
     await this.page.route('**/tiles/*/*/*/*', async (route) => {
       const [source, z, x, y] = new URL(route.request().url()).pathname.split('/').slice(-4) as [string, string, string, string];
       const server = source === 'map' ? this.maps : this.elevation;
@@ -286,6 +337,36 @@ export class MapPage {
     return this.page.locator('.pill');
   }
 
+  /** The button that is as large as the pill. */
+  get openSearch() {
+    return this.page.getByRole('button', { name: 'Search places', exact: true });
+  }
+
+  get searchPage() {
+    return this.page.locator('.search');
+  }
+
+  /** The field of the search. */
+  get field() {
+    return this.page.getByRole('searchbox', { name: 'Search places or coordinates' });
+  }
+
+  get entries() {
+    return this.page.locator('.found li');
+  }
+
+  /** The entry that begins with a title. */
+  found(title: string) {
+    return this.entries.getByRole('button', { name: new RegExp(`^${title}`) }).first();
+  }
+
+  /** Waits for the answer to a text that was just typed. */
+  async searchFor(text: string): Promise<void> {
+    await this.field.fill(text);
+    await expect(this.searchPage.getByRole('status')).toHaveText('');
+    await expect(this.entries.first()).toBeVisible();
+  }
+
   get settings() {
     return this.page.getByRole('button', { name: 'Settings', exact: true });
   }
@@ -381,7 +462,7 @@ export class MapPage {
   }
 
   async position(): Promise<{ lat: number; lon: number }> {
-    const [lat, lon] = (await this.coordinates.innerText()).match(/[\d.]+/g)?.map(Number) as [number, number];
+    const [lat, lon] = (await this.coordinates.textContent())?.match(/[\d.]+/g)?.map(Number) as [number, number];
     return { lat, lon };
   }
 

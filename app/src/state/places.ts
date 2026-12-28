@@ -1,5 +1,5 @@
 import { distance, type Extent, MAX_LATITUDE, type Position } from '../core/map';
-import { isRecord, recordIn } from './stored';
+import { isRecord, recordIn, type Stored } from './stored';
 
 /** A place that Photon has found, as the list shows it (FIND-4). */
 export interface Place extends Position {
@@ -63,7 +63,10 @@ const numbersIn = (value: unknown, count: number): readonly number[] | undefined
 
 /** A place as it was kept, or nothing when it isn't one any more (STATE-4). */
 export function keptPlace(text: string): Place | null {
-  const place = recordIn(text);
+  return asPlace(recordIn(text));
+}
+
+export function asPlace(place: Stored): Place | null {
   const hasTexts = ['id', 'title', 'detail'].every((name) => typeof place[name] === 'string');
   return hasTexts && numbersIn([place.lat, place.lon], 2) ? (place as unknown as Place) : null;
 }
@@ -108,8 +111,9 @@ export class KnownPlaces {
     return this.places.get(id)?.place;
   }
 
-  clear(): void {
-    this.places.clear();
+  /** All of them, the ones kept longest ago first. */
+  all(): Place[] {
+    return Array.from(this.places.values(), ({ place }) => place);
   }
 
   /** The places of which every typed word starts a word of the title, the nearest first. */

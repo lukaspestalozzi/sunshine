@@ -28,6 +28,10 @@ test('E02-REQ-01, E02-REQ-07, E02-REQ-17: `Settings` opens the page with the ent
       - slider "Overlay opacity": "4"
       - heading "Calculation" [level=2]
       - button "Shade resolution Normal"
+      - heading "Storage" [level=2]
+      - button "Reuse searches for 30 days"
+      - button "Clear saved places"
+      - status
       - heading "Debug" [level=2]
       - switch "Timings" [checked=false]
       - switch "Tiles" [checked=false]
@@ -371,7 +375,9 @@ for (const [width, height, covered] of [
             if (high < innerHeight / 2 && (above < free.top - 1 || below > innerHeight - free.bottom + 1)) wrong.push(`${name}: ${above} to ${below}`);
             if (part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).display !== 'inline') wrong.push(`${name}: cut off`);
             const least = part.matches('button, input, summary') ? 48 : part.matches('a') ? 24 : 0;
-            if (wide < least || high < least) wrong.push(`${name}: ${wide} × ${high}`);
+            // The whole row takes the tap.
+            const row = part.matches('.action button') ? (part.closest('.action') as Element).getBoundingClientRect() : { width: wide, height: high };
+            if (row.width < least || row.height < least) wrong.push(`${name}: ${row.width} × ${row.height}`);
           }
           return wrong;
         }, edges);
@@ -379,7 +385,7 @@ for (const [width, height, covered] of [
       await sunshine.settings.click();
       await sunshine.rest();
       expect(await check(page(sunshine, 'Settings'), free)).toEqual([]);
-      for (const name of ['Coordinates', 'Start at', 'Shade resolution']) {
+      for (const name of ['Coordinates', 'Start at', 'Shade resolution', 'Reuse searches for']) {
         await sunshine.entry(name).click();
         const dialog = sunshine.page.getByRole('dialog', { name });
         await expect(dialog).toBeInViewport({ ratio: 1 });
@@ -414,6 +420,11 @@ test('E02-REQ-27, SITE-4: everything can be done with the keyboard, and the focu
     expect(await styles(control, Object.keys(ring))).toEqual(ring);
   };
   await keyboard.press('Tab');
+  await keyboard.press('Tab');
+  await expect(sunshine.openSearch).toBeFocused();
+  // The ring stands around the whole pill.
+  const outline = await sunshine.openSearch.evaluate((element) => getComputedStyle(element, '::after').outline);
+  expect(outline).toContain('3px');
   await keyboard.press('Tab');
   await isAt(sunshine.settings);
   await keyboard.press('Enter');

@@ -59,7 +59,7 @@ main[data-card-room='false']:has(.card) {
   --floor: var(--bottom-edge);
 }
 
-.wide[data-paged='true'] {
+.wide[data-panel='true'] {
   --panel: calc(400px + var(--inset-right));
   background: var(--paper);
 }
@@ -73,7 +73,7 @@ main[data-card-room='false']:has(.card) {
   isolation: isolate;
 }
 
-.wide[data-paged='true'] .screen {
+.wide[data-panel='true'] .screen {
   --inset-right: 0px;
 }
 
@@ -179,6 +179,7 @@ main[data-card-room='false']:has(.card) {
 }
 
 .pill {
+  position: relative;
   display: flex;
   align-items: center;
   min-height: var(--spacing-touch);
@@ -193,8 +194,38 @@ main[data-card-room='false']:has(.card) {
 
 .coordinates {
   min-width: 0;
-  padding: 2px var(--spacing-6);
+  padding: 2px var(--spacing-6) 2px 0;
   overflow-wrap: anywhere;
+}
+
+/* A tap anywhere on the pill opens the search, but not on the button of the settings. */
+.open-search {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: var(--spacing-touch);
+}
+
+.open-search::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.open-search:focus-visible {
+  outline: none;
+}
+
+.open-search:focus-visible::after {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: calc(var(--spacing-touch) / 2);
+}
+
+.pill .open-settings {
+  position: relative;
 }
 
 /* Large text breaks between the two coordinates, not inside one of them. */
@@ -226,8 +257,12 @@ main[data-card-room='false']:has(.card) {
     white-space: normal;
   }
 
-  .pill:has(.open-settings) .coordinates {
-    padding-left: 4px;
+  .open-search {
+    width: 4px;
+  }
+
+  .open-search .icon {
+    display: none;
   }
 
   .pill .open-settings {
@@ -237,8 +272,12 @@ main[data-card-room='false']:has(.card) {
 
 /* On a phone on its side, large text needs a part of the space at its left for the longest coordinates in one line. */
 @container (width < 22rem) {
-  .side .pill:has(.open-settings) .coordinates {
-    padding-left: 12px;
+  .side .open-search {
+    width: 12px;
+  }
+
+  .side .open-search .icon {
+    display: none;
   }
 }
 
@@ -906,7 +945,7 @@ button.information {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .page {
+  main .page {
     transition: none;
   }
 }
@@ -1139,6 +1178,157 @@ summary .icon {
   display: inline-block;
   padding: 1px 0;
   color: var(--link);
+}
+
+/* The search (DESIGN.md): its field looks like the pill and stands where the pill stood. */
+.search {
+  padding: 0 0 calc(var(--spacing-5) + max(var(--inset-bottom), var(--keyboard)));
+  scroll-padding-bottom: max(var(--inset-bottom), var(--keyboard));
+}
+
+.search header {
+  padding: var(--top-edge) calc(var(--edge) + var(--inset-right)) var(--spacing-2) var(--left-edge);
+}
+
+.query {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--spacing-touch);
+  padding: 0 2px;
+  font: var(--row);
+  background: var(--paper);
+  border-radius: calc(var(--spacing-touch) / 2);
+  box-shadow: var(--shadow);
+}
+
+.search .query button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  margin: 0;
+}
+
+.typed {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+
+.typed > * {
+  grid-area: 1 / 1;
+}
+
+.typed span {
+  padding: 2px 8px 2px 0;
+  color: var(--slate);
+}
+
+/* The cursor shows that it has the focus. */
+.typed input {
+  width: 100%;
+  height: 100%;
+  min-height: var(--spacing-touch);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  appearance: none;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.typed input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.found {
+  padding: 0 calc(var(--spacing-5) + var(--inset-right)) 0 calc(var(--spacing-5) + var(--inset-left));
+}
+
+.found h2 {
+  padding: 10px 0 2px;
+}
+
+.found p {
+  padding: 10px 0 4px;
+  font: var(--secondary);
+  color: var(--slate);
+}
+
+.found ul {
+  padding: 0;
+  list-style: none;
+}
+
+.found li + li {
+  border-top: 1px solid var(--fog);
+}
+
+/* With large text, the distance stands under the name. */
+.found .row {
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.found .row > span {
+  flex: 1 1 min(9em, 100%);
+}
+
+.found .row > small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.found > p {
+  padding: 10px 0 0;
+  font: var(--small);
+  border-top: 1px solid var(--fog);
+}
+
+.found a {
+  padding: 2px 0;
+}
+
+/* In the wide layout, the pill grows to a card over the map. */
+.wide .search {
+  inset: var(--top-edge) auto auto var(--left-edge);
+  width: min(400px, var(--left-half));
+  max-height: max(var(--room), var(--spacing-touch));
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--spacing-touch) / 2);
+  box-shadow: var(--shadow);
+  clip-path: inset(-8px round 32px);
+  transition:
+    opacity 200ms,
+    clip-path 200ms ease-out;
+}
+
+.wide .search[data-open='false'] {
+  clip-path: inset(0 30% calc(100% - var(--spacing-touch)) 0 round calc(var(--spacing-touch) / 2));
+  transition-property: visibility, opacity, clip-path;
+  translate: none;
+}
+
+.wide .search header {
+  flex-direction: row;
+  min-height: 0;
+  padding: 0;
+}
+
+.wide .query {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.wide .found:has(p, li) {
+  padding-bottom: var(--spacing-2);
+  border-top: 1px solid var(--fog);
 }
 
 /* The choice behind a setting, and the website's date and time (DESIGN.md). */

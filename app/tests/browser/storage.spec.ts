@@ -6,7 +6,7 @@ test('E02-REQ-07, PRIN-2: the website keeps no tiles, and offers nothing about t
   await sunshine.openMap();
   await sunshine.settings.click();
   await expect(sunshine.entry('Coordinates')).toBeVisible();
-  await expect(sunshine.front).not.toContainText(/Storage|Browsed tiles|Clear/);
+  await expect(sunshine.front).not.toContainText(/Browsed tiles|browsed tiles/);
 });
 
 test('E02-REQ-07, E02-REQ-08, E02-REQ-19, E02-REQ-29: a phone app hears the limit at the start and when it is chosen', async ({ sunshine }) => {
@@ -44,7 +44,7 @@ for (const [works, message] of [
     await sunshine.page.evaluate((how) => Object.assign(window, { clears: how }), works);
     await sunshine.settings.click();
     const row = sunshine.front.getByRole('button', { name: 'Clear browsed tiles', exact: true });
-    const status = sunshine.front.getByRole('status');
+    const status = sunshine.front.locator('.action', { hasText: 'Clear browsed tiles' }).getByRole('status');
     // The region is there before its text, so that a screen reader hears the text.
     await expect(status).toHaveText('');
     await row.focus();
@@ -73,7 +73,7 @@ test('E02-REQ-27, LOOK-5: the whole row clears, and it looks like the others', a
   await sunshine.becomePhoneApp();
   await sunshine.openMap();
   await sunshine.settings.click();
-  const row = sunshine.front.locator('.action');
+  const row = sunshine.front.locator('.action', { hasText: 'Clear browsed tiles' });
   await row.scrollIntoViewIfNeeded();
   const { height, width, whole } = await row.evaluate((element) => {
     const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
@@ -84,7 +84,7 @@ test('E02-REQ-27, LOOK-5: the whole row clears, and it looks like the others', a
   expect({ height, whole }).toEqual({ height: 56, whole: true });
   expect(width).toBe((await sunshine.entry('Browsed tiles limit').boundingBox())?.width);
   await row.click({ position: { x: width - 5, y: 50 } });
-  await expect(sunshine.front.getByRole('status')).toHaveText('Browsed tiles cleared');
+  await expect(row.getByRole('status')).toHaveText('Browsed tiles cleared');
   await sunshine.page.keyboard.press('Shift+Tab');
   await sunshine.page.keyboard.press('Tab');
   await expect(row.getByRole('button')).toBeFocused();

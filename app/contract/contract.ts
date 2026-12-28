@@ -50,6 +50,42 @@ const checks: Record<string, () => Promise<string | undefined>> = {
       [(await port.tile('elevation', 4, 4, 4, never)).kind, (await port.tile('elevation', 4, 5, 0, never)).kind],
       ['not published', 'unavailable'],
     ),
+  'a search brings Photon’s answer': async () => {
+    const answer = await port.search('q=lauteraar%20roth&lat=46.6&lon=8.0&limit=10&lang=default', never);
+    return expect(JSON.parse(answer ?? '{}').features?.[0]?.properties.name, 'Lauteraar Rothörner');
+  },
+  'a search that fails brings nothing': async () =>
+    expect(await port.search('q=fails&lat=46.6&lon=8.0&limit=10&lang=default', never), null),
+  'a dropped search rejects': async () => {
+    const controller = new AbortController();
+    const answer = port.search('q=never&lat=46.6&lon=8.0&limit=10&lang=default', controller.signal).then(
+      () => 'answered',
+      () => 'rejected',
+    );
+    controller.abort();
+    return expect(await answer, 'rejected');
+  },
+  'the shelves keep texts, the newest ones': async () => {
+    const { shelves } = port;
+    const key = 'q=zürich%20hb&lat=46.6&lon=8.0';
+    const seen: unknown[] = [await shelves.clear(), await shelves.all('recent'), await shelves.get('answers', key)];
+    shelves.put('recent', 3, [['a', '{"text":"Ä"}'], ['b', '{"text":"b"}'], ['c', '{"text":"c"}']]);
+    shelves.put('recent', 3, [['a', '{"text":"a"}'], ['d', '{"text":"d"}']]);
+    shelves.put('answers', 20_000, [[key, '{"at":1,"ids":["Zürich’s"]}']]);
+    seen.push(await shelves.all('recent'), await shelves.get('answers', key), await shelves.get('places', key));
+    seen.push(await shelves.clear(), await shelves.all('recent'), await shelves.get('answers', key));
+    const kept = ['{"text":"c"}', '{"text":"a"}', '{"text":"d"}'];
+    return expect(seen, [true, [], null, kept, '{"at":1,"ids":["Zürich’s"]}', null, true, [], null]);
+  },
+  'the shelves have room for 20 000 places': async () => {
+    const { shelves } = port;
+    const text = (i: number) => JSON.stringify({ id: `N${i}`, title: `Alp ${i}`, detail: 'peak · Bern/Berne, CH' });
+    const place = (i: number) => [`N${i}`, text(i)] as const;
+    shelves.put('places', 20_000, Array.from({ length: 20_000 }, (_, i) => place(i)));
+    shelves.put('places', 20_000, [place(0), place(20_000)]);
+    const all = await shelves.all('places');
+    return expect([all.length, all[0], ...all.slice(-2), await shelves.clear()], [20_000, text(2), text(0), text(20_000), true]);
+  },
   'the start, the network, the time zone and the state': async () => {
     const { start, isOnline, isSlowed, timeZone } = port;
     port.keep(start.kept ?? '{}');
@@ -86,7 +122,18 @@ const checks: Record<string, () => Promise<string | undefined>> = {
       seen.push(trail.steps.value);
     }
     trail.back();
-    return expect([...seen, trail.steps.value], [[], ['settings', 'sources'], ['settings'], [], []]);
+    seen.push(trail.steps.value);
+    // One page in place of others: one step leads back to the map.
+    trail.open('settings');
+    trail.open('sources');
+    trail.replace('search');
+    seen.push(trail.steps.value);
+    // A browser takes a moment to go there.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const isClosed = closed();
+    trail.back();
+    await isClosed;
+    return expect([...seen, trail.steps.value], [[], ['settings', 'sources'], ['settings'], [], [], ['search'], []]);
   },
   'a dropped request rejects': async () => {
     const controller = new AbortController();

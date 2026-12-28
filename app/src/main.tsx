@@ -8,6 +8,7 @@ import { followAltitude } from './state/altitude';
 import { keepState, restore } from './state/kept';
 import { followOverlay } from './state/overlay';
 import { ElevationRequests } from './state/requests';
+import { Search } from './state/search';
 import { keepSettings, limitKeptTiles, restoreSettings } from './state/settings';
 import { followSun } from './state/sun';
 import { lookAgain } from './state/time';
@@ -26,6 +27,7 @@ const requests = new ElevationRequests(port);
 const altitude = followAltitude(port, requests, startReadingHeights());
 const sun = followSun(port, requests);
 const overlay = followOverlay(port, requests, sun);
+const search = new Search(port);
 // It can be another day by then.
 document.addEventListener('visibilitychange', lookAgain);
-render(<App port={port} {...altitude} sun={sun} overlay={overlay} />, document.body);
+render(<App port={port} {...altitude} sun={sun} overlay={overlay} search={search} />, document.body);

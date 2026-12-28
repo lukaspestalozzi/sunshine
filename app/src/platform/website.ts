@@ -1,12 +1,15 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals';
-import { Gate, LIMITS } from './gate';
+import { Gate, LIMITS, textOf } from './gate';
+import { windowKeyboard } from './keyboard';
 import type { Port, TileSource, Trail } from './port';
+import { browserShelves } from './shelves';
 
 /** SRC-1 */
 const ADDRESSES: Record<TileSource, (tile: string) => string> = {
   map: (tile) => `https://tile.opentopomap.org/${tile}.png`,
   elevation: (tile) => `https://tiles.mapterhorn.com/${tile}.webp`,
 };
+const PHOTON = 'https://photon.komoot.io/api/';
 
 /** The old website uses the same storage (AD-10). */
 const STATE = 'sunshine2:state';
@@ -14,7 +17,7 @@ const SETTINGS = 'sunshine2:settings';
 
 /** The website sends its requests itself, through one gate per server and tab (AD-4). */
 export function website(): Port {
-  const gates = { map: new Gate(LIMITS.map), elevation: new Gate(LIMITS.elevation) };
+  const gates = { map: new Gate(LIMITS.map), elevation: new Gate(LIMITS.elevation), search: new Gate(LIMITS.search) };
   const isOnline = signal(navigator.onLine);
   for (const change of ['online', 'offline']) {
     window.addEventListener(change, () => {
@@ -23,15 +26,18 @@ export function website(): Port {
   }
   return {
     tile: (source, z, x, y, signal) => gates[source].get(ADDRESSES[source](`${z}/${x}/${y}`), signal),
+    search: async (question, signal) => textOf(await gates.search.get(`${PHOTON}?${question}`, signal)),
+    shelves: browserShelves(),
     start: { isLaunch: true, kept: read(STATE) },
     keep: (state) => write(STATE, state),
     settings: read(SETTINGS),
     keepSettings: (settings) => write(SETTINGS, settings),
     trail: historyTrail(),
+    keyboard: windowKeyboard(),
     timeZone: browserZone(),
     keepScreenOn: navigator.wakeLock && screenLock(navigator.wakeLock),
     isOnline,
-    isSlowed: computed(() => gates.map.isSlowed.value || gates.elevation.isSlowed.value),
+    isSlowed: computed(() => Object.values(gates).some((gate) => gate.isSlowed.value)),
   };
 }
 
@@ -49,9 +55,13 @@ function browserZone(): ReadonlySignal<string> {
 function historyTrail(): Trail {
   const steps = signal<readonly string[]>([]);
   let isGoingBack = false;
+  /** What opens as soon as the browser has gone back to the first entry of a page. */
+  let next: readonly string[] | undefined;
   window.addEventListener('popstate', ({ state }) => {
     isGoingBack = false;
-    steps.value = state ?? [];
+    if (next) history.replaceState(next, '');
+    steps.value = next ?? state ?? [];
+    next = undefined;
   });
   // After a reload, which is a launch, the browser still stands at the page that was open.
   if (history.state?.length) history.go(-history.state.length);
@@ -66,6 +76,18 @@ function historyTrail(): Trail {
       if (isGoingBack || steps.peek().length === 0) return;
       isGoingBack = true;
       history.back();
+    },
+    replace: (step) => {
+      if (isGoingBack) return;
+      const deeper = steps.peek().length - 1;
+      steps.value = [step];
+      if (deeper === 0) {
+        history.replaceState([step], '');
+      } else {
+        isGoingBack = true;
+        next = [step];
+        history.go(-deeper);
+      }
     },
   };
 }

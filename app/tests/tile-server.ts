@@ -1,23 +1,25 @@
 import { createServer, type ServerResponse } from 'node:http';
 import { elevationTile } from './height-tile.ts';
+import { answerTo } from './photon-answers.ts';
 import { tilePicture } from './tile-picture.ts';
 
 /*
- * The tests' own tile server for both phone apps, in place of OpenTopoMap and Mapterhorn.
+ * The tests' own server for both phone apps, in place of OpenTopoMap, Mapterhorn and Photon.
  *
  *   node tests/tile-server.ts [port]
  *
  * GET /{z}/{x}/{y}.png   a map tile in its own colour, or what the rule in force says
  * GET /{z}/{x}/{y}.webp  an elevation tile, pinned or with one height, or what the rule in force says
- * PUT /rule              the rule for the tiles whose path matches: see `Rule`
- * GET /log, DELETE /log  every request for a tile since the last DELETE, which also drops the rule
+ * GET /api/?q={text}…    the places that begin with a text, as Photon gives them, or what the rule in force says
+ * PUT /rule              the rule for the requests whose path matches: see `Rule`
+ * GET /log, DELETE /log  every request since the last DELETE, which also drops the rule
  *
  * No map shows zoom 4, so its tiles serve the contract page: 4/4/y is not published, 4/5/y fails and
- * 4/0/y never answers.
+ * 4/0/y never answers. For the same reason a search for `fails` fails, and one for `never` never gets an answer.
  */
 
 interface Rule {
-  /** A regular expression for the path; every tile without it. */
+  /** A regular expression for the path; every request without it. */
   readonly path?: string;
   /** Default: 200 with the tile. */
   readonly status?: number;
@@ -26,7 +28,7 @@ interface Rule {
   readonly delay?: number;
   /** In place of `Cache-Control: max-age=604800`, which both real servers send. The answers to conditional requests follow them. */
   readonly headers?: Record<string, string>;
-  /** The content is the tile of this address, such as `/11/5/5.png`, or `no picture` or `half a picture`. */
+  /** The content is the tile of this address, such as `/11/5/5.png`, or `no picture` or `half a picture`. For a search, it is this text. */
   readonly body?: string;
 }
 
@@ -48,6 +50,8 @@ const contractRules: Rule[] = [
   { path: '^/4/4/', status: 404 },
   { path: '^/4/5/', status: 500 },
   { path: '^/4/0/', delay: -1 },
+  { path: '^/api/\\?q=fails&', status: 500 },
+  { path: '^/api/\\?q=never&', delay: -1 },
 ];
 
 const TYPES = {
@@ -96,6 +100,11 @@ createServer(async (request, response) => {
   await new Promise((resolve) => setTimeout(resolve, delay));
   if (response.destroyed) return;
   entry.status = status;
+  if (path.startsWith('/api/?')) {
+    response.writeHead(status, { 'Content-Type': 'application/json', ...(retryAfter === undefined ? {} : { 'Retry-After': retryAfter }) });
+    response.end(status === 200 ? (body ?? answerTo(new URLSearchParams(path.slice('/api/?'.length)).get('q') ?? '')) : '');
+    return;
+  }
   const type = TYPES[path.split('.')[1] as keyof typeof TYPES];
   response.writeHead(status, {
     'Content-Type': type.name,

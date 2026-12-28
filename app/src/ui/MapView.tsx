@@ -19,6 +19,9 @@ setWorkerCount(1);
 // The gate decides how many requests are in progress (AD-4).
 setMaxParallelImageRequests(Number.MAX_SAFE_INTEGER);
 
+/** A size is no whole number only because of how the browser reckons with it. */
+const HAIR_PT = 0.01;
+
 export function MapView({ port, overlay }: { port: Port; overlay: Overlay }) {
   const element = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
@@ -71,15 +74,20 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port, { sho
   listen(element, () => viewSize.peek()?.crosshair ?? { x: 0, y: 0 });
 
   const resize = () => {
-    const [width, height, top] = [element.clientWidth, element.clientHeight, layout.value.crosshairTop];
+    const top = layout.value.crosshairTop;
+    const exact = element.getBoundingClientRect();
+    // The map draws whole points only. So it goes beyond a window that ends within one, and none of the window stays empty.
+    const [width, height] = [Math.ceil(exact.width - HAIR_PT), Math.ceil(exact.height - HAIR_PT)];
+    container.style.width = `${width}px`;
+    container.style.height = `${height}px`;
     const before = viewSize.peek();
     if (width !== before?.width || height !== before.height || top !== before.crosshair.y) {
-      viewSize.value = { width, height, crosshair: { x: width / 2, y: top } };
+      viewSize.value = { width, height, crosshair: { x: exact.width / 2, y: top } };
     }
     map.resize();
     // The map's centre is the middle of what the padding leaves, and that is the crosshair.
     const below = height - 2 * top;
-    map.setPadding({ top: Math.max(0, -below), bottom: Math.max(0, below), left: 0, right: 0 });
+    map.setPadding({ top: Math.max(0, -below), bottom: Math.max(0, below), left: 0, right: width - exact.width });
     map.redraw();
   };
   new ResizeObserver(resize).observe(element);

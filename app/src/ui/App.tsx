@@ -5,11 +5,12 @@ import type { Port, Trail } from '../platform/port';
 import type { ElevationTiles } from '../state/elevation';
 import type { Overlay } from '../state/overlay';
 import type { Result } from '../state/result';
+import type { Search } from '../state/search';
 import { settings } from '../state/settings';
 import type { Sun } from '../state/sun';
 import { topPage } from '../state/trail';
 import { camera, informationOpen } from '../state/view';
-import { box, measureBoxes } from './boxes';
+import { box, boxes, measureBoxes } from './boxes';
 import { CustomResolution } from './CustomResolution';
 import { DebugBox } from './DebugBox';
 import { ground, hasCardRoom, hasHintRoom } from './ground';
@@ -24,6 +25,7 @@ import { oneText } from './oneText';
 import { OverlaySwitch } from './OverlaySwitch';
 import { Panel } from './Panel';
 import { drawPicture } from './picture';
+import { SearchPage } from './SearchPage';
 import { Settings } from './Settings';
 import { Sources } from './Sources';
 import { SunLine } from './SunLine';
@@ -34,11 +36,12 @@ interface AppProps {
   readonly altitude: ReadonlySignal<Result<number>>;
   readonly sun: Sun;
   readonly overlay: Overlay;
+  readonly search: Search;
   /** The tiles of the altitude. */
   readonly tiles: Pick<ElevationTiles, 'counts' | 'usedMiB'>;
 }
 
-export function App({ port, altitude, sun, overlay, tiles }: AppProps) {
+export function App({ port, altitude, sun, overlay, search, tiles }: AppProps) {
   const { trail, keepScreenOn } = port;
   const coordinates = useComputed(() => formatPosition(camera.value, settings.coordinates.value).split(/(?<=,) /));
   const first = useComputed(() => coordinates.value[0]);
@@ -47,14 +50,16 @@ export function App({ port, altitude, sun, overlay, tiles }: AppProps) {
     const result = altitude.value;
     return result.kind === 'known' ? texts.metres(result.value) : texts[result.kind];
   });
+  const grownHeight = useComputed(() => boxes.value.get('search')?.height ?? 0);
   const picture = useMemo(() => drawPicture(sun), [sun]);
   const toggleInformation = () => {
     informationOpen.value = !informationOpen.value;
   };
   const { shape, height: windowHeight, crosshairTop } = layout.value;
-  const isPaged = topPage(trail.steps.value) !== undefined;
-  // In the wide layout a page is a panel beside the map (VIEW-1).
-  const isCovered = isPaged && shape !== 'wide';
+  const page = topPage(trail.steps.value);
+  // In the wide layout, the search grows out of the pill, and the other pages are a panel beside the map (VIEW-1).
+  const isWide = shape === 'wide';
+  const isPillGrown = isWide && page === 'search';
   const window = useRef<HTMLElement>(null);
   useLayoutEffect(() => followSize(window.current as HTMLElement), []);
   useLayoutEffect(measureBoxes, [layout.value]);
@@ -63,10 +68,13 @@ export function App({ port, altitude, sun, overlay, tiles }: AppProps) {
     keepScreenOn?.(settings.keepScreenOn.value && isInFront);
   });
   useWaysBack(trail);
-  // Beside the panel the button is still there. It leads back to the settings then.
+  // In the wide layout the pill and the button are still there while a page is open. Only one page opens from the map.
+  const openSearch = () => (page ? trail.replace('search') : trail.open('search'));
   const openSettings = () => {
-    if (!isPaged) trail.open('settings');
-    else if (topPage(trail.steps.value) !== 'settings') trail.back();
+    if (!page) trail.open('settings');
+    else if (page === 'search') trail.replace('settings');
+    // From a page further on, it leads back to them.
+    else if (page !== 'settings') trail.back();
   };
   const settingsButton = (
     <button
@@ -84,7 +92,7 @@ export function App({ port, altitude, sun, overlay, tiles }: AppProps) {
     <main
       ref={window}
       class={shape}
-      data-paged={isPaged}
+      data-panel={isWide && page !== undefined && !isPillGrown}
       data-card-room={hasCardRoom}
       style={{
         '--window-height': `${windowHeight}px`,
@@ -92,7 +100,7 @@ export function App({ port, altitude, sun, overlay, tiles }: AppProps) {
         '--ground': `${windowHeight - ground.value.top}px`,
       }}
     >
-      <div class="screen" inert={isCovered}>
+      <div class="screen" inert={page !== undefined && !isWide}>
         <MapView port={port} overlay={overlay} />
         <SunLine sun={sun} picture={picture} />
         <svg class="crosshair" viewBox="-12 -12 24 24" aria-hidden="true">
@@ -107,13 +115,20 @@ export function App({ port, altitude, sun, overlay, tiles }: AppProps) {
               {height}
             </p>
             <div class="head">
-              <div class="pill" ref={box('pill')}>
+              <div
+                class="pill"
+                ref={box('pill')}
+                style={isPillGrown ? { minHeight: `${grownHeight.value}px`, visibility: 'hidden' } : undefined}
+              >
+                <button type="button" class="open-search" aria-label={texts.searchPlaces} data-opens="search" onClick={openSearch}>
+                  <Icon name="search" />
+                </button>
                 <p class="coordinates" {...oneText}>
                   <span>{first}</span> <span>{second}</span>
                 </p>
-                {shape !== 'wide' && settingsButton}
+                {!isWide && settingsButton}
               </div>
-              {shape === 'wide' && settingsButton}
+              {isWide && settingsButton}
               <div class="column">
                 <OverlaySwitch isComputing={overlay.isComputing} />
               </div>
@@ -145,7 +160,8 @@ export function App({ port, altitude, sun, overlay, tiles }: AppProps) {
         </div>
         <Panel port={port} sun={sun} picture={picture} />
       </div>
-      <Settings port={port} />
+      <SearchPage port={port} search={search} />
+      <Settings port={port} search={search} />
       <CustomResolution trail={trail} />
       <Sources trail={trail} />
     </main>
@@ -164,24 +180,32 @@ function followSize(window: HTMLElement): () => void {
 /** Escape goes back (SITE-4), and the focus follows: into the page that opens, and back to what opened it. */
 function useWaysBack(trail: Trail): void {
   useEffect(() => {
-    const escape = ({ key }: KeyboardEvent) => {
+    const escape = (event: KeyboardEvent) => {
       // A dialog closes by itself.
-      if (key === 'Escape' && !document.querySelector('dialog[open]')) trail.back();
+      if (event.key !== 'Escape' || event.isComposing || document.querySelector('dialog[open]')) return;
+      // The browser would empty the field of the search.
+      event.preventDefault();
+      trail.back();
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
   }, [trail]);
 
   const steps = trail.steps.value;
-  const before = useRef(steps);
+  // What the last start left open counts as opened now.
+  const before = useRef<readonly string[]>([]);
   // Seen before the page changes: what it hides loses the focus.
   const hasRing = document.activeElement?.matches(':focus-visible') === true;
   useLayoutEffect(() => {
     const was = before.current;
     before.current = steps;
+    const isStill = steps.every((step, i) => step === was[i]);
     const isDialog = topPage(steps) !== steps.at(-1);
-    if (steps.length < was.length) focus(`[data-opens=${was[steps.length]}]`, hasRing);
-    else if (steps.length > was.length && !isDialog) focus('.page:not([inert]) h1', hasRing);
+    if (isStill) {
+      if (steps.length < was.length) focus(`[data-opens=${was[steps.length]}]`, hasRing);
+    } else if (!isDialog) {
+      focus('.page:not([inert]) :is(h1, [type=search])', hasRing);
+    }
   }, [steps]);
 }
 

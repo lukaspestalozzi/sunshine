@@ -78,6 +78,29 @@ describe('NETW-4', () => {
     expect(calls.length).toBe(2 * inHour);
   }, 40_000);
 
+  test('E05-REQ-35, search: one request in progress, 1 start in any second, 10 in any 10 s and 120 in any hour', async () => {
+    const gate = new Gate(LIMITS.search);
+    let running = 0;
+    let highest = 0;
+    let answered = 0;
+    // For more than two hours, someone types a new letter every 0.3 s, and the server takes 0.5 s for an answer.
+    for (let ms = 0; ms < 2 * 3_600_000; ms += 300) {
+      const controller = new AbortController();
+      gate.get(`q${ms}`, controller.signal).catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(300);
+      running = calls.slice(answered).filter(({ signal }) => !signal.aborted).length;
+      highest = Math.max(highest, running);
+      if (running > 0 && ms % 600 === 0) {
+        for (; answered < calls.length; answered++) calls[answered]?.answer(tile());
+      } else controller.abort();
+      if (ms === 60_000) expect(calls.length).toBeGreaterThan(50);
+    }
+    expect(highest).toBe(1);
+    expect(most(1000)).toBe(1);
+    expect(most(10_000)).toBe(10);
+    expect(most(3_600_000)).toBe(120);
+  }, 40_000);
+
   test('a request that is dropped while it waits is never sent', async () => {
     const gate = new Gate(LIMITS.map);
     for (let i = 0; i < 20; i++) void gate.get(`t${i}`, never);
@@ -229,6 +252,26 @@ describe('NETW-6', () => {
     await settle();
     body?.close();
     expect(await answer).toEqual({ kind: 'tile', from: 'network', data: new Uint8Array([0, 1, 2, 3]).buffer });
+  });
+
+  test('E05-REQ-35: an answer of the search has 10 s until it is complete', async () => {
+    const answer = new Gate(LIMITS.search).get('q', never);
+    let body: ReadableStreamDefaultController<Uint8Array> | undefined;
+    calls[0]?.answer(new Response(new ReadableStream({ start: (controller) => { body = controller; } })));
+    // As a browser does with the rest of an answer.
+    calls[0]?.signal.addEventListener('abort', () => body?.error(calls[0]?.signal.reason));
+    let done = false;
+    void answer.then(() => {
+      done = true;
+    });
+    for (let i = 0; i < 9; i++) {
+      await vi.advanceTimersByTimeAsync(1000);
+      body?.enqueue(new Uint8Array([i]));
+    }
+    await vi.advanceTimersByTimeAsync(999);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect((await answer).kind).toBe('unavailable');
   });
 
   test('no network is a failure, not a missing tile', async () => {

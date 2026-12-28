@@ -5,19 +5,20 @@ export interface Limits {
   readonly inProgress: number;
   /** At most `count` requests start in any `ms`, counted from the page load. */
   readonly rates: readonly { readonly count: number; readonly ms: number }[];
-  /** A request fails when no data has arrived for this long (NETW-6). */
-  readonly silenceMs: number;
+  /** A request fails when no data has arrived for this long, or when its answer isn't complete by then (NETW-6). */
+  readonly timeoutMs: number;
+  readonly mustBeComplete?: boolean;
 }
 
 /** NETW-4 and NETW-6, for the website */
-export const LIMITS: Record<TileSource, Limits> = {
+export const LIMITS: Record<TileSource | 'search', Limits> = {
   map: {
     inProgress: 20,
     rates: [
       { count: 150, ms: 10_000 },
       { count: 3000, ms: 3_600_000 },
     ],
-    silenceMs: 10_000,
+    timeoutMs: 10_000,
   },
   elevation: {
     inProgress: 5,
@@ -25,7 +26,17 @@ export const LIMITS: Record<TileSource, Limits> = {
       { count: 400, ms: 10_000 },
       { count: 2000, ms: 3_600_000 },
     ],
-    silenceMs: 20_000,
+    timeoutMs: 20_000,
+  },
+  search: {
+    inProgress: 1,
+    rates: [
+      { count: 1, ms: 1000 },
+      { count: 10, ms: 10_000 },
+      { count: 120, ms: 3_600_000 },
+    ],
+    timeoutMs: 10_000,
+    mustBeComplete: true,
   },
 };
 
@@ -136,7 +147,7 @@ export class Gate {
   private async send({ url, signal }: Waiting): Promise<TileAnswer> {
     this.inProgress++;
     const silent = new AbortController();
-    const listen = () => setTimeout(() => silent.abort(), this.limits.silenceMs);
+    const listen = () => setTimeout(() => silent.abort(), this.limits.timeoutMs);
     let timer = listen();
     try {
       const response = await fetch(url, { signal: AbortSignal.any([signal, silent.signal]) });
@@ -145,8 +156,10 @@ export class Gate {
       if (response.status !== 200 || !response.body) return { kind: 'unavailable' };
       const parts: Uint8Array<ArrayBuffer>[] = [];
       for (const reader = response.body.getReader(); ; ) {
-        clearTimeout(timer);
-        timer = listen();
+        if (!this.limits.mustBeComplete) {
+          clearTimeout(timer);
+          timer = listen();
+        }
         const { done, value } = await reader.read();
         if (done) break;
         parts.push(value);
@@ -182,3 +195,6 @@ function retryAfterMs(value: string | null): number | undefined {
   const date = Date.parse(value);
   return Number.isNaN(date) ? undefined : date - Date.now();
 }
+
+/** The text of an answer to a search. For a search, every other answer is a failure (NETW-6). */
+export const textOf = (answer: TileAnswer) => (answer.kind === 'tile' ? new TextDecoder().decode(answer.data) : null);

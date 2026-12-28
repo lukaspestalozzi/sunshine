@@ -1,13 +1,16 @@
 import { signal } from '@preact/signals';
+import { textOf } from './gate';
 import type { Port } from './port';
 import {
-  fetchTile,
+  fetchFromShell,
+  followShellKeyboard,
   followShellNetwork,
   followShellTimeZone,
   followShellWindow,
-  messageTiles,
+  messageShell,
   shellKeptTiles,
   shellPickers,
+  shellShelves,
   shellTrail,
   tellShell,
 } from './shell';
@@ -17,16 +20,19 @@ import { website } from './website';
 export function connect(): Port {
   if (!window.sunshineWindow) return website();
   followShellWindow();
-  const get = window.sunshineTiles ? messageTiles(window.sunshineTiles) : fetchTile;
+  const ask = window.sunshineAsk ? messageShell(window.sunshineAsk) : fetchFromShell;
   if (!window.sunshineStart) throw new Error('The shell says nothing about the start');
   const { settings, ...start } = window.sunshineStart;
   return {
-    tile: (source, z, x, y, signal) => get(`${source}/${z}/${x}/${y}`, signal),
+    tile: (source, z, x, y, signal) => ask(`tiles/${source}/${z}/${x}/${y}`, signal),
+    search: async (question, signal) => textOf(await ask(`search?${question}`, signal)),
+    shelves: shellShelves(ask),
     start,
     keep: (state) => tellShell('sunshineState', state),
     settings,
     keepSettings: (text) => tellShell('sunshineSettings', text),
     trail: shellTrail(),
+    keyboard: followShellKeyboard(),
     keptTiles: shellKeptTiles,
     keepScreenOn: (isOn) => tellShell('sunshineScreenOn', String(isOn)),
     timeZone: followShellTimeZone(),

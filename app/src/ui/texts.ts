@@ -4,6 +4,8 @@ export interface LinkText {
   readonly to: string;
 }
 
+const halfUp = (value: number) => Math.floor(value + 0.5);
+
 /** Every text of the app, in the words of the spec and the design. */
 export const texts = {
   map: 'Map',
@@ -63,6 +65,23 @@ export const texts = {
   gotIt: 'Got it',
   offline: 'You are offline. Map tiles may be missing.',
   slowed: 'Loading slowed to spare the free map servers.',
+  search: 'Search',
+  searchPlaces: 'Search places',
+  searchHere: 'Search places or coordinates',
+  clear: 'Clear',
+  searching: 'Searching…',
+  searchOffline: 'Offline · showing saved places',
+  searchUnavailable: 'Search unavailable · showing saved places',
+  nothingFound: 'No places found',
+  recent: 'Recent',
+  typedCoordinates: 'coordinates',
+  typedText: 'search',
+  /** FIND-4 */
+  distance: (metres: number) => {
+    const [tens, tenths] = [halfUp(metres / 10), halfUp(metres / 100)];
+    if (tens < 100) return `${tens * 10} m`;
+    return tenths < 100 ? `${(tenths / 10).toFixed(1)} km` : `${halfUp(metres / 1000)} km`;
+  },
   settings: 'Settings',
   back: 'Back',
   close: 'Close',
@@ -86,6 +105,10 @@ export const texts = {
   clearBrowsedTiles: 'Clear browsed tiles',
   cleared: 'Browsed tiles cleared',
   notCleared: 'Browsed tiles could not be cleared',
+  reuseSearches: 'Reuse searches for',
+  clearSavedPlaces: 'Clear saved places',
+  placesCleared: 'Saved places cleared',
+  placesNotCleared: 'Saved places could not be cleared. Try again.',
   debug: 'Debug',
   timings: 'Timings',
   tiles: 'Tiles',
@@ -146,4 +169,11 @@ export const elevationSources: readonly (string | LinkText)[] = [
   'Elevation: © ',
   { text: 'Mapterhorn', to: 'https://mapterhorn.com/attribution/' },
   ' and its sources',
+];
+export const searchSources: readonly (string | LinkText)[] = [
+  'Search: ',
+  { text: 'Photon', to: 'https://photon.komoot.io' },
+  ' by komoot, © ',
+  { text: 'OpenStreetMap', to: 'https://www.openstreetmap.org/copyright' },
+  ' contributors',
 ];

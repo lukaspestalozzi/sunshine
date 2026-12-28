@@ -7,6 +7,7 @@ const DEFAULTS = {
   keepScreenOn: false,
   startAt: 'Last view',
   browsedTilesLimit: '512 MiB',
+  reuseSearches: '30 days',
   overlayOpacity: 60,
   shadeResolution: 'Normal',
   customCell: 2,
@@ -24,6 +25,7 @@ const OTHERS = {
   keepScreenOn: true,
   startAt: 'Alps overview',
   browsedTilesLimit: '128 MiB',
+  reuseSearches: '365 days',
   overlayOpacity: 90,
   shadeResolution: 'Custom',
   customCell: 8,
@@ -44,8 +46,8 @@ test.each([
   'null',
   '[]',
   '{}',
-  '{"coordinates":"decimal","keepScreenOn":"true","startAt":"My location","browsedTilesLimit":"64 MiB","overlayOpacity":65,"shadeResolution":"Slow","customCell":9,"customStep":"5","timings":"on","tiles":0,"dayState":"yes","agreementCheck":1,"overlay":"on","detailsOpen":"yes","hintDismissed":1}',
-  '{"coordinates":null,"keepScreenOn":1,"startAt":["Alps overview"],"browsedTilesLimit":128,"overlayOpacity":"60","shadeResolution":2,"customCell":2.5,"customStep":25,"timings":null,"tiles":{},"dayState":null,"agreementCheck":[],"overlay":null,"detailsOpen":null,"hintDismissed":[]}',
+  '{"coordinates":"decimal","keepScreenOn":"true","startAt":"My location","browsedTilesLimit":"64 MiB","reuseSearches":"2 days","overlayOpacity":65,"shadeResolution":"Slow","customCell":9,"customStep":"5","timings":"on","tiles":0,"dayState":"yes","agreementCheck":1,"overlay":"on","detailsOpen":"yes","hintDismissed":1}',
+  '{"coordinates":null,"keepScreenOn":1,"startAt":["Alps overview"],"browsedTilesLimit":128,"reuseSearches":30,"overlayOpacity":"60","shadeResolution":2,"customCell":2.5,"customStep":25,"timings":null,"tiles":{},"dayState":null,"agreementCheck":[],"overlay":null,"detailsOpen":null,"hintDismissed":[]}',
 ])('E02-REQ-16, STATE-4: %s gives the defaults of CFG-1', (kept) => {
   restoreSettings(JSON.stringify(OTHERS));
   expect(now()).toEqual(OTHERS);
@@ -70,6 +72,12 @@ test('E04-REQ-03, E04-REQ-38: the settings of 0.9.0 stay, and what is new begins
   expect(now()).toEqual({ ...DEFAULTS, ...old });
 });
 
+test('E05-REQ-32: the settings of 0.11.0 stay, and `Reuse searches for` begins with its default', () => {
+  const { reuseSearches: _, ...old } = OTHERS;
+  restoreSettings(JSON.stringify(old));
+  expect(now()).toEqual({ ...OTHERS, reuseSearches: '30 days' });
+});
+
 test('E02-REQ-15: every change is kept at once, and comes back', () => {
   restoreSettings(null);
   const kept: string[] = [];
@@ -79,6 +87,7 @@ test('E02-REQ-15: every change is kept at once, and comes back', () => {
   settings.keepScreenOn.value = true;
   settings.startAt.value = 'Alps overview';
   settings.browsedTilesLimit.value = '2048 MiB';
+  settings.reuseSearches.value = '1 hour';
   settings.timings.value = true;
   settings.tiles.value = true;
   settings.overlayOpacity.value = 20;
@@ -90,11 +99,11 @@ test('E02-REQ-15: every change is kept at once, and comes back', () => {
   settings.overlay.value = true;
   settings.detailsOpen.value = true;
   settings.hintDismissed.value = true;
-  expect(kept.length).toBe(15);
+  expect(kept.length).toBe(16);
   const chosen = now();
   restoreSettings(null);
   expect(now()).toEqual(DEFAULTS);
-  restoreSettings(kept[14] as string);
+  restoreSettings(kept[15] as string);
   expect(now()).toEqual(chosen);
 });
 

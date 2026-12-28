@@ -149,6 +149,7 @@ test('AD-3: the website keeps the contract of the port', async ({ sunshine }) =>
   const answer = (z: number, x: number) => (z !== 4 ? {} : x === 4 ? { status: 404 } : x === 5 ? { status: 500 } : { hang: true });
   sunshine.maps.answer = answer;
   sunshine.elevation.answer = answer;
+  sunshine.answerSearch = (text) => (text === 'fails' ? { status: 500 } : { hang: text === 'never' });
   await sunshine.open('http://localhost:4174/');
   await expect(sunshine.page).toHaveTitle('done', { timeout: 20_000 });
   const results = JSON.parse(await sunshine.page.locator('body').innerText());

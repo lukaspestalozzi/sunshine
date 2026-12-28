@@ -79,6 +79,14 @@ const cardRoom = computed(() => {
   return limit - above - GAP;
 });
 
+/** How high the search may get in the wide layout: the line of sources and the notices stand under it, above the panel (VIEW-13). */
+export const searchRoom = computed(() => {
+  const all = boxes.value;
+  const [pill, ...others] = HEAD.map((name) => all.get(name));
+  const under = others.reduce((sum, one) => sum + (one ? one.height + GAP : 0), 0);
+  return ground.value.top - GAP - under - (pill?.top ?? 0);
+});
+
 const twoLines = computed(() => 3 * panelSize.value.rem);
 /** The card's empty edge and the room for a focus ring, above and below. */
 const CARD_EDGES = 32;
