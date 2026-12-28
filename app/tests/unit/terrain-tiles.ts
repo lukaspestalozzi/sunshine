@@ -6,7 +6,7 @@ import type { Position } from '../../src/core/map';
 import type { DemTile } from '../../src/core/terrain';
 import { readTile } from '../../src/work/decoder';
 import { limitMemory } from '../../src/work/decoder-memory';
-import { HorizonTiles, type TileContent } from '../../src/work/horizon-tiles';
+import { horizonTiles, type TileContent } from '../../src/work/tile-store';
 
 /** What the decoder gives its picture in, which Node doesn't have. */
 globalThis.ImageData ??= class {
@@ -37,7 +37,7 @@ export async function pinnedTile({ z, x, y }: DemTile): Promise<TileContent> {
 export async function findHorizon(
   position: Position,
   answer: (tile: DemTile) => TileContent | Promise<TileContent>,
-  tiles = new HorizonTiles(),
+  tiles = horizonTiles(),
 ): Promise<{ horizon: Horizon | 'no horizon'; read: string[] }> {
   const search = new HorizonSearch(position, tiles.begin());
   tiles.prepare(search.nearTiles());

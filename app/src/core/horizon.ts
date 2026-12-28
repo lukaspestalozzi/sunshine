@@ -5,22 +5,22 @@ const RADIANS = Math.PI / 180;
 
 /** The horizon has a direction every 0.25° (TERR-4). */
 export const DIRECTIONS = 1440;
-const DEGREES_PER_DIRECTION = 360 / DIRECTIONS;
+export const DEGREES_PER_DIRECTION = 360 / DIRECTIONS;
 
 /** By how much the air bends the line of sight to terrain, as a share of the earth's curve (EARTH-3). */
 const REFRACTION = 0.13;
 /** Over a distance d, the line of sight to terrain drops by d² times this. */
-const DROP = (1 - REFRACTION) / (2 * EARTH_RADIUS_M);
+export const DROP = (1 - REFRACTION) / (2 * EARTH_RADIUS_M);
 
 /** At which DEM zoom the terrain is read, by the distance in metres (TERR-4). */
-const BANDS = [
+export const BANDS = [
   { from: 5, to: 1500, z: 14 },
   { from: 1500, to: 6000, z: 12 },
   { from: 6000, to: 25_000, z: 11 },
   { from: 25_000, to: 150_000, z: 10 },
 ] as const;
 /** The height at the position itself is read here. */
-const EYE_ZOOM = 14;
+export const EYE_ZOOM = 14;
 
 /** The horizon of a position (TERR-4, TERR-5), in degrees by direction. `NaN` where the sun never stands. */
 export interface Horizon {
@@ -64,9 +64,9 @@ const LOOKS_PER_LINE = 32;
  * Terrain can peak between two looks. Before and after a look that saw higher than its neighbours, and nearly the highest
  * so far, the ray looks again this many times closer.
  */
-const CLOSER = 8;
+export const CLOSER = 8;
 /** What counts as nearly the highest: a peak may rise above the looks beside it by this share of their distance. */
-const PEAK_SHARE = 0.5;
+export const PEAK_SHARE = 0.5;
 
 /** One direction of the horizon, on its way outwards. The slopes are tangents of angles. */
 class Ray {
@@ -205,7 +205,7 @@ export class HorizonSearch {
   }
 
   private metresPerPixel(z: number): number {
-    return (2 * Math.PI * EARTH_RADIUS_M * this.cosPhi) / (TILE_PX * 2 ** z);
+    return pixelMetres(this.cosPhi, z);
   }
 
   /** The pixel at a distance along the great circle of a ray (EARTH-3). */
@@ -217,6 +217,9 @@ export class HorizonSearch {
     return [columnAt(this.position.lon + east / RADIANS, z), rowAt(Math.asin(sinLat) / RADIANS, z)];
   }
 }
+
+/** How wide a pixel is where the latitude has this cosine. */
+export const pixelMetres = (cosPhi: number, z: number) => (2 * Math.PI * EARTH_RADIUS_M * cosPhi) / (TILE_PX * 2 ** z);
 
 const columnAt = (lon: number, z: number) => ((lon + 180) / 360) * TILE_PX * 2 ** z - 0.5;
 const rowAt = (lat: number, z: number) => ((1 - northing(lat) / Math.PI) / 2) * TILE_PX * 2 ** z - 0.5;

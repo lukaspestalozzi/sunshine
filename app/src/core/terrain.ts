@@ -103,13 +103,20 @@ export interface Terrain {
   heightAt(z: number, x: number, y: number): number;
 }
 
+/** The heights of a tile as a calculation keeps them: `base + step × value` metres, `NaN` where one is missing. */
+export interface TileHeights {
+  readonly values: Heights | Uint16Array<ArrayBuffer>;
+  readonly base: number;
+  readonly step: number;
+}
+
 /** What is known of a tile's heights. */
-export type HeightsNow = Heights | 'unavailable' | 'to come';
+export type HeightsNow<Kept extends TileHeights = TileHeights> = Kept | 'unavailable' | 'to come';
 
 /** The terrain of the elevation tiles. A calculation reads it at a million places, so it knows the tile that it read last. */
 export class TileTerrain implements Terrain {
   private readonly tileOf: (tile: DemTile) => HeightsNow;
-  private last: { readonly z: number; readonly x: number; readonly y: number; readonly heights: Heights | number } | null = null;
+  private last: { readonly z: number; readonly x: number; readonly y: number; readonly heights: TileHeights | number } | null = null;
 
   constructor(tileOf: (tile: DemTile) => HeightsNow) {
     this.tileOf = tileOf;
@@ -133,10 +140,11 @@ export class TileTerrain implements Terrain {
       }
       const { heights } = last;
       if (typeof heights === 'number') return heights;
+      const { values, base, step } = heights;
       const pixel = row * TILE_PX + column;
-      const upper = (heights[pixel] as number) * (1 - east) + (heights[pixel + 1] as number) * east;
-      const lower = (heights[pixel + TILE_PX] as number) * (1 - east) + (heights[pixel + TILE_PX + 1] as number) * east;
-      return upper * (1 - south) + lower * south;
+      const upper = (values[pixel] as number) * (1 - east) + (values[pixel + 1] as number) * east;
+      const lower = (values[pixel + TILE_PX] as number) * (1 - east) + (values[pixel + TILE_PX + 1] as number) * east;
+      return base + step * (upper * (1 - south) + lower * south);
     }
     // The map ends in the north and in the south, half a pixel beyond the centres of its last pixels (EARTH-2).
     const bottom = TILE_PX * 2 ** z - 1;
@@ -158,11 +166,12 @@ export class TileTerrain implements Terrain {
     const [tileX, tileY] = [Math.floor(column / TILE_PX), Math.floor(row / TILE_PX)];
     const heights = this.heightsOf(z, tileX, tileY);
     if (typeof heights === 'number') return heights;
-    return heights[(row - tileY * TILE_PX) * TILE_PX + column - tileX * TILE_PX] as number;
+    const { values, base, step } = heights;
+    return base + step * (values[(row - tileY * TILE_PX) * TILE_PX + column - tileX * TILE_PX] as number);
   }
 
   /** The heights of a tile, or what stands for the height of all its pixels. */
-  private heightsOf(z: number, x: number, y: number): Heights | number {
+  private heightsOf(z: number, x: number, y: number): TileHeights | number {
     const across = 2 ** z;
     if (y < 0 || y >= across) return Number.NaN;
     // The world goes on beyond the 180° meridian.

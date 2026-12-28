@@ -4,7 +4,7 @@ import { DIRECTIONS, type Horizon, HorizonSearch, horizonAt, isComplete, sunDire
 import { MAX_LATITUDE, type Position } from '../../src/core/map';
 import { sunAt } from '../../src/core/sun';
 import { heightAt, type Heights, heightsFromCoarser, type Spot, spotAt, type Terrain } from '../../src/core/terrain';
-import { HorizonTiles, type TileContent } from '../../src/work/horizon-tiles';
+import { horizonTiles, type TileContent } from '../../src/work/tile-store';
 import { findHorizon, pinnedTile } from './terrain-tiles';
 
 const plain = (metres: number): Heights => new Float32Array(512 * 512).fill(metres);
@@ -182,7 +182,7 @@ describe('E03-REQ-16, TERR-5: tiles that are missing', () => {
   }, 20_000);
 
   test('a tile that failed is asked for again by the next search, and the others stay', async () => {
-    const tiles = new HorizonTiles();
+    const tiles = horizonTiles();
     const first = await findHorizon(PLACE, without('11/1068/723'), tiles);
     const second = await findHorizon(PLACE, pinnedTile, tiles);
     expect(first.read).toContain('11/1068/723');
@@ -197,7 +197,7 @@ describe('E03-REQ-16, TERR-5: tiles that are missing', () => {
   }, 20_000);
 
   test('a coarser tile that failed in place of one that is not published is asked for again, too', async () => {
-    const tiles = new HorizonTiles();
+    const tiles = horizonTiles();
     const answers = (atZoom12: TileContent) => ({ z }: { z: number }) => (z > 12 ? 'not published' : z === 12 ? atZoom12 : plain(500));
     expect((await findHorizon(PLACE, answers('unavailable'), tiles)).horizon).toBe('no horizon');
     const second = known(await findHorizon(PLACE, answers(plain(600)), tiles));

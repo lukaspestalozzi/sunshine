@@ -2,7 +2,7 @@ import { type Horizon, HorizonSearch } from '../core/horizon';
 import type { Position } from '../core/map';
 import type { DemTile } from '../core/terrain';
 import { readTile, reportRejections, startDecoder } from './decoder';
-import { HorizonTiles } from './horizon-tiles';
+import { horizonTiles } from './tile-store';
 
 /** What the page sends: a position whose horizon it wants, which ends the search before, and the tiles that this asks for. */
 export type HorizonMessage =
@@ -25,7 +25,7 @@ export type HorizonAnswer =
       readonly bytes: number;
     };
 
-const tiles = new HorizonTiles();
+const tiles = horizonTiles();
 let search: { readonly id: number; readonly steps: HorizonSearch; ms: number } | null = null;
 
 const send = (answer: HorizonAnswer) => self.postMessage(answer);

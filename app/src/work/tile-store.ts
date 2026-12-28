@@ -1,30 +1,31 @@
 import {
-  type DemTile, type Heights, type HeightsNow, heightsFromCoarser, SEA_ZOOM, TILE_PX, TileTerrain,
+  type DemTile, type Heights, type HeightsNow, heightsFromCoarser, SEA_ZOOM, TILE_PX, type TileHeights, TileTerrain,
 } from '../core/terrain';
-
-/**
- * At most so many tiles stay decoded, 1 MiB each, so that a place nearby needs none anew. A horizon reads up to about 50 of
- * them in the Alps, 100 around Bern and 120 in the Jura.
- */
-const KEPT_TILES = 128;
-
-const OPEN_SEA: Heights = new Float32Array(TILE_PX * TILE_PX);
 
 /** Null means that TERR-1 doesn't accept the answer as a tile. */
 export type TileContent = Heights | 'not published' | 'unavailable';
 
-/** The heights that the worker for horizons has of its own (AD-7), for one search after the other. */
-export class HorizonTiles {
+/** The heights that a worker has of its own (AD-7), in the form that its calculation needs, for one search after the other. */
+export class TileStore<Kept extends TileHeights> {
+  private readonly pack: (heights: Heights) => Kept;
+  /** So many tiles stay decoded at most. */
+  limit: number;
   /** The longest unused first. */
-  private readonly kept = new Map<string, Heights | 'not published'>();
+  private readonly kept = new Map<string, Kept | 'not published'>();
+  private readonly openSea: Kept;
   private unavailable = new Set<string>();
   /** Tiles that aren't published, with heights missing in place of theirs, because a coarser tile is unavailable. */
-  private incomplete = new Map<string, Heights>();
+  private incomplete = new Map<string, Kept>();
   private asked = new Set<string>();
   private wanted: DemTile[] = [];
   /** The tiles that the search has read, except those that it asked for. */
   private found = new Set<string>();
-  private terrain = this.newTerrain();
+
+  constructor(pack: (heights: Heights) => Kept, limit: number) {
+    this.pack = pack;
+    this.limit = limit;
+    this.openSea = pack(new Float32Array(TILE_PX * TILE_PX));
+  }
 
   /** The next search begins. What failed before can be asked for again (NETW-8). */
   begin(): TileTerrain {
@@ -33,8 +34,7 @@ export class HorizonTiles {
     this.asked = new Set();
     this.found = new Set();
     this.wanted = [];
-    this.terrain = this.newTerrain();
-    return this.terrain;
+    return new TileTerrain((tile) => this.heights(tile));
   }
 
   /** Wants tiles that aren't here, before the search comes to them. */
@@ -52,7 +52,7 @@ export class HorizonTiles {
   give(tile: DemTile, content: TileContent): void {
     const key = keyOf(tile);
     if (content === 'unavailable') this.unavailable.add(key);
-    else this.keep(key, content);
+    else this.keep(key, content === 'not published' ? content : this.pack(content));
   }
 
   /** How many tiles the search found here. */
@@ -61,14 +61,11 @@ export class HorizonTiles {
   }
 
   get bytes(): number {
-    return [...this.kept.values()].reduce((sum, one) => sum + (typeof one === 'string' ? 0 : one.byteLength), 0);
+    return [...this.kept.values()].reduce((sum, one) => sum + (typeof one === 'string' ? 0 : one.values.byteLength), 0);
   }
 
-  private newTerrain(): TileTerrain {
-    return new TileTerrain((tile) => this.heights(tile));
-  }
-
-  private heights(tile: DemTile): HeightsNow {
+  /** The heights of a tile. One that isn't here becomes wanted. */
+  heights(tile: DemTile): HeightsNow<Kept> {
     const key = keyOf(tile);
     const kept = this.kept.get(key);
     if (kept === undefined) {
@@ -84,24 +81,25 @@ export class HorizonTiles {
       if (!this.asked.has(key)) this.found.add(key);
       return kept;
     }
-    return tile.z <= SEA_ZOOM ? OPEN_SEA : (this.incomplete.get(key) ?? this.fromCoarser(tile, key));
+    return tile.z <= SEA_ZOOM ? this.openSea : (this.incomplete.get(key) ?? this.fromCoarser(tile, key));
   }
 
   /** TERR-2 */
-  private fromCoarser(tile: DemTile, key: string): HeightsNow {
-    const heights = heightsFromCoarser(tile, this.newTerrain());
+  private fromCoarser(tile: DemTile, key: string): HeightsNow<Kept> {
+    const heights = heightsFromCoarser(tile, new TileTerrain((coarser) => this.heights(coarser)));
     if (!heights) return 'to come';
     this.asked.add(key);
-    if (heights.includes(Number.NaN)) this.incomplete.set(key, heights);
-    else this.keep(key, heights);
-    return heights;
+    const packed = this.pack(heights);
+    if (heights.includes(Number.NaN)) this.incomplete.set(key, packed);
+    else this.keep(key, packed);
+    return packed;
   }
 
-  private keep(key: string, content: Heights | 'not published'): void {
+  private keep(key: string, content: Kept | 'not published'): void {
     this.kept.delete(key);
     this.kept.set(key, content);
-    const [oldest] = this.kept.keys();
-    if (this.kept.size > KEPT_TILES && oldest) {
+    for (const oldest of this.kept.keys()) {
+      if (this.kept.size <= this.limit) break;
       this.kept.delete(oldest);
       // The search may come to it once more.
       this.asked.delete(oldest);
@@ -110,3 +108,9 @@ export class HorizonTiles {
 }
 
 const keyOf = ({ z, x, y }: DemTile) => `${z}/${x}/${y}`;
+
+/**
+ * The tiles of the worker for horizons, 1 MiB each: 128 of them, so that a place nearby needs none anew. A horizon reads up
+ * to about 50 in the Alps, 100 around Bern and 120 in the Jura.
+ */
+export const horizonTiles = () => new TileStore((heights) => ({ values: heights, base: 0, step: 1 }), 128);
