@@ -104,7 +104,7 @@ class SettingsTest : PhoneTest() {
         fun assertHeightFrom(network: Int, storage: Int) {
             waitUntil("the height") { phone.altitude == "Altitude 1446 m" }
             assertEquals(listOf(network, storage), listOf("network", "storage").map { phone.debugCounts(it).first() })
-            // The horizon has its tiles, too.
+            // The horizon would ask for the tiles that it still needs when they are cleared.
             sunIsThere()
         }
         launchMap()

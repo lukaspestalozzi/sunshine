@@ -293,6 +293,8 @@ final class PageTests: XCTestCase {
         try await reopen(screen, isLaunch: true, at: "46.8182° N, 8.2275° E")
         try await theHeight()
         try await assertCounts(network: 0, storage: 1, on: screen)
+        // The horizon would ask for the tiles that it still needs when they are cleared.
+        try await sunIsThere(screen)
 
         try await TileServer.reset()
         try await tap(".open-settings", on: screen)
