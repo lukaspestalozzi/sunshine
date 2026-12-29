@@ -20,46 +20,74 @@ sealed interface TileAnswer {
 }
 
 /**
- * Gives the tiles of a server: from the [store] where it may, else through the server's gate (REG-1, NETW-5). The store
+ * Gives the tiles of a server: from its store where it may, else through the server's gate (REG-1, NETW-5). The store
  * belongs to the gate's thread, and all answers come on it.
+ *
+ * @param open opens the store. It takes what to do each time the store's file is opened.
  */
 class KeptTiles(
     private val gate: Gate,
     private val server: Server,
     private val address: String,
-    private val store: TileStore,
     private val isOnline: () -> Boolean,
+    open: (() -> Unit) -> TileStore,
 ) {
+    private val store = open { gate.execute { loader.storeOpened() } }
+
+    /** Loads this server's part of the regions. */
+    val loader: Loader = Loader(gate, store, isOnline, ::load)
+
     /** Gets a tile. [answer] is called once, unless the request is dropped. */
     fun get(id: TileId, answer: (TileAnswer) -> Unit): Gate.Request =
         gate.ask { request ->
             val kept = store.find(id)
+            val give = { tile: KeptTile? ->
+                if (!request.isDropped) answer(tile?.answer(Origin.NETWORK) ?: kept?.answer(Origin.STORAGE) ?: TileAnswer.Unavailable)
+            }
             if (kept != null && (System.currentTimeMillis() < kept.freshUntil || !isOnline())) {
                 answer(kept.answer(Origin.STORAGE))
-            } else {
+            } else if (kept != null && kept.isOfRegion) {
+                answer(kept.answer(Origin.STORAGE))
+                loader.renew(id)
+            } else if (!loader.join(id, give)) {
                 // Without a kept tile the server is asked offline, too, in case the phone is wrong about its network.
-                request.send(message(id, kept)) { said ->
+                request.send(message(id, kept), id) { said ->
                     val tile = said?.let { read(it, kept) }
                     if (tile != null) store.keep(id, tile)
-                    if (!request.isDropped) answer(tile?.answer(Origin.NETWORK) ?: kept?.answer(Origin.STORAGE) ?: TileAnswer.Unavailable)
+                    give(tile)
+                    loader.report()
                 }
             }
         }
 
-    /** Keeps at most this much from now on. */
+    /** Gets a tile only if it is stored, whatever its age. */
+    fun stored(id: TileId, answer: (TileAnswer) -> Unit) =
+        gate.execute { answer(store.find(id)?.answer(Origin.STORAGE) ?: TileAnswer.Unavailable) }
+
+    /** Asks for a tile of a region, or again for one that is stored. [answered] gets the tile, if any, and whether it is stored now. */
+    private fun load(id: TileId, answered: (KeptTile?, Boolean) -> Unit): Gate.Request {
+        val kept = store.find(id)
+        return gate.sendDownload(message(id, kept)) { said ->
+            val tile = said?.let { read(it, kept) }
+            answered(tile, tile != null && store.keep(id, tile))
+        }
+    }
+
+    /** Keeps at most this much from now on, beside the regions. */
     fun limit(bytes: Long) =
         gate.execute {
             store.limitBytes = bytes
-            shrink()
+            loader.shrink()
         }
 
-    /** In steps, so that tiles can be had in between. */
-    private fun shrink() {
-        if (store.shrink()) gate.execute(::shrink)
-    }
-
-    /** Removes all kept tiles. [answer] is called with whether that worked. */
-    fun clear(answer: (Boolean) -> Unit) = gate.execute { answer(store.clear()) }
+    /** Removes all tiles that no region needs. [answer] is called with whether that worked. */
+    fun clear(answer: (Boolean) -> Unit): Unit =
+        gate.execute {
+            val step = store.clear()
+            if (step == Step.MORE) return@execute clear(answer)
+            loader.report()
+            answer(step == Step.DONE)
+        }
 
     /** Asks for a tile whose time has run out with a condition. */
     private fun message(id: TileId, kept: KeptTile?): okhttp3.Request.Builder {

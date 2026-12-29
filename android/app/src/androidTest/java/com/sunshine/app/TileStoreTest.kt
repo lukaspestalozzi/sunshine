@@ -88,14 +88,14 @@ class TileStoreTest {
         assertTrue(store.has(1))
         assertTrue("${room()}", room() > 4_000_000)
         store.limitBytes = 2_000_000
-        assertEquals("There is no more to remove", false, store.shrink())
+        assertEquals("There is no more to remove", Step.DONE, store.shrink())
         assertTrue("${room()}", room() in 2_000_000..2_200_000)
         assertEquals(listOf(true, false, false, true), (1..4).map { store.has(it) })
         store.keep(TileId(11, 5, 1), tile(1_000_000))
         assertEquals(listOf(false, true, true), listOf(1, 4, 5).map { store.has(it) })
         // A higher one makes room for more.
         store.limitBytes = 3_000_000
-        assertEquals(false, store.shrink())
+        assertEquals(Step.DONE, store.shrink())
         store.keep(TileId(11, 6, 1), tile(1_000_000))
         assertEquals(listOf(true, true, true), (4..6).map { store.has(it) })
     }
@@ -106,7 +106,7 @@ class TileStoreTest {
         val store = TileStore(file, 1_000_000)
         for (x in 1..250) store.keep(TileId(11, x, 1), tile(10))
         store.limitBytes = 100
-        assertEquals(listOf(true, true, false), List(3) { store.shrink() })
+        assertEquals(listOf(Step.MORE, Step.MORE, Step.DONE), List(3) { store.shrink() })
         assertEquals((241..250).toList(), (1..250).filter { store.has(it) })
     }
 
@@ -114,9 +114,9 @@ class TileStoreTest {
     @Test
     fun clearingRemovesAllTilesAndGivesTheirRoomBack() {
         val store = TileStore(file, 3_000_000)
-        assertTrue("There is nothing yet", store.clear())
+        assertEquals("There is nothing yet", Step.DONE, store.clear())
         for (x in 1..3) store.keep(TileId(11, x, 1), tile(1_000_000))
-        assertTrue(store.clear())
+        assertEquals(Step.DONE, store.clear())
         assertEquals(0, room())
         assertEquals(listOf(false, false, false), (1..3).map { store.has(it) })
         // They no longer count for the limit.
@@ -130,7 +130,7 @@ class TileStoreTest {
         folder.resolve("tiles").mkdirs()
         file.writeBytes(ByteArray(50_000) { 0x55 })
         val store = TileStore(file, 1000)
-        assertTrue(store.clear())
+        assertEquals(Step.DONE, store.clear())
         assertEquals(0, room())
         store.keep(TileId(11, 1, 1), tile(300))
         assertTrue(store.has(1))
@@ -143,10 +143,10 @@ class TileStoreTest {
         store.keep(TileId(11, 1, 1), tile(300))
         val tiles = folder.resolve("tiles")
         assertTrue(tiles.setWritable(false))
-        assertEquals(false, store.clear())
+        assertEquals(Step.FAILED, store.clear())
         assertTrue(tiles.setWritable(true))
         assertTrue(store.has(1))
-        assertTrue(store.clear())
+        assertEquals(Step.DONE, store.clear())
         assertEquals(false, store.has(1))
     }
 
@@ -208,5 +208,129 @@ class TileStoreTest {
         val store = TileStore(file, 1000)
         store.keep(TileId(11, 1, 1), tile(300))
         assertNull(store.find(TileId(11, 1, 1)))
+    }
+
+    private fun region(id: Long, xs: IntRange) = RegionTiles(id, listOf(TileRange(11, xs.first, 1, xs.last, 1)))
+
+    /** What the store has of a column with one tile. */
+    private fun TileStore.claim(x: Int) = claim(TileRange(11, x, 1, x, 1))!!
+
+    /** E07-REQ-10, E07-REQ-26: the limit counts only what no region needs, and removes nothing else. */
+    @Test
+    fun theTilesOfARegionStayBeyondTheLimit() {
+        var store = TileStore(file, 1000)
+        store.keep(TileId(11, 1, 1), tile(400))
+        store.keep(TileId(11, 9, 1), tile(400))
+        store.need(listOf(region(7, 1..4)))
+        assertEquals("What is there already counts", mapOf(7L to 1), store.counts)
+        for (x in 1..4) if (store.claim(x).missing.isNotEmpty()) store.keep(TileId(11, x, 1), tile(400))
+        assertEquals(mapOf(7L to 4), store.counts)
+        // One of them is used, and one is renewed.
+        assertEquals(listOf(true, false), listOf(1, 9).map { store.find(TileId(11, it, 1))!!.isOfRegion })
+        store.keep(TileId(11, 2, 1), tile(500, content = 8))
+        for (x in 10..19) store.keep(TileId(11, x, 1), tile(400))
+        assertEquals(listOf(1, 2, 3, 4, 18, 19), (1..19).filter { store.has(it) })
+        assertEquals(3 * 400L + 500 + 2 * 400, store.bytes)
+        // Also after a restart, before the store hears of the regions, and with a lower limit.
+        store = TileStore(file, 1000)
+        store.keep(TileId(11, 20, 1), tile(900))
+        store.limitBytes = 0
+        assertEquals(Step.DONE, store.shrink())
+        assertEquals(listOf(1, 2, 3, 4), (1..20).filter { store.has(it) })
+        assertEquals(1700L, store.bytes)
+    }
+
+    /** E07-REQ-11, E07-REQ-14 */
+    @Test
+    fun aColumnSaysWhatIsMissingAndHowLargeTheRestIs() {
+        val store = TileStore(file, 10_000)
+        store.need(listOf(RegionTiles(1, listOf(TileRange(12, 5, 10, 6, 14)))))
+        for (y in listOf(9, 11, 12, 15)) store.keep(TileId(12, 5, y), tile(100 + y))
+        store.keep(TileId(12, 5, 14), KeptTile(null, 1234, null, null))
+        val column = store.claim(TileRange(12, 5, 10, 5, 14))!!
+        assertEquals(listOf(TileId(12, 5, 10), TileId(12, 5, 13)), column.missing)
+        assertEquals(223L, column.bytes)
+        assertEquals("One that isn't published counts as done", mapOf(1L to 3), store.counts)
+    }
+
+    /** E07-REQ-15: what another region needs stays, and the rest counts for the limit like all others. */
+    @Test
+    fun aDeletedRegionReleasesOnlyItsOwnTiles() {
+        val store = TileStore(file, 1000)
+        val (first, second) = region(1, 1..4) to region(2, 3..6)
+        store.need(listOf(first, second))
+        for (x in 1..6) store.keep(TileId(11, x, 1), tile(400))
+        store.need(listOf(second))
+        for (column in first.ranges.single().columns) assertTrue(store.release(column))
+        assertEquals("Each was found", (1..6).toList(), (1..6).filter { store.has(it) })
+        assertEquals(listOf(3, 4, 5, 6), (1..6).filter { store.find(TileId(11, it, 1))!!.isOfRegion })
+        store.keep(TileId(11, 10, 1), tile(400))
+        assertEquals(listOf(2, 3, 4, 5, 6, 10), (1..10).filter { store.has(it) })
+        // Once more, as after a start in the middle of it: nothing changes.
+        for (column in first.ranges.single().columns) assertTrue(store.release(column))
+        assertEquals(2400L, store.bytes)
+    }
+
+    /** E07-REQ-27 */
+    @Test
+    fun clearingLeavesTheRegionsAsTheyAre() {
+        val store = TileStore(file, 10_000_000)
+        store.need(listOf(region(1, 1..3)))
+        for (x in 1..250) store.keep(TileId(11, x, 1), tile(10_000))
+        store.keep(TileId(11, 251, 1), KeptTile(null, 1234, null, null))
+        val steps = generateSequence { store.clear() }.takeWhile { it == Step.MORE }.count()
+        assertTrue("$steps", steps in 2..3)
+        assertEquals(listOf(1, 2, 3), (1..251).filter { store.has(it) })
+        assertEquals(30_000L, store.bytes)
+        assertEquals(mapOf(1L to 3), store.counts)
+        assertTrue("${room()}", room() < 200_000)
+    }
+
+    /** E07-REQ-27: a phone on which nothing can be written says so. */
+    @Test
+    fun clearingBesideARegionSaysWhenItFails() {
+        val store = TileStore(file, 10_000)
+        store.need(listOf(region(1, 1..1)))
+        for (x in 1..2) store.keep(TileId(11, x, 1), tile(300))
+        connection().use {
+            it.execSQL("BEGIN IMMEDIATE")
+            assertEquals(Step.FAILED, store.clear())
+            assertNull(store.claim(TileRange(11, 2, 1, 2, 1)))
+            assertEquals(false, store.release(TileRange(11, 1, 1, 1, 1)))
+            it.execSQL("ROLLBACK")
+        }
+        assertEquals(Step.DONE, store.clear())
+        assertEquals(listOf(1), (1..2).filter { store.has(it) })
+    }
+
+    /** E07-REQ-29: what 0.13 has stored, whose uses were counted from 1. */
+    @Test
+    fun theTilesOfAnEarlierVersionAreThere() {
+        TileStore(file, 10_000).let { store -> for (x in 1..4) store.keep(TileId(11, x, 1), tile(400)) }
+        connection().use { it.execSQL("UPDATE tile SET used = 5 - x") }
+        val store = TileStore(file, 1600)
+        store.need(listOf(region(1, 4..4)))
+        assertEquals(1600L, store.bytes)
+        assertEquals(400L, store.claim(4).bytes)
+        // The fourth one was the least recently used, but now a region needs it.
+        for (x in 5..6) store.keep(TileId(11, x, 1), tile(400))
+        assertEquals(listOf(1, 2, 4, 5, 6), (1..6).filter { store.has(it) })
+    }
+
+    /** E07-REQ-28: a store that is damaged begins anew, and its regions are empty. */
+    @Test
+    fun aDamagedStoreHasNothingOfARegion() {
+        TileStore(file, 10_000).let { store ->
+            store.need(listOf(region(1, 1..3)))
+            for (x in 1..3) store.keep(TileId(11, x, 1), tile(400))
+        }
+        folder.walk().filter { it.name.endsWith("-wal") || it.name.endsWith("-shm") }.forEach { it.delete() }
+        file.writeBytes(ByteArray(50_000) { 0x55 })
+        var opened = 0
+        val store = TileStore(file, 10_000) { opened++ }
+        store.need(listOf(region(1, 1..3)))
+        store.need(listOf(region(1, 1..3)))
+        assertEquals(mapOf(1L to 0) to 1, store.counts to opened)
+        assertEquals(1, store.claim(2).missing.size)
     }
 }

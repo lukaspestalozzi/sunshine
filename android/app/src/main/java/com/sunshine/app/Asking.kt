@@ -58,15 +58,20 @@ class Asking(private val sunshine: Sunshine) : WebViewCompat.WebMessageListener 
         val steps = path.substringBefore('?').split('/')
         val question = path.substringAfter('?', "")
         return when (steps[0]) {
-            "tiles" -> {
+            "tiles", "stored" -> {
                 val (source, z, x, y) = steps.drop(1)
-                sunshine.tiles.getValue(Server.valueOf(source.uppercase())).get(TileId(z.toInt(), x.toInt(), y.toInt())) {
-                    when (it) {
-                        is TileAnswer.Tile -> answer(if (it.origin == Origin.NETWORK) Kind.NETWORK else Kind.STORAGE, it.data)
+                val tiles = sunshine.tiles.getValue(Server.valueOf(source.uppercase()))
+                val id = TileId(z.toInt(), x.toInt(), y.toInt())
+                val give = { tile: TileAnswer ->
+                    when (tile) {
+                        is TileAnswer.Tile -> answer(if (tile.origin == Origin.NETWORK) Kind.NETWORK else Kind.STORAGE, tile.data)
                         TileAnswer.NotPublished -> answer(Kind.NOT_PUBLISHED, NOTHING)
                         TileAnswer.Unavailable -> answer(Kind.UNAVAILABLE, NOTHING)
                     }
                 }
+                if (steps[0] == "tiles") return tiles.get(id, give)
+                tiles.stored(id, give)
+                null
             }
             "search" ->
                 sunshine.photon.get(question) {

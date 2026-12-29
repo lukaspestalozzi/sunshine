@@ -12,6 +12,7 @@ import java.util.concurrent.CompletableFuture
  */
 class Sunshine private constructor(context: Context) {
     val internet = Internet(context)
+    private val storage = Storage(context)
 
     /** The phone's backup includes this file, and nothing else (`res/xml/backup.xml`). */
     val settings: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -35,9 +36,19 @@ class Sunshine private constructor(context: Context) {
     val tiles =
         mapOf(Server.MAP to BuildConfig.MAP_SERVER, Server.ELEVATION to BuildConfig.ELEVATION_SERVER).mapValues { (server, address) ->
             val limit = bytes(settings.getInt(TILES_LIMIT, DEFAULT_TILES_LIMIT))
-            val store = TileStore(folder.resolve("tiles/${server.name.lowercase()}.db"), limit)
-            KeptTiles(Gate(USER_AGENT, server.limits), server, address, store) { internet.isThere }
+            KeptTiles(Gate(USER_AGENT, server.limits), server, address, { internet.isThere }) { opened ->
+                TileStore(folder.resolve("tiles/${server.name.lowercase()}.db"), limit, opened)
+            }
         }
+
+    val regions =
+        Regions(folder.resolve("regions/regions.json"), tiles.mapValues { it.value.loader }, { internet.isThere }) { storage.isLow }
+            .also {
+                internet.listeners += it::look
+                storage.listeners += it::look
+            }
+
+    val background = Background(context, regions)
 
     /** The one way to Photon. */
     val photon = Photon(Gate(USER_AGENT, Photon.LIMITS), BuildConfig.SEARCH_SERVER)
@@ -50,7 +61,7 @@ class Sunshine private constructor(context: Context) {
         tiles.values.forEach { it.limit(bytes(mebibytes)) }
     }
 
-    /** Removes all kept tiles. [answer] is called on another thread with whether that worked for all servers. */
+    /** Removes all kept tiles that belong to no region. [answer] is called on another thread with whether that worked for all servers. */
     fun clearKeptTiles(answer: (Boolean) -> Unit) {
         val answers = tiles.values.map { one -> CompletableFuture<Boolean>().also { one.clear(it::complete) } }
         CompletableFuture.allOf(*answers.toTypedArray()).thenRun { answer(answers.all { it.join() }) }

@@ -1,9 +1,11 @@
 package com.sunshine.app
 
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -27,6 +29,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.core.content.edit
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -55,6 +58,13 @@ class MainActivity : ComponentActivity() {
     private var keyboard = 0
     private var startScript: ScriptHandler? = null
     private val tellInternet = { runOnUiThread { web?.let { tell(it, "sunshineonline") } } }
+    private val tellRegions = {
+        runOnUiThread {
+            sunshine.background.look()
+            web?.let { tell(it, "sunshineregions") }
+        }
+    }
+    private val noticeQuestion = registerForActivityResult(RequestPermission()) {}
     private val tellReader = AccessibilityManager.TouchExplorationStateChangeListener { web?.let { tell(it, "sunshinewindow") } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,9 +87,13 @@ class MainActivity : ComponentActivity() {
         // The phone may have come to another time zone meanwhile (CLOCK-1).
         web?.let { tell(it, "sunshinetimezone") }
         locator.comeToFront()
+        sunshine.background.comeToFront()
+        sunshine.regions.listeners += tellRegions
+        tellRegions()
     }
 
     override fun onStop() {
+        sunshine.regions.listeners -= tellRegions
         locator.leaveFront()
         super.onStop()
     }
@@ -146,6 +160,13 @@ class MainActivity : ComponentActivity() {
         listen("sunshineTilesLimit") { sunshine.limitKeptTiles(it.toInt()) }
         fun cleared(name: String) = { isDone: Boolean -> runOnUiThread { send(name, isDone) } }
         listen("sunshineClearTiles") { sunshine.clearKeptTiles(cleared("sunshinecleared")) }
+        listen("sunshineAddRegion") { text ->
+            val region = JSONObject(text)
+            sunshine.regions.add(region.getLong("id"), region.getString("text"), Regions.partsOf(region.getJSONArray("ranges")))
+            askForNotices()
+        }
+        listen("sunshineChangeRegion") { text -> JSONObject(text).run { sunshine.regions.change(getLong("id"), getString("text")) } }
+        listen("sunshineDeleteRegion") { sunshine.regions.delete(it.toLong()) }
         listen("sunshineShelve") { text ->
             val message = JSONObject(text)
             val rows = message.getJSONArray("rows")
@@ -185,8 +206,8 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Tells the page how the app started, whether there is internet, the time zone, what covers the window, how large text is,
-     * whether a screen reader is on and what the app knows of the location (`app/src/platform/shell.ts`), and then sends it the
-     * event.
+     * whether a screen reader is on, what the app knows of the location and which regions there are
+     * (`app/src/platform/shell.ts`), and then sends it the event.
      */
     @SuppressLint("RequiresFeature")
     private fun tell(web: WebView, event: String) {
@@ -200,10 +221,18 @@ class MainActivity : ComponentActivity() {
                 "window.sunshineOnline = ${sunshine.internet.isThere}; " +
                 "window.sunshineTimeZone = ${JSONObject.quote(TimeZone.getDefault().id)}; " +
                 "window.sunshineLocation = { access: '${locator.access}', isOn: ${locator.isOn} }; " +
+                "window.sunshineRegions = ${sunshine.regions.content}; " +
                 "window.sunshineStart = $start"
         startScript?.remove()
         startScript = WebViewCompat.addDocumentStartJavaScript(web, script, setOf(ORIGIN))
         web.evaluateJavascript("$script; ${event(event)}", null)
+    }
+
+    /** Whatever the answer is, the download runs (REG-5). Once the user has refused twice, the phone answers by itself. */
+    private fun askForNotices() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(POST_NOTIFICATIONS) != PERMISSION_GRANTED) {
+            noticeQuestion.launch(POST_NOTIFICATIONS)
+        }
     }
 
     private fun event(name: String) = "dispatchEvent(new Event('$name'))"

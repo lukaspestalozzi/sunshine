@@ -35,7 +35,7 @@ abstract class PhoneTest {
         TileServer.reset()
         // A fresh install. The process is fresh, too (`build.gradle.kts`), so that nothing has opened these files yet.
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        for (kept in listOf("tiles", "searches")) context.noBackupFilesDir.resolve(kept).deleteRecursively()
+        for (kept in listOf("tiles", "searches", "regions")) context.noBackupFilesDir.resolve(kept).deleteRecursively()
         for (file in listOf("settings", "state")) context.deleteSharedPreferences(file)
         keepSettings()
         Phone.connect()

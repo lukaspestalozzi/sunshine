@@ -94,7 +94,9 @@ tasks.named("preBuild") { dependsOn(checkNotices) }
 
 dependencies {
     implementation("androidx.activity:activity:1.13.1")
+    implementation("androidx.concurrent:concurrent-futures:1.3.0")
     implementation("androidx.webkit:webkit:1.18.0")
+    implementation("androidx.work:work-runtime:2.12.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     androidTestImplementation("androidx.test:core:1.7.0")
     androidTestImplementation("androidx.test:runner:1.7.0")

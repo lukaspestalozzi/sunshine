@@ -399,8 +399,8 @@ class Phone {
         fun connect() = switchNetworks("enable", isThere = true)
 
         private fun switchNetworks(how: String, isThere: Boolean) {
-            shell("svc wifi $how")
-            shell("svc data $how")
+            // In this order the phone doesn't change to its mobile network on the way.
+            for (network in if (isThere) listOf("wifi", "data") else listOf("data", "wifi")) shell("svc $network $how")
             val networks = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(ConnectivityManager::class.java)
             waitUntil("the network to be ${how}d", 90) {
                 val capabilities = networks.getNetworkCapabilities(networks.activeNetwork)

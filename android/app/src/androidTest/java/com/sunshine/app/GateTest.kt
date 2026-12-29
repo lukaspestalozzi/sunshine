@@ -38,7 +38,7 @@ class GateTest {
     private fun storeOf(server: Server) = TileStore(folder.resolve("${server.type}.db"), 1L shl 30)
 
     private fun tilesOf(server: Server, store: TileStore, address: String = BuildConfig.MAP_SERVER) =
-        KeptTiles(Gate("Tests", server.limits), server, address, store) { isOnline }
+        KeptTiles(Gate("Tests", server.limits), server, address, { isOnline }) { store }
 
     private fun ask(id: TileId = tile, tiles: KeptTiles = this.tiles): TileAnswer {
         val answer = CompletableFuture<TileAnswer>()

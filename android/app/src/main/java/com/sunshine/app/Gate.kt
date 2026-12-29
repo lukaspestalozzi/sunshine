@@ -38,6 +38,7 @@ class Gate(private val userAgent: String, private val limits: Limits) {
     inner class Request internal constructor() {
         internal lateinit var answered: (Answer?) -> Unit
         internal lateinit var call: Call
+        internal var what: Any? = null
         internal var watch: ScheduledFuture<*>? = null
         @Volatile internal var heardAt = 0L
         @Volatile internal var isConnected = false
@@ -50,19 +51,26 @@ class Gate(private val userAgent: String, private val limits: Limits) {
         /**
          * Sends it as soon as the limits allow it. [answered] gets what the server says, or nothing for a failure, on the
          * gate's thread. A request that was dropped on its way gets its answer, too, if that has arrived.
+         *
+         * @param what what it asks for, for [isAskedFor]
          */
-        fun send(message: okhttp3.Request.Builder, answered: (Answer?) -> Unit) {
-            this.answered = answered
-            call = client.newCall(message.header("User-Agent", userAgent).tag(Request::class.java, this).build())
+        fun send(message: okhttp3.Request.Builder, what: Any? = null, answered: (Answer?) -> Unit) {
+            prepare(message, what, answered)
             waiting.addLast(this)
             pump()
+        }
+
+        internal fun prepare(message: okhttp3.Request.Builder, what: Any?, answered: (Answer?) -> Unit) {
+            this.what = what
+            this.answered = answered
+            call = client.newCall(message.header("User-Agent", userAgent).tag(Request::class.java, this).build())
         }
 
         /** Drops it when it is no longer needed. One that still waits is never sent. */
         fun drop() {
             isDropped = true
             execute {
-                if (waiting.remove(this) || this !in inProgress) return@execute
+                if (waiting.remove(this) || this !in inProgress && this !in downloads) return@execute
                 // First this, since the end of one lets the next one begin.
                 call.cancel()
                 end(this)
@@ -73,6 +81,12 @@ class Gate(private val userAgent: String, private val limits: Limits) {
     private val thread = Executors.newSingleThreadScheduledExecutor()
     private val waiting = ArrayDeque<Request>()
     private val inProgress = mutableSetOf<Request>()
+    /** Those of a download that are in progress. They have limits of their own, so that nothing else waits for them. */
+    private val downloads = mutableSetOf<Request>()
+    /** When the last one of them began, and until when the download waits by itself. */
+    private var lastDownloadAt = Long.MIN_VALUE / 2
+    private var downloadsHeldUntil = 0L
+    private var downloadWakeUp: ScheduledFuture<*>? = null
     /** On the clock that also runs while the phone sleeps. */
     private var pausedUntil = 0L
     private var wakeUp: ScheduledFuture<*>? = null
@@ -114,6 +128,41 @@ class Gate(private val userAgent: String, private val limits: Limits) {
     /** Runs something on the gate's thread, after everything that was asked for before. */
     fun execute(run: () -> Unit) = thread.execute(run)
 
+    /** Whether a request for this, that isn't one of a download, waits or is in progress. */
+    fun isAskedFor(what: Any) = waiting.any { it.what == what } || inProgress.any { it.what == what }
+
+    /** What a download does when it may begin a request: it calls [sendDownload] and says so, or has none to send now. */
+    var beginDownload: () -> Boolean = { false }
+
+    /** Lets a download begin as many requests as the limits allow, now and later on (NETW-4). */
+    fun download() {
+        downloadWakeUp?.cancel(false)
+        while (downloads.size < DOWNLOADS_IN_PROGRESS) {
+            val next = maxOf(pausedUntil, downloadsHeldUntil, lastDownloadAt + BETWEEN_DOWNLOADS_NANOS)
+            val pause = next - SystemClock.elapsedRealtimeNanos()
+            if (pause > 0) {
+                downloadWakeUp = thread.schedule(::download, pause, TimeUnit.NANOSECONDS)
+                return
+            }
+            if (!beginDownload()) return
+        }
+    }
+
+    /** Sends a request of a download at once. [answered] is as in [Request.send]. */
+    fun sendDownload(message: okhttp3.Request.Builder, answered: (Answer?) -> Unit): Request {
+        lastDownloadAt = SystemClock.elapsedRealtimeNanos()
+        return Request().also {
+            it.prepare(message, null, answered)
+            downloads += it
+            start(it)
+        }
+    }
+
+    /** Lets no download begin a request for so long from now. */
+    fun holdDownloads(nanos: Long) {
+        downloadsHeldUntil = SystemClock.elapsedRealtimeNanos() + nanos
+    }
+
     private fun pump() {
         wakeUp?.cancel(false)
         while (waiting.isNotEmpty() && inProgress.size < limits.inProgress) {
@@ -122,13 +171,14 @@ class Gate(private val userAgent: String, private val limits: Limits) {
                 wakeUp = thread.schedule(::pump, pause, TimeUnit.NANOSECONDS)
                 return
             }
-            send(waiting.removeFirst())
+            val next = waiting.removeFirst()
+            inProgress += next
+            start(next)
         }
     }
 
-    private fun send(request: Request) {
+    private fun start(request: Request) {
         request.heardAt = System.nanoTime()
-        inProgress += request
         watch(request)
         request.call.enqueue(
             object : Callback {
@@ -169,7 +219,7 @@ class Gate(private val userAgent: String, private val limits: Limits) {
     }
 
     private fun end(request: Request) {
-        if (!inProgress.remove(request)) return
+        if (!inProgress.remove(request) && !downloads.remove(request)) return
         request.watch?.cancel(false)
         pump()
     }
@@ -205,6 +255,12 @@ class Gate(private val userAgent: String, private val limits: Limits) {
     private companion object {
         /** NETW-6: a request fails when it has no connection after this long. */
         const val CONNECT_SECONDS = 10L
+
+        /** NETW-4: of a download. */
+        const val DOWNLOADS_IN_PROGRESS = 2
+
+        /** NETW-4: so far apart, at most 5 of them begin in any second. */
+        val BETWEEN_DOWNLOADS_NANOS = TimeUnit.MILLISECONDS.toNanos(200)
 
         /** NETW-9: the pause after a 429 without `Retry-After`. */
         val DEFAULT_PAUSE_NANOS = TimeUnit.SECONDS.toNanos(5)
