@@ -25,7 +25,6 @@ import {
   selectClock,
   selectDate,
   selectedTime,
-  selectNearest,
   selectNeighbour,
   selectNow,
 } from '../state/time';
@@ -38,6 +37,7 @@ import { isOfBrowser } from './keys';
 import type { Picture } from './picture';
 import { TimeDialog } from './TimeDialog';
 import { texts } from './texts';
+import { useTimeDrag } from './time-drag';
 
 /** What a row of the details needs besides its text. */
 const DETAIL_PT = 14;
@@ -92,6 +92,7 @@ export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
   }, []);
 
   const title = useComputed(() => headlineText(headline.value, day.value));
+  const drag = useTimeDrag(day, picture);
   const steps = trail.steps.value;
   const today = useComputed(() => dayAt(lookedAt.value, day.value.zone).date);
   const date = useComputed(() => dateText(day.value.date, today.value.year));
@@ -113,8 +114,16 @@ export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
   return (
     <>
       <section class="panel" style={{ '--body-limit': `${ground.value.bodyLimit}px`, '--hours': `${ground.value.hoursHeight}px` }}>
-        <Ridge sun={sun} picture={picture} />
-        <SunHandle sun={sun} picture={picture} />
+        <div class="picture" {...drag}>
+          <Ridge sun={sun} picture={picture} />
+          <SunHandle sun={sun} picture={picture} />
+        </div>
+        <button type="button" class="quiet" onClick={() => selectNeighbour(day.peek(), 'earlier')}>
+          {texts.earlier}
+        </button>
+        <button type="button" class="quiet" onClick={() => selectNeighbour(day.peek(), 'later')}>
+          {texts.later}
+        </button>
         <div class="body" ref={body} data-row-stays={rowStays} data-row-beside={rowIsBeside}>
           <div class="answer" ref={answer} style={{ minHeight: periods.value.kind === 'loading' ? `${kept.value}px` : undefined }}>
             <h2>{title}</h2>
@@ -225,9 +234,9 @@ const HOUR_REM = 1.75;
 /** And none stands closer than this to an edge. */
 const HOUR_EDGE_REM = 1.25;
 
-/** The ridge, the sun's path and the hours. A tap on them selects the time there (INFO-5). */
+/** The ridge, the sun's path and the hours (INFO-5). */
 function Ridge({ sun: { day, isLoading }, picture }: { sun: Sun; picture: Picture }) {
-  const { ridge, land, unknown, path, lit, span } = picture;
+  const { ridge, land, reach, unknown, path, lit, span } = picture;
   const hours = useComputed(() => {
     const { start, end } = span.value;
     const all = hoursOf(day.value)
@@ -239,7 +248,6 @@ function Ridge({ sun: { day, isLoading }, picture }: { sun: Sun; picture: Pictur
     const every = [1, 2, 3, 4, 6, 12].find((count) => count * perHour >= HOUR_REM * rem) ?? 24;
     return all.filter(({ hour, x }) => hour % every === 0 && x >= left + HOUR_EDGE_REM * rem && x <= right - HOUR_EDGE_REM * rem);
   });
-  const down = useRef<[number, number]>([0, 0]);
   return (
     <svg class="ridge" height={ground.value.hoursHeight} aria-hidden="true">
       <defs>
@@ -249,19 +257,8 @@ function Ridge({ sun: { day, isLoading }, picture }: { sun: Sun; picture: Pictur
           <rect width="2.5" height="8" class="hatch" />
         </pattern>
       </defs>
-      <path
-        class="land"
-        d={land}
-        onPointerDown={({ clientX, clientY }) => {
-          down.current = [clientX, clientY];
-        }}
-        onClick={({ clientX, clientY, currentTarget }) => {
-          const [x, y] = down.current;
-          if (Math.hypot(clientX - x, clientY - y) > TAP_PT) return;
-          const left = currentTarget.ownerSVGElement?.getBoundingClientRect().left ?? 0;
-          selectNearest(day.peek(), span.peek(), picture.instantAt(clientX - left));
-        }}
-      />
+      <path class="reach" d={reach} onWheel={passToMap} />
+      <path class="land" d={land} />
       <path class="unknown" d={unknown} />
       <path class="edge" data-faded={isLoading} d={ridge} />
       <path class="halo" d={path} />
@@ -281,79 +278,49 @@ function Ridge({ sun: { day, isLoading }, picture }: { sun: Sun; picture: Pictur
   );
 }
 
-/** A finger that moves farther than this drags. */
-const TAP_PT = 8;
-/** The sun follows once the finger has moved this far. */
-const GRAB_PT = 3;
+/** The wheel zooms wherever the map shows, so also between the ridge and the path (SITE-4). */
+function passToMap(event: WheelEvent) {
+  event.preventDefault();
+  document.querySelector('.map')?.dispatchEvent(new WheelEvent('wheel', event));
+}
 
 /** The sun on its path with its time (INFO-5): to drag, and as `Time of day` for the keyboard and a screen reader. */
 function SunHandle({ sun: { day, state }, picture }: { sun: Sun; picture: Picture }) {
   const place = picture.sun.value;
-  const drag = useRef<{ id: number; from: number; offset: number; moves: boolean } | null>(null);
   const index = useComputed(() => Math.round((selectedTime.value - day.value.start) / stepMs.value));
   const time = useComputed(() => timeText(day.value, selectedTime.value));
   const step = (direction: 'earlier' | 'later') => selectNeighbour(day.peek(), direction);
-  const follow = (event: PointerEvent) => {
-    const now = drag.current;
-    if (!now || event.pointerId !== now.id) return;
-    if (!now.moves && Math.abs(event.clientX - now.from) < GRAB_PT) return;
-    now.moves = true;
-    selectNearest(day.peek(), picture.span.peek(), picture.instantAt(event.clientX - now.offset));
-  };
-  const letGo = (event: PointerEvent) => {
-    if (event.pointerId === drag.current?.id) drag.current = null;
-  };
   return (
-    <>
-      <div
-        class="sun"
-        onPointerDown={(event) => {
-          // On a Mac, a click with Ctrl opens the browser's menu.
-          if (event.button !== 0 || event.ctrlKey || drag.current) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          drag.current = { id: event.pointerId, from: event.clientX, offset: event.clientX - place.x, moves: false };
-        }}
-        onPointerMove={follow}
-        onPointerUp={letGo}
-        onPointerCancel={letGo}
-        onLostPointerCapture={letGo}
-      >
-        <span class="needle" style={{ translate: `${place.x}px ${place.y}px`, height: `${-place.y}px` }} />
-        <span class="time" style={{ left: `${place.labelLeft}px`, top: `${place.labelTop}px` }} aria-hidden="true">
-          {time}
-        </span>
-        <span class="grip" style={{ translate: `${place.x}px ${place.y}px` }}>
-          <Disc radius={10} state={state} />
-          <input
-            type="range"
-            aria-label={texts.timeOfDay}
-            aria-valuetext={time}
-            min={0}
-            max={stepCount(day.value, stepMs.value) - 1}
-            step={1}
-            value={index}
-            onKeyDown={(event) => {
-              const direction = KEYS[event.key];
-              if (!direction || isOfBrowser(event)) return;
-              event.preventDefault();
-              step(direction);
-            }}
-            // A screen reader moves the control by as much as it likes. Each time counts as one step.
-            onInput={({ currentTarget }) => {
-              const change = Number(currentTarget.value) - index.peek();
-              if (change !== 0) step(change > 0 ? 'later' : 'earlier');
-              currentTarget.value = String(index.peek());
-            }}
-          />
-        </span>
-      </div>
-      <button type="button" class="quiet" onClick={() => step('earlier')}>
-        {texts.earlier}
-      </button>
-      <button type="button" class="quiet" onClick={() => step('later')}>
-        {texts.later}
-      </button>
-    </>
+    <div class="sun">
+      <span class="needle" style={{ translate: `${place.x}px ${place.y}px`, height: `${-place.y}px` }} />
+      <span class="time" style={{ left: `${place.labelLeft}px`, top: `${place.labelTop}px` }} aria-hidden="true">
+        {time}
+      </span>
+      <span class="grip" style={{ translate: `${place.x}px ${place.y}px` }}>
+        <Disc radius={10} state={state} />
+        <input
+          type="range"
+          aria-label={texts.timeOfDay}
+          aria-valuetext={time}
+          min={0}
+          max={stepCount(day.value, stepMs.value) - 1}
+          step={1}
+          value={index}
+          onKeyDown={(event) => {
+            const direction = KEYS[event.key];
+            if (!direction || isOfBrowser(event)) return;
+            event.preventDefault();
+            step(direction);
+          }}
+          // A screen reader moves the control by as much as it likes. Each time counts as one step.
+          onInput={({ currentTarget }) => {
+            const change = Number(currentTarget.value) - index.peek();
+            if (change !== 0) step(change > 0 ? 'later' : 'earlier');
+            currentTarget.value = String(index.peek());
+          }}
+        />
+      </span>
+    </div>
   );
 }
 

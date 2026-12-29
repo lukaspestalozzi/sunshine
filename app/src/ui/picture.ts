@@ -55,6 +55,7 @@ export function drawPicture({ day, events, place, parts }: Pick<Sun, 'day' | 'ev
   });
   const drawn = followShape(target, ridge);
 
+  const land = computed(() => `${outline(drawn.value.heights)}V${ground.value.hoursHeight + 1}H0Z`);
   const line = (points: readonly PathPoint[]) =>
     points
       .map(({ instant, angle }, i) => {
@@ -62,6 +63,12 @@ export function drawPicture({ day, events, place, parts }: Pick<Sun, 'day' | 'ev
         return `${i ? 'L' : 'M'}${round(xOf(instant, span.value, across.value))} ${round(-y)}`;
       })
       .join('');
+
+  /** What lies between a path and the line of 0°. */
+  const area = (points: readonly PathPoint[]) => {
+    const first = xOf((points[0] as PathPoint).instant, span.value, across.value);
+    return `${line(points)}V0H${round(first)}Z`;
+  };
 
   /** The sun's place. A time outside the span puts it at the nearer end. */
   const sun = computed(() => {
@@ -90,7 +97,9 @@ export function drawPicture({ day, events, place, parts }: Pick<Sun, 'day' | 'ev
       const angles = ridge.value;
       return angles ? outline(drawn.value.heights, (x) => angles[x] !== NOT_LOOKED_AT) : '';
     }),
-    land: computed(() => `${outline(drawn.value.heights)}V${ground.value.hoursHeight + 1}H0Z`),
+    land,
+    /** All below the ridge and the path. */
+    reach: computed(() => land.value + paths.value.map(area).join('')),
     /** The bands where the terrain is unknown. */
     unknown: computed(() => bands(ridge.value)),
     path: computed(() => paths.value.map(line).join('')),

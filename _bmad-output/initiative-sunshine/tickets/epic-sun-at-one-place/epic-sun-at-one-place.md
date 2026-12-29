@@ -90,6 +90,8 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 
 - **E03-REQ-24 — Drag the sun:** WHEN the user drags the sun, the app shall select the step of 5 minutes that is nearest to it. (INFO-5, CLOCK-4)
 - **E03-REQ-25 — Tap on the picture:** WHEN the user taps the upper part of the panel, the app shall select the step nearest to the tapped point. (INFO-5)
+- **E03-REQ-39 — Every touch for the time:** WHEN a drag begins or a tap falls anywhere from the sun's path down to the hours, or up to 24 pt around them, the app shall take it for the time and leave the map where it is. (INFO-5, INV-3)
+- **E03-REQ-40 — Line as high as the sun:** The app shall draw the sun line the shorter, the higher the sun stands. (INFO-10)
 - **E03-REQ-26 — Date:** WHEN the user confirms a date in the date picker, the app shall select that date at the same wall-clock time. (INFO-4, CLOCK-2)
 - **E03-REQ-27 — Time:** WHEN the user confirms a time in the clock picker, the app shall select that time on the selected date. (INFO-4, CLOCK-2)
 - **E03-REQ-28 — Picker closed:** WHEN the user leaves a picker in any other way than with `OK`, the app shall keep the selected time. (INFO-4)
@@ -115,8 +117,9 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 | --- | --- | --- | --- |
 | **1** The panel says when the sun shines here today | Put the crosshair on a place outside the window, read when the sun comes and goes today, and compare | E03-REQ-01 to E03-REQ-23, E03-REQ-33, E03-REQ-37, E03-REQ-38 | INV-1, INV-2, INV-3, INV-4, INV-6, INV-7, INV-8 |
 | **2** Any day and any time | Drag the sun through the day, pick a date in February for a tour, open the details | E03-REQ-13, E03-REQ-14, E03-REQ-23 to E03-REQ-32, E03-REQ-34 to E03-REQ-37 | INV-1, INV-2, INV-3, INV-6, INV-7, INV-8 |
+| **3** The bottom area is for the sun | Drag anywhere in the bottom area, and watch the line to the sun at noon and in the evening of a day in June | E03-REQ-24, E03-REQ-25, E03-REQ-39, E03-REQ-40 | INV-3, INV-6, INV-8 |
 
-Both stories are built and tried together, as version 0.9.0.
+The first two stories are built and tried together, as version 0.9.0. The third comes from Q's trial of 0.14.0 and is version 0.15.0.
 
 ## Done when
 
@@ -166,3 +169,5 @@ Both stories are built and tried together, as version 0.9.0.
 - Risk: The horizon needs up to 53 tiles of about 140 kB. In an area that is new to the phone, the answer comes only as fast as the network and the limit of 5 requests at a time allow (NETW-4). BUDGET-4 sets no time for that case.
 - Risk: The website may ask for 2000 elevation tiles an hour, and the browser's cache counts, too (NETW-4). A horizon in the Alps reads about 40, so about 50 places an hour are possible if nothing stays in memory. The website therefore keeps the tiles of the places around.
 - Decision: 2026-12-28 — Q tried version 0.9.0 and accepted both stories, and with them this epic ("works. shortest time 65ms").
+- Decision: 2026-12-29 — Q asked for two changes after trying 0.14.0, and they are story 3: the bottom area "sometimes moves the map, and sometimes the sun/time. I want it to always move the sun", and the line to the sun should be "shorter when the angle to the sun is steep. And longer in the morning/evening".
+- Decision: 2026-12-29 — The line loses a ninetieth of its length with each degree, as on a map of the sky with the zenith in the middle. The shadow of a stick, seen from above, would follow the cosine. In a Swiss winter that is a difference of 6 % between sunrise and noon, which nobody would see. The line at 0° is a third longer than before, so that it is still long at noon in winter.

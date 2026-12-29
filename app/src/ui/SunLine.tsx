@@ -7,10 +7,12 @@ import { ground, labelHeight, labelWidth, panelSize } from './ground';
 import { layout } from './layout';
 import type { Picture } from './picture';
 
-/** How far the line reaches (INFO-10), in pt from the middle of the crosshair to the middle of its small sun. */
-const LENGTHS = { upright: 88, wide: 120, side: 52 };
+/** How far the line reaches while the sun stands at 0° (INFO-10), in pt from the crosshair to the middle of its small sun. */
+const LENGTHS = { upright: 120, wide: 160, side: 70 };
 /** On a phone on its side with open details. */
 const SHORT = 42;
+/** However high the sun stands, the line can still be seen. */
+const LEAST = 24;
 /** The line starts beside the ring of the crosshair and ends at the edge of the small sun. */
 const START = 11;
 const RADIUS = 8;
@@ -19,11 +21,15 @@ const GAP = 4;
 /** What of the sun can be touched, from its middle. */
 const GRIP = 24;
 
-/** The line from the crosshair towards the sun (INFO-10). It ends before every control and before the ridge. */
+/**
+ * The line from the crosshair towards the sun (INFO-10). It looks like a pointer to the sky seen from above: longest while
+ * the sun stands low, short while it stands high. It ends before every control and before the ridge.
+ */
 export function SunLine({ sun, picture }: { sun: Pick<Sun, 'now' | 'state'>; picture: Picture }) {
   const end = useComputed(() => {
     if (sun.state.value === 'night') return null;
-    const azimuth = (sun.now.value.azimuth * Math.PI) / 180;
+    const { azimuth: degrees, elevation } = sun.now.value;
+    const azimuth = (degrees * Math.PI) / 180;
     const [right, down] = [Math.sin(azimuth), -Math.cos(azimuth)];
     const { shape, crosshairTop } = layout.value;
     const { zero } = ground.value;
@@ -47,10 +53,11 @@ export function SunLine({ sun, picture }: { sun: Pick<Sun, 'now' | 'state'>; pic
         ({ left, right, top, bottom }) => x + space < left || x - space > right || y + space < top || y - space > bottom,
       );
     };
-    const longest = shape === 'side' && settings.detailsOpen.value ? SHORT : LENGTHS[shape];
+    const atZero = shape === 'side' && settings.detailsOpen.value ? SHORT : LENGTHS[shape];
+    const whole = Math.max(LEAST, atZero * (1 - Math.max(0, elevation) / 90));
     const least = START + RADIUS;
     let length = least;
-    while (length < longest && isFree(length + 1)) length++;
+    while (length < whole && isFree(Math.min(whole, length + 1))) length = Math.min(whole, length + 1);
     return length > least ? { right, down, length } : null;
   });
   if (!end.value) return null;

@@ -172,7 +172,7 @@ class SunTest : PhoneTest() {
         return nine + (sixteen - nine) * (minutes - 540) / 420
     }
 
-    /** The highest point of the window at this x where the panel answers in place of the map. */
+    /** The highest point of the window at this x where the panel answers in place of the map: a bit above the ridge and the path. */
     private fun edge(x: Double): Double =
         (phone.page(
             "{ let y = Math.round(innerHeight * 0.45); while (document.elementFromPoint($x, y).closest('.map')) y++; y }",
@@ -196,6 +196,14 @@ class SunTest : PhoneTest() {
         assertEquals("08:00", time)
         drag(phone.width - 2, phone.height - 60)
         assertEquals("17:00", time)
+        assertEquals(INTERLAKEN, phone.coordinates)
+
+        // Beside the sun, the finger brings it along (INFO-5).
+        val from = xAt(10 * 60)
+        val low = edge(from) + 6
+        phone.fingers({ from + (xAt(14 * 60) - from) * it to low + (phone.freeMap - low) * it }, ms = 600)
+        phone.rest()
+        assertEquals("14:00", time)
         assertEquals(INTERLAKEN, phone.coordinates)
 
         // Just below the edge the picture answers, just above it the map.

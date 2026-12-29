@@ -92,47 +92,115 @@ test('E03-REQ-24, E03-REQ-25: a touch leaves a time between two steps, a tap on 
   await expect(sunshine.coordinates).toHaveText('46.6863° N, 7.8632° E');
 });
 
-test('E03-REQ-25, INV-3: above the picture the map answers, and on it the picture', async ({ sunshine }) => {
-  await sunshine.openAt(NOON);
+/** Noon in June has the highest path: there is much of the map between it and the ridge. */
+const SUMMER = '2025-06-21T13:00:00+02:00';
+/** So far above the picture a finger still means the sun (INFO-5). */
+const REACH = 24;
+
+test('INFO-5: from the path down to the hours every drag moves the sun, and none the map', async ({ sunshine }) => {
+  await sunshine.openAt(SUMMER);
   const { mouse } = sunshine.page;
-  const { xAt } = await scaleOf(sunshine);
-  const place = '46.6863° N, 7.8632° E';
-  // The lowest part of the edge, away from the sun, with higher parts beside it.
-  const all = await Promise.all([510, 540, 570, 600, 630, 870, 900, 930, 960].map(async (minutes) => {
-    const { ridge, path } = await edgeAt(sunshine, xAt(minutes));
-    return { minutes, ridge, top: Math.min(ridge, path) };
-  }));
-  const low = all.reduce((lowest, one) => (one.top > lowest.top ? one : lowest));
-  const highest = Math.min(...all.map(({ top }) => top));
-  expect(low.top - highest).toBeGreaterThan(20);
-  const x = xAt(low.minutes);
+  const hours = await sunshine.ridge.locator('text').evaluateAll((all) => all.map((one) => [Number(one.textContent), Number(one.getAttribute('x'))] as const));
+  const [first, last] = [hours[0], hours.at(-1)] as [readonly [number, number], readonly [number, number]];
+  const xAt = (hour: number) => first[1] + ((hour - first[0]) * (last[1] - first[1])) / (last[0] - first[0]);
+  const place = await sunshine.coordinates.innerText();
+  const bottom = (await boxOf(sunshine.ridge)).bottom;
+  for (const hour of [7, 10, 16, 19]) {
+    const x = Math.round(xAt(hour));
+    const { ridge, path } = await edgeAt(sunshine, x);
+    const top = Math.min(ridge, path);
+    for (const y of [top - REACH + 3, top, (ridge + path) / 2, ridge + 5, bottom - 6]) {
+      // Away from the sun, which then comes to the finger and goes with it, also over the map.
+      await sunshine.now.click();
+      await expect(sunshine.time).toHaveText('13:00');
+      await mouse.move(x, Math.round(y));
+      await mouse.down();
+      const to = Math.round(xAt(hour < 13 ? hour + 2 : hour - 2));
+      await mouse.move((x + to) / 2, Math.round(y) - 40, { steps: 3 });
+      await mouse.move(to, 300, { steps: 3 });
+      await sunshine.frames(1);
+      expect(Math.abs((await grip(sunshine)).x - to), `${hour} h, ${y}`).toBeLessThan(2);
+      await mouse.up();
+      await sunshine.rest();
+      expect(Math.abs((await grip(sunshine)).x - to)).toBeLessThan(2);
+      await expect(sunshine.coordinates).toHaveText(place);
+    }
+  }
+});
 
-  // On the picture: a drag and the wheel do nothing, a tap selects the time.
-  await mouse.move(x, low.ridge + 5);
-  await mouse.down();
-  await mouse.move(x + 60, low.ridge + 5, { steps: 6 });
-  await mouse.up();
+test('E03-REQ-25, INV-3, SITE-4: above the picture the map answers, and the wheel zooms wherever the map shows', async ({ sunshine }) => {
+  await sunshine.openAt(SUMMER);
+  const { mouse } = sunshine.page;
+  const x = 60;
+  const { ridge, path } = await edgeAt(sunshine, x);
+  const place = await sunshine.coordinates.innerText();
+  expect(ridge - path).toBeGreaterThan(20);
+
+  // On the ridge the wheel does nothing.
+  await mouse.move(x, ridge + 5);
   await mouse.wheel(0, -200);
   await sunshine.rest();
-  await expect(sunshine.time).toHaveText('12:00');
-  await mouse.click(x, low.ridge + 5);
-  await expect(sunshine.time).toHaveText(clock(low.minutes));
-  await expect(sunshine.coordinates).toHaveText(place);
   expect(await sunshine.zoom()).toBeCloseTo(13, 1);
-
-  // Above it, although lower than its highest part: the map. The sun is out of the way again.
-  await sunshine.now.click();
-  await mouse.move(x, low.top - 12);
+  await expect(sunshine.coordinates).toHaveText(place);
+  // Between the ridge and the path it zooms the map, about the pointer.
+  await mouse.move(x, (ridge + path) / 2);
   await mouse.wheel(0, -200);
   await sunshine.rest();
-  expect(await sunshine.zoom()).toBeGreaterThan(13.1);
+  const zoom = await sunshine.zoom();
+  expect(zoom).toBeGreaterThan(13.1);
+  await expect(sunshine.coordinates).not.toHaveText(place);
+
   const before = await sunshine.coordinates.innerText();
+  // The path is steep here: what is 24 pt beside it is more above it. All the same it is lower than the highest part.
+  const above = path - 2 * REACH - 8;
+  expect(above).toBeGreaterThan((await edgeAt(sunshine, 195)).path);
+  await mouse.move(x, above);
+  await mouse.wheel(0, 200);
+  await sunshine.rest();
+  expect(await sunshine.zoom()).toBeLessThan(zoom - 0.1);
   await mouse.down();
-  await mouse.move(x + 40, low.top - 12, { steps: 6 });
+  await mouse.move(x + 40, above, { steps: 6 });
   await sunshine.rest();
   await mouse.up();
   await expect(sunshine.coordinates).not.toHaveText(before);
-  await expect(sunshine.time).toHaveText('12:00');
+  await expect(sunshine.time).toHaveText('13:00');
+});
+
+test('INFO-5: a tap in the sky under the path selects the time there, a swipe up nothing', async ({ sunshine }) => {
+  await sunshine.openAt(NOON);
+  const { mouse } = sunshine.page;
+  const { xAt } = await scaleOf(sunshine);
+  const place = await sunshine.coordinates.innerText();
+  const x = xAt(641);
+  const { ridge, path } = await edgeAt(sunshine, x);
+  await mouse.click(x, Math.min(ridge, path) - 10);
+  await expect(sunshine.time).toHaveText('10:40');
+  await mouse.move(xAt(840), ridge + 5);
+  await mouse.down();
+  await mouse.move(xAt(840), ridge - 100, { steps: 4 });
+  await mouse.up();
+  await sunshine.rest();
+  await expect(sunshine.time).toHaveText('10:40');
+  await expect(sunshine.coordinates).toHaveText(place);
+});
+
+test('SITE-3: a gesture that the system takes for itself, such as the way back at the edge, leaves the time as it was', async ({ sunshine }) => {
+  await sunshine.openAt('2025-12-21T12:03:00+01:00');
+  const bottom = (await boxOf(sunshine.ridge)).bottom;
+  await sunshine.page.evaluate(async (y) => {
+    // Only a real finger can be held.
+    Element.prototype.setPointerCapture = () => {};
+    const element = document.elementFromPoint(3, y) as Element;
+    const send = (type: string, clientX: number) =>
+      element.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX, clientY: y, bubbles: true }));
+    const seen = () => document.querySelector('.sun .time')?.textContent;
+    send('pointerdown', 3);
+    for (const x of [8, 12, 14]) send('pointermove', x);
+    await new Promise(requestAnimationFrame);
+    if (seen() !== '08:00') throw new Error(`The sun didn't follow: ${seen()}`);
+    send('pointercancel', 14);
+  }, bottom - 20);
+  await expect(sunshine.time).toHaveText('12:03');
 });
 
 test('E03-REQ-32: the keyboard moves the sun by one step, also into the night, never into another day', async ({ sunshine }) => {

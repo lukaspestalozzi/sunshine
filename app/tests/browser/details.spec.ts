@@ -343,7 +343,7 @@ test('E03-REQ-10: on a phone on its side, open details make the line to the sun 
     return Math.hypot(sun.x + sun.width / 2 - cross.x - cross.width / 2, sun.y + sun.height / 2 - cross.y - cross.height / 2);
   };
   const long = await length();
-  expect(long).toBeLessThanOrEqual(52.5);
+  expect(long).toBeLessThanOrEqual(70.5);
   await toggle(sunshine).click();
   await sunshine.page.waitForTimeout(400);
   expect(await length()).toBeLessThan(long);

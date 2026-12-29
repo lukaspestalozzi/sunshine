@@ -34,3 +34,20 @@ risk = "medium"
 refine = true
 done_checkpoint = true
 notes = ["The pickers are the first screens of the platform that the page opens. The port and both shells get an entry for them.", "The texts of the platform's pickers have to be English (PRIN-7), and the clock 24-hour whatever the phone's setting (ANDROID-3, APPLE-3)."]
+
+[[entry]]
+id = 3
+type = "story"
+title = "The bottom area is for the sun"
+description = "Every drag and every tap from the sun's path down to the hours moves the sun, and never the map. The line from the crosshair gets shorter the higher the sun stands."
+verify = "On Q's phone, a drag that begins anywhere in the bottom area moves the sun, and on a day in June the line to the sun is short at noon and long in the evening."
+covers = ["E03-REQ-24", "E03-REQ-25", "E03-REQ-39", "E03-REQ-40"]
+okrs = ["OKR-1", "OKR-4"]
+invariants = ["INV-3", "INV-6", "INV-8"]
+context = ["spec/SPEC.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md"]
+after = [2]
+hitl = false
+risk = "low"
+refine = false
+done_checkpoint = true

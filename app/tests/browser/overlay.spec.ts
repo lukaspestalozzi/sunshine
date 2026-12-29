@@ -153,8 +153,9 @@ test('E04-REQ-03, E04-REQ-18: a phone app starts with the overlay as it was left
   await expect(overlay.switch).toBeChecked();
   await sunshine.fingers([(t) => [150 - 100 * t, 300], (t) => [250 + 100 * t, 300]]);
   await sunshine.fingers([(t) => [150 - 100 * t, 300], (t) => [250 + 100 * t, 300]]);
+  // The computing begins only when the map has come to rest.
+  await expect.poll(async () => (await overlay.jobs()).at(-1)).toMatchObject({ kind: 'step' });
   await overlay.isThere();
-  expect((await overlay.jobs()).at(-1)).toMatchObject({ kind: 'step' });
   await overlay.click();
   await expect.poll(async () => JSON.parse((await sunshine.told('sunshineSettings')).at(-1) ?? '{}')).toMatchObject({ overlay: false, overlayOpacity: 90 });
 });

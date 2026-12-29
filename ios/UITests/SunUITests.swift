@@ -116,6 +116,12 @@ final class SunUITests: PhoneTestCase {
         app.buttons["Now"].tap()
         sleep(1)
         XCTAssertNotEqual(selected[1], after[1])
+
+        // Beside the sun, the finger brings it along (INFO-5).
+        let beside = start.withOffset(CGVector(dx: isLeft ? 100 : -100, dy: 0))
+        drag(from: beside, to: beside.withOffset(CGVector(dx: isLeft ? 80 : -80, dy: -150)))
+        XCTAssertNotEqual(selected[1], before[1])
+        XCTAssertEqual(coordinates, "46.8182° N, 8.2275° E")
     }
 
     /// E03-REQ-35, E03-REQ-36

@@ -1,6 +1,7 @@
 import { heightTile } from '../height-tile.ts';
 import { INTERLAKEN, LAUTERBRUNNEN, type MapPage } from './map-page.ts';
 import { ALONE, expect, test } from './test.ts';
+import { boxOf } from './windows.ts';
 
 test.use({ timezoneId: 'Europe/Zurich' });
 
@@ -219,6 +220,24 @@ test('E03-REQ-10: the hours of the day stand below the path', async ({ sunshine 
   const { x, width } = (await sunshine.page.locator('.grip').boundingBox()) as { x: number; width: number };
   expect(Math.abs(x + width / 2 - (hours[3]?.[1] as number))).toBeLessThan(1);
 });
+
+for (const [width, height, longest] of [[390, 844, 120], [1280, 800, 160], [844, 390, 70]] as const) {
+  test(`INFO-10: at ${width} × ${height} the line is ${longest} pt long at the horizon and shorter the higher the sun stands`, async ({ sunshine }) => {
+    await sunshine.page.setViewportSize({ width, height });
+    await sunshine.openAt('2025-06-21T06:00:00+02:00');
+    const seen: number[] = [];
+    for (const [time, sunHeight] of [['06:00', 3], ['08:00', 21.8], ['10:00', 42.2], ['13:30', 66.8], ['19:00', 21.9]] as const) {
+      await sunshine.page.clock.setFixedTime(new Date(`2025-06-21T${time}:00+02:00`));
+      await sunshine.now.click();
+      await expect(sunshine.time).toHaveText(time);
+      const [cross, sun] = [await boxOf(sunshine.page.locator('.crosshair')), await boxOf(sunshine.page.locator('.sun-line .disc'))];
+      const length = Math.hypot(sun.x + sun.width / 2 - cross.x - cross.width / 2, sun.y + sun.height / 2 - cross.y - cross.height / 2);
+      expect(Math.abs(length - Math.max(24, longest * (1 - sunHeight / 90))), `${time}: ${length}`).toBeLessThan(1.5);
+      seen.push(length);
+    }
+    expect(seen[0]).toBeGreaterThan(2.5 * (seen[3] as number));
+  });
+}
 
 test('E03-REQ-13, INFO-11: while the map moves, the sun and its line go along in every frame', async ({ sunshine }) => {
   await sunshine.openAt(NOON, { zoom: 7 });
