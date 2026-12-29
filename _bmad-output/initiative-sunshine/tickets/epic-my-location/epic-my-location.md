@@ -150,6 +150,7 @@ The rule in brackets holds the details and binds with them. "The app" means all 
   - With the approximate location, the circle covers the whole area where the phone can be (POS-4). The phone can be up to 0.04° off, about 5 km, while Android may report 2 km.
   - At a start with `My location`, the button pulses, and a tap on it calls the move off (POS-1).
   - On a phone on its side, the button stands at the left of the switch. Picture 8 has it under the switch, but with the details open, the ridge and the time of the sun can reach up to it (calculated from the layout of 0.12.0).
+- Decision: 2026-12-29 — Q tried version 0.13.0 and accepted both stories, and with them this epic ("0.13.0 works").
 - Assumption: A position counts as fresh for 30 s (POS-4 allows 20 to 60 s).
 - Assumption: A position is rough while its accuracy is above 100 m. The map corrects itself only from a rough one, and only to one that is at least twice as exact. The 30 s run from the first move. A tap while the position is known goes to the latest one and lets the map correct itself anew.
 - Assumption: The waiting has no limit in time. The pulse says that the map will move.

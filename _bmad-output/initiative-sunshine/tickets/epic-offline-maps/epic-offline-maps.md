@@ -144,6 +144,7 @@ The rule in brackets holds the details and binds with them. "The app" means the 
   - Tiles of a region show at once and are renewed afterwards when they are out of date (NETW-5). In a valley with a weak network the app would otherwise wait for each of them, up to 20 s, although all are there.
   - A region says `Incomplete (99 %) · waiting for the server` when a server refuses, and counts as waiting (REG-6, REG-7). It would otherwise read `Downloading 99 %` for ever.
   - From Android 14 on, the app has one more permission, for downloads that the user has started (ANDROID-2, ANDROID-3). Android gives it without asking the user.
+- Decision: 2026-12-29 — Q tried version 0.14.0 and accepted both stories, and with them this epic ("works"). It was the last epic of the plan.
 - Assumption: A region starts with the coarse images and ends with the fine ones, so that an unfinished one is already of use.
 - Assumption: The size in the line under the button is worked out from the usual size of the images at each zoom, and can be off by about a third. The list shows the real size once a region is complete.
 - Assumption: On a wide window the page stands beside the map, and the line under the button follows the map (VIEW-3).

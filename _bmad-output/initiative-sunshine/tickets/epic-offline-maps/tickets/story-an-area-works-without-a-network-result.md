@@ -1,7 +1,7 @@
 ---
 title: "An area works without a network"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "c9853a8"

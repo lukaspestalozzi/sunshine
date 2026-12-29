@@ -1,7 +1,7 @@
 ---
 title: "The download goes on by itself"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "c9853a8"
