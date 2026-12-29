@@ -1,10 +1,13 @@
 import type { AddProtocolAction, Map as MapLibre, RasterTileSource } from 'maplibre-gl';
-import type { TileAnswer, Tiles } from '../platform/port';
+import type { TileAnswer } from '../platform/port';
 
 type Tile = Parameters<RasterTileSource['loadTile']>[0];
 
 /** NETW-8: the first repeat of a failed tile; the wait doubles with each failure. */
 const FIRST_WAIT_MS = 1000;
+
+/** Asks for an image of the map. */
+type Ask = (z: number, x: number, y: number, signal: AbortSignal) => Promise<TileAnswer>;
 
 /** Beyond every timer of the map. */
 const NEVER = new Date(8.64e15);
@@ -14,7 +17,7 @@ const NEVER = new Date(8.64e15);
  * One that failed also expires, and then the map asks for it again if it still shows it.
  */
 export class MapTiles {
-  private readonly port: Tiles;
+  private readonly ask: Ask;
   /** How often each tile has failed since it last arrived, by its address. */
   private readonly failures = new Map<string, number>();
   /** The map's failed tiles, on the screen and off it. */
@@ -23,8 +26,8 @@ export class MapTiles {
   /** Drops the requests that are under way, because they may hang. */
   private startAgain = new AbortController();
 
-  constructor(port: Tiles) {
-    this.port = port;
+  constructor(ask: Ask) {
+    this.ask = ask;
   }
 
   /** The answers to the map's requests. */
@@ -47,7 +50,7 @@ export class MapTiles {
   private async get(z: number, x: number, y: number, signal: AbortSignal): Promise<TileAnswer> {
     const again = this.startAgain.signal;
     try {
-      return await this.port.tile('map', z, x, y, AbortSignal.any([signal, again]));
+      return await this.ask(z, x, y, AbortSignal.any([signal, again]));
     } catch (error) {
       if (signal.aborted || !again.aborted) throw error;
       return this.get(z, x, y, signal);

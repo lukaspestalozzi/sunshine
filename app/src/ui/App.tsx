@@ -5,6 +5,7 @@ import type { Port, Trail } from '../platform/port';
 import type { ElevationTiles } from '../state/elevation';
 import type { MyLocation } from '../state/my-location';
 import type { Overlay } from '../state/overlay';
+import type { Regions } from '../state/regions';
 import type { Result } from '../state/result';
 import type { Search } from '../state/search';
 import { settings } from '../state/settings';
@@ -23,6 +24,7 @@ import { MapInformation } from './MapInformation';
 import { MapView } from './MapView';
 import { zoomBy } from './motion';
 import { Notice } from './Notice';
+import { OfflineMaps } from './OfflineMaps';
 import { oneText } from './oneText';
 import { OverlaySwitch } from './OverlaySwitch';
 import { Panel } from './Panel';
@@ -40,12 +42,14 @@ interface AppProps {
   readonly overlay: Overlay;
   readonly search: Search;
   readonly location: MyLocation;
+  /** Only where the platform keeps tiles. */
+  readonly regions: Regions | undefined;
   /** The tiles of the altitude. */
   readonly tiles: Pick<ElevationTiles, 'counts' | 'usedMiB'>;
 }
 
-export function App({ port, altitude, sun, overlay, search, location, tiles }: AppProps) {
-  const { trail, keepScreenOn } = port;
+export function App({ port, altitude, sun, overlay, search, location, regions, tiles }: AppProps) {
+  const { trail, keepScreenOn, keptTiles } = port;
   const coordinates = useComputed(() => formatPosition(camera.value, settings.coordinates.value).split(/(?<=,) /));
   const first = useComputed(() => coordinates.value[0]);
   const second = useComputed(() => coordinates.value[1]);
@@ -163,7 +167,8 @@ export function App({ port, altitude, sun, overlay, search, location, tiles }: A
         <Panel port={port} sun={sun} picture={picture} />
       </div>
       <SearchPage port={port} search={search} />
-      <Settings port={port} search={search} location={location} />
+      <Settings port={port} search={search} location={location} regions={regions} />
+      {keptTiles && regions && <OfflineMaps port={port} keptTiles={keptTiles} regions={regions} />}
       <CustomResolution trail={trail} />
       <Sources trail={trail} />
     </main>
@@ -213,5 +218,8 @@ function useWaysBack(trail: Trail): void {
 }
 
 /** Safari would show a ring after a tap, too, because a tap gives a button no focus there. */
-const focus = (selector: string, focusVisible: boolean) =>
-  document.querySelector<HTMLElement>(selector)?.focus(focusVisible ? {} : { focusVisible });
+function focus(selector: string, focusVisible: boolean): void {
+  // What opened a dialog can be gone: then the page itself.
+  const found = document.querySelector<HTMLElement>(selector) ?? document.querySelector<HTMLElement>('.page:not([inert]) h1');
+  found?.focus(focusVisible ? {} : { focusVisible });
+}

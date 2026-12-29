@@ -3,6 +3,7 @@ import { addProtocol, Map as MapLibre, type RasterTileSource, setMaxParallelImag
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { MAX_ZOOM } from '../core/map';
+import { REGION_ZOOM } from '../core/region';
 import type { Port } from '../platform/port';
 import type { MyLocation } from '../state/my-location';
 import type { Overlay } from '../state/overlay';
@@ -24,6 +25,8 @@ setMaxParallelImageRequests(Number.MAX_SAFE_INTEGER);
 /** A size is no whole number only because of how the browser reckons with it. */
 const HAIR_PT = 0.01;
 
+const IMAGES = { type: 'raster', paint: { 'raster-fade-duration': 0 } } as const;
+
 interface MapViewProps {
   readonly port: Port;
   readonly overlay: Overlay;
@@ -44,8 +47,12 @@ export function MapView({ port, overlay, location }: MapViewProps) {
 }
 
 function showMap(element: HTMLElement, container: HTMLElement, port: Port, { shown }: Overlay, { dot }: MyLocation): void {
-  const tiles = new MapTiles(port);
+  const { keptTiles } = port;
+  const tiles = new MapTiles((...tile) => port.tile('map', ...tile));
   addProtocol('tile', tiles.answer);
+  // Under the images of zoom 17 lie those of zoom 16 that the phone has stored. They show where one above isn't there (VIEW-6).
+  const under = keptTiles && new MapTiles((...tile) => keptTiles.stored('map', ...tile));
+  if (under) addProtocol('stored', under.answer);
   const map = new MapLibre({
     container,
     style: {
@@ -53,9 +60,15 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port, { sho
       sources: {
         // 256 px: the map shows tile zoom min(17, z + 1 rounded half up) of EARTH-4.
         map: { type: 'raster', tiles: ['tile://{z}/{x}/{y}'], tileSize: 256, maxzoom: MAX_ZOOM },
+        ...(under && {
+          stored: { type: 'raster', tiles: ['stored://{z}/{x}/{y}'], tileSize: 256, minzoom: REGION_ZOOM, maxzoom: REGION_ZOOM },
+        }),
       },
       // Where the map draws nothing, the page behind it shows Fog.
-      layers: [{ id: 'map', type: 'raster', source: 'map', paint: { 'raster-fade-duration': 0 } }],
+      layers: [
+        ...(under ? [{ ...IMAGES, id: 'stored', source: 'stored', minzoom: REGION_ZOOM - 0.5 }] : []),
+        { ...IMAGES, id: 'map', source: 'map' },
+      ],
     },
     interactive: false,
     attributionControl: false,
@@ -66,6 +79,7 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port, { sho
   // Once more when the system has taken the graphics from the page: MapLibre then builds its source anew, and not these layers.
   map.on('style.load', () => {
     tiles.follow(map.getSource('map') as RasterTileSource);
+    under?.follow(map.getSource('stored') as RasterTileSource);
     map.addLayer(new OverlayLayer(shown));
     map.addLayer(new PositionLayer(dot));
   });

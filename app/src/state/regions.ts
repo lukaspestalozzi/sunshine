@@ -11,6 +11,8 @@ import { visibleArea } from './view';
 /** REG-6 */
 export const LONGEST_NAME = 60;
 
+export const isNameless = (typed: string) => plain(typed) === '';
+
 /** What the phone keeps for the app with a region. Without a name of its own, it is called by the coordinates of its centre. */
 interface Kept {
   readonly name: string | null;

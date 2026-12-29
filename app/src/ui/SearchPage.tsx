@@ -3,6 +3,7 @@ import type { Port } from '../platform/port';
 import type { Entry, Search } from '../state/search';
 import { topPage } from '../state/trail';
 import { box } from './boxes';
+import { UNSENT } from './Dialog';
 import { searchRoom } from './ground';
 import { Icon } from './Icon';
 import { layout } from './layout';
@@ -10,12 +11,6 @@ import { Line } from './Line';
 import { jumpTo } from './motion';
 import { showInFull } from './Page';
 import { searchSources, texts } from './texts';
-
-/**
- * The form is never sent. By this address, Chrome and Android's web view know that it is a search. The shape of any other form
- * they send to a server of Google, to learn how to fill it in (PRIVACY-2).
- */
-const SEARCH = 'search';
 
 const NOTICES = { offline: texts.searchOffline, running: texts.searching, failed: texts.searchUnavailable };
 
@@ -57,7 +52,7 @@ export function SearchPage({ port: { trail, keyboard }, search }: { port: Port; 
       onFocusIn={showInFull}
     >
       <header>
-        <form class="query" action={SEARCH} onSubmit={askNow}>
+        <form class="query" action={UNSENT} onSubmit={askNow}>
           <button type="button" class="back" aria-label={texts.back} onClick={trail.back}>
             <Icon name="arrow_back" />
           </button>

@@ -1266,6 +1266,111 @@ summary .icon {
   color: var(--link);
 }
 
+/* The page `Offline maps` (DESIGN.md, Components). */
+.primary {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 6px;
+  padding: 6px var(--spacing-4);
+  font: var(--row);
+  font-weight: 600;
+  text-align: center;
+  background: var(--sun);
+  border: 1.5px solid var(--ink);
+  border-radius: 26px;
+}
+
+.primary[aria-disabled='true'] {
+  color: var(--slate);
+  background: var(--fog);
+  border-color: transparent;
+  cursor: default;
+}
+
+.page .note {
+  padding: var(--spacing-2) 0 0;
+  font: var(--secondary);
+  color: var(--slate);
+}
+
+.page .none {
+  padding: 16px 0;
+  color: var(--slate);
+}
+
+.page ul {
+  padding: 0;
+  list-style: none;
+}
+
+.region {
+  display: flex;
+  align-items: center;
+  padding: 6px 0 8px;
+}
+
+.region + .region {
+  border-top: 1px solid var(--fog);
+}
+
+.region > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.region div button {
+  display: block;
+  width: 100%;
+  min-height: var(--spacing-touch);
+  font: var(--row);
+}
+
+.region small {
+  display: block;
+  font: var(--secondary);
+  font-variant-numeric: tabular-nums;
+  color: var(--slate);
+}
+
+.region > button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+}
+
+/* The bin stands above the end of the lines, and its area for the finger reaches into the edge. */
+.region > button:last-child {
+  margin-right: -12px;
+}
+
+.progress {
+  height: 6px;
+  margin-top: 2px;
+  overflow: hidden;
+  background: var(--fog);
+  border-radius: var(--rounded-full);
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.page .amount {
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding: 7px 0;
+}
+
+.amount span + span {
+  font-variant-numeric: tabular-nums;
+  color: var(--slate);
+}
+
 /* The search (DESIGN.md): its field looks like the pill and stands where the pill stood. */
 .search {
   padding: 0 0 calc(var(--spacing-5) + max(var(--inset-bottom), var(--keyboard)));
@@ -1344,11 +1449,6 @@ summary .icon {
   padding: 10px 0 4px;
   font: var(--secondary);
   color: var(--slate);
-}
-
-.found ul {
-  padding: 0;
-  list-style: none;
 }
 
 .found li + li {
@@ -1430,7 +1530,9 @@ summary .icon {
 /* The choice behind a setting, and the website's date and time (DESIGN.md). */
 dialog {
   width: min(400px, 100% - 2 * var(--spacing-6));
-  max-height: calc(100% - 2 * max(var(--spacing-6), var(--inset-top), var(--inset-bottom)));
+  /* It stays above the keyboard. */
+  inset-block: 0 var(--keyboard);
+  max-height: calc(100% - var(--keyboard) - 2 * max(var(--spacing-6), var(--inset-top), var(--inset-bottom)));
   margin: auto;
   padding: 0;
   overflow-y: auto;
@@ -1451,8 +1553,31 @@ dialog h2 {
   padding-bottom: 8px;
 }
 
-.choice > div {
+.choice > div,
+.question > div {
   padding: 22px 22px 10px;
+}
+
+/* A field for a name (DESIGN.md, Components). */
+.question input {
+  width: 100%;
+  min-height: 52px;
+  margin: 6px 0 10px;
+  padding: 0 12px;
+  font: var(--row);
+  color: inherit;
+  appearance: none;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--rounded-md);
+}
+
+.question .answers {
+  gap: 8px 16px;
+}
+
+.destructive {
+  color: var(--here);
 }
 
 .choice .row {
@@ -1497,7 +1622,9 @@ dialog h2 {
 }
 
 :disabled,
-:disabled .icon {
+:disabled .icon,
+.answers [aria-disabled='true'],
+.action [aria-disabled='true'] {
   color: var(--hatch);
   fill: var(--hatch);
   cursor: default;

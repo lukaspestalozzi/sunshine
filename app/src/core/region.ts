@@ -17,8 +17,9 @@ export interface TileRange {
   readonly south: number;
 }
 
-/** The tile zooms of the map images of a region (REG-4). */
-const MAP_ZOOMS = Array.from({ length: 11 }, (_, i) => 6 + i);
+/** The finest map images of a region. Enlarged, they stand in for those of zoom 17 (REG-4). */
+export const REGION_ZOOM = 16;
+const MAP_ZOOMS = Array.from({ length: REGION_ZOOM - 5 }, (_, i) => 6 + i);
 
 /**
  * How far from the area heights are read, in metres by DEM zoom, the finest first (TERR-4). Below map zoom 12 the overlay

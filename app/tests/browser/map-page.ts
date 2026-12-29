@@ -1,6 +1,8 @@
 import { expect, type Page, type Request, type Route } from '@playwright/test';
 import { elevationTile } from '../height-tile.ts';
 import { answerTo } from '../photon-answers.ts';
+import type { TileRange } from '../../src/core/region.ts';
+import type { KeptContent } from '../../src/platform/port.ts';
 import { tilePicture } from '../tile-picture.ts';
 
 export interface TileRequest {
@@ -62,6 +64,14 @@ export interface SearchAnswer extends Pick<Answer, 'status' | 'headers' | 'hang'
   readonly text?: string;
 }
 
+/** What a phone has kept for the page. */
+interface PhoneKept {
+  readonly settings?: Record<string, unknown>;
+  /** The page's state, when the system had ended the app. */
+  readonly state?: Record<string, unknown>;
+  readonly content?: Partial<KeptContent>;
+}
+
 const TILE_PATH = /^\/(\d+)\/(\d+)\/(\d+)\.(?:png|webp)$/;
 
 /** Sunshine in a browser, with our own answers in place of OpenTopoMap's and Mapterhorn's. */
@@ -71,6 +81,8 @@ export class MapPage {
   /** Photon's part. */
   readonly searches: SearchRequest[] = [];
   answerSearch: (text: string) => SearchAnswer = () => ({});
+  /** Which tiles a phone app has stored. */
+  isStored: (source: string, z: number, x: number, y: number) => boolean = () => false;
   /** Every other address that the page asked. */
   readonly others: string[] = [];
   /** Whether the user has seen the hint of the first start. */
@@ -172,13 +184,39 @@ export class MapPage {
   /**
    * The page starts as in a phone app: with what the iPhone's shell gives it, and our servers behind the shell's gate.
    * `told` has what the page says to the shell, and `clears` is how clearing the kept tiles goes. The shelves are empty.
+   * The phone keeps the regions, but it downloads nothing by itself.
    */
-  async becomePhoneApp(kept: { settings?: Record<string, unknown> } = {}): Promise<void> {
-    await this.page.addInitScript((settings) => {
+  async becomePhoneApp({ settings, state, content }: PhoneKept = {}): Promise<void> {
+    const start = {
+      isLaunch: !state,
+      kept: state ? JSON.stringify(state) : null,
+      settings: JSON.stringify({ hintDismissed: this.knowsHint, ...settings }),
+    };
+    const sunshineRegions: KeptContent = { regions: [], bytes: { map: 0, elevation: 0 }, ...content };
+    await this.page.addInitScript(([sunshineStart, sunshineRegions]) => {
       const told: [string, string][] = [];
+      const keep = (change: (regions: KeptContent['regions']) => KeptContent['regions']) =>
+        setTimeout(() => {
+          const known = window.sunshineRegions as KeptContent;
+          window.sunshineRegions = { ...known, regions: change(known.regions) };
+          dispatchEvent(new Event('sunshineregions'));
+        }, 20);
+      const keepRegions: Record<string, (text: string) => void> = {
+        sunshineAddRegion: (text) => {
+          const { id, text: own, ranges } = JSON.parse(text) as { id: number; text: string; ranges: TileRange[] };
+          const all = ranges.reduce((sum, { west, north, east, south }) => sum + (east - west + 1) * (south - north + 1), 0);
+          keep((regions) => [...regions, { id, text: own, state: 'waiting', done: 0, all }]);
+        },
+        sunshineChangeRegion: (text) => {
+          const { id, text: own } = JSON.parse(text) as { id: number; text: string };
+          keep((regions) => regions.map((region) => (region.id === id ? { ...region, text: own } : region)));
+        },
+        sunshineDeleteRegion: (text) => keep((regions) => regions.filter(({ id }) => id !== Number(text))),
+      };
       const inbox = (name: string) => ({
         postMessage: (text: string) => {
           told.push([name, text]);
+          keepRegions[name]?.(text);
           const { clears } = window as unknown as { clears?: boolean };
           if (name === 'sunshineClearTiles' && clears !== undefined) {
             setTimeout(() => dispatchEvent(new CustomEvent('sunshinecleared', { detail: clears })), 50);
@@ -189,7 +227,7 @@ export class MapPage {
       const names = [
         'sunshineState', 'sunshineSettings', 'sunshineBack', 'sunshineScreenOn', 'sunshineTilesLimit', 'sunshineClearTiles',
         'sunshineShelve', 'sunshineClearShelves', 'sunshinePickDate', 'sunshinePickTime', 'sunshineAskLocation',
-        'sunshinePosition', 'sunshineOpenSettings',
+        'sunshinePosition', 'sunshineOpenSettings', 'sunshineAddRegion', 'sunshineChangeRegion', 'sunshineDeleteRegion',
       ];
       Object.assign(window, {
         told,
@@ -198,10 +236,11 @@ export class MapPage {
         sunshineLocation: { access: 'missing', isOn: true },
         sunshineOnline: true,
         sunshineTimeZone: 'Europe/Zurich',
-        sunshineStart: { isLaunch: true, kept: null, settings },
+        sunshineStart,
+        sunshineRegions,
         webkit: { messageHandlers: Object.fromEntries(names.map((name) => [name, inbox(name)])) },
       });
-    }, JSON.stringify({ hintDismissed: this.knowsHint, ...kept.settings }));
+    }, [start, sunshineRegions] as const);
     await this.page.route('**/shelves/*', (route) => {
       const isKey = new URL(route.request().url()).search !== '';
       return route.fulfill({ status: isKey ? 404 : 200, headers: { 'Sunshine-From': 'storage' }, body: '' });
@@ -209,6 +248,13 @@ export class MapPage {
     await this.page.route('**/search?*', (route) => {
       const question = new URL(route.request().url()).searchParams;
       return this.search({ question, start: Date.now(), headers: {} }, route);
+    });
+    await this.page.route('**/stored/*/*/*/*', (route) => {
+      const [source, ...numbers] = new URL(route.request().url()).pathname.split('/').slice(-4) as [string, ...string[]];
+      const [z, x, y] = numbers.map(Number) as [number, number, number];
+      const { type, tile } = source === 'map' ? this.maps : this.elevation;
+      if (!this.isStored(source, z, x, y)) return route.fulfill({ status: 503, body: '' });
+      return route.fulfill({ contentType: type, headers: { 'Sunshine-From': 'storage' }, body: tile(z, x, y) });
     });
     await this.page.route('**/tiles/*/*/*/*', async (route) => {
       const [source, z, x, y] = new URL(route.request().url()).pathname.split('/').slice(-4) as [string, string, string, string];
@@ -229,7 +275,7 @@ export class MapPage {
   }
 
   /** The shell of a phone app says something that it has said before: it sets `window[name]` anew and sends its event. */
-  async shellSays(name: 'sunshineLocation' | 'sunshineWindow', value: object): Promise<void> {
+  async shellSays(name: 'sunshineLocation' | 'sunshineWindow' | 'sunshineRegions', value: object): Promise<void> {
     await this.page.evaluate(([which, what]) => {
       const known = window as unknown as Record<string, object>;
       known[which] = { ...known[which], ...what };

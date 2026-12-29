@@ -1,3 +1,6 @@
+import type { RegionState } from '../platform/port';
+import type { Cost, Region } from '../state/regions';
+
 /** A part of a line that links to an address. */
 export interface LinkText {
   readonly text: string;
@@ -5,6 +8,7 @@ export interface LinkText {
 }
 
 const halfUp = (value: number) => Math.floor(value + 0.5);
+const mebibytes = (value: number) => `${Math.round(value)} MiB`;
 
 /** Every text of the app, in the words of the spec and the design. */
 export const texts = {
@@ -95,6 +99,39 @@ export const texts = {
   back: 'Back',
   close: 'Close',
   cancel: 'Cancel',
+  offlineMaps: 'Offline maps',
+  offlineMapsAre: 'Download areas to use without a connection',
+  downloadArea: 'Download visible area',
+  /** REG-3 */
+  cost: ({ name, widthKm, heightKm, bytes, minutes }: Cost) => {
+    const [width, height] = [widthKm, heightKm].map((km) => km.toFixed(1));
+    return `${name}, ${width} × ${height} km, about ${mebibytes(bytes / 2 ** 20)}, about ${minutes} min`;
+  },
+  notOffered: {
+    added: 'Added to the list below.',
+    'too large': 'Zoom in to map zoom 11 or more to download an area',
+    'across 180°': 'Areas across the 180° meridian cannot be downloaded',
+  },
+  regions: 'Regions',
+  noRegions: 'No offline regions yet',
+  /** REG-6. The date is `2026-12-29`. */
+  regionStates: {
+    waiting: () => 'Waiting',
+    downloading: ({ percent }: Region) => `Downloading ${percent} %`,
+    'no network': ({ percent }: Region) => `Incomplete (${percent} %) · waiting for network`,
+    'no storage': ({ percent }: Region) => `Incomplete (${percent} %) · waiting for storage`,
+    'no server': ({ percent }: Region) => `Incomplete (${percent} %) · waiting for the server`,
+    paused: () => 'Paused · open Sunshine to continue',
+    complete: ({ bytes = 0 }: Region, date: string) => `${date} · ${mebibytes(bytes / 2 ** 20)}`,
+  } satisfies Record<RegionState, (region: Region, date: string) => string>,
+  renameRegion: 'Rename region',
+  nameOfRegion: 'Name of the region',
+  save: 'Save',
+  deleteRegion: 'Delete region',
+  deleteQuestion: (name: string) => `Delete the offline region ${name}?`,
+  delete: 'Delete',
+  mapTiles: 'Map tiles',
+  elevationTiles: 'Elevation tiles',
   display: 'Display',
   coordinates: 'Coordinates',
   keepScreenOn: 'Keep screen on',
@@ -114,6 +151,7 @@ export const texts = {
   clearBrowsedTiles: 'Clear browsed tiles',
   cleared: 'Browsed tiles cleared',
   notCleared: 'Browsed tiles could not be cleared',
+  notClearable: 'Not available while a region is downloading',
   reuseSearches: 'Reuse searches for',
   clearSavedPlaces: 'Clear saved places',
   placesCleared: 'Saved places cleared',
@@ -147,7 +185,7 @@ export const texts = {
   fromMemory: 'memory',
   unavailable: 'unavailable',
   memoryUsed: 'memory used',
-  mebibytes: (mebibytes: number) => `${Math.round(mebibytes)} MiB`,
+  mebibytes,
   stepsReady: 'Steps ready',
   of: (part: number, all: number) => `${part} of ${all}`,
   cellAndStep: 'Cell and step',

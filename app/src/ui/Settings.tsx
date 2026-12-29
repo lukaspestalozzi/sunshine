@@ -3,6 +3,7 @@ import { version } from '../../package.json';
 import { COORDINATE_FORMATS, formatPosition } from '../core/coordinates';
 import type { Port, Trail } from '../platform/port';
 import type { MyLocation } from '../state/my-location';
+import type { Regions } from '../state/regions';
 import type { Search } from '../state/search';
 import { OPACITIES, RESOLUTIONS, REUSE_TIMES, START_VIEWS, settings, TILES_LIMITS } from '../state/settings';
 import type { Step } from '../state/trail';
@@ -18,10 +19,11 @@ interface SettingsProps {
   readonly port: Port;
   readonly search: Pick<Search, 'clear'>;
   readonly location: Pick<MyLocation, 'askForStart'>;
+  readonly regions: Pick<Regions, 'isDownloading'> | undefined;
 }
 
 /** The page `Settings` with the dialogs of its entries (CFG-1). */
-export function Settings({ port: { trail, keepScreenOn, keptTiles, locator }, search, location }: SettingsProps) {
+export function Settings({ port: { trail, keepScreenOn, keptTiles, locator }, search, location, regions }: SettingsProps) {
   const steps = trail.steps.value;
   const isStartMissing = settings.startAt.value === 'My location' && locator.access.value === 'missing';
   /** What an entry says about its clearing ends with the page. */
@@ -29,6 +31,7 @@ export function Settings({ port: { trail, keepScreenOn, keptTiles, locator }, se
   return (
     <>
       <Page step="settings" title={texts.settings} trail={trail}>
+        {regions && <Entry name={texts.offlineMaps} value={texts.offlineMapsAre} opens="offlineMaps" trail={trail} />}
         <h2>{texts.display}</h2>
         <Entry name={texts.coordinates} value={settings.coordinates.value} opens="coordinates" trail={trail} />
         {keepScreenOn && <Switch name={texts.keepScreenOn} setting={settings.keepScreenOn} />}
@@ -68,7 +71,13 @@ export function Settings({ port: { trail, keepScreenOn, keptTiles, locator }, se
               opens="browsedTilesLimit"
               trail={trail}
             />
-            <Clear key={visit} name={texts.clearBrowsedTiles} messages={[texts.cleared, texts.notCleared]} clear={keptTiles.clear} />
+            <Clear
+              key={visit}
+              name={texts.clearBrowsedTiles}
+              messages={[texts.cleared, texts.notCleared]}
+              clear={keptTiles.clear}
+              obstacle={regions?.isDownloading.value ? texts.notClearable : undefined}
+            />
           </>
         )}
         <Entry name={texts.reuseSearches} value={settings.reuseSearches.value} opens="reuseSearches" trail={trail} />
@@ -166,12 +175,15 @@ interface ClearProps {
   /** What it says when it worked, and when not. */
   readonly messages: readonly [string, string];
   readonly clear: () => Promise<boolean>;
+  /** Why it isn't possible now. */
+  readonly obstacle?: string;
 }
 
 /** Removes something that is kept without asking, and says how that went (REG-7, CFG-2). */
-function Clear({ name, messages: [worked, failed], clear }: ClearProps) {
+function Clear({ name, messages: [worked, failed], clear, obstacle }: ClearProps) {
   const message = useSignal('');
   const clearAndSay = async () => {
+    if (obstacle) return;
     // A screen reader says the same words again only when they are new.
     message.value = '';
     message.value = (await clear()) ? worked : failed;
@@ -179,10 +191,10 @@ function Clear({ name, messages: [worked, failed], clear }: ClearProps) {
   return (
     <div class="row action">
       <span>
-        <button type="button" onClick={clearAndSay}>
+        <button type="button" aria-disabled={obstacle !== undefined} onClick={clearAndSay}>
           {name}
         </button>
-        <small role="status">{message}</small>
+        <small role="status">{obstacle ?? message.value}</small>
       </span>
     </div>
   );
