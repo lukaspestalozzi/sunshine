@@ -91,6 +91,9 @@ final class Locator: NSObject, @preconcurrency CLLocationManagerDelegate {
         // A position whose accuracy is below 0 is none.
         guard isWanted, let location = locations.last, location.horizontalAccuracy >= 0 else { return }
         let (place, ageMs) = (location.coordinate, max(0, -location.timestamp.timeIntervalSinceNow * 1000))
-        found("{ lat: \(place.latitude), lon: \(place.longitude), accuracyM: \(location.horizontalAccuracy), ageMs: \(ageMs) }")
+        let time = location.timestamp.timeIntervalSince1970 * 1000
+        found(
+            "{ lat: \(place.latitude), lon: \(place.longitude), accuracyM: \(location.horizontalAccuracy), "
+                + "ageMs: \(ageMs), time: \(time) }")
     }
 }

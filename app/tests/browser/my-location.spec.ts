@@ -57,7 +57,8 @@ async function openPhone(
   await sunshine.open();
   await expect(sunshine.coordinates).toHaveText(START_TEXT);
 }
-const fix = (place: Place) => ({ lat: place.lat, lon: place.lon, accuracyM: place.accuracy ?? 8, ageMs: 0 });
+let lastTime = 0;
+const fix = (place: Place) => ({ lat: place.lat, lon: place.lon, accuracyM: place.accuracy ?? 8, ageMs: 0, time: ++lastTime });
 
 test.describe('POS-1: the button', () => {
   test('E06-REQ-01, E06-REQ-02, INV-6: it looks as DESIGN.md says in each state, and says it in words', async ({ sunshine }) => {
@@ -131,6 +132,11 @@ test.describe('POS-1: the button', () => {
   const moves: Record<string, (sunshine: MapPage) => Promise<unknown>> = {
     'a drag': (sunshine) => sunshine.fingers([(t) => [200 + 60 * t, 400]]),
     'a pinch': (sunshine) => sunshine.fingers([(t) => [195 - 50 - 20 * t, 346], (t) => [195 + 50 + 20 * t, 346]]),
+    'a tap': async (sunshine) => {
+      await sunshine.tap(200, 400);
+      // It could be the first one of two.
+      await sunshine.page.waitForTimeout(350);
+    },
     'a double tap': async (sunshine) => {
       await sunshine.tap(200, 400);
       await sunshine.tap(200, 400);
@@ -169,6 +175,50 @@ test.describe('POS-1: the button', () => {
     });
   }
 
+  test('E06-REQ-06: on a wide window, where the search covers no map, the choice of a result ends the waiting', async ({ sunshine }) => {
+    await sunshine.page.setViewportSize({ width: 1280, height: 800 });
+    const device = await open(sunshine, 'granted');
+    await sunshine.location.click();
+    await sunshine.openSearch.click();
+    await sunshine.searchFor('lau');
+    await sunshine.locationIs('waiting');
+    await sunshine.entries.first().getByRole('button').click();
+    await sunshine.locationIs('idle');
+    const place = await sunshine.coordinates.innerText();
+    await device.isAt(MURREN);
+    await sunshine.locationIs('ready');
+    await expect(sunshine.coordinates).toHaveText(place);
+  });
+
+  test('E06-REQ-06, VIEW-6: while a tap on the map waits for a second one, the last of tap, position and button counts', async ({ sunshine }) => {
+    const device = await open(sunshine, 'granted');
+    await sunshine.location.click();
+    await sunshine.locationIs('waiting');
+    await device.isHeard();
+    /** All within the 300 ms: the page does it by itself. */
+    const tapAnd = (then: 'a position' | 'the button') =>
+      sunshine.page.evaluate(
+        ([what, place]) => {
+          const map = document.querySelector('.map') as HTMLElement;
+          const options = { pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true, button: 0, clientX: 200, clientY: 446 };
+          for (const type of ['pointerdown', 'pointerup']) map.dispatchEvent(new PointerEvent(type, options));
+          if (what === 'the button') (document.querySelector('.open-location') as HTMLElement).click();
+          else (window as unknown as { device: { report(place: unknown): void } }).device.report(place);
+        },
+        [then, MURREN] as const,
+      );
+    await tapAnd('a position');
+    await sunshine.page.waitForTimeout(350);
+    await sunshine.rest();
+    const { lat, lon } = besides(INTERLAKEN, 200 - CROSSHAIR.x, 446 - CROSSHAIR.y);
+    await expect(sunshine.coordinates).toHaveText(`${lat.toFixed(4)}° N, ${lon.toFixed(4)}° E`);
+    await sunshine.locationIs('ready');
+    await tapAnd('the button');
+    await sunshine.page.waitForTimeout(350);
+    await sunshine.rest();
+    await expect(sunshine.coordinates).toHaveText(MURREN_TEXT);
+  });
+
   test('E06-REQ-07, E06-REQ-24: a page over the map and the background end the waiting, and the browser is asked for nothing then', async ({ sunshine }) => {
     const device = await open(sunshine, 'granted');
     const comeBack = async () => {
@@ -199,6 +249,8 @@ test.describe('POS-1: the button', () => {
     expect(asked.filter(({ what, isSeen }) => what !== 'stop' && !isSeen)).toEqual([]);
     // As exact as the device can, and nothing from before (POS-5).
     for (const { what, options } of asked) if (what !== 'stop') expect(options).toEqual({ enableHighAccuracy: true, maximumAge: 0 });
+    // Nothing could end this one while the map is covered.
+    expect(asked.filter(({ what }) => what === 'once')).toEqual([]);
   });
 
   test('E06-REQ-07, E06-REQ-24: beside the settings on a wide window it goes on waiting', async ({ sunshine }) => {
@@ -298,6 +350,32 @@ test.describe('POS-2, SITE-5: access in the browser', () => {
     await expect(sunshine.coordinates).toHaveText(MURREN_TEXT);
   });
 
+  test('E06-REQ-13: a refusal in the dialog after one that was only closed shows nothing, either', async ({ sunshine }) => {
+    const device = await open(sunshine, 'prompt');
+    await sunshine.location.click();
+    await device.answer('prompt');
+    await sunshine.locationIs('idle');
+    await sunshine.location.click();
+    // Nobody is faster.
+    await sunshine.page.waitForTimeout(1100);
+    await device.answer('denied');
+    await sunshine.locationIs('idle');
+    await sunshine.frames(3);
+    await expect(sunshine.notice).toHaveCount(0);
+    await sunshine.location.click();
+    await expect(sunshine.notice).toHaveText(NOTICES.off);
+  });
+
+  test('E06-REQ-13: a browser that refuses by itself, but still says that it would ask', async ({ sunshine }) => {
+    const device = await open(sunshine, 'prompt');
+    await sunshine.location.click();
+    await device.answer('denied', { isKept: false });
+    await sunshine.locationIs('idle');
+    await sunshine.location.click();
+    await expect(sunshine.notice).toHaveText(NOTICES.off);
+    expect((await device.seen()).dialogs).toBe(1);
+  });
+
   test('E06-REQ-15: a browser without a position says so after a tap, and never by itself', async ({ sunshine }) => {
     const device = await open(sunshine, 'granted');
     await device.hasNone();
@@ -339,9 +417,13 @@ test.describe('POS-4: the dot', () => {
   const WHITE = [255, 255, 255];
   const mix = (tint: number[], share: number, under = GROUND) => under.map((part, i) => part * (1 - share) + (tint[i] as number) * share);
 
+  /** The picture can be a few frames behind the page. */
   const expectColour = async (sunshine: MapPage, x: number, y: number, wanted: number[], what: string) => {
-    const seen = await sunshine.colourAt(Math.floor(x), Math.floor(y));
-    expect(seen.every((part, i) => Math.abs(part - (wanted[i] as number)) <= 4), `${what}: ${seen} in place of ${wanted.map(Math.round)}`).toBe(true);
+    const differs = async () => {
+      const seen = await sunshine.colourAt(Math.floor(x), Math.floor(y));
+      return seen.every((part, i) => Math.abs(part - (wanted[i] as number)) <= 4) ? null : `${seen} in place of ${wanted.map(Math.round)}`;
+    };
+    await expect.poll(differs, { message: what, timeout: 3000 }).toBeNull();
   };
 
   test.beforeEach(({ sunshine }) => {
@@ -488,8 +570,22 @@ test.describe('POS-3: notices', () => {
     await sunshine.location.click();
     await sunshine.page.waitForTimeout(9000);
     await expect(sunshine.notice).toBeVisible();
+    // The next tap has it read out once more: a screen reader says what is new in the line.
+    await sunshine.notice.evaluate((notice) => Object.assign(window, { read: notice }));
+    await sunshine.location.click();
+    await expect(sunshine.notice).toHaveText(`${NOTICES.switchedOff}Settings`);
+    expect(await sunshine.notice.evaluate((notice) => notice === (window as unknown as { read: Element }).read)).toBe(false);
     await sunshine.information.click();
     await expect(sunshine.notice).toHaveCount(0);
+  });
+
+  test('E06-REQ-18, INV-6: the same one again within 8 s is a new one, too', async ({ sunshine }) => {
+    await open(sunshine, 'denied');
+    await sunshine.location.click();
+    await expect(sunshine.notice).toHaveText(NOTICES.off);
+    await sunshine.notice.evaluate((notice) => Object.assign(window, { read: notice }));
+    await sunshine.location.click();
+    await expect.poll(() => sunshine.notice.evaluate((notice) => notice === (window as unknown as { read: Element }).read)).toBe(false);
   });
 
   test('E06-REQ-13, E06-REQ-14: its action opens the settings of the app or of the location, and closes it', async ({ sunshine }) => {

@@ -45,7 +45,7 @@ class SettingsTest : PhoneTest() {
         assertEquals("Decimal", value("coordinates"))
         choose("coordinates", "Coordinates", 3)
         assertEquals("Swiss grid LV95", value("coordinates"))
-        choose("startAt", "Start at", 2)
+        choose("startAt", "Start at", 3)
         assertEquals("Alps overview", value("startAt"))
         choose("browsedTilesLimit", "Browsed tiles limit", 1)
         assertEquals("128 MiB each for map and elevation", value("browsedTilesLimit"))

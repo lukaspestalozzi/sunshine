@@ -3,13 +3,15 @@ import type { Access, Locator } from './port';
 
 /** As exact as the device can, and never a position from before (POS-5). */
 const OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0 };
+/** Nobody answers a question as fast as a browser that refuses without one. */
+const QUICK_MS = 1000;
 
 /** The browser's geolocation (SITE-5). It knows no approximate access, and doesn't say when the location is switched off. */
 export function browserLocator(): Locator {
   const { geolocation, permissions } = navigator;
   /** The browser's last word: Safari allows it for a visit only, and never says so by itself. */
   const access = signal<Access>('unknown');
-  let isDenied = false;
+  let hasRefused = false;
   let listener: Parameters<Locator['watch']> | null = null;
   let answer: ((isAllowed: boolean) => void) | null = null;
   let running: number | null = null;
@@ -27,13 +29,15 @@ export function browserLocator(): Locator {
   };
   /** The question has begun a watch. The app takes it over as soon as it knows of its access, or doesn't need it. */
   const allow = () => {
+    hasRefused = false;
     access.value = 'precise';
     reply(true);
     if (!listener) end();
   };
   const got = ({ coords }: GeolocationPosition) => {
     allow();
-    listener?.[0]({ lat: coords.latitude, lon: coords.longitude, accuracyM: coords.accuracy, ageMs: 0 });
+    // Each one is new. Some browsers don't say so: they give it the time when the computer last looked at its surroundings.
+    listener?.[0]({ lat: coords.latitude, lon: coords.longitude, accuracyM: coords.accuracy, ageMs: 0, time: performance.now() });
   };
   const failed = ({ code }: GeolocationPositionError) => {
     if (code !== GeolocationPositionError.PERMISSION_DENIED) {
@@ -43,13 +47,13 @@ export function browserLocator(): Locator {
     }
     end();
     reply(false);
-    isDenied = true;
+    hasRefused = true;
     access.value = 'missing';
   };
 
   const known = permissions.query({ name: 'geolocation' }).then((status) => {
     const read = () => {
-      isDenied = status.state === 'denied';
+      hasRefused = status.state === 'denied';
       if (status.state === 'granted') allow();
       else access.value = 'missing';
     };
@@ -63,18 +67,24 @@ export function browserLocator(): Locator {
     // The browser asks when the page wants a position.
     ask: async () => {
       await known;
-      const wasDenied = isDenied;
+      const hadRefused = hasRefused;
+      const since = performance.now();
       const isAllowed = await new Promise((resolve) => {
         answer = resolve;
         begin();
       });
-      return isAllowed ? 'allowed' : wasDenied ? 'refused before' : 'refused';
+      // After a question that the user has only closed, the browser asks again.
+      return isAllowed ? 'allowed' : hadRefused && performance.now() - since < QUICK_MS ? 'refused before' : 'refused';
     },
     watch: (...now) => {
       listener = now;
       begin();
       return {
-        again: () => geolocation.getCurrentPosition(got, failed, OPTIONS),
+        // Not with `getCurrentPosition`, which nothing could stop.
+        again: () => {
+          end();
+          begin();
+        },
         stop: () => {
           listener = null;
           end();

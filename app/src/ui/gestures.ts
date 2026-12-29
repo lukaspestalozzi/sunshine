@@ -1,5 +1,5 @@
 import { cameraShowing, type Offset, type Position, positionAt } from '../core/map';
-import { camera, informationOpen } from '../state/view';
+import { camera, informationOpen, tapWaits } from '../state/view';
 import { isOfBrowser } from './keys';
 import { glide, jumpTo, panBy, stop, zoomBy } from './motion';
 
@@ -66,8 +66,12 @@ export function listen(map: HTMLElement, crosshair: () => Offset): void {
     };
   };
 
-  const forgetFirstTap = () => {
+  const holdFirstTap = () => {
     if (firstTap) clearTimeout(firstTap.timer);
+    tapWaits.value = false;
+  };
+  const forgetFirstTap = () => {
+    holdFirstTap();
     firstTap = null;
   };
 
@@ -80,11 +84,12 @@ export function listen(map: HTMLElement, crosshair: () => Offset): void {
     }
     forgetFirstTap();
     // A tap that closes the card does nothing else (VIEW-13).
-    const closes = informationOpen.peek();
+    tapWaits.value = !informationOpen.peek();
     informationOpen.value = false;
     const timer = window.setTimeout(() => {
-      firstTap = null;
-      if (!closes) panBy(offset);
+      const moves = tapWaits.peek();
+      forgetFirstTap();
+      if (moves) panBy(offset);
     }, DOUBLE_TAP_MS);
     firstTap = { offset, timer };
   };
@@ -96,7 +101,7 @@ export function listen(map: HTMLElement, crosshair: () => Offset): void {
     if (event.pointerType === 'mouse') map.setPointerCapture(event.pointerId);
     stop();
     // The first tap waits for the second one while the finger is down again.
-    if (firstTap) clearTimeout(firstTap.timer);
+    holdFirstTap();
     const offset = offsetOf(event);
     moved = fingers.size > 0;
     if (moved) forgetFirstTap();

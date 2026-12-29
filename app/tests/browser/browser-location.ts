@@ -136,7 +136,8 @@ export class BrowserLocation {
     return new BrowserLocation(page);
   }
 
-  private async isHeard(): Promise<void> {
+  /** Until then, the page hears nothing. */
+  async isHeard(): Promise<void> {
     await expect.poll(() => this.page.evaluate(() => (window as unknown as { device: Device }).device.isHeard())).toBe(true);
   }
 

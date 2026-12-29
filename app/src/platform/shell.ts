@@ -63,7 +63,8 @@ import type { Access, Fix, Locator, Pickers, Port, Shelves, Start, TileAnswer, T
  *   dialog any more. By then it has said the new access.
  * - `sunshinePosition`: `watch` to get positions, as exact as the phone can and about one a second, `again` to ask for one
  *   now, and `stop`. The shell gives them only while the app is in front, and writes them down nowhere. Each is the event
- *   `sunshineposition`, a `CustomEvent` whose `detail` is a `Fix`. A page that starts wants none.
+ *   `sunshineposition`, a `CustomEvent` whose `detail` is a `Fix`. After `watch` and `again`, the first can be one from
+ *   earlier. A page that starts wants none.
  * - `sunshineOpenSettings`: opens the phone's settings, `app` those of the app and `location` those of the location. An iPhone
  *   has only the first ones for an app to open.
  *

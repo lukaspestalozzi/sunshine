@@ -91,6 +91,7 @@ class Locator(private val screen: ComponentActivity, private val state: SharedPr
     /** What the page sends about positions. */
     fun give(wish: String) {
         isWanted = wish != "stop"
+        // A new question takes the place of the same one before, without a stop that would disturb the satellites' receiver.
         listen()
     }
 
@@ -111,12 +112,14 @@ class Locator(private val screen: ComponentActivity, private val state: SharedPr
     /** Asks anew, too: a phone that stands still may be silent, but it answers a new question. */
     @SuppressLint("MissingPermission")
     private fun listen() {
-        manager.removeUpdates(listener)
-        if (!isWanted || !isInFront || access == "missing") return
+        if (!isWanted || !isInFront || access == "missing") {
+            manager.removeUpdates(listener)
+            return
+        }
         for (source in SOURCES.filter { it in manager.allProviders && (it != LocationManager.GPS_PROVIDER || access == "precise") }) {
             LocationManagerCompat.requestLocationUpdates(manager, source, EACH_SECOND, listener, Looper.getMainLooper())
-            // Android gives an approximate position only every ten minutes, and until then nothing.
-            manager.getLastKnownLocation(source)?.let(::take)
+            // Android gives an approximate position only ten minutes after the last one, and until then nothing.
+            manager.getLastKnownLocation(source)?.takeIf { age(it) < APPROXIMATE_COUNTS_MS }?.let(::take)
         }
     }
 
@@ -131,7 +134,8 @@ class Locator(private val screen: ComponentActivity, private val state: SharedPr
         }
         last = location
         page.found(
-            "{ lat: ${location.latitude}, lon: ${location.longitude}, accuracyM: ${location.accuracy}, ageMs: ${age(location)} }",
+            "{ lat: ${location.latitude}, lon: ${location.longitude}, accuracyM: ${location.accuracy}, " +
+                "ageMs: ${age(location)}, time: ${location.elapsedRealtimeNanos / 1_000_000} }",
         )
     }
 
@@ -150,5 +154,7 @@ class Locator(private val screen: ComponentActivity, private val state: SharedPr
 
         /** So long after a position by satellites, one of the network doesn't count, as in Android 12. */
         const val SATELLITES_COUNT_MS = 10_000
+
+        const val APPROXIMATE_COUNTS_MS = 10 * 60_000
     }
 }

@@ -1,11 +1,8 @@
 package com.sunshine.app
 
-import android.app.Activity
-import android.app.Instrumentation
 import android.content.Intent
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.sunshine.app.Phone.Companion.waitUntil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -53,16 +50,7 @@ class InformationTest : PhoneTest() {
     /** VIEW-2 */
     @Test
     fun aLinkOpensInThePhonesBrowser() {
-        val opened = mutableListOf<String?>()
-        val browser =
-            object : Instrumentation.ActivityMonitor() {
-                override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
-                    if (intent.action != Intent.ACTION_VIEW) return null
-                    synchronized(opened) { opened += intent.dataString }
-                    return Instrumentation.ActivityResult(Activity.RESULT_OK, null)
-                }
-            }
-        InstrumentationRegistry.getInstrumentation().addMonitor(browser)
+        val opened = noteOpened()
         launchMap()
         phone.page("window.before = 'the same page'")
         phone.tapOn(".information")
@@ -76,8 +64,8 @@ class InformationTest : PhoneTest() {
             ).withIndex()) {
             phone.page("document.querySelectorAll('.card a')[$i].id = 'link'")
             phone.tapOn("#link")
-            waitUntil(address, 10) { synchronized(opened) { opened.size } == i + 1 }
-            assertEquals(address, opened[i])
+            waitUntil(address, 10) { opened.size == i + 1 }
+            assertEquals("${Intent.ACTION_VIEW} $address", opened[i])
             phone.page("document.querySelector('#link').id = ''")
         }
         assertEquals(Lifecycle.State.RESUMED, scenario.state)

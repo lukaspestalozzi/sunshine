@@ -1,4 +1,5 @@
 import type { MyLocation } from '../state/my-location';
+import { tapWaits } from '../state/view';
 import { box } from './boxes';
 import { Icon } from './Icon';
 import { stop } from './motion';
@@ -17,8 +18,9 @@ export function LocationButton({ location }: { location: MyLocation }) {
         data-state={state}
         ref={box('location')}
         onClick={() => {
-          // A drag that still glides would count as a new one.
+          // A drag that still glides would count as a new one, and so would a tap on the map just before.
           stop();
+          tapWaits.value = false;
           location.tap();
         }}
       >

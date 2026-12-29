@@ -64,6 +64,8 @@ export interface Fix extends Position {
   readonly accuracyM: number;
   /** How long ago the device was there. */
   readonly ageMs: number;
+  /** When it was there, in ms on a clock of the platform's choice: only the same position again has the same time. */
+  readonly time: number;
 }
 
 /** What the platform tells the app of the device's position (POS-2). A browser needs a moment to say it. */

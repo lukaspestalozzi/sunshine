@@ -30,7 +30,8 @@ export function Notice({ port, overlay, location }: NoticeProps) {
           {texts.offline}
         </p>
       )}
-      {ofLocation && <OfLocation port={port} kind={ofLocation.kind} close={() => location.closeNotice()} />}
+      {/* A screen reader says it again at each tap. */}
+      {ofLocation && <OfLocation key={ofLocation} port={port} kind={ofLocation.kind} close={() => location.closeNotice()} />}
       {ofOverlay && <p class="notice">{ofOverlay}</p>}
       {isSlowed && <p class="notice">{texts.slowed}</p>}
     </div>

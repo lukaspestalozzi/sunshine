@@ -4,7 +4,7 @@ import { type Camera, distance } from '../../src/core/map';
 import type { Access, Fix, Locator } from '../../src/platform/port';
 import { MyLocation } from '../../src/state/my-location';
 import { settings } from '../../src/state/settings';
-import { camera } from '../../src/state/view';
+import { camera, tapWaits } from '../../src/state/view';
 
 const EIGER: Camera = { lat: 46.5776, lon: 8.0053, zoom: 14.25 };
 const MURREN = { lat: 46.5592, lon: 7.8921 };
@@ -27,6 +27,7 @@ class Device implements Locator {
   /** How often it was asked for a position now. */
   readonly again = vi.fn();
   private listener: { got: (fix: Fix) => void; failed: () => void } | null = null;
+  private last: Fix = { ...MURREN, accuracyM: 8, ageMs: 0, time: 0 };
 
   constructor(access: Access) {
     this.access = signal(access);
@@ -48,7 +49,13 @@ class Device implements Locator {
   }
 
   isAt(position: { lat: number; lon: number }, accuracyM = 8, ageMs = 0): void {
-    this.listener?.got({ ...position, accuracyM, ageMs });
+    this.last = { ...position, accuracyM, ageMs, time: this.last.time + 1 };
+    this.listener?.got(this.last);
+  }
+
+  /** Gives its last position again, as phones do when they are asked. */
+  repeats(ageMs: number): void {
+    this.listener?.got({ ...this.last, ageMs });
   }
 
   hasNone(): void {
@@ -84,6 +91,7 @@ const expectMapAt = ({ lat, lon }: { lat: number; lon: number }) => {
 beforeEach(() => {
   vi.useFakeTimers();
   camera.value = EIGER;
+  tapWaits.value = false;
   settings.startAt.value = 'Last view';
 });
 afterEach(() => {
@@ -133,6 +141,9 @@ describe('POS-1: the button', () => {
   const ends: Record<string, () => void> = {
     'a second tap': () => location.tap(),
     'a drag': drag,
+    'a tap on the map': () => {
+      tapWaits.value = true;
+    },
     'a chosen search result': () => {
       camera.value = { ...GIMMELWALD, zoom: 15 };
     },
@@ -239,12 +250,14 @@ describe('POS-6: going to the position', () => {
     expectMapAt(at(15));
   });
 
-  test.each(['a drag', 'a page over the map', 'the background'])('ends the correction: %s', async (name) => {
+  test.each(['a drag', 'a tap on the map', 'a page over the map', 'the background'])('ends the correction: %s', async (name) => {
     start('precise');
     location.tap();
     device.isAt(at(700), 800);
     await seconds(5);
     if (name === 'a drag') drag();
+    // The map moves only when no second tap has followed.
+    if (name === 'a tap on the map') tapWaits.value = true;
     const cover = { 'a page over the map': isMapOpen, 'the background': isInFront }[name];
     if (cover) {
       cover.value = false;
@@ -266,6 +279,46 @@ describe('POS-6: going to the position', () => {
 });
 
 describe('POS-2: access', () => {
+  test('a page over the map ends the waiting also while the question is open', async () => {
+    start('missing');
+    location.tap();
+    isMapOpen.value = false;
+    expect(location.state.value).toBe('idle');
+    isMapOpen.value = true;
+    device.access.value = 'precise';
+    device.answer('allowed');
+    await seconds(0);
+    device.isAt(MURREN);
+    expect(camera.value).toBe(EIGER);
+  });
+
+  test('a tap before the browser has said whether there is access goes on, too', async () => {
+    start('unknown');
+    location.tap();
+    device.access.value = 'missing';
+    expect(location.state.value).toBe('waiting');
+    device.access.value = 'precise';
+    device.answer('allowed');
+    await seconds(0);
+    device.isAt(MURREN);
+    expectMapAt(MURREN);
+  });
+
+  test('only one question is open at a time, and each tap gets its answer', async () => {
+    start('missing');
+    location.tap();
+    location.askForStart();
+    location.tap();
+    location.tap();
+    expect(device.ask).toHaveBeenCalledOnce();
+    expect(location.state.value).toBe('waiting');
+    device.answer('refused');
+    await seconds(0);
+    expect(location.state.value).toBe('idle');
+    location.tap();
+    expect(device.ask).toHaveBeenCalledTimes(2);
+  });
+
   test('nobody is asked without a tap, and nothing is watched without access', async () => {
     start('missing');
     isInFront.value = false;
@@ -345,6 +398,19 @@ describe('POS-2: access', () => {
     }
   });
 
+  test('an approximate position is all that a phone has for minutes: a tap takes it again, and nothing else does', async () => {
+    start('approximate');
+    device.isAt(MURREN, 2000);
+    await seconds(10);
+    device.repeats(10_000);
+    await seconds(21);
+    expect(location.state.value).toBe('idle');
+    device.again.mockImplementation(() => device.repeats(31_000));
+    location.tap();
+    expectMapAt(MURREN);
+    expect(location.state.value).toBe('ready');
+  });
+
   test('the notice for approximate access comes also when the dialog has given it', async () => {
     start('missing');
     location.tap();
@@ -378,6 +444,17 @@ describe('SITE-5: a browser without a position', () => {
     device.isAt(MURREN);
     expect(location.dot.value).toMatchObject({ ...MURREN, isFresh: true });
     expect(camera.value).toBe(EIGER);
+  });
+
+  test('ends the correction, too', () => {
+    start('precise');
+    location.tap();
+    device.isAt(GIMMELWALD, 800);
+    device.hasNone();
+    expect(location.notice.value).toBeNull();
+    vi.advanceTimersByTime(2000);
+    device.isAt(MURREN);
+    expectMapAt(GIMMELWALD);
   });
 });
 
@@ -422,13 +499,29 @@ describe('POS-4: the dot', () => {
     expect(location.state.value).toBe('idle');
   });
 
-  test('is old after the background, until a new position comes', () => {
+  test('is old 30 s after a position that the device only repeats', async () => {
     start('precise');
     device.isAt(MURREN);
+    for (let age = 7; age <= 28; age += 7) {
+      await seconds(7);
+      device.repeats(age * 1000);
+    }
+    expect(location.state.value).toBe('ready');
+    await seconds(2);
+    expect(location.dot.value?.isFresh).toBe(false);
+  });
+
+  test.each(['precise', 'approximate'] as const)('is old after the background, until a new position comes (%s)', async (access) => {
+    start(access);
+    device.isAt(MURREN);
     isInFront.value = false;
+    await seconds(5);
     isInFront.value = true;
+    device.repeats(5000);
     expect(location.dot.value?.isFresh).toBe(false);
     expect(location.state.value).toBe('idle');
+    device.isAt(MURREN);
+    expect(location.state.value).toBe('ready');
   });
 
   test('a page over the map does not make it old', () => {
@@ -491,10 +584,13 @@ describe('POS-5: updates', () => {
     expect(device.again.mock.calls.length).toBeLessThanOrEqual(12);
   });
 
-  test('a device is not asked again before it has found its first position', async () => {
+  test('a device that is still searching is left alone', async () => {
     start('precise');
     await seconds(120);
     expect(device.again).not.toHaveBeenCalled();
+    device.isAt(MURREN);
+    await seconds(120);
+    expect(device.again).toHaveBeenCalledOnce();
   });
 });
 

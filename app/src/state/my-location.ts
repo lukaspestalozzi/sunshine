@@ -1,19 +1,19 @@
 import { computed, effect, type ReadonlySignal, signal } from '@preact/signals';
 import { approximateReach, type Camera, cameraShowing, type Position } from '../core/map';
 import { OVERLAY_MIN_ZOOM } from '../core/overlay';
-import type { Fix, Port, Watch } from '../platform/port';
+import type { Fix, Locator, Port, Watch } from '../platform/port';
 import { settings } from './settings';
-import { camera } from './view';
+import { camera, tapWaits } from './view';
 
 /** A position is fresh for so long after it has come (POS-4). */
 const FRESH_MS = 30_000;
 /** At most one position counts in this time (POS-5). */
 const PERIOD_MS = 1000;
-/** After so long without a position, the device is asked for one. */
+/** After so long without a position, the device is asked for one, once. Asking again and again could disturb its search. */
 const PATIENCE_MS = 10_000;
 /**
- * An older position is one of before. With approximate access, a phone gives a new one only every 10 to 15 minutes, and what
- * it has until then is its position.
+ * An older position is one of before. With approximate access, a phone gives a new one only every 10 (Android) to 15 minutes
+ * (iPhone), and what it has until then is its position.
  */
 const OLDEST_MS = { precise: FRESH_MS, approximate: 15 * 60_000 } as const;
 
@@ -57,6 +57,7 @@ export class MyLocation {
   /** The map as it was when the wait began, or as the last move has left it. Any other one is the user's. */
   private place = camera.peek();
 
+  private question: ReturnType<Locator['ask']> | null = null;
   private watch: Watch | null = null;
   private latest: Fix | null = null;
   private lastAt = Number.NEGATIVE_INFINITY;
@@ -77,10 +78,11 @@ export class MyLocation {
     const isWatching = computed(() => canCome.value && access.value !== 'unknown' && isMapOpen.value && isInFront.value);
     effect(() => (isWatching.value ? this.follow() : undefined));
     effect(() => {
-      if (camera.value !== this.place) this.end();
+      if (camera.value !== this.place || tapWaits.value) this.end();
     });
     effect(() => {
-      if (!canCome.value || !isMapOpen.value) this.end();
+      // While the user is asked, the access is still missing.
+      if (!isMapOpen.value || !isOn.value || (access.value === 'missing' && !this.question)) this.end();
     });
     effect(() => {
       if (isInFront.value) return;
@@ -104,16 +106,25 @@ export class MyLocation {
 
   /** Asks for the access that `Start at` `My location` needs (POS-2). */
   askForStart(): void {
-    if (this.port.locator.access.peek() === 'missing') void this.port.locator.ask();
+    if (this.port.locator.access.peek() === 'missing') void this.askOnce();
   }
 
   closeNotice(): void {
     this.notice.value = null;
   }
 
+  /** A question that is still open is not asked again: its answer counts for both. */
+  private askOnce(): ReturnType<Locator['ask']> {
+    this.question ??= this.port.locator.ask().finally(() => {
+      this.question = null;
+    });
+    return this.question;
+  }
+
   private async ask(): Promise<void> {
+    const question = this.askOnce();
     const wait = this.wait(true);
-    const answer = await this.port.locator.ask();
+    const answer = await question;
     if (this.waiting.peek() !== wait) return;
     if (answer === 'allowed') {
       this.sayApproximate();
@@ -176,7 +187,10 @@ export class MyLocation {
   }
 
   private take(fix: Fix): void {
-    if (fix.ageMs > OLDEST_MS[this.port.locator.access.peek() === 'approximate' ? 'approximate' : 'precise']) return;
+    const isApproximate = this.port.locator.access.peek() === 'approximate';
+    if (fix.ageMs > OLDEST_MS[isApproximate ? 'approximate' : 'precise']) return;
+    // The same one again is no new one. Only a wait takes an approximate one again, for it could last ten minutes.
+    if (fix.time === this.latest?.time && !(isApproximate && this.waiting.peek())) return;
     const rest = this.lastAt + PERIOD_MS - performance.now();
     if (rest <= 0) {
       this.use(fix);
@@ -194,7 +208,8 @@ export class MyLocation {
     const radiusM = isApproximate ? Math.max(fix.accuracyM, approximateReach(fix)) : fix.accuracyM;
     this.dot.value = { lat: fix.lat, lon: fix.lon, radiusM, isFresh: true };
     this.after(FRESH_MS, 'fresh', () => this.age());
-    this.askInTime();
+    // A device that stands still may give a position only when it is asked (POS-5).
+    this.after(PATIENCE_MS, 'patience', () => this.watch?.again());
     if (this.waiting.peek() || this.isCorrection(fix)) this.go(fix);
   }
 
@@ -215,22 +230,13 @@ export class MyLocation {
   /** The browser has no position now (SITE-5). */
   private fail(): void {
     const wait = this.waiting.peek();
-    if (!wait) return;
     this.end();
-    if (wait.isByTap) this.show('no position');
+    if (wait?.isByTap) this.show('no position');
   }
 
   private age(): void {
     const dot = this.dot.peek();
     if (dot?.isFresh) this.dot.value = { ...dot, isFresh: false };
-  }
-
-  /** A device that stands still may give a position only when it is asked (POS-5). */
-  private askInTime(): void {
-    this.after(PATIENCE_MS, 'patience', () => {
-      this.askInTime();
-      this.watch?.again();
-    });
   }
 
   /** Does something later, in place of what this timer had to do. */

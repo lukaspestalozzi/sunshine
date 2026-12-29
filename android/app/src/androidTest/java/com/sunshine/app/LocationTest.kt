@@ -1,6 +1,7 @@
 package com.sunshine.app
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
@@ -45,6 +46,7 @@ class LocationTest : PhoneTest() {
     @Before
     fun beginWithoutAccess() {
         assertEquals("The app has no access yet", "missing", access())
+        Phone.makeResults()
         switchLocation(true)
         shell("appops set $APP android:mock_location allow")
     }
@@ -123,13 +125,15 @@ class LocationTest : PhoneTest() {
         waitUntil("the dialog to close", 20) { !isAsked }
     }
 
-    /** The activity that the user sees, with the intent that has opened it. */
-    private fun waitForSettings(action: String) =
-        waitUntil("the settings with $action", 20) {
-            val now = shell("dumpsys activity activities")
-            "com.android.settings" in shell("dumpsys window displays").lines().filter { "mCurrentFocus" in it || "mFocusedApp" in it }.joinToString() &&
-                "act=$action" in now
-        }
+    /** E06-REQ-11: the two, and none for the background. */
+    @Test
+    fun theAppWantsNoOtherAccessToTheLocation() {
+        val wanted = instrumentation.targetContext.packageManager.getPackageInfo(APP, PackageManager.GET_PERMISSIONS).requestedPermissions
+        assertEquals(
+            setOf("android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"),
+            wanted!!.filter { "LOCATION" in it }.toSet(),
+        )
+    }
 
     /** E06-REQ-10, E06-REQ-11, E06-REQ-12, E06-REQ-04, E06-REQ-08, E06-REQ-19, E06-REQ-23 */
     @Test
@@ -148,7 +152,6 @@ class LocationTest : PhoneTest() {
                 else -> listOf("allow_foreground_only_button", "deny_button")
             }
         for (one in choices) assertTrue("There is no $one", device.wait(Until.hasObject(choice(one)), 20_000))
-        assertTrue("Always is no choice", !device.hasObject(choice("allow_always_button")))
         phone.picture("location-dialog")
         choose("allow_foreground_only_button")
         waitUntil("the user's place", 20) { phone.coordinates == "46.6456° N, 7.6543° E" }
@@ -194,10 +197,15 @@ class LocationTest : PhoneTest() {
         }
     }
 
-    /** E06-REQ-20, INV-1: the circle is at least as large as the reported accuracy, and as 0.04° each way (POS-2). */
+    /**
+     * E06-REQ-20, INV-1: Android puts an approximate position no farther off than the app takes for its circle, which is the
+     * reported accuracy or 0.04° each way (POS-2). The tests of the page look at the circle.
+     */
     @Test
-    fun theCircleOfTheApproximateLocationHoldsTheRealPlace() {
+    fun theRealPlaceLiesWithinTheCircleOfTheApproximateLocation() {
         allow("COARSE")
+        // A phone says its location only to an app in front.
+        launch()
         // Android 10 takes an approximate position only from the network.
         val source = if (Build.VERSION.SDK_INT >= 31) source else LocationManager.NETWORK_PROVIDER
         val between = FloatArray(1)
@@ -221,6 +229,7 @@ class LocationTest : PhoneTest() {
     /** E06-REQ-13 */
     @Test
     fun aRefusalForGoodLeadsToTheSettings() {
+        val opened = noteOpened()
         standAt(46.6456, 7.6543)
         launchMap()
         tapLocation()
@@ -236,7 +245,8 @@ class LocationTest : PhoneTest() {
         assertEquals(listOf(false, "idle"), listOf(isAsked, state))
         phone.picture("location-refused")
         phone.tapOn(".of-location button")
-        waitForSettings("android.settings.APPLICATION_DETAILS_SETTINGS")
+        waitUntil("the settings of the app", 10) { opened == listOf("android.settings.APPLICATION_DETAILS_SETTINGS package:$APP") }
+        leave()
         allowPrecise()
         comeBack()
         // The dot comes, and the map waits for the next tap.
@@ -249,6 +259,7 @@ class LocationTest : PhoneTest() {
     /** E06-REQ-14, E06-REQ-07 */
     @Test
     fun aSwitchedOffLocationIsSaid() {
+        val opened = noteOpened()
         allowPrecise()
         switchLocation(false)
         launchMap()
@@ -257,7 +268,8 @@ class LocationTest : PhoneTest() {
         assertEquals("idle", state)
         phone.picture("location-off")
         phone.tapOn(".of-location button")
-        waitForSettings("android.settings.LOCATION_SOURCE_SETTINGS")
+        waitUntil("the settings of the location", 10) { opened == listOf("android.settings.LOCATION_SOURCE_SETTINGS") }
+        leave()
         switchLocation(true)
         comeBack()
         assertEquals(listOf(null, "idle"), listOf(notice, state))
@@ -319,9 +331,14 @@ class LocationTest : PhoneTest() {
         Thread.sleep(5000)
         assertEquals("in the background", behind, came())
         assertEquals("in the background", emptyList<String>(), questions())
-        // Until a new position comes, the last one is an old one.
-        timer!!.cancel()
         comeBack()
+        waitForState("ready")
+        // The phone gives the last position again, but until a new one comes, it is an old one.
+        timer!!.cancel()
+        Thread.sleep(1500)
+        leave()
+        comeBack()
+        Thread.sleep(1500)
         assertEquals("idle", state)
         standAt(46.6456, 7.6543)
         waitForState("ready")

@@ -1,6 +1,9 @@
 package com.sunshine.app
 
+import android.app.Activity
+import android.app.Instrumentation
 import android.app.UiAutomation
+import android.content.Intent
 import android.content.SharedPreferences
 import android.view.View
 import android.view.ViewGroup
@@ -15,6 +18,7 @@ import com.sunshine.app.Phone.Companion.shell
 import com.sunshine.app.Phone.Companion.waitFor
 import com.sunshine.app.Phone.Companion.waitUntil
 import java.util.TimeZone
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import org.json.JSONObject
 import org.junit.After
@@ -100,6 +104,21 @@ abstract class PhoneTest {
         keep("state", """{"view":{"lat":46.6863,"lon":7.8632,"zoom":$zoom}}""")
         launch(INTERLAKEN)
         sunIsThere()
+    }
+
+    /** Notes the action and the address of what the app wants to open outside itself, instead of opening it. */
+    protected fun noteOpened(): List<String> {
+        val opened = CopyOnWriteArrayList<String>()
+        val monitor =
+            object : Instrumentation.ActivityMonitor() {
+                override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                    if (intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK == 0 || intent.component != null) return null
+                    opened += listOfNotNull(intent.action, intent.dataString).joinToString(" ")
+                    return Instrumentation.ActivityResult(Activity.RESULT_OK, null)
+                }
+            }
+        InstrumentationRegistry.getInstrumentation().addMonitor(monitor)
+        return opened
     }
 
     protected fun onMain(run: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(run)

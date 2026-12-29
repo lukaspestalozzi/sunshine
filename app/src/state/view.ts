@@ -25,3 +25,6 @@ export const mapView = computed<MapView | null>(() => viewSize.value && { ...cam
 
 /** Whether the information card is open (VIEW-13). */
 export const informationOpen = signal(false);
+
+/** Whether a tap is about to move the map, as soon as it is sure that no second one follows (VIEW-6). */
+export const tapWaits = signal(false);

@@ -341,9 +341,11 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
     fun hears(text: Regex) = find(screen) { text.matches(it.text ?: "") } != null
 
     companion object {
+        private val results: String?
+            get() = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+
         /** A file that Gradle takes off the phone after the tests. */
-        private fun result(name: String): File? =
-            InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it, name) }
+        private fun result(name: String): File? = results?.let { File(it, name) }
 
         fun report(line: String) {
             println(line)
@@ -351,13 +353,16 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
         }
 
         /**
-         * Copies the files to a place that stays when Android forgets the app (`clearPackageData`). The build takes them from
-         * there.
+         * When Android forgets the app before each test (`clearPackageData`), it also deletes the folder of the files. So it
+         * is made before a test, and after it the files go to a place where they stay. The build takes them from there.
          */
+        fun makeResults() {
+            shell("mkdir -p ${results ?: return}")
+        }
+
         fun keepResults() {
-            val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
             shell("mkdir -p /data/local/tmp/results")
-            shell("cp -r $folder/. /data/local/tmp/results")
+            shell("cp -r ${results ?: return}/. /data/local/tmp/results")
         }
 
         /** What a command says that runs with the rights of `adb shell`. */
