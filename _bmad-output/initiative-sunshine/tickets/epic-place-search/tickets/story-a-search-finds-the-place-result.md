@@ -20,7 +20,7 @@ Paths of tests: B = `app/tests/browser/`, U = `app/tests/unit/`, A = `android/ap
 
 Published on 28 December 2026 at 22:04 UTC as version 0.12.0 by [run 52383480027](https://github.com/lukaspestalozzi/sunshine/actions/runs/52383480027) (commit `d122df6`). In that run: 427 unit tests, 656 tests in each of the three engines, and 104 tests on each of the three Android phones, of which each phone skipped one that needs another Android. Two of the seven phone jobs passed only when they were repeated (see "Trials on every device"). The files behind both links are byte for byte those that the run tested.
 
-GitHub had no Mac for the first try of that run, and the second one hadn't ended when this was written. In [run 52377225725](https://github.com/lukaspestalozzi/sunshine/actions/runs/52377225725) (commit `8be1fa6`), 90 tests passed on the iPhone and the iPad, all tests of the search among them. One failed, `testWhatWasFoundIsThereAfterARestartAndWithoutANetwork`, because of two mistakes in the test. It is corrected (`a6c8c06`) and hasn't passed on a Mac yet.
+The iPhone and the iPad passed the same app two hours later, in [run 52405924113](https://github.com/lukaspestalozzi/sunshine/actions/runs/52405924113) (commit `47c229c`, the same code of the app): 99 tests, and one that this iPhone skips. In an earlier run, `testWhatWasFoundIsThereAfterARestartAndWithoutANetwork` had failed because of two mistakes in the test (corrected in `a6c8c06`). The red jobs in that run are a trial of the Android tests that was set up wrongly.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 | --- | --- | --- | --- |
