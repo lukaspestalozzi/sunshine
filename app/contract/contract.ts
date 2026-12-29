@@ -1,5 +1,5 @@
 import { connect } from '../src/platform/connect';
-import type { TileAnswer } from '../src/platform/port';
+import type { KeptRegion, TileAnswer } from '../src/platform/port';
 import { startReadingHeights } from '../src/work/heights';
 
 /*
@@ -42,6 +42,37 @@ const checks: Record<string, () => Promise<string | undefined>> = {
     keptTiles.limit(512);
     seen.push(await from(), await keptTiles.clear(), await from());
     return expect(seen, [true, network, storage, network, storage, true, network]);
+  },
+  'a region keeps its tiles until it is deleted': async () => {
+    const { keptTiles } = port;
+    if (!keptTiles) return undefined;
+    const { content } = keptTiles;
+    const seen: unknown[] = [];
+    const look = async () => {
+      const kinds = await Promise.all([7, 8, 9].map(async (x) => (await keptTiles.stored('map', 12, x, 1, never)).kind));
+      seen.push([content.value.regions.map(({ id, text }) => `${id} ${text}`), kinds]);
+    };
+    const until = (isSo: (region: KeptRegion | undefined) => boolean) =>
+      new Promise<void>((resolve) => {
+        const end = content.subscribe(({ regions }) => isSo(regions.at(-1)) && setTimeout(() => (end(), resolve())));
+      });
+    await port.tile('map', 12, 9, 1, never);
+    keptTiles.addRegion(5, '{"name":"Zürich’s"}', [{ source: 'map', z: 12, west: 7, north: 1, east: 8, south: 1 }]);
+    await until((region) => region?.state === 'complete');
+    const { done, all, bytes, completedAt } = content.value.regions[0] as KeptRegion;
+    seen.push(done, all, bytes === content.value.bytes.map / 1.5, Math.abs(Date.now() - (completedAt ?? 0)) < 60_000);
+    await keptTiles.clear();
+    await look();
+    keptTiles.changeRegion(5, 'b');
+    await until((region) => region?.text === 'b');
+    keptTiles.deleteRegion(5);
+    await until((region) => region === undefined);
+    // The shell releases the tiles after that.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    seen.push(await keptTiles.clear());
+    await look();
+    const [here, gone] = ['tile', 'unavailable'];
+    return expect(seen, [2, 2, true, true, [['5 {"name":"Zürich’s"}'], [here, here, gone]], true, [[], [gone, gone, gone]]]);
   },
   'a 404 means not published': async () => expect((await port.tile('map', 4, 4, 4, never)).kind, 'not published'),
   'a 500 means unavailable': async () => expect((await port.tile('map', 4, 5, 0, never)).kind, 'unavailable'),

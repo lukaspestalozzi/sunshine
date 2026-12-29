@@ -2,7 +2,7 @@ import Foundation
 
 /// The servers of tiles (SRC-1), by the page's names for them (`app/src/platform/port.ts`), with their limits (NETW-4,
 /// NETW-6).
-enum Server: String, CaseIterable {
+enum Server: String, CaseIterable, Codable {
     case map
     case elevation
 

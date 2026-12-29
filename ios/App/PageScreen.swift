@@ -24,8 +24,15 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
                 self?.address.services.tiles.values.forEach { $0.limit(Kept.tilesLimitBytes) }
             },
             "sunshineClearTiles": { [weak self] _ in Task { await self?.clearKeptTiles() } },
+            "sunshineAddRegion": { [weak self] in
+                guard let services = self?.address.services else { return }
+                services.regions.add(Self.read($0))
+                Task { await services.storage.look() }
+            },
+            "sunshineChangeRegion": { [weak self] in self?.address.services.regions.change(Self.read($0)) },
+            "sunshineDeleteRegion": { [weak self] in self?.address.services.regions.delete(Int($0)!) },
             "sunshineShelve": { [weak self] in
-                self?.address.services.shelves.put(try! JSONDecoder().decode(NewTexts.self, from: Data($0.utf8)))
+                self?.address.services.shelves.put(Self.read($0))
             },
             "sunshineClearShelves": { [weak self] _ in
                 self?.address.services.shelves.clear { self?.answer("sunshineshelvescleared", String($0)) }
@@ -37,6 +44,11 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
             // Apps can open their own page only (APPLE-2).
             "sunshineOpenSettings": { [weak self] _ in self?.openLink(URL(string: UIApplication.openSettingsURLString)!) },
         ]
+    }
+
+    /// What the page sends as JSON.
+    private static func read<Content: Decodable>(_ text: String) -> Content {
+        try! JSONDecoder().decode(Content.self, from: Data(text.utf8))
     }
 
     private func pick(_ kind: PickerSheet.Kind, _ text: String) {
@@ -105,7 +117,10 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (screen: PageScreen, _) in
             screen.tell("sunshinewindow")
         }
-        internet.changed = { [weak self] in self?.tell("sunshineonline") }
+        internet.changed = { [weak self] in
+            self?.address.services.regions.look()
+            self?.tell("sunshineonline")
+        }
         locator.changed = { [weak self] in self?.tell("sunshinelocation") }
         locator.asked = { [weak self] in self?.answer("sunshinelocationasked", "'\($0)'") }
         locator.found = { [weak self] in self?.answer("sunshineposition", $0) }
@@ -125,6 +140,10 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
         backSwipe.isEnabled = false
         UIApplication.shared.isIdleTimerDisabled = false
         locator.give("stop")
+        address.services.regions.changed = { [weak self] in
+            self?.address.services.background.look()
+            self?.tell("sunshineregions")
+        }
         setStartScripts()
         webView.load(URLRequest(url: PageAddress.page))
     }
@@ -135,6 +154,12 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
         tell("sunshinetimezone")
         locator.isInFront = true
         Task { await locator.look() }
+        address.services.background.comeToFront()
+    }
+
+    func goAway() {
+        locator.isInFront = false
+        address.services.background.goToBackground()
     }
 
     /// The page alone has ended, which is no launch (AD-11).
@@ -172,6 +197,7 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
             window.sunshineWindow = { textScale: \(size / 100), isReadAloud: \(UIAccessibility.isVoiceOverRunning) };
             window.sunshineOnline = \(internet.isThere);
             window.sunshineTimeZone = '\(TimeZone.current.identifier)';
+            window.sunshineRegions = \(address.services.regions.content);
             window.sunshineLocation = { access: '\(locator.access)', isOn: \(locator.isOn) };
             window.sunshineStart = { isLaunch: \(isLaunch), kept: \(Kept.state.script), settings: \(Kept.settings.script) };
             """

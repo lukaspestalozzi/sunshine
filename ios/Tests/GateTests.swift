@@ -259,7 +259,7 @@ final class GateTests: XCTestCase {
     func testTheChosenLimitHoldsFromTheStart() async {
         Kept.tilesLimit.text = "0"
         defer { Kept.tilesLimit.text = nil }
-        let tiles = Services(in: folder) { true }.tiles[.map]!
+        let tiles = Services(in: folder, internet: Internet(), scheduler: MadeUpScheduler()).tiles[.map]!
         // A single tile always has room.
         for (x, origin) in [(1, Origin.network), (1, .storage), (2, .network), (1, .network)] {
             assertFrom(origin, await ask(TileId(z: 11, x: x, y: 1), tiles))

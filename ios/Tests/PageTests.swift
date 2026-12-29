@@ -6,6 +6,8 @@ import XCTest
 /// The page inside the shell's web view.
 @MainActor
 final class PageTests: XCTestCase {
+    private let scheduler = MadeUpScheduler()
+
     override func tearDown() async throws {
         unsetenv("TZ")
         NSTimeZone.resetSystemTimeZone()
@@ -17,7 +19,8 @@ final class PageTests: XCTestCase {
         showing address: URL = PageAddress.page, rule: TileServer.Rule? = nil, kept: [Kept: String] = [:]
     ) async throws -> PageScreen {
         let screen = try await emptyScreen()
-        screen.address.services = Services(in: .temporaryDirectory.appending(path: UUID().uuidString)) { screen.internet.isThere }
+        screen.address.services = Services(
+            in: .temporaryDirectory.appending(path: UUID().uuidString), internet: screen.internet, scheduler: scheduler)
         for one in Kept.allCases { one.text = kept[one] }
         // Most tests begin after the hint of the first start.
         if kept[.settings] == nil { Kept.settings.text = known() }
@@ -505,6 +508,69 @@ final class PageTests: XCTestCase {
         try await tap(".open-search", on: screen)
         let recent = try await titles(screen)
         XCTAssertEqual(recent, [])
+    }
+
+    /// E07-REQ-06 to E07-REQ-08, E07-REQ-11, E07-REQ-14, E07-REQ-15, E07-REQ-20, E07-REQ-24, E07-REQ-28, E07-REQ-34
+    func testADownloadedAreaIsThereWithoutANetwork() async throws {
+        let here = "46.6863° N, 7.8632° E"
+        let view = #"{"view":{"lat":46.6863,"lon":7.8632,"zoom":15}}"#
+        let screen = try await screen(kept: [.state: view, .settings: known(#""tiles":true"#)])
+        defer { screen.internet.set(true) }
+        try await TileServer.mapTilesArrive()
+        try await sunIsThere(screen)
+        let height = try await altitude(screen)
+        try await tap(".open-settings", on: screen)
+        try await tap("[data-opens=offlineMaps]", on: screen)
+        try await tap(".primary", on: screen)
+        try await eventually("a part of it") { try await percent(screen) >= 10 }
+
+        try await tap("[aria-label=\"Rename region\"]", on: screen)
+        let rename = """
+            const input = document.querySelector('dialog input');
+            input.value = 'Harder';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.form.requestSubmit();
+            """
+        try await run(rename, on: screen)
+        try await eventually("the new name") { try await text(".region button", on: screen).hasPrefix("Harder") }
+
+        // iOS gives no time in the background.
+        screen.goAway()
+        try await eventually("the pause") { try await region(screen) == "Paused · open Sunshine to continue" }
+        try await Task.sleep(for: .seconds(1))
+        let before = try await TileServer.everything().count
+        try await Task.sleep(for: .seconds(2))
+        let after = try await TileServer.everything().count
+        XCTAssertEqual(after, before)
+        screen.comeBack()
+        try await eventually("the end", within: 240) { try await region(screen).contains(" MiB") }
+
+        // Nothing but the region is left.
+        try await run("webkit.messageHandlers.sunshineClearTiles.postMessage('')", on: screen)
+        try await Task.sleep(for: .seconds(2))
+        screen.internet.set(false)
+        try await TileServer.reset()
+        try await reopen(screen, isLaunch: true, at: here)
+        try await sunIsThere(screen)
+        let offline = try await altitude(screen)
+        XCTAssertEqual(offline, height)
+        let requests = try await TileServer.everything().map(\.path)
+        XCTAssertEqual(requests, [])
+
+        try await tap(".open-settings", on: screen)
+        try await tap("[data-opens=offlineMaps]", on: screen)
+        let kept = try await text(".region button", on: screen)
+        XCTAssertTrue(kept.hasPrefix("Harder"))
+        try await tap("[aria-label=\"Delete region\"]", on: screen)
+        try await tap("dialog .destructive", on: screen)
+        try await eventually("an empty list") { try await text(".none", on: screen) == "No offline regions yet" }
+    }
+
+    /// What the page says of the only region.
+    private func region(_ screen: PageScreen) async throws -> String { try await text(".region small", on: screen) }
+
+    private func percent(_ screen: PageScreen) async throws -> Int {
+        try await region(screen).firstMatch(of: /^Downloading (\d+) %$/).flatMap { Int($0.1) } ?? -1
     }
 
     /// E02-REQ-12

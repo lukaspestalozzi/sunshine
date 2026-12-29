@@ -20,19 +20,25 @@ final class PageAddress: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         let url = task.request.url!
         // What the page asks for stands behind the folder of its own files, however deep that one lies.
-        let steps = Array(url.pathComponents.drop { !["tiles", "search", "shelves"].contains($0) })
+        let steps = Array(url.pathComponents.drop { !["tiles", "stored", "search", "shelves"].contains($0) })
         switch steps.first {
-        case "tiles":
+        case "tiles", "stored":
             let numbers = steps.dropFirst(2).compactMap { Int($0) }
             guard numbers.count == 3, let server = Server(rawValue: steps[1]) else { preconditionFailure("Not a tile: \(url)") }
-            let request = services.tiles[server]!.get(TileId(z: numbers[0], x: numbers[1], y: numbers[2])) { [weak self] answer in
-                switch answer {
+            let (tiles, id) = (services.tiles[server]!, TileId(z: numbers[0], x: numbers[1], y: numbers[2]))
+            let give: (TileAnswer) -> Void = { [weak self] in
+                switch $0 {
                 case .tile(let data, let origin): self?.answer(task, "image/\(server.type)", data, from: origin)
                 case .notPublished: self?.answer(task, 404)
                 case .unavailable: self?.answer(task, 503)
                 }
             }
-            open[ObjectIdentifier(task)] = request.drop
+            if steps[0] == "tiles" {
+                open[ObjectIdentifier(task)] = tiles.get(id, answer: give).drop
+            } else {
+                open[ObjectIdentifier(task)] = {}
+                tiles.stored(id, answer: give)
+            }
         case "search":
             let request = services.photon.get(url.query(percentEncoded: true)!) { [weak self] text in
                 if let text { self?.answer(task, Self.text, text, from: .network) } else { self?.answer(task, 503) }

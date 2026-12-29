@@ -25,11 +25,18 @@ final class Gate: NSObject {
     private static let connectionKept = Duration.seconds(30)
     /// NETW-9: the pause after a 429 without `Retry-After`.
     private static let defaultPause = Duration.seconds(5)
+    /// NETW-4: of a download.
+    private static let downloadsInProgress = 2
+    /// NETW-4: so far apart, at most 5 of them begin in any second.
+    private static let betweenDownloads = Duration.milliseconds(200)
 
     @MainActor
     final class Request {
         private unowned let gate: Gate
+        fileprivate let isOfDownload: Bool
         fileprivate var message: URLRequest!
+        /// What it asks for, for `isAskedFor`.
+        fileprivate var tile: TileId?
         /// Who asked may hold the request in here, so it is given up with the last use.
         fileprivate var answered: ((Answer?) -> Void)?
         /// Whether nobody needs its answer any more.
@@ -38,17 +45,24 @@ final class Gate: NSObject {
         fileprivate var data = Data()
         fileprivate var watch: Task<Void, Never>?
 
-        init(at gate: Gate) {
+        init(at gate: Gate, isOfDownload: Bool = false) {
             self.gate = gate
+            self.isOfDownload = isOfDownload
         }
 
         /// Sends it as soon as the limits allow it. `answered` gets what the server says, or nothing for a failure, unless the
         /// request is dropped.
-        func send(_ message: URLRequest, answered: @escaping (Answer?) -> Void) {
+        func send(_ message: URLRequest, for tile: TileId? = nil, answered: @escaping (Answer?) -> Void) {
             self.message = message
+            self.tile = tile
             self.answered = answered
-            gate.waiting.append(self)
-            gate.pump()
+            if isOfDownload {
+                gate.lastDownloadAt = .now
+                gate.start(self)
+            } else {
+                gate.waiting.append(self)
+                gate.pump()
+            }
         }
 
         /// Drops it when it is no longer needed. One that still waits is never sent.
@@ -56,6 +70,7 @@ final class Gate: NSObject {
             isDropped = true
             answered = nil
             gate.waiting.removeAll { $0 === self }
+            gate.downloads.removeAll { $0 === self }
             if let task {
                 task.cancel()
                 gate.end(task.taskIdentifier)
@@ -67,6 +82,12 @@ final class Gate: NSObject {
     private let limits: Limits
     private var waiting: [Request] = []
     private var inProgress: [Int: Request] = [:]
+    /// Those of a download, from their begin on. They have limits of their own, so that nothing else waits for them.
+    private var downloads: [Request] = []
+    /// When the last one of them began, and until when the download waits by itself.
+    private var lastDownloadAt: ContinuousClock.Instant?
+    private var downloadsHeldUntil = ContinuousClock.now
+    private var downloadWakeUp: Task<Void, Never>?
     private var pausedUntil = ContinuousClock.now
     private var wakeUp: Task<Void, Never>?
     /// The last word of the server: its certificate, or a part of an answer.
@@ -90,9 +111,46 @@ final class Gate: NSObject {
         self.limits = limits
     }
 
+    /// Whether a request for this tile, that isn't one of a download, waits or is in progress.
+    func isAskedFor(_ tile: TileId) -> Bool {
+        waiting.contains { $0.tile == tile } || inProgress.values.contains { $0.tile == tile }
+    }
+
+    /// What a download does when it may begin a request: it calls `requestOfDownload` and says so, or has none to begin now.
+    var beginDownload: () -> Bool = { false }
+
+    /// Lets a download begin as many requests as the limits allow, now and later on (NETW-4).
+    func download() {
+        downloadWakeUp?.cancel()
+        while downloads.count < Self.downloadsInProgress {
+            let next = max(pausedUntil, downloadsHeldUntil, lastDownloadAt.map { $0 + Self.betweenDownloads } ?? .now)
+            if ContinuousClock.now < next {
+                downloadWakeUp = Task {
+                    try? await Task.sleep(until: next)
+                    if !Task.isCancelled { download() }
+                }
+                return
+            }
+            if !beginDownload() { return }
+        }
+    }
+
+    /// A request of a download. It counts for the limits from now on, and is sent at once.
+    func requestOfDownload() -> Request {
+        let request = Request(at: self, isOfDownload: true)
+        lastDownloadAt = .now
+        downloads.append(request)
+        return request
+    }
+
+    /// Lets no download begin a request for so long from now.
+    func holdDownloads(for pause: Duration) {
+        downloadsHeldUntil = .now + pause
+    }
+
     private func pump() {
         wakeUp?.cancel()
-        while !waiting.isEmpty, inProgress.count < limits.inProgress {
+        while !waiting.isEmpty, inProgress.values.count(where: { !$0.isOfDownload }) < limits.inProgress {
             if ContinuousClock.now < pausedUntil {
                 wakeUp = Task { [pausedUntil] in
                     try? await Task.sleep(until: pausedUntil)
@@ -100,13 +158,16 @@ final class Gate: NSObject {
                 }
                 return
             }
-            let request = waiting.removeFirst()
-            let task = session.dataTask(with: request.message)
-            request.task = task
-            inProgress[task.taskIdentifier] = request
-            watch(request)
-            task.resume()
+            start(waiting.removeFirst())
         }
+    }
+
+    private func start(_ request: Request) {
+        let task = session.dataTask(with: request.message)
+        request.task = task
+        inProgress[task.taskIdentifier] = request
+        watch(request)
+        task.resume()
     }
 
     /// Fails the request when its time is over, or when it gets no connection. The phone doesn't say when a request has one.
@@ -126,6 +187,7 @@ final class Gate: NSObject {
     private func end(_ id: Int) -> Request? {
         guard let request = inProgress.removeValue(forKey: id) else { return nil }
         request.watch?.cancel()
+        downloads.removeAll { $0 === request }
         pump()
         return request
     }

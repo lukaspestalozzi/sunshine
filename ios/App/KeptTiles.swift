@@ -22,6 +22,8 @@ final class KeptTiles {
     private let server: Server
     private let store: TileStore
     private let isOnline: () -> Bool
+    /// Loads this server's part of the regions.
+    private(set) lazy var loader = Loader(gate, store, isOnline: isOnline) { [self] in load($0, isRenewal: $1, answered: $2) }
 
     init(_ gate: Gate, server: Server, store: TileStore, isOnline: @escaping () -> Bool) {
         self.gate = gate
@@ -36,30 +38,70 @@ final class KeptTiles {
         Task {
             let kept = await store.find(id)
             if request.isDropped { return }
-            if let kept, .now < kept.freshUntil || !isOnline() {
+            if let kept, .now < kept.freshUntil || !isOnline() || kept.isOfRegion {
                 answer(kept.answer(from: .storage))
+                if kept.freshUntil <= .now, isOnline() { loader.renew(id) }
                 return
             }
+            let give = { (tile: KeptTile?) in
+                if !request.isDropped { answer(tile?.answer(from: .network) ?? kept?.answer(from: .storage) ?? .unavailable) }
+            }
+            if loader.join(id, give) { return }
             // Without a kept tile the server is asked offline, too, in case the phone is wrong about its network.
-            request.send(message(id, kept)) { [self] said in
+            request.send(message(id, kept), for: id) { [self] said in
                 let tile = said.flatMap { read($0, kept) }
                 Task {
                     if let tile { await store.keep(id, tile) }
-                    if !request.isDropped { answer(tile?.answer(from: .network) ?? kept?.answer(from: .storage) ?? .unavailable) }
+                    give(tile)
+                    loader.report()
                 }
             }
         }
         return request
     }
 
-    /// Keeps at most this much from now on.
-    func limit(_ bytes: Int64) {
-        Task { await store.limit(bytes) }
+    /// Gets a tile only if it is stored, whatever its age.
+    func stored(_ id: TileId, answer: @escaping (TileAnswer) -> Void) {
+        Task { answer(await store.find(id)?.answer(from: .storage) ?? .unavailable) }
     }
 
-    /// Removes all kept tiles, and says whether that worked.
+    /// Asks for a tile of a region that isn't stored, or again for one that is. `answered` gets the tile, if any, and whether it
+    /// is stored now.
+    private func load(_ id: TileId, isRenewal: Bool, answered: @escaping (KeptTile?, Bool) -> Void) -> Gate.Request {
+        let request = gate.requestOfDownload()
+        Task {
+            let kept = await store.find(id)
+            if request.isDropped { return }
+            if let kept, !isRenewal {
+                // The map has loaded it meanwhile.
+                request.drop()
+                return answered(kept, true)
+            }
+            request.send(message(id, kept)) { [self] said in
+                let tile = said.flatMap { read($0, kept) }
+                Task {
+                    var isStored = false
+                    if let tile { isStored = await store.keep(id, tile) }
+                    answered(tile, isStored)
+                }
+            }
+        }
+        return request
+    }
+
+    /// Keeps at most this much from now on, beside the regions.
+    func limit(_ bytes: Int64) {
+        Task {
+            await store.limit(bytes)
+            loader.report()
+        }
+    }
+
+    /// Removes all tiles that no region needs, and says whether that worked.
     func clear() async -> Bool {
-        await store.clear()
+        let isCleared = await store.clear()
+        loader.report()
+        return isCleared
     }
 
     /// Asks for a tile whose time has run out with a condition.

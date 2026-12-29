@@ -1,11 +1,14 @@
 import Foundation
 
-/// The one way to each server (AD-4), and what the phone keeps of the searches.
+/// The one way to each server (AD-4), what the phone keeps of the searches, and the offline regions.
 @MainActor
 struct Services {
     let tiles: [Server: KeptTiles]
     let photon: Photon
     let shelves: Shelves
+    let regions: Regions
+    let storage = Storage()
+    let background: Background
 
     /// How the app introduces itself (NETW-2).
     private static var userAgent: String {
@@ -15,7 +18,8 @@ struct Services {
     }
 
     /// Everything that is kept lies in this folder.
-    init(in folder: URL, isOnline: @escaping () -> Bool) {
+    init(in folder: URL, internet: Internet, scheduler: any BackgroundScheduler) {
+        let isOnline = { internet.isThere }
         var tiles: [Server: KeptTiles] = [:]
         for server in Server.allCases {
             let store = TileStore(folder.appending(path: "tiles/\(server.rawValue).db"), limitBytes: Kept.tilesLimitBytes)
@@ -25,5 +29,12 @@ struct Services {
         self.tiles = tiles
         photon = Photon(userAgent: Self.userAgent)
         shelves = Shelves(folder.appending(path: "searches/searches.db"))
+        let regions = Regions(
+            folder.appending(path: "regions/regions.json"), tiles.mapValues(\.loader), isOnline: isOnline,
+            isStorageLow: { [storage] in storage.isLow })
+        self.regions = regions
+        background = Background(regions, scheduler)
+        storage.changed = { regions.look() }
+        storage.watch { regions.isUnfinished }
     }
 }

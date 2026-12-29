@@ -11,15 +11,16 @@ final class DatabaseFile {
         self.file = file
     }
 
-    /// Uses the database. `prepare` makes the tables, each time the file is opened.
-    func attempt(prepare: (Database) throws -> Void, _ use: (Database) throws -> Void) {
+    /// Uses the database, and gives nothing on a failure. `prepare` makes the tables, each time the file is opened.
+    @discardableResult
+    func attempt<Result>(prepare: (Database) throws -> Void, _ use: (Database) throws -> Result) -> Result? {
         do {
             let database = try database ?? open(prepare)
             self.database = database
-            try use(database)
+            return try use(database)
         } catch {
-            guard let failure = error as? Database.Failure, failure.isDamage else { return }
-            remove()
+            if let failure = error as? Database.Failure, failure.isDamage { remove() }
+            return nil
         }
     }
 
@@ -115,6 +116,16 @@ final class Database {
             guard result == SQLITE_ROW else { throw Failure(code: result) }
             if !read(Row(statement: statement)) { return }
         }
+    }
+
+    /// The only number that a query gives.
+    func number(_ sql: String, _ values: [Value] = []) throws -> Int64 {
+        var number: Int64 = 0
+        try run(sql, values) { row in
+            number = row.number(0)
+            return false
+        }
+        return number
     }
 
     /// Does all of it or nothing.
