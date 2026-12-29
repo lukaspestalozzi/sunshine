@@ -134,6 +134,12 @@ for (const which of ['a mouse', 'a finger']) {
 test('E03-REQ-25, INV-3, SITE-4: above the picture the map answers, and the wheel zooms wherever the map shows', async ({ sunshine }) => {
   await sunshine.openAt(SUMMER);
   const { mouse } = sunshine.page;
+  // The way to another place and back tells the zoom. The ridge of that place is higher and stands until this one is computed.
+  const zoomHere = async () => {
+    const zoom = await sunshine.zoom();
+    await sunshine.sunIsThere();
+    return zoom;
+  };
   const x = 60;
   const { ridge, path } = await edgeAt(sunshine, x);
   const place = await sunshine.coordinates.innerText();
@@ -143,13 +149,13 @@ test('E03-REQ-25, INV-3, SITE-4: above the picture the map answers, and the whee
   await mouse.move(x, ridge + 5);
   await mouse.wheel(0, -200);
   await sunshine.rest();
-  expect(await sunshine.zoom()).toBeCloseTo(13, 1);
+  expect(await zoomHere()).toBeCloseTo(13, 1);
   await expect(sunshine.coordinates).toHaveText(place);
   // Between the ridge and the path it zooms the map, about the pointer.
   await mouse.move(x, (ridge + path) / 2);
   await mouse.wheel(0, -200);
   await sunshine.rest();
-  const zoom = await sunshine.zoom();
+  const zoom = await zoomHere();
   expect(zoom).toBeGreaterThan(13.1);
   await expect(sunshine.coordinates).not.toHaveText(place);
 
@@ -160,7 +166,7 @@ test('E03-REQ-25, INV-3, SITE-4: above the picture the map answers, and the whee
   await mouse.move(x, above);
   await mouse.wheel(0, 200);
   await sunshine.rest();
-  expect(await sunshine.zoom()).toBeLessThan(zoom - 0.1);
+  expect(await zoomHere()).toBeLessThan(zoom - 0.1);
   await mouse.down();
   await mouse.move(x + 40, above, { steps: 6 });
   await sunshine.rest();
