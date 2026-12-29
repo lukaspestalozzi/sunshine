@@ -44,7 +44,7 @@ Word for word from the epic. The rule in brackets holds the details and binds wi
 
 | ID | Input or condition | Expected | Check |
 | --- | --- | --- | --- |
-| E03-REQ-39, E03-REQ-24 | 21 June, four hours of the day, and at each a drag from 21 pt above the picture, its edge, between path and ridge, the ridge and the hours, that ends over the map | The sun stands under the finger, and the map doesn't move | Engines; Android; iPhone, beside the sun |
+| E03-REQ-39, E03-REQ-24 | 21 June, four hours of the day, and at each a drag from 21 pt above the picture, its edge, between path and ridge, the ridge and the hours, that ends over the map | The sun stands under the finger, and the map doesn't move | Engines, in Chromium also with a finger; Android; iPhone, beside the sun |
 | E03-REQ-39, SITE-4 | The wheel over the ridge, between ridge and path, and above; a drag above | Nothing; the map zooms; the map moves, and the time stays | Engines |
 | E03-REQ-25 | A tap between ridge and path, and a swipe up that begins on the ridge | The step at that point; nothing | Engines |
 | E03-REQ-39, SITE-3 | A drag that the system ends, as the way back at the edge of a phone | The time from before | Engines |

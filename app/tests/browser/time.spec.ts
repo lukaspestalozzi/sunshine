@@ -1,3 +1,4 @@
+import { fingerOn } from './finger.ts';
 import type { MapPage } from './map-page.ts';
 import { boxOf } from './windows.ts';
 import { expect, test } from './test.ts';
@@ -97,36 +98,38 @@ const SUMMER = '2025-06-21T13:00:00+02:00';
 /** So far above the picture a finger still means the sun (INFO-5). */
 const REACH = 24;
 
-test('INFO-5: from the path down to the hours every drag moves the sun, and none the map', async ({ sunshine }) => {
-  await sunshine.openAt(SUMMER);
-  const { mouse } = sunshine.page;
-  const hours = await sunshine.ridge.locator('text').evaluateAll((all) => all.map((one) => [Number(one.textContent), Number(one.getAttribute('x'))] as const));
-  const [first, last] = [hours[0], hours.at(-1)] as [readonly [number, number], readonly [number, number]];
-  const xAt = (hour: number) => first[1] + ((hour - first[0]) * (last[1] - first[1])) / (last[0] - first[0]);
-  const place = await sunshine.coordinates.innerText();
-  const bottom = (await boxOf(sunshine.ridge)).bottom;
-  for (const hour of [7, 10, 16, 19]) {
-    const x = Math.round(xAt(hour));
-    const { ridge, path } = await edgeAt(sunshine, x);
-    const top = Math.min(ridge, path);
-    for (const y of [top - REACH + 3, top, (ridge + path) / 2, ridge + 5, bottom - 6]) {
-      // Away from the sun, which then comes to the finger and goes with it, also over the map.
-      await sunshine.now.click();
-      await expect(sunshine.time).toHaveText('13:00');
-      await mouse.move(x, Math.round(y));
-      await mouse.down();
-      const to = Math.round(xAt(hour < 13 ? hour + 2 : hour - 2));
-      await mouse.move((x + to) / 2, Math.round(y) - 40, { steps: 3 });
-      await mouse.move(to, 300, { steps: 3 });
-      await sunshine.frames(1);
-      expect(Math.abs((await grip(sunshine)).x - to), `${hour} h, ${y}`).toBeLessThan(2);
-      await mouse.up();
-      await sunshine.rest();
-      expect(Math.abs((await grip(sunshine)).x - to)).toBeLessThan(2);
-      await expect(sunshine.coordinates).toHaveText(place);
+for (const which of ['a mouse', 'a finger']) {
+  test(`INFO-5: from the path down to the hours every drag of ${which} moves the sun, and none the map`, async ({ sunshine, browserName }) => {
+    test.skip(which === 'a finger' && browserName !== 'chromium', 'The other browsers have no finger for a test');
+    await sunshine.openAt(SUMMER);
+    const hand = which === 'a finger' ? await fingerOn(sunshine.page) : sunshine.page.mouse;
+    const hours = await sunshine.ridge.locator('text').evaluateAll((all) => all.map((one) => [Number(one.textContent), Number(one.getAttribute('x'))] as const));
+    const [first, last] = [hours[0], hours.at(-1)] as [readonly [number, number], readonly [number, number]];
+    const xAt = (hour: number) => first[1] + ((hour - first[0]) * (last[1] - first[1])) / (last[0] - first[0]);
+    const place = await sunshine.coordinates.innerText();
+    const bottom = (await boxOf(sunshine.ridge)).bottom;
+    for (const hour of [7, 10, 16, 19]) {
+      const x = Math.round(xAt(hour));
+      const { ridge, path } = await edgeAt(sunshine, x);
+      const top = Math.min(ridge, path);
+      for (const y of [top - REACH + 3, top, (ridge + path) / 2, ridge + 5, bottom - 6]) {
+        // Away from the sun, which then comes to the finger and goes with it, also over the map.
+        await sunshine.now.click();
+        await expect(sunshine.time).toHaveText('13:00');
+        await hand.move(x, Math.round(y));
+        await hand.down();
+        const to = Math.round(xAt(hour < 13 ? hour + 2 : hour - 2));
+        await hand.move((x + to) / 2, Math.round(y) - 40, { steps: 3 });
+        await hand.move(to, 300, { steps: 3 });
+        await expect.poll(async () => Math.abs((await grip(sunshine)).x - to), `${hour} h, ${y}`).toBeLessThan(2);
+        await hand.up();
+        await sunshine.rest();
+        expect(Math.abs((await grip(sunshine)).x - to)).toBeLessThan(2);
+        await expect(sunshine.coordinates).toHaveText(place);
+      }
     }
-  }
-});
+  });
+}
 
 test('E03-REQ-25, INV-3, SITE-4: above the picture the map answers, and the wheel zooms wherever the map shows', async ({ sunshine }) => {
   await sunshine.openAt(SUMMER);

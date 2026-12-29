@@ -1857,6 +1857,8 @@ dialog h2 {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   cursor: ew-resize;
+  /* For all in it: browsers pass over this rule on the paths themselves, and would take a finger's drag for themselves. */
+  touch-action: none;
 }
 
 .ridge {
@@ -1873,7 +1875,6 @@ dialog h2 {
   fill: var(--paper);
   filter: drop-shadow(0 -1px 3px rgb(20 32 43 / 35%));
   pointer-events: fill;
-  touch-action: none;
 }
 
 /* Not seen: the ridge, the path and all below them, and half a touch target around that. */
@@ -1881,7 +1882,6 @@ dialog h2 {
   stroke-width: var(--spacing-touch);
   stroke-linejoin: round;
   pointer-events: all;
-  touch-action: none;
 }
 
 .fog {
@@ -1962,7 +1962,6 @@ dialog h2 {
 .time,
 .grip {
   pointer-events: auto;
-  touch-action: none;
 }
 
 .sun > .time {
