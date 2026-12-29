@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 
 @testable import Sunshine
@@ -11,6 +12,8 @@ final class LoaderTests: XCTestCase {
     private var folder: URL!
     private var isOnline = true
     private var isStorageLow = false
+    /// The network is gone, but too short for the phone to say so.
+    private var isLost = false
     private var tiles: [Server: KeptTiles] = [:]
     private var regions: Regions!
 
@@ -20,7 +23,7 @@ final class LoaderTests: XCTestCase {
         try? FileManager.default.removeItem(at: all)
         folder = all.appending(path: UUID().uuidString)
         try await TileServer.reset()
-        (isOnline, isStorageLow) = (true, false)
+        (isOnline, isStorageLow, isLost) = (true, false, false)
         start()
     }
 
@@ -36,7 +39,7 @@ final class LoaderTests: XCTestCase {
             tiles[server] = KeptTiles(
                 Gate(userAgent: "Tests", limits: server.limits), server: server,
                 store: TileStore(folder.appending(path: "\(server.rawValue).db"), limitBytes: limitBytes)
-            ) { self.isOnline }
+            ) { self.isOnline && !self.isLost }
         }
         regions = Regions(folder.appending(path: "regions/regions.json"), tiles.mapValues(\.loader)) { self.isOnline } isStorageLow: {
             self.isStorageLow
@@ -175,6 +178,19 @@ final class LoaderTests: XCTestCase {
         try await waitFor("complete", within: 90)
     }
 
+    /// E07-REQ-17, NETW-8: an answer that was on its way doesn't end the waiting.
+    func testAServerThatFailsNowAndThenIsLeftAloneToo() async throws {
+        try await TileServer.setRule(.init(path: "^/12/1/", delay: 3000))
+        // The server never has the second one.
+        add(1, range(12, 1...1), range(4, 5...5), range(13, 1...3))
+        try await eventually("the third request") { try await TileServer.log().count >= 3 }
+        let log = try await TileServer.log()
+        XCTAssertEqual(log.prefix(2).map(\.status), [200, 500])
+        XCTAssertGreaterThan(log[0].end!, log[1].end!)
+        XCTAssertTrue((4900...8000).contains(log[2].start - log[1].end!), "\(log[2].start - log[1].end!)")
+        regions.delete(1)
+    }
+
     /// NETW-9: the pause that a server asks for holds the download, too.
     func testAPauseHoldsTheDownload() async throws {
         try await TileServer.setRule(.init(status: 429, retryAfter: "8"))
@@ -256,6 +272,53 @@ final class LoaderTests: XCTestCase {
         let after = try await TileServer.log().count
         XCTAssertEqual(after, before)
         XCTAssertEqual(states, [state, "waiting"])
+    }
+
+    /// E07-REQ-19: nobody says that the network is there again when nobody has said that it was gone.
+    func testALossOfTheNetworkThatNobodyNoticesStopsNothing() async throws {
+        try await TileServer.setRule(.init(delay: 300))
+        add(1, range(12, 1...12))
+        try await eventually("some tiles") { shown[0].done >= 3 }
+        isLost = true
+        try await Task.sleep(for: .milliseconds(1500))
+        isLost = false
+        try await waitFor("complete")
+        let asked = try await TileServer.log().count
+        XCTAssertEqual(asked, 12)
+    }
+
+    /// E07-REQ-19, E07-REQ-20: what the phone's storage refuses for a while, and nobody says when it does no longer.
+    func testTheDownloadGoesOnWhenTilesCanBeWrittenAgain() async throws {
+        _ = await origins((1...2).map { id(12, $0) })
+        var other: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(folder.appending(path: "map.db").path(percentEncoded: false), &other), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(other, "BEGIN IMMEDIATE", nil, nil, nil), SQLITE_OK)
+        add(1, range(12, 1...6))
+        try await waitFor("no storage")
+        sqlite3_close(other)
+        try await waitFor("complete")
+        let asked = try await TileServer.log().count
+        XCTAssertEqual(asked, 6)
+    }
+
+    /// E07-REQ-27: what is there of a region stays from the moment on that it is added, however long it waits.
+    func testWhatIsThereOfAWaitingRegionStays() async throws {
+        _ = await origins((1...3).map { id(12, $0) })
+        isOnline = false
+        add(1, range(13, 1...9))
+        add(2, range(12, 1...2))
+        try await waitFor("no network", "waiting")
+        try await eventually("what is there") { shown[1].done == 2 }
+        let isCleared = await tiles[.map]!.clear()
+        XCTAssertTrue(isCleared)
+        var there = await origins((1...3).map { id(12, $0) })
+        XCTAssertEqual(there, [.storage, .storage, .network])
+        regions.delete(2)
+        try await Task.sleep(for: .seconds(1))
+        let isClearedAgain = await tiles[.map]!.clear()
+        XCTAssertTrue(isClearedAgain)
+        there = await origins([id(12, 1)])
+        XCTAssertEqual(there, [.network])
     }
 
     /// E07-REQ-19, E07-REQ-28: another start goes on with what is there, and a complete region stays one.

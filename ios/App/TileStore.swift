@@ -187,6 +187,9 @@ actor TileStore {
         }
     }
 
+    /// What is there of a column stays from now on, as long as this region needs it. Says whether that worked.
+    func mark(_ column: TileRange, of id: Int) -> Bool { counts[id] != nil && claim(column) != nil }
+
     /// No region that is gone needs a column any more. What no other region needs either counts for the limit from now on. Says
     /// whether that worked.
     func release(_ column: TileRange) -> Bool {
@@ -200,6 +203,11 @@ actor TileStore {
             book(released, isOfRegion: false)
             return true
         } ?? false
+    }
+
+    /// What was done until now also outlasts a loss of the phone's power, and a file with less in it gets smaller.
+    func settle() {
+        attempt { try $0.run("PRAGMA wal_checkpoint(TRUNCATE)") }
     }
 
     private func nextUse(isOfRegion: Bool) -> Int64 {
@@ -225,10 +233,9 @@ actor TileStore {
         attempt { database in
             if browsedBytes <= limit { return false }
             if try makeRoom(database, within: limit) { return true }
-            // Some may lie in a region that hasn't had its turn yet.
+            // Some may lie in a region that is just being marked.
             try count(database)
-            // Only then the file gets smaller.
-            try database.run("PRAGMA wal_checkpoint(TRUNCATE)")
+            settle()
             return false
         }
     }

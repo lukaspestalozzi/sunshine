@@ -119,6 +119,46 @@ final class GateTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(log[1].start - log[0].start, 5000)
     }
 
+    /// NETW-9: the server may ask for a pause while a download looks into the store.
+    func testADownloadThatWasBegunBeforeAPauseIsNotSentInIt() async throws {
+        let gate = Gate(userAgent: "Tests", limits: Server.map.limits)
+        let download = gate.requestOfDownload()
+        try await TileServer.setRule(.init(status: 429, retryAfter: "5"))
+        let refusal = await answer(to: Gate.Request(at: gate), for: 1)
+        XCTAssertEqual(refusal?.response.statusCode, 429)
+        let second = await answer(to: download, for: 2)
+        XCTAssertNil(second)
+        let sent = try await TileServer.log().count
+        XCTAssertEqual(sent, 1)
+    }
+
+    /// NETW-4: the requests of a download are sent far enough apart, however long the store takes.
+    func testASlowStoreBringsNoRequestsOfADownloadCloserTogether() async throws {
+        let gate = Gate(userAgent: "Tests", limits: Server.map.limits)
+        var begun = 0
+        gate.beginDownload = {
+            if begun == 8 { return false }
+            begun += 1
+            let (number, request) = (begun, gate.requestOfDownload())
+            Task {
+                if number % 2 == 1 { try? await Task.sleep(for: .milliseconds(300)) }
+                _ = await self.answer(to: request, for: number)
+                gate.download()
+            }
+            return true
+        }
+        gate.download()
+        try await eventually("all of them") { try await TileServer.log().count == 8 }
+        let starts = try await TileServer.log().map(\.start)
+        XCTAssertTrue(zip(starts, starts.dropFirst()).allSatisfy { $1 - $0 >= 150 }, "\(starts)")
+    }
+
+    private func answer(to request: Gate.Request, for x: Int) async -> Answer? {
+        await withCheckedContinuation { answer in
+            request.send(URLRequest(url: Server.map.address(of: TileId(z: 11, x: x, y: 1)))) { answer.resume(returning: $0) }
+        }
+    }
+
     /// The server closes a connection that rests for more than 5 s. The next request must not fail on it.
     func testATileArrivesAfterARest() async throws {
         _ = data(await ask(TileId(z: 11, x: 1, y: 1)))

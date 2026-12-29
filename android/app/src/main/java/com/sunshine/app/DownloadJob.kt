@@ -21,7 +21,7 @@ class DownloadJob : JobService() {
                         run.isShown = true
                     }
                 },
-                end = { jobFinished(job, false) },
+                end = { isAgain -> jobFinished(job, isAgain) },
             )
         return true
     }

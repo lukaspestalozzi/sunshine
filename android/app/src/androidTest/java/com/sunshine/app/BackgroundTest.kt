@@ -136,6 +136,21 @@ class BackgroundTest : PhoneTest() {
         comeBackInFront()
     }
 
+    /** E07-REQ-20, E07-REQ-22: for a server that fails for long, the phone isn't kept awake. */
+    @Test
+    fun whileTheServerFailsForLongThereIsNoNotification() {
+        download(1, images = 100)
+        waitForNotice()
+        leave()
+        TileServer.rule("status" to 503)
+        waitForStates("no server")
+        waitUntil("the notification to go", 60) { notice == null }
+        TileServer.rule()
+        if (Build.VERSION.SDK_INT !in 31..33) waitForNotice()
+        waitForStates("complete", seconds = 120)
+        waitUntil("the notification to go", 10) { notice == null }
+    }
+
     /** E07-REQ-21: the phone lets the job end after a while, or the user has taken away the right to such jobs. */
     @Test
     fun withoutTheRightToAJobOfItsKindTheDownloadGoesOnWithoutTheNotification() {

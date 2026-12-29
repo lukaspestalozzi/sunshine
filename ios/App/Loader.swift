@@ -65,6 +65,7 @@ final class Loader {
     private var renewals: [TileId] = []
     private var mayLoad = false
     private var sizes: [Int: Int64] = [:]
+    private var marked: Set<Int> = []
     private var releasing: Set<Int> = []
     private var released: Set<Int> = []
     private var trouble: Trouble?
@@ -108,6 +109,7 @@ final class Loader {
                 recover()
                 await beginSearch()
             }
+            for region in plan.regions where marked.insert(region.id).inserted { mark(region) }
             for region in plan.deleted where releasing.insert(region.id).inserted { release(region) }
             await tell()
             gate.download()
@@ -159,8 +161,8 @@ final class Loader {
     /// Begins the next request, if there is one now.
     private func begin() -> Bool {
         // A server in trouble gets one request after the other (NETW-8).
-        guard isOnline(), trouble == nil || loading.isEmpty else { return false }
-        let isRenewal = !renewals.isEmpty
+        guard trouble == nil || loading.isEmpty else { return false }
+        let isRenewal = isOnline() && !renewals.isEmpty
         guard let id = isRenewal ? renewals.removeFirst() : nextMissing() else { return false }
         let request = load(id, isRenewal) { [self] in loaded(id, $0, $1) }
         loading[id] = Loading(request: request, isRenewal: isRenewal, isRetry: trouble != nil)
@@ -170,10 +172,10 @@ final class Loader {
     private func loaded(_ id: TileId, _ tile: KeptTile?, _ isStored: Bool) {
         // It was dropped before.
         guard let one = loading.removeValue(forKey: id) else { return }
-        if isStored {
+        if trouble != nil, !one.isRetry {
+            // It was on its way when another one failed. Whether that is over, the next one says.
+        } else if isStored {
             recover()
-        } else if trouble != nil, !one.isRetry {
-            // It was on its way when another one failed, and says nothing new.
         } else if tile != nil {
             fail(.storage)
         } else if isOnline() {
@@ -268,6 +270,17 @@ final class Loader {
         return true
     }
 
+    /// What is stored of a region stays from now on, although its turn may come much later. Each start does it again, in case the
+    /// phone has lost its power before it was written.
+    private func mark(_ region: RegionTiles) {
+        Task {
+            for column in region.columns where await !store.mark(column, of: region.id) {
+                marked.remove(region.id)
+                return
+            }
+        }
+    }
+
     /// The tiles of a deleted region are like all others from now on, but those that another region needs. It goes in steps, so
     /// that tiles can be had in between.
     private func release(_ region: RegionTiles) {
@@ -276,6 +289,8 @@ final class Loader {
                 // It is tried again when the app starts next.
                 if await !store.release(column) { return }
             }
+            // First this: once the region has left the list, nobody would release them again.
+            await store.settle()
             released.insert(region.id)
             await store.shrink()
             report()

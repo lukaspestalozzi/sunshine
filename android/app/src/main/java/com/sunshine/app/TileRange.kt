@@ -19,5 +19,7 @@ data class TileRange(val z: Int, val west: Int, val north: Int, val east: Int, v
 class RegionTiles(val id: Long, val ranges: List<TileRange>) {
     val count = ranges.sumOf { it.count }
 
+    fun allColumns() = ranges.asSequence().flatMap { it.columns }.iterator()
+
     operator fun contains(tile: TileId) = ranges.any { tile in it }
 }

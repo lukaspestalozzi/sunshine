@@ -22,6 +22,8 @@ class LoaderTest {
     private val folder = all.resolve("${System.nanoTime()}")
     @Volatile private var isOnline = true
     @Volatile private var isStorageLow = false
+    /** The network is gone, but too short for the phone to say so. */
+    @Volatile private var isLost = false
     private lateinit var tiles: Map<Server, KeptTiles>
     private lateinit var regions: Regions
 
@@ -36,7 +38,7 @@ class LoaderTest {
     private fun start(limit: Long = 1L shl 30) {
         tiles =
             Server.entries.associateWith { server ->
-                KeptTiles(Gate("Tests", server.limits), server, BuildConfig.MAP_SERVER, { isOnline }) { opened ->
+                KeptTiles(Gate("Tests", server.limits), server, BuildConfig.MAP_SERVER, { isOnline && !isLost }) { opened ->
                     TileStore(folder.resolve("${server.type}.db"), limit, opened)
                 }
             }
@@ -50,7 +52,9 @@ class LoaderTest {
 
     private fun shown(): List<Shown> {
         val list = org.json.JSONObject(regions.content).getJSONArray("regions")
-        return List(list.length()) { list.getJSONObject(it).run { Shown(getLong("id"), getString("state"), getInt("done"), getInt("all")) } }
+        return List(list.length()) {
+            list.getJSONObject(it).run { Shown(getLong("id"), getString("state"), getInt("done"), getInt("all")) }
+        }
     }
 
     private fun states() = shown().map { it.state }
@@ -62,19 +66,24 @@ class LoaderTest {
 
     private fun CompletableFuture<TileAnswer>.origin() = (get(30, TimeUnit.SECONDS) as TileAnswer.Tile).origin
 
+    private fun clearBrowsed(): Boolean =
+        CompletableFuture<Boolean>().also { tiles.getValue(Server.MAP).clear(it::complete) }.get(30, TimeUnit.SECONDS)
+
     private val asked
         get() = TileServer.everything().map { it.path }
 
     private fun List<TileServer.Entry>.together() = maxOf { one -> count { it.start <= one.start && it.end!! > one.start } }
 
     /** At most so many begin within a second. The clock is the server's, and its computer is a busy one. */
-    private fun List<TileServer.Entry>.inASecond() = map { it.start }.let { all -> all.maxOf { one -> all.count { it in one until one + 950 } } }
+    private fun List<TileServer.Entry>.inASecond() =
+        map { it.start }.let { all -> all.maxOf { one -> all.count { it in one until one + 950 } } }
 
     /** E07-REQ-11, E07-REQ-14, E07-REQ-16, E07-REQ-17, INV-4: coarse to fine, at most 2 at once and 5 in any second for each server. */
     @Test
     fun aRegionIsLoadedCoarseToFineAndWithinTheLimits() {
         TileServer.rule("delay" to 300)
-        add(1, listOf(TileRange(6, 33, 22, 33, 22), TileRange(7, 66, 44, 67, 45), TileRange(8, 133, 89, 135, 91)), listOf(TileRange(10, 533, 360, 535, 364)))
+        val images = listOf(TileRange(6, 33, 22, 33, 22), TileRange(7, 66, 44, 67, 45), TileRange(8, 133, 89, 135, 91))
+        add(1, images, heights = listOf(TileRange(10, 533, 360, 535, 364)))
         waitFor(listOf("downloading"))
         val seen = mutableSetOf<Int>()
         Phone.waitUntil("the end") {
@@ -141,6 +150,20 @@ class LoaderTest {
         waitFor(listOf("complete"), seconds = 90)
     }
 
+    /** E07-REQ-17, NETW-8: an answer that was on its way doesn't end the waiting. */
+    @Test
+    fun aServerThatFailsNowAndThenIsLeftAloneToo() {
+        TileServer.rule("path" to "^/12/1/", "delay" to 3000)
+        // The server never has the second one.
+        add(1, listOf(TileRange(12, 1, 1, 1, 1), TileRange(4, 5, 1, 5, 1), TileRange(13, 1, 1, 3, 1)))
+        Phone.waitUntil("the third request") { TileServer.log().size >= 3 }
+        val (slow, failed, next) = TileServer.log()
+        assertEquals(listOf(200, 500), listOf(slow.status, failed.status))
+        assertTrue(slow.end!! > failed.end!!)
+        assertTrue("${next.start - failed.end}", next.start - failed.end in 4900..8000)
+        regions.delete(1)
+    }
+
     /** NETW-9: the pause that a server asks for holds the download, too. */
     @Test
     fun aPauseHoldsTheDownload() {
@@ -184,9 +207,7 @@ class LoaderTest {
         assertEquals(later.sorted(), later)
         assertTrue("$later", later.all { it >= 13 })
         // What the deleted region had loaded counts as browsed, but for the tiles of the second one.
-        val clear = CompletableFuture<Boolean>()
-        tiles.getValue(Server.MAP).clear(clear::complete)
-        assertTrue(clear.get(30, TimeUnit.SECONDS))
+        assertTrue(clearBrowsed())
         TileServer.reset()
         assertEquals(listOf(Origin.STORAGE, Origin.STORAGE, Origin.NETWORK), (1..3).map { get(TileId(12, it, 1)).origin() })
     }
@@ -215,6 +236,50 @@ class LoaderTest {
         waitFor(listOf("complete", "complete"))
         assertEquals(31, asked.size)
         assertEquals(31, asked.toSet().size)
+    }
+
+    /** E07-REQ-19: nobody says that the network is there again when nobody has said that it was gone. */
+    @Test
+    fun aLossOfTheNetworkThatNobodyNoticesStopsNothing() {
+        TileServer.rule("delay" to 300)
+        add(1, listOf(TileRange(12, 1, 1, 12, 1)))
+        Phone.waitUntil("some tiles") { shown().firstOrNull()?.run { done >= 3 } == true }
+        isLost = true
+        Thread.sleep(1500)
+        isLost = false
+        waitFor(listOf("complete"))
+        assertEquals(12, asked.size)
+    }
+
+    /** E07-REQ-19, E07-REQ-20: what the phone's storage refuses for a while, and nobody says when it does no longer. */
+    @Test
+    fun theDownloadGoesOnWhenTilesCanBeWrittenAgain() {
+        for (x in 1..2) get(TileId(12, x, 1)).origin()
+        SQLiteDatabase.openDatabase(folder.resolve("png.db").path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL("BEGIN IMMEDIATE")
+            add(1, listOf(TileRange(12, 1, 1, 6, 1)))
+            waitFor(listOf("no storage"))
+            it.execSQL("ROLLBACK")
+        }
+        waitFor(listOf("complete"))
+        assertEquals(6, asked.size)
+    }
+
+    /** E07-REQ-27: what is there of a region stays from the moment on that it is added, however long it waits. */
+    @Test
+    fun whatIsThereOfAWaitingRegionStays() {
+        for (x in 1..3) get(TileId(12, x, 1)).origin()
+        isOnline = false
+        add(1, listOf(TileRange(13, 1, 1, 9, 1)))
+        add(2, listOf(TileRange(12, 1, 1, 2, 1)))
+        waitFor(listOf("no network", "waiting"))
+        Phone.waitUntil("what is there") { shown().last().done == 2 }
+        assertTrue(clearBrowsed())
+        assertEquals(listOf(Origin.STORAGE, Origin.STORAGE, Origin.NETWORK), (1..3).map { get(TileId(12, it, 1)).origin() })
+        regions.delete(2)
+        waitFor(listOf("no network"))
+        assertTrue(clearBrowsed())
+        assertEquals(Origin.NETWORK, get(TileId(12, 1, 1)).origin())
     }
 
     /** E07-REQ-19, E07-REQ-28: another start goes on with what is there, and a complete region stays one. */

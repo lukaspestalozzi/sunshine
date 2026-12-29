@@ -63,6 +63,7 @@ class Loader(
     private val renewals = linkedSetOf<TileId>()
     private var mayLoad = false
     private val sizes = mutableMapOf<Long, Long>()
+    private val marked = mutableSetOf<Long>()
     private val releasing = mutableSetOf<Long>()
     private val released = mutableSetOf<Long>()
     private var trouble: Trouble? = null
@@ -94,10 +95,14 @@ class Loader(
                 recover()
                 search()
             }
-            for (one in plan.deleted) if (releasing.add(one.id)) release(one.id, one.ranges.asSequence().flatMap { it.columns }.iterator())
+            for (one in plan.regions) if (marked.add(one.id)) mark(one.id, one.allColumns())
+            for (one in plan.deleted) if (releasing.add(one.id)) release(one.id, one.allColumns())
             report()
             gate.download()
         }
+
+    /** Looks whether it can go on. While the phone sleeps, nothing wakes it up by itself. */
+    fun wake() = gate.execute(gate::download)
 
     /** Asks for a stored tile again, beside everything else. */
     fun renew(id: TileId) {
@@ -126,8 +131,8 @@ class Loader(
     /** Begins the next request, if there is one now. */
     private fun begin(): Boolean {
         // A server in trouble gets one request after the other (NETW-8).
-        if (!isOnline() || trouble != null && loads.isNotEmpty()) return false
-        val renewal = renewals.firstOrNull()?.also { renewals -= it }
+        if (trouble != null && loads.isNotEmpty()) return false
+        val renewal = if (isOnline()) renewals.firstOrNull()?.also { renewals -= it } else null
         val id = renewal ?: nextMissing() ?: return false
         loads[id] = Load(load(id) { tile, isStored -> loaded(id, tile, isStored) }, renewal != null, isRetry = trouble != null)
         return true
@@ -136,10 +141,10 @@ class Loader(
     private fun loaded(id: TileId, tile: KeptTile?, isStored: Boolean) {
         // It was dropped before.
         val load = loads.remove(id) ?: return
-        if (isStored) {
+        if (trouble != null && !load.isRetry) {
+            // It was on its way when another one failed. Whether that is over, the next one says.
+        } else if (isStored) {
             recover()
-        } else if (trouble != null && !load.isRetry) {
-            // It was on its way when another one failed, and says nothing new.
         } else if (tile != null) {
             fail(Trouble.STORAGE)
         } else if (isOnline()) {
@@ -165,7 +170,7 @@ class Loader(
 
     /** Begins to look for the missing tiles of the region. */
     private fun search() {
-        columns = region?.ranges.orEmpty().asSequence().flatMap { it.columns }.iterator()
+        columns = region?.allColumns() ?: emptySequence<TileRange>().iterator()
         missing.clear()
         size = 0
         isComplete = true
@@ -189,6 +194,7 @@ class Loader(
                     fail(Trouble.STORAGE)
                     search()
                     report()
+                    wake()
                     return null
                 }
                 missing += column.missing
@@ -212,14 +218,31 @@ class Loader(
     /** Goes on after so long, and after what the map has asked for meanwhile. */
     private fun later(nanos: Long = 0): TileId? {
         gate.holdDownloads(nanos)
-        gate.execute(gate::download)
+        wake()
         return null
+    }
+
+    /**
+     * What is stored of a region stays from now on, although its turn may come much later. Each start does it again, in case the
+     * phone has lost its power before it was written.
+     */
+    private fun mark(id: Long, columns: Iterator<TileRange>) {
+        repeat(COLUMNS_AT_ONCE) {
+            if (!columns.hasNext()) return
+            if (!store.mark(id, columns.next())) {
+                marked -= id
+                return
+            }
+        }
+        gate.execute { mark(id, columns) }
     }
 
     /** The tiles of a deleted region are like all others from now on, but those that another region needs. */
     private fun release(id: Long, columns: Iterator<TileRange>) {
         repeat(COLUMNS_AT_ONCE) {
             if (!columns.hasNext()) {
+                // First this: once the region has left the list, nobody would release them again.
+                store.settle()
                 released += id
                 shrink()
                 return

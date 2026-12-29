@@ -76,14 +76,17 @@ class Background(private val context: Context, private val regions: Regions) {
      * From the begin of a job to its end.
      *
      * @param begin called once with the first notification. Whoever has it accepted by the phone sets [isShown].
-     * @param end called when there is nothing more to download
+     * @param end called when there is nothing to do any more, or nothing for now. Then the phone is to begin the job again later.
      */
-    inner class Run(private val begin: (Run, Notification) -> Unit, private val end: () -> Unit) {
+    inner class Run(private val begin: (Run, Notification) -> Unit, private val end: (isAgain: Boolean) -> Unit) {
         /** Whether the phone shows the notification for the job. */
         var isShown = false
 
         private var percent: Int? = null
         private val look: () -> Unit = { main.post(::lookAgain) }
+        private var isWaiting = false
+        /** While the job runs, the phone doesn't sleep. For a server that fails for long, that would be a waste. */
+        private val giveUp = Runnable { finish(isAgain = true) }
 
         init {
             running?.close()
@@ -91,17 +94,22 @@ class Background(private val context: Context, private val regions: Regions) {
             regions.listeners += look
             // The phone waits for the notification only for some seconds.
             main.postDelayed({ if (percent == null) show(0) }, KNOWN_AFTER_MS)
+            regions.wake()
             lookAgain()
         }
 
         private fun lookAgain() {
             if (running !== this) return
-            if (regions.isUnfinished) {
-                regions.percent?.let(::show)
-            } else {
-                close()
-                end()
-            }
+            if (!regions.isUnfinished) return finish(isAgain = false)
+            regions.percent?.let(::show)
+            if (regions.waitsForServer == isWaiting) return
+            isWaiting = regions.waitsForServer
+            if (isWaiting) main.postDelayed(giveUp, SERVER_FAILS_MS) else main.removeCallbacks(giveUp)
+        }
+
+        private fun finish(isAgain: Boolean) {
+            close()
+            end(isAgain)
         }
 
         private fun show(now: Int) {
@@ -112,6 +120,7 @@ class Background(private val context: Context, private val regions: Regions) {
 
         /** The phone has stopped the job, or it has ended. */
         fun close() {
+            main.removeCallbacks(giveUp)
             regions.listeners -= look
             if (running === this) running = null
         }
@@ -123,5 +132,6 @@ class Background(private val context: Context, private val regions: Regions) {
         /** The phone waits so much longer each time it had to begin the job again. It allows no shorter time. */
         const val AGAIN_MS = 10_000L
         const val KNOWN_AFTER_MS = 2_000L
+        const val SERVER_FAILS_MS = 30_000L
     }
 }

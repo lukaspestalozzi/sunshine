@@ -50,6 +50,11 @@ class Regions(
     var isUnfinished = false
         private set
 
+    /** Whether the download can't go on because the server fails. */
+    @Volatile
+    var waitsForServer = false
+        private set
+
     /** How far the region is that isn't complete yet, for the phone's notification. Nothing until that is known. */
     @Volatile
     var percent: Int? = null
@@ -89,6 +94,9 @@ class Regions(
 
     /** The network or the storage is another one. */
     fun look() = thread.execute(::lookAgain)
+
+    /** The phone gives the app time again. */
+    fun wake() = loaders.values.forEach(Loader::wake)
 
     private fun find(id: Long) = regions.find { it.id == id }
 
@@ -177,6 +185,7 @@ class Regions(
     private fun publish() {
         val current = current()
         isUnfinished = current != null
+        waitsForServer = current != null && stateOf(current, current) == "no server"
         percent = current?.takeIf { loaded.size == loaders.size }?.let { minOf(99, (100L * doneOf(it) / it.count).toInt()) }
         val next = describe()
         if (next == content) return

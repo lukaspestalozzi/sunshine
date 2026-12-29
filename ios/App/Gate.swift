@@ -57,8 +57,14 @@ final class Gate: NSObject {
             self.tile = tile
             self.answered = answered
             if isOfDownload {
+                if .now < gate.pausedUntil {
+                    // The server has asked for it since the request was begun.
+                    drop()
+                    return answered(nil)
+                }
                 gate.lastDownloadAt = .now
                 gate.start(self)
+                gate.download()
             } else {
                 gate.waiting.append(self)
                 gate.pump()
@@ -122,7 +128,8 @@ final class Gate: NSObject {
     /// Lets a download begin as many requests as the limits allow, now and later on (NETW-4).
     func download() {
         downloadWakeUp?.cancel()
-        while downloads.count < Self.downloadsInProgress {
+        // One that isn't sent yet lets the next one begin when it is.
+        while downloads.count < Self.downloadsInProgress, downloads.allSatisfy({ $0.task != nil }) {
             let next = max(pausedUntil, downloadsHeldUntil, lastDownloadAt.map { $0 + Self.betweenDownloads } ?? .now)
             if ContinuousClock.now < next {
                 downloadWakeUp = Task {
@@ -135,7 +142,7 @@ final class Gate: NSObject {
         }
     }
 
-    /// A request of a download. It counts for the limits from now on, and is sent at once.
+    /// A request of a download. It counts for the limits from now on, although it is sent a little later. During a pause it fails.
     func requestOfDownload() -> Request {
         let request = Request(at: self, isOfDownload: true)
         lastDownloadAt = .now

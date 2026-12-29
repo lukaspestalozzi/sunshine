@@ -70,10 +70,12 @@ class Gate(private val userAgent: String, private val limits: Limits) {
         fun drop() {
             isDropped = true
             execute {
-                if (waiting.remove(this) || this !in inProgress && this !in downloads) return@execute
+                val isDownload = this in downloads
+                if (waiting.remove(this) || this !in inProgress && !isDownload) return@execute
                 // First this, since the end of one lets the next one begin.
                 call.cancel()
                 end(this)
+                if (isDownload) download()
             }
         }
     }

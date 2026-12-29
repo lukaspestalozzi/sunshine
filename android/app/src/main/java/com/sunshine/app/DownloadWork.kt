@@ -16,7 +16,8 @@ class DownloadWork(context: Context, parameters: WorkerParameters) : ListenableW
 
     override fun startWork(): ListenableFuture<Result> =
         CallbackToFutureAdapter.getFuture { result ->
-            run = Sunshine.of(applicationContext).background.Run(::show) { result.set(Result.success()) }
+            val end = { isAgain: Boolean -> result.set(if (isAgain) Result.retry() else Result.success()) }
+            run = Sunshine.of(applicationContext).background.Run(::show) { end(it) }
         }
 
     /** While the app isn't visible, Android 12 and 13 may refuse it. The job then goes on without. */

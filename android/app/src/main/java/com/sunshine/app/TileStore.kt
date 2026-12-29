@@ -156,6 +156,9 @@ class TileStore(file: File, limitBytes: Long, private val opened: () -> Unit = {
             Column((column.north..column.south).filter { it !in there }.map { TileId(column.z, column.west, it) }, rows.sumOf { it.size })
         }
 
+    /** What is there of a column stays from now on, as long as this region needs it. Says whether that worked. */
+    fun mark(id: Long, column: TileRange): Boolean = id in counts && claim(column) != null
+
     /**
      * No region that is gone needs a column any more. What no other region needs either counts for the limit from now on.
      *
@@ -171,6 +174,11 @@ class TileStore(file: File, limitBytes: Long, private val opened: () -> Unit = {
             book(released, isOfRegion = false)
             true
         } ?: false
+
+    /** What was done until now also outlasts a loss of the phone's power, and a file with less in it gets smaller. */
+    fun settle() {
+        database.attempt { database -> database.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
+    }
 
     /** @property id its number, or that of its tile in the column */
     private class Row(val id: Long, val size: Long, val isOfRegion: Boolean) {
@@ -193,10 +201,9 @@ class TileStore(file: File, limitBytes: Long, private val opened: () -> Unit = {
         database.attempt { database ->
             if (browsedBytes <= limit) return@attempt Step.DONE
             if (database.makeRoom(limit)) return@attempt Step.MORE
-            // Some may lie in a region that hasn't had its turn yet.
+            // Some may lie in a region that is just being marked.
             count(database)
-            // Only then the file gets smaller.
-            database.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+            settle()
             Step.DONE
         } ?: Step.FAILED
 

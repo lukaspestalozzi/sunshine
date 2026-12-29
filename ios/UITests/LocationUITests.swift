@@ -31,9 +31,14 @@ final class LocationUITests: PhoneTestCase {
         settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
-    /// The settings make only the rows of their long lists that can be seen.
+    /// The settings make only the rows of their long lists that can be seen. While they make one, the iPhone can't say whether it
+    /// can be tapped, and ends the test. So its place decides, away from the bars at both ends.
     private func scroll(to row: XCUIElement) {
-        for _ in 0..<10 where !(row.exists && row.isHittable) { settings.swipeUp() }
+        let middle = settings.frame.insetBy(dx: 0, dy: 120)
+        for _ in 0..<10 {
+            if row.exists, middle.contains(CGPoint(x: row.frame.midX, y: row.frame.midY)) { return }
+            settings.swipeUp()
+        }
     }
 
     /// Opens the page with the app's access to the location. The simulated iPhone opens its settings at their first page instead of
