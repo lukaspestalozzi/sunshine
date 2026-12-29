@@ -2,6 +2,7 @@ import type { MapView } from './cells';
 import { BANDS, EYE_ZOOM } from './horizon';
 import { distance, EARTH_RADIUS_M, type Extent, MAX_LATITUDE, northing, type Position, positionAt } from './map';
 import { OVERLAY_MIN_ZOOM } from './overlay';
+import { SMALL_BLOCK_PX } from './relief';
 import { TILE_PX } from './terrain';
 
 const RADIANS = Math.PI / 180;
@@ -25,6 +26,8 @@ const MAP_ZOOMS = Array.from({ length: 11 }, (_, i) => 6 + i);
  */
 const REACHES = BANDS.flatMap(({ to, z }) => (z === EYE_ZOOM ? [z, z - 1] : [z]).map((zoom) => ({ z: zoom, metres: to })));
 
+/** The overlay reads the terrain in blocks of 8 pixels, and a height between two pixels needs both. */
+const EDGE_PX = SMALL_BLOCK_PX + 2;
 /** Half of the largest cell. The centres of the overlay's outermost cells lie so far outside the map view (OVL-9). */
 const HALF_CELL = 4 / (TILE_PX * 2 ** OVERLAY_MIN_ZOOM);
 
@@ -69,7 +72,7 @@ export function tilesOf([west, north, east, south]: Extent): TileRange[] {
     // The great circle that goes farthest east isn't the one that begins eastwards.
     const sine = Math.sin(angle) / Math.cos(steepest * RADIANS);
     const aside = sine < 1 ? Math.asin(sine) / (2 * Math.PI) : 1;
-    const edge = HALF_CELL + 2 / (TILE_PX * 2 ** z);
+    const edge = HALF_CELL + EDGE_PX / (TILE_PX * 2 ** z);
     const near = tilesBetween(
       z,
       left - aside - edge,

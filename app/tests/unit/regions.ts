@@ -38,7 +38,7 @@ const heightsOf = (view: MapView) =>
 /** Flat land by the sea. No ray ends there before its time. The finer tiles are published only in some answers. */
 const flat = new Float32Array(512 * 512);
 const flatLand = (finest: number): Answer => ({ z }: DemTile) => (z <= finest ? flat : 'not published');
-export const ANSWERS: [string, Answer][] = [
+export const ANSWERS: [[string, Answer], ...[string, Answer][]] = [
   ['with all tiles', flatLand(14)],
   ['without the finest tiles', flatLand(13)],
   ['without the finer tiles', flatLand(12)],
@@ -69,11 +69,12 @@ export async function horizonsAt(place: Position, answer: Answer): Promise<{ mis
 }
 
 /** The same for the overlay over all of a region, under a sun that has just risen. */
-export async function overlayAt(place: Position, zoom: number, answer: Answer): Promise<{ missing: string[]; read: Set<string> }> {
-  const view = phoneAt(place, zoom);
+export async function overlayAt(
+  view: MapView, answer: Answer, azimuths = [40, 135, 225, 320],
+): Promise<{ missing: string[]; read: Set<string> }> {
   const area: CellArea = cellsOf(view, 8);
   const read = new Set<string>();
-  for (const azimuth of [40, 135, 225, 320]) {
+  for (const azimuth of azimuths) {
     for (const name of (await findCells(area, { azimuth, edge: 0.6 }, answer)).tiles) read.add(name);
   }
   const held = heightsOf(view);
