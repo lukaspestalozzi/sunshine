@@ -1,0 +1,35 @@
+# The stories of E06, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "The map shows where I am"
+description = "A user taps a round button on Android, on iPhone or in the browser, and the map goes to the place where they stand. A red dot shows it, with a circle for how exact it is."
+verify = "On Q's phone, one tap outside brings the place where Q stands under the crosshair, and its sun times match the sky. In flight mode the same tap works."
+covers = ["E06-REQ-01", "E06-REQ-02", "E06-REQ-03", "E06-REQ-04", "E06-REQ-05", "E06-REQ-06", "E06-REQ-07", "E06-REQ-08", "E06-REQ-09", "E06-REQ-10", "E06-REQ-11", "E06-REQ-12", "E06-REQ-13", "E06-REQ-14", "E06-REQ-15", "E06-REQ-16", "E06-REQ-17", "E06-REQ-18", "E06-REQ-19", "E06-REQ-20", "E06-REQ-21", "E06-REQ-22", "E06-REQ-23", "E06-REQ-24", "E06-REQ-25", "E06-REQ-26", "E06-REQ-31", "E06-REQ-33", "E06-REQ-34"]
+okrs = ["OKR-2", "OKR-4"]
+invariants = ["INV-1", "INV-3", "INV-5", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/2-night-details-loading-offline.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/5-web.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/13-my-location.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-1 to AD-3, AD-8, AD-9, AD-11)"]
+after = ["2.2"]
+hitl = false
+risk = "medium"
+refine = true
+done_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Sunshine starts where I am"
+description = "The setting `Start at` offers `My location`: Sunshine opens at the last view and goes to the user by itself. The last view stays out of the phone's backup."
+verify = "On Q's phone with `Start at` `My location`, Sunshine opens at another place than before, and the map goes there by itself."
+covers = ["E06-REQ-05", "E06-REQ-06", "E06-REQ-07", "E06-REQ-08", "E06-REQ-27", "E06-REQ-28", "E06-REQ-29", "E06-REQ-30", "E06-REQ-32", "E06-REQ-33"]
+okrs = ["OKR-2", "OKR-4"]
+invariants = ["INV-1", "INV-5", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/6-settings.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/13-my-location.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-3, AD-10, AD-11)"]
+after = [1]
+hitl = false
+risk = "low"
+refine = true
+done_checkpoint = true

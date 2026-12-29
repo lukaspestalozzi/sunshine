@@ -51,7 +51,7 @@ title = "My location"
 description = "A user sees their position on the map and centres on it."
 covers = ["CAP-6"]
 okrs = ["OKR-2", "OKR-4"]
-after = [{ epic = 1, needs = "the map screen and the port to the platform" }]
+after = [{ epic = 1, needs = "the map screen and the port to the platform" }, { epic = 2, needs = "the pages and the settings" }]
 
 [[epic]]
 id = 7
