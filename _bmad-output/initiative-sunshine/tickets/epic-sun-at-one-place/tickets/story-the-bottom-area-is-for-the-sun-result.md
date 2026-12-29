@@ -20,18 +20,18 @@ Paths of tests: B = `app/tests/browser/`, A = `android/app/src/androidTest/java/
 
 Published on 29 December 2026 at 18:53 UTC by [run 52585829792](https://github.com/lukaspestalozzi/sunshine/actions/runs/52585829792) (commit `890b70c`): 651 unit tests, 769 tests in Chromium and 768 in WebKit and in Firefox (each skipped one, which only Chromium can run), and 462 tests on five Android versions, of which 10 were skipped because they need another Android. The files behind both links are byte for byte those that the run tested.
 
-GitHub had no Mac for that run, so that "iPhone open" means that this proof is still missing.
+The iPhone app followed in the second attempt of the same run at 20:04 UTC: 104 tests inside the app, 35 of its operation on an iPhone (one skipped, which needs the wide window of an iPad) and 3 on an iPad. I have looked at the pictures of both.
 
 The new browser tests failed with 0.14.0 for the reasons that Q had named, before anything was built.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 | --- | --- | --- | --- |
-| E03-REQ-39, E03-REQ-24, INV-3 | `app/src/ui/time-drag.ts:28`, `app/src/ui/Panel.tsx:117`, `app/src/ui/picture.ts:102`, `app/src/ui/app.css:1855`, `:1881` | B`time.spec.ts` "from the path down to the hours every drag of a mouse / a finger moves the sun, and none the map" (the finger in Chromium only); A`SunTest` and I`SunUITests`: a drag that begins beside the sun | PASS: engines, Android; iPhone open |
+| E03-REQ-39, E03-REQ-24, INV-3 | `app/src/ui/time-drag.ts:28`, `app/src/ui/Panel.tsx:117`, `app/src/ui/picture.ts:102`, `app/src/ui/app.css:1855`, `:1881` | B`time.spec.ts` "from the path down to the hours every drag of a mouse / a finger moves the sun, and none the map" (the finger in Chromium only); A`SunTest` and I`SunUITests`: a drag that begins beside the sun | PASS: engines, Android, iPhone |
 | E03-REQ-39, SITE-4 | `app/src/ui/Panel.tsx:260` | B`time.spec.ts` "above the picture the map answers, and the wheel zooms wherever the map shows" | PASS: engines |
 | E03-REQ-25 | `app/src/ui/time-drag.ts:51` | B`time.spec.ts` "a tap in the sky under the path selects the time there, a swipe up nothing" | PASS: engines |
 | E03-REQ-39, SITE-3 | `app/src/ui/time-drag.ts:57` | B`time.spec.ts` "a gesture that the system takes for itself, such as the way back at the edge, leaves the time as it was" | PASS: engines |
 | E03-REQ-40 | `app/src/ui/SunLine.tsx:11`, `:57` | B`sun.spec.ts` "at … × … the line is … pt long at the horizon and shorter the higher the sun stands" (three windows, five times of 21 June); pictures looked at | PASS: engines |
-| The stories before work as before | | All tests | PASS: engines, Android; iPhone open |
+| The stories before work as before | | All tests | PASS: engines, Android, iPhone |
 
 ## Rulings
 
