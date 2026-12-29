@@ -118,7 +118,7 @@ Tests never send a request to the real servers. The pictures for Q may load a fe
 ## Notes
 
 - Android gives positions through `LocationManager`: its combined source from Android 12 on, satellites and network before. Google's own library isn't needed (ANDROID-3).
-- A position that the phone still has from earlier counts only if it is younger than 30 s. Else a tap would lead to the place of this morning.
+- A position that the phone still has from earlier counts only if it is younger than 30 s. Else a tap would lead to the place of this morning. With approximate access it counts for 10 minutes on Android and 15 on the iPhone, because these phones give a new one only that often.
 - Tests on Android use the phone's own test positions (`addTestProvider`). On the iPhone the simulator gives them (`simctl location`). Its tests go through the dialog and the Settings app for the approximate location and for the location switched off, because `simctl privacy` only gives or takes access. The simulator has no flight mode, so there only the request for the most exact position is tested.
 - A test of an Android phone can take away access only while the app isn't running: Android ends the app when that happens.
 - The page in the phone apps never uses the web view's own geolocation. It gets the position through the port, as everything else (AD-3).
