@@ -9,19 +9,23 @@ export type Step =
   | 'browsedTilesLimit'
   | 'reuseSearches'
   | 'date'
-  | 'time';
-export type PageStep = 'search' | 'settings' | 'customResolution' | 'sources';
-const PAGES: readonly string[] = ['search', 'settings', 'customResolution', 'sources'] satisfies PageStep[];
+  | 'time'
+  | RegionStep;
+export type PageStep = 'search' | 'settings' | 'offlineMaps' | 'customResolution' | 'sources';
+const PAGES: readonly string[] = ['search', 'settings', 'offlineMaps', 'customResolution', 'sources'] satisfies PageStep[];
+/** A dialog about one region. After a return nobody would know which, so it doesn't open again. */
+type RegionStep = 'renameRegion' | 'deleteRegion';
 
 /** The page that the user sees, or nothing on the map. */
 export const topPage = (steps: readonly string[]) => steps.findLast((step) => PAGES.includes(step));
 
 /** Where each step opens (VIEW-2). */
-const FROM: Readonly<Record<Step, Step | 'map'>> = {
+const FROM: Readonly<Record<Exclude<Step, RegionStep>, Step | 'map'>> = {
   date: 'map',
   time: 'map',
   search: 'map',
   settings: 'map',
+  offlineMaps: 'settings',
   coordinates: 'settings',
   startAt: 'settings',
   shadeResolution: 'settings',
@@ -36,7 +40,7 @@ export function restoreTrail(trail: Trail, kept: unknown): void {
   if (!Array.isArray(kept)) return;
   let last = 'map';
   for (const step of kept) {
-    if (!Object.hasOwn(FROM, step) || FROM[step as Step] !== last) return;
+    if (!Object.hasOwn(FROM, step) || FROM[step as keyof typeof FROM] !== last) return;
     trail.open(step);
     last = step;
   }

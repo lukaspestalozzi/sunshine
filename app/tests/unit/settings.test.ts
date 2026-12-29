@@ -110,7 +110,7 @@ test('E02-REQ-15: every change is kept at once, and comes back', () => {
 test('E02-REQ-19, E02-REQ-29: the phone hears the limit at the start and at every change of it alone', () => {
   restoreSettings('{"browsedTilesLimit":"256 MiB"}');
   const told: number[] = [];
-  limitKeptTiles({ keptTiles: { limit: (mebibytes) => told.push(mebibytes), clear: async () => true } });
+  limitKeptTiles({ keptTiles: { limit: (mebibytes) => told.push(mebibytes) } });
   expect(told).toEqual([256]);
   settings.tiles.value = true;
   settings.browsedTilesLimit.value = '2048 MiB';

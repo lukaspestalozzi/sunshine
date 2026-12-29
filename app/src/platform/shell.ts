@@ -1,8 +1,8 @@
 import { batch, computed, type ReadonlySignal, signal } from '@preact/signals';
-import type { CalendarDate } from '../core/time';
+import { isoDate } from '../core/time';
 import { textOf } from './gate';
 import { windowKeyboard } from './keyboard';
-import type { Access, Fix, Locator, Pickers, Port, Shelves, Start, TileAnswer, Trail } from './port';
+import type { Access, Fix, KeptContent, KeptTiles, Locator, Pickers, Port, Shelves, Start, TileAnswer, Trail } from './port';
 
 /*
  * What a phone app's shell and the page say to each other (AD-2). Both shells keep to this file.
@@ -12,6 +12,7 @@ import type { Access, Fix, Locator, Pickers, Port, Shelves, Start, TileAnswer, T
  *
  * Asking. The page asks the shell for paths:
  * - `tiles/<source>/<z>/<x>/<y>`: a tile;
+ * - `stored/<source>/<z>/<x>/<y>`: the same tile if it is stored, whatever its age, and "unavailable" if not;
  * - `search?<question>`: Photon's answer to the question, which goes to it as it is;
  * - `shelves/<shelf>`: every text on a shelf, the one that was put there first before the others, each on its own line;
  * - `shelves/<shelf>?<key>`: the text under a key. "Not published" says that there is none. The key is a question, so it holds
@@ -39,8 +40,13 @@ import type { Access, Fix, Locator, Pickers, Port, Shelves, Start, TileAnswer, T
  *   start it doesn't.
  * - `sunshineTilesLimit`: how many MiB of tiles the shell keeps at most, for each source. The page says it at every
  *   start, too, but by then the shell knows it from the last time.
- * - `sunshineClearTiles`: an empty text, to remove all kept tiles. The shell answers with the event `sunshinecleared`
- *   to the window, a `CustomEvent` whose `detail` says whether that worked, `true` or `false`.
+ * - `sunshineClearTiles`: an empty text, to remove all kept tiles that belong to no region. The shell answers with the event
+ *   `sunshinecleared` to the window, a `CustomEvent` whose `detail` says whether that worked, `true` or `false`.
+ * - `sunshineAddRegion`: a region to download, as JSON: `{ "id": …, "text": …, "ranges": [{ "source": …, "z": …, "west": …,
+ *   "north": …, "east": …, "south": … }, …] }`. The numbers of the tiles include both ends. For each source, the shell loads the
+ *   ranges in this order.
+ * - `sunshineChangeRegion`: another text for a region, as JSON: `{ "id": …, "text": … }`.
+ * - `sunshineDeleteRegion`: the id of a region that is deleted. It is gone from `sunshineRegions` at once.
  * - `sunshineShelve`: texts to put on a shelf, as JSON: `{ "shelf": …, "limit": …, "rows": [[key, text], …] }`. Each takes the
  *   place of the one with the same key. The shell then removes the oldest beyond the limit. No text has a line break.
  * - `sunshineClearShelves`: an empty text, to clear all shelves. The answer is the event `sunshineshelvescleared`, as for the
@@ -67,6 +73,10 @@ import type { Access, Fix, Locator, Pickers, Port, Shelves, Start, TileAnswer, T
  *   earlier. A page that starts wants none.
  * - `sunshineOpenSettings`: opens the phone's settings, `app` those of the app and `location` those of the location. An iPhone
  *   has only the first ones for an app to open.
+ *
+ * Regions. Before the page runs, the shell sets `window.sunshineRegions`, a `KeptContent`. At every change it sets it again and
+ * sends the event `sunshineregions` to the window: at once when the list or a state changes, and about twice a second while a
+ * download goes on. While the app isn't in front, it can wait until the return.
  *
  * Network. Before the page runs, the shell sets `window.sunshineOnline`. At every change it sets it again
  * and sends the event `sunshineonline` to the window.
@@ -97,6 +107,9 @@ type ShellInbox =
   | 'sunshineScreenOn'
   | 'sunshineTilesLimit'
   | 'sunshineClearTiles'
+  | 'sunshineAddRegion'
+  | 'sunshineChangeRegion'
+  | 'sunshineDeleteRegion'
   | 'sunshineShelve'
   | 'sunshineClearShelves'
   | 'sunshinePickDate'
@@ -113,6 +126,7 @@ declare global {
     sunshineStart?: Start & Pick<Port, 'settings'>;
     sunshineOnline?: boolean;
     sunshineTimeZone?: string;
+    sunshineRegions?: KeptContent;
     sunshineLocation?: { readonly access: Exclude<Access, 'unknown'>; readonly isOn: boolean };
     webkit?: { readonly messageHandlers: ShellInboxes };
   }
@@ -205,10 +219,25 @@ const clearing = (inbox: ShellInbox, event: string) => () =>
   });
 
 /** The tiles that the phone keeps. */
-export const shellKeptTiles: Port['keptTiles'] = {
-  limit: (mebibytes) => tellShell('sunshineTilesLimit', String(mebibytes)),
-  clear: clearing('sunshineClearTiles', 'sunshinecleared'),
-};
+export function shellKeptTiles(ask: Ask): KeptTiles {
+  const said = () => {
+    if (!window.sunshineRegions) throw new Error('The shell says nothing about the regions');
+    return window.sunshineRegions;
+  };
+  const content = signal(said());
+  window.addEventListener('sunshineregions', () => {
+    content.value = said();
+  });
+  return {
+    content,
+    stored: (source, z, x, y, signal) => ask(`stored/${source}/${z}/${x}/${y}`, signal),
+    limit: (mebibytes) => tellShell('sunshineTilesLimit', String(mebibytes)),
+    clear: clearing('sunshineClearTiles', 'sunshinecleared'),
+    addRegion: (id, text, ranges) => tellShell('sunshineAddRegion', JSON.stringify({ id, text, ranges })),
+    changeRegion: (id, text) => tellShell('sunshineChangeRegion', JSON.stringify({ id, text })),
+    deleteRegion: (id) => tellShell('sunshineDeleteRegion', String(id)),
+  };
+}
 
 /** The shelves in the phone's own storage. */
 export function shellShelves(ask: Ask): Shelves {
@@ -222,7 +251,6 @@ export function shellShelves(ask: Ask): Shelves {
 }
 
 const two = (value: number) => String(value).padStart(2, '0');
-const dateText = ({ year, month, day }: CalendarDate) => `${year}-${two(month)}-${two(day)}`;
 
 /** Opens a picker of the phone, and gives back what it says in the end. */
 const pick = (inbox: ShellInbox, text: string) =>
@@ -238,7 +266,7 @@ const pick = (inbox: ShellInbox, text: string) =>
 /** The phone's pickers. */
 export const shellPickers: Pickers = {
   date: async (...dates) => {
-    const [year, month, day] = (await pick('sunshinePickDate', dates.map(dateText).join(' '))) ?? [];
+    const [year, month, day] = (await pick('sunshinePickDate', dates.map(isoDate).join(' '))) ?? [];
     return year && month && day ? { year, month, day } : null;
   },
   time: async (selected) => {
@@ -298,7 +326,13 @@ export function shellTrail(): Trail {
   };
   window.addEventListener('sunshineback', back);
   dropFingerThatSwipes();
-  return { steps, open: (step) => change([...steps.peek(), step]), back, replace: (step) => change([step]) };
+  return {
+    steps,
+    open: (step) => change([...steps.peek(), step]),
+    back,
+    close: () => change([]),
+    replace: (step) => change([step]),
+  };
 }
 
 /**

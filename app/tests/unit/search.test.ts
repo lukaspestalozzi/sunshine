@@ -52,6 +52,9 @@ function start(): Search {
     back: () => {
       steps.value = steps.value.slice(0, -1);
     },
+    close: () => {
+      steps.value = [];
+    },
     replace: (step: string) => {
       steps.value = [step];
     },
@@ -359,6 +362,22 @@ describe('what is kept', () => {
     await vi.advanceTimersByTimeAsync(PAUSE);
     expect(asked.at(-1)?.question).toContain('q=lobhorn&');
     expect(search.choose(place)).toMatchObject({ zoom: 14 });
+  });
+
+  test('E07-REQ-12: the recent places are known without a search, the newest first', async () => {
+    const search = start();
+    await visit(search, 'eiger', 'Eiger');
+    await open();
+    await type(search, 'lobhorn', 0);
+    await close();
+    await visit(search, 'lauterbrunnen', 'Lauterbrunnen');
+    expect(search.recentPlaces.value.map(({ title }) => title)).toEqual(['Lauterbrunnen', 'Eiger']);
+    const again = start();
+    expect(again.recentPlaces.value).toEqual([]);
+    again.readKept();
+    again.readKept();
+    await vi.advanceTimersByTimeAsync(PAUSE);
+    expect(again.recentPlaces.value.map(({ title }) => title)).toEqual(['Lauterbrunnen', 'Eiger']);
   });
 
   test('E05-REQ-30: what is damaged is left out, and the rest stays', async () => {

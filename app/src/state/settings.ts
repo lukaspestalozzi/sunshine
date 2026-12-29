@@ -1,6 +1,6 @@
 import { effect, type Signal, signal } from '@preact/signals';
 import { COORDINATE_FORMATS, type CoordinateFormat } from '../core/coordinates';
-import type { Port } from '../platform/port';
+import type { KeptTiles, Port } from '../platform/port';
 import { recordIn } from './stored';
 
 /** The views that `Start at` offers (VIEW-9). */
@@ -104,6 +104,6 @@ export function keepSettings(port: Pick<Port, 'keepSettings'>): void {
 }
 
 /** Tells the phone how much it may keep, at the start and at every change (REG-7). */
-export function limitKeptTiles({ keptTiles }: Pick<Port, 'keptTiles'>): void {
+export function limitKeptTiles({ keptTiles }: { readonly keptTiles?: Pick<KeptTiles, 'limit'> }): void {
   effect(() => keptTiles?.limit(Number.parseInt(settings.browsedTilesLimit.value, 10)));
 }

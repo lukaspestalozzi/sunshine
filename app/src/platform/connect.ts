@@ -35,7 +35,7 @@ export function connect(): Port {
     keepSettings: (text) => tellShell('sunshineSettings', text),
     trail: shellTrail(),
     keyboard: followShellKeyboard(),
-    keptTiles: shellKeptTiles,
+    keptTiles: shellKeptTiles(ask),
     keepScreenOn: (isOn) => tellShell('sunshineScreenOn', String(isOn)),
     locator: shellLocator(),
     isReadAloud: followShellReader(),

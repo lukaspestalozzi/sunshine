@@ -69,18 +69,20 @@ function historyTrail(): Trail {
   });
   // After a reload, which is a launch, the browser still stands at the page that was open.
   if (history.state?.length) history.go(-history.state.length);
+  /** The browser takes a moment. A second tap in it must not leave the website. */
+  const leave = (count: number) => {
+    if (isGoingBack || steps.peek().length === 0) return;
+    isGoingBack = true;
+    history.go(-count);
+  };
   return {
     steps,
     open: (step) => {
       steps.value = [...steps.peek(), step];
       history.pushState(steps.peek(), '');
     },
-    // The browser takes a moment. A second tap in it must not leave the website.
-    back: () => {
-      if (isGoingBack || steps.peek().length === 0) return;
-      isGoingBack = true;
-      history.back();
-    },
+    back: () => leave(1),
+    close: () => leave(steps.peek().length),
     replace: (step) => {
       if (isGoingBack) return;
       const deeper = steps.peek().length - 1;

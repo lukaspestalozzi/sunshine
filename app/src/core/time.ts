@@ -156,6 +156,9 @@ export const weekdayOf = (date: CalendarDate) => (new Date(utcOf(date)).getUTCDa
 
 export const isSameDate = (a: CalendarDate, b: CalendarDate) => utcOf(a) === utcOf(b);
 
+/** `2025-12-21` */
+export const isoDate = ({ year, month, day }: CalendarDate) => `${year}-${two(month)}-${two(day)}`;
+
 /** `Sun 21 Dec`, with the year where it isn't the current one (INFO-4). */
 export function dateText(date: CalendarDate, currentYear: number): string {
   const text = `${WEEKDAYS[weekdayOf(date)]} ${date.day} ${MONTHS[date.month - 1]?.slice(0, 3)}`;

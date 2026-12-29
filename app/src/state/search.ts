@@ -41,6 +41,8 @@ export class Search {
   readonly state: ReadonlySignal<'offline' | 'running' | 'failed' | null>;
   /** Whether nothing matches, and nothing more is to come. */
   readonly isNothingFound: ReadonlySignal<boolean>;
+  /** The places among the recent entries, the newest first. They are known once what was kept is read. */
+  readonly recentPlaces: ReadonlySignal<readonly Place[]>;
 
   private readonly port: Pick<Port, 'search' | 'shelves' | 'isOnline' | 'trail'>;
   /** The map centre when the page opened (FIND-1). */
@@ -49,7 +51,7 @@ export class Search {
   private readonly known = signal(new KnownPlaces(LIMITS.places));
   /** The newest first. */
   private readonly recent = signal<readonly RecentEntry[]>([]);
-  /** The reading of what was kept, from the first opening on. */
+  /** The reading of what was kept, from its first use on. */
   private reading: Promise<void> | undefined;
   private chosen: Entry | undefined;
   /** Asks without waiting for the end of the pause. */
@@ -74,6 +76,8 @@ export class Search {
       const isOver = !port.isOnline.value || this.answer.value === 'failed' || typeof this.answer.value !== 'string';
       return isOver && words.value !== '' && this.entries.value.length === 0;
     });
+
+    this.recentPlaces = computed(() => this.recent.value.flatMap((entry) => ('place' in entry ? entry.place : [])));
 
     const isOpen = computed(() => port.trail.steps.value.includes('search'));
     effect(() => {
@@ -104,6 +108,11 @@ export class Search {
         controller.abort();
       };
     });
+  }
+
+  /** Reads what was kept, once. */
+  readKept(): void {
+    this.reading ??= this.read();
   }
 
   /** The user is done typing. */
@@ -142,7 +151,7 @@ export class Search {
     this.text.value = '';
     this.chosen = undefined;
     this.centre.value = camera.peek();
-    this.reading ??= this.read();
+    this.readKept();
   }
 
   /** Records the chosen entry, or else the text in the field (FIND-8). */

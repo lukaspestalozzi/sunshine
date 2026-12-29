@@ -1,4 +1,4 @@
-import { computed, signal } from '@preact/signals';
+import { computed, effect, type ReadonlySignal, signal } from '@preact/signals';
 import type { MapView } from '../core/cells';
 import { ALPS_OVERVIEW, type Camera, type Position, type ViewSize } from '../core/map';
 
@@ -22,6 +22,15 @@ export const selectedLocation = computed<Position>(() => {
 export const viewSize = signal<ViewSize | null>(null);
 /** Everything that the map shows. */
 export const mapView = computed<MapView | null>(() => viewSize.value && { ...camera.value, ...viewSize.value });
+
+/** What the user saw of the map last. While a page covers the map, it stays as it was, however the phone is turned (VIEW-3). */
+export const visibleArea = signal<MapView | null>(null);
+
+export function followVisibleArea(isMapOpen: ReadonlySignal<boolean>): void {
+  effect(() => {
+    if (isMapOpen.value && mapView.value) visibleArea.value = mapView.value;
+  });
+}
 
 /** Whether the information card is open (VIEW-13). */
 export const informationOpen = signal(false);

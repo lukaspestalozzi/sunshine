@@ -1,11 +1,13 @@
 import { effect } from '@preact/signals';
+import type { MapView } from '../core/cells';
 import { type Camera, MAX_LATITUDE, MAX_ZOOM, MIN_ZOOM } from '../core/map';
 import type { Port } from '../platform/port';
+import { isAdded } from './regions';
 import { settings } from './settings';
 import { isRecord, recordIn } from './stored';
 import { selectedTime } from './time';
 import { restoreTrail } from './trail';
-import { camera, informationOpen } from './view';
+import { camera, informationOpen, visibleArea } from './view';
 
 /** The map rests, or nothing else has changed, for this long. */
 const REST_MS = 100;
@@ -22,6 +24,9 @@ interface State {
   readonly informationOpen: boolean;
   /** The open pages. */
   readonly trail: readonly string[];
+  /** Behind an open page: the area that `Offline maps` works on, and whether it was added (VIEW-4). */
+  readonly area?: MapView | null;
+  readonly isAdded?: boolean;
 }
 
 /** Brings back what the last start left. A value that is missing or wrong keeps its default (STATE-4). */
@@ -35,6 +40,8 @@ export function restore({ start, trail }: Pick<Port, 'start' | 'trail'>): void {
   informationOpen.value = state.informationOpen === true;
   if (isWithin(state.time, FIRST_TIME, LAST_TIME)) selectedTime.value = state.time as number;
   restoreTrail(trail, state.trail);
+  if (isMapView(state.area)) visibleArea.value = state.area;
+  isAdded.value = state.isAdded === true;
 }
 
 /**
@@ -47,11 +54,13 @@ export function keepState(port: Pick<Port, 'keep' | 'trail'>): void {
   const keep = () => port.keep(JSON.stringify(state));
   effect(() => {
     const before = state?.trail;
+    const trail = port.trail.steps.value;
     state = {
       view: camera.value,
       time: selectedTime.value,
       informationOpen: informationOpen.value,
-      trail: port.trail.steps.value,
+      trail,
+      ...(trail.length > 0 && { area: visibleArea.value, isAdded: isAdded.value }),
     };
     clearTimeout(timer);
     if (before && before !== state.trail) keep();
@@ -63,6 +72,9 @@ export function keepState(port: Pick<Port, 'keep' | 'trail'>): void {
 }
 
 const isWithin = (value: unknown, min: number, max: number) => typeof value === 'number' && value >= min && value <= max;
+
+const isMapView = (value: unknown): value is MapView =>
+  isCamera(value) && isRecord(value) && ['width', 'height'].every((name) => typeof value[name] === 'number') && isRecord(value.crosshair);
 
 function isCamera(value: unknown): value is Camera {
   return (

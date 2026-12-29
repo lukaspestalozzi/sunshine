@@ -1,5 +1,6 @@
 import type { ReadonlySignal } from '@preact/signals';
 import type { Position } from '../core/map';
+import type { TileRange } from '../core/region';
 import type { CalendarDate } from '../core/time';
 
 /** The servers of tiles (SRC-1). */
@@ -31,6 +32,8 @@ export interface Trail {
   open(step: string): void;
   /** Closes the last one. */
   back(): void;
+  /** Closes all of them. */
+  close(): void;
   /** Closes all of them, and opens this one in their place. */
   replace(step: string): void;
 }
@@ -66,6 +69,45 @@ export interface Fix extends Position {
   readonly ageMs: number;
   /** When it was there, in ms on a clock of the platform's choice: only the same position again has the same time. */
   readonly time: number;
+}
+
+/** What a region does: it is complete, it downloads, or it waits for something (REG-6). An iPhone may have paused it. */
+export type RegionState = 'waiting' | 'downloading' | 'no network' | 'no storage' | 'no server' | 'paused' | 'complete';
+
+/** An offline region, as the phone keeps it. */
+export interface KeptRegion {
+  readonly id: number;
+  /** What the app wants to know of it. The phone only keeps it. */
+  readonly text: string;
+  readonly state: RegionState;
+  /** How many of its tiles are stored or known to be missing. */
+  readonly done: number;
+  readonly all: number;
+  /** When it became complete, and the size of its tiles then. */
+  readonly completedAt?: number;
+  readonly bytes?: number;
+}
+
+/** What the phone keeps of the tiles: the regions in the order in which they were added, and the size of all tiles. */
+export interface KeptContent {
+  readonly regions: readonly KeptRegion[];
+  readonly bytes: Readonly<Record<TileSource, number>>;
+}
+
+/** The tiles that the phone keeps: those of the regions, and those that the user has looked at (section 3.8). */
+export interface KeptTiles {
+  readonly content: ReadonlySignal<KeptContent>;
+  /** Gets a tile only if it is stored, whatever its age, and asks no server. */
+  stored(source: TileSource, z: number, x: number, y: number, signal: AbortSignal): Promise<TileAnswer>;
+  /** Keeps at most this much of each source beside the regions, from now on and from the next start on. */
+  limit(mebibytes: number): void;
+  /** Removes all tiles that belong to no region, and says whether that worked. */
+  clear(): Promise<boolean>;
+
+  /** Downloads a region after those that are there, each range of its tiles in this order. */
+  addRegion(id: number, text: string, ranges: readonly TileRange[]): void;
+  changeRegion(id: number, text: string): void;
+  deleteRegion(id: number): void;
 }
 
 /** What the platform tells the app of the device's position (POS-2). A browser needs a moment to say it. */
@@ -122,13 +164,8 @@ export interface Port {
   /** How much of the window the phone's keyboard covers, in pt from the lower edge. */
   readonly keyboard: ReadonlySignal<number>;
 
-  /** The tiles that the phone keeps. The website keeps none (REG-7). */
-  readonly keptTiles?: {
-    /** Keeps at most this much of each source, from now on and from the next start on. */
-    limit(mebibytes: number): void;
-    /** Removes all of them, and says whether that worked. */
-    clear(): Promise<boolean>;
-  };
+  /** The website keeps none (SITE-2). */
+  readonly keptTiles?: KeptTiles;
 
   /** Keeps the screen on while the app is in front. There is none where the platform can't (CFG-2). */
   readonly keepScreenOn?: (isOn: boolean) => void;
