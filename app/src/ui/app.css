@@ -1206,11 +1206,13 @@ summary .icon {
   height: 100%;
 }
 
+/* The iPhone gives every thumb a shadow, which would show the square around the knob. */
 .bar input::-webkit-slider-thumb {
   appearance: none;
   width: var(--spacing-touch);
   height: var(--spacing-touch);
   background: var(--knob);
+  box-shadow: none;
 }
 
 .bar input::-moz-range-track {

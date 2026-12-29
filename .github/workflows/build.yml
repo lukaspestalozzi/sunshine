@@ -119,10 +119,10 @@ jobs:
           - { name: "Android 10, new web view", image: "android-29;default", web-view-from: "android-37.2;aosp_atd" }
         # Together they need more than half an hour.
         part:
-          - { name: overlay, tests: class=com.sunshine.app.OverlayTest }
+          - { name: sun and overlay, tests: "class=com.sunshine.app.OverlayTest,com.sunshine.app.SunTest" }
           # Before each of them, the phone forgets the app with its access to the location, which a running app can't lose.
           - { name: location, tests: class=com.sunshine.app.LocationTest, forgets: true }
-          - { name: rest, tests: "notClass=com.sunshine.app.OverlayTest,com.sunshine.app.LocationTest,com.sunshine.app.OldWebViewTest", restarts: true }
+          - { name: rest, tests: "notClass=com.sunshine.app.OverlayTest,com.sunshine.app.SunTest,com.sunshine.app.LocationTest,com.sunshine.app.OldWebViewTest", restarts: true }
         include:
           - phone: { name: Android 11, image: "android-30;aosp_atd" }
             part: { name: web view too old, tests: class=com.sunshine.app.OldWebViewTest }

@@ -71,6 +71,8 @@ case $1 in
     "$adb" shell setprop debug.hwui.drawing_enabled 1
     # The phone takes the simulator's keys for a keyboard of its own, which can keep the one on the screen away.
     "$adb" shell settings put secure show_ime_with_hard_keyboard 1
+    # Android 15 would go back to its own time zone when a test switches the location.
+    "$adb" shell settings put global auto_time_zone 0
     # The tests' tile server on this computer becomes a server of the phone itself. An app for Android 17
     # reaches the addresses of a local network only with a permission that this app doesn't need.
     "$adb" reverse tcp:8123 tcp:8123

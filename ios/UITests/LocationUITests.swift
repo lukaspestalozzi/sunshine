@@ -31,6 +31,11 @@ final class LocationUITests: PhoneTestCase {
         settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
+    /// The settings make only the rows of their long lists that can be seen.
+    private func scroll(to row: XCUIElement) {
+        for _ in 0..<10 where !(row.exists && row.isHittable) { settings.swipeUp() }
+    }
+
     /// Opens the page with the app's access to the location. The simulated iPhone opens its settings at their first page instead of
     /// the app's own, and its question has no switch for the approximate location. So the tests go there by hand.
     private func openAccess() {
@@ -38,9 +43,10 @@ final class LocationUITests: PhoneTestCase {
         if !access.waitForExistence(timeout: 5) {
             print("SETTINGS opened at the first page")
             let apps = settings.descendants(matching: .any).matching(NSPredicate(format: "label == 'Apps'")).firstMatch
-            for _ in 0..<5 where !(apps.exists && apps.isHittable) { settings.swipeUp() }
+            scroll(to: apps)
             apps.tap()
-            XCTAssertTrue(row("Sunshine").waitForExistence(timeout: 10))
+            XCTAssertTrue(settings.navigationBars["Apps"].waitForExistence(timeout: 10))
+            scroll(to: row("Sunshine"))
             row("Sunshine").tap()
         }
         XCTAssertTrue(access.waitForExistence(timeout: 10))
