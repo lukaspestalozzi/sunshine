@@ -6,10 +6,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     /// In the folder that the iPhone never clears by itself (KEEP-1).
     private(set) lazy var services = Services(in: .applicationSupportDirectory) { [internet] in internet.isThere }
 
-    #if TESTING
-        func application(
-            _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?
-        ) -> Bool {
+    func application(
+        _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?
+    ) -> Bool {
+        #if TESTING
             // The tests' way to a fresh install.
             if ProcessInfo.processInfo.arguments.contains("--fresh") {
                 for folder in ["tiles", "searches"] {
@@ -17,9 +17,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
                 }
                 for kept in Kept.allCases { kept.text = nil }
             }
-            return true
-        }
-    #endif
+        #endif
+        Kept.moveStateOutOfBackups()
+        return true
+    }
 
     func applicationWillTerminate(_ application: UIApplication) {
         Kept.left.text = nil
@@ -55,6 +56,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     // but iOS 26.5 gives nothing back any more once the user has closed the app from the open apps.
     func sceneDidEnterBackground(_ scene: UIScene) {
         Kept.left.text = scene.session.persistentIdentifier
+        (window?.rootViewController as? PageScreen)?.locator.isInFront = false
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) {

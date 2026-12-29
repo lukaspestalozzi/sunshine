@@ -49,8 +49,6 @@ class SearchTest : PhoneTest() {
             return height / phone.density.toDouble()
         }
 
-    private fun back() = shell("input keyevent KEYCODE_BACK")
-
     private fun openSearch() {
         phone.tapOn(".open-search")
         waitUntil("the search", 10) { isOpen && hasFocus }

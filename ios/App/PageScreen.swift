@@ -8,6 +8,7 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
 
     let address: PageAddress
     let internet: Internet
+    let locator: Locator
     /// A launch begins anew with the last view, a return restores everything (VIEW-4, VIEW-5).
     private var isLaunch = true
 
@@ -31,6 +32,10 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
             },
             "sunshinePickDate": { [weak self] in self?.pick(.date, $0) },
             "sunshinePickTime": { [weak self] in self?.pick(.time, $0) },
+            "sunshineAskLocation": { [weak self] _ in self?.locator.ask() },
+            "sunshinePosition": { [weak self] in self?.locator.give($0) },
+            // Apps can open their own page only (APPLE-2).
+            "sunshineOpenSettings": { [weak self] _ in self?.openLink(URL(string: UIApplication.openSettingsURLString)!) },
         ]
     }
 
@@ -79,9 +84,10 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
         return view
     }()
 
-    init(_ services: Services, internet: Internet) {
+    init(_ services: Services, internet: Internet, locator: Locator = Locator()) {
         address = PageAddress(services)
         self.internet = internet
+        self.locator = locator
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -100,6 +106,15 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
             screen.tell("sunshinewindow")
         }
         internet.changed = { [weak self] in self?.tell("sunshineonline") }
+        locator.changed = { [weak self] in self?.tell("sunshinelocation") }
+        locator.asked = { [weak self] in self?.answer("sunshinelocationasked", "'\($0)'") }
+        locator.found = { [weak self] in self?.answer("sunshineposition", $0) }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(readerChanged), name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil)
+    }
+
+    @objc private func readerChanged() {
+        tell("sunshinewindow")
     }
 
     /// Starts the page anew.
@@ -109,14 +124,17 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
         if presentedViewController != nil { dismiss(animated: false) }
         backSwipe.isEnabled = false
         UIApplication.shared.isIdleTimerDisabled = false
+        locator.give("stop")
         setStartScripts()
         webView.load(URLRequest(url: PageAddress.page))
     }
 
-    /// The iPhone may have come to another time zone meanwhile (CLOCK-1).
+    /// The iPhone may have come to another time zone meanwhile (CLOCK-1), and its user to another choice for the location.
     func comeBack() {
         NSTimeZone.resetSystemTimeZone()
         tell("sunshinetimezone")
+        locator.isInFront = true
+        Task { await locator.look() }
     }
 
     /// The page alone has ended, which is no launch (AD-11).
@@ -151,9 +169,10 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
     private var script: String {
         let size = UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: traitCollection)
         return """
-            window.sunshineWindow = { textScale: \(size / 100) };
+            window.sunshineWindow = { textScale: \(size / 100), isReadAloud: \(UIAccessibility.isVoiceOverRunning) };
             window.sunshineOnline = \(internet.isThere);
             window.sunshineTimeZone = '\(TimeZone.current.identifier)';
+            window.sunshineLocation = { access: '\(locator.access)', isOn: \(locator.isOn) };
             window.sunshineStart = { isLaunch: \(isLaunch), kept: \(Kept.state.script), settings: \(Kept.settings.script) };
             """
     }

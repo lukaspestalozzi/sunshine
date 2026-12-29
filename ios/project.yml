@@ -32,6 +32,7 @@ targetTemplates:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        NSLocationWhenInUseUsageDescription: Sunshine shows where you are on the map and can move the map there.
         UILaunchScreen: {}
         UIUserInterfaceStyle: Light
         UISupportedInterfaceOrientations:

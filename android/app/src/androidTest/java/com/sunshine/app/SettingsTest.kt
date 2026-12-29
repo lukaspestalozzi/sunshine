@@ -16,39 +16,9 @@ import org.junit.runner.RunWith
 /** The settings and the page with the sources on a phone, and the phone's way back. */
 @RunWith(AndroidJUnit4::class)
 class SettingsTest : PhoneTest() {
-    /** The title of the dialog or the page that the user sees, or `Map`. */
-    private val front: String?
-        get() = phone.page("(document.querySelector('dialog h2') ?? document.querySelector('.page:not([inert]) h1'))?.textContent ?? 'Map'") as? String
-
-    private fun waitForFront(title: String) {
-        waitUntil(title, 10) { front == title }
-        // The way back goes to the shell with a message.
-        phone.rest()
-    }
-
-    private fun back() = shell("input keyevent KEYCODE_BACK")
-
     private fun waitUntilHeard(text: String) = waitUntilHeard(Regex.fromLiteral(text))
 
     private fun waitUntilHeard(text: Regex) = waitUntil("a screen reader to hear $text") { phone.hears(text) }
-
-    private fun openSettings() {
-        phone.tapOn(".open-settings")
-        waitForFront("Settings")
-    }
-
-    /** Taps on an element of the page, wherever it is. */
-    private fun scrollToAndTap(selector: String) {
-        phone.page("document.querySelector('$selector').scrollIntoView({ block: 'center' })")
-        phone.tapOn(selector)
-    }
-
-    private fun open(name: String, title: String) {
-        scrollToAndTap("[data-opens=$name]")
-        waitForFront(title)
-    }
-
-    private fun value(name: String) = phone.page("document.querySelector('[data-opens=$name] small').textContent") as? String
 
     private fun choose(name: String, title: String, number: Int) {
         open(name, title)
@@ -240,11 +210,12 @@ class SettingsTest : PhoneTest() {
         assertEquals("switched off", false, keepsScreenOn())
     }
 
-    /** E02-REQ-15: what version 0.5.0 has kept. */
+    /** E02-REQ-15, E06-REQ-32: what version 0.5.0 has kept. Up to 0.12.0, the last view lay in the file that backups include. */
     @Test
     fun anUpdateKeepsTheLastView() {
-        keep("state", """{"view":{"lat":46.7,"lon":8.3,"zoom":12},"informationOpen":true}""")
+        keep("state", """{"view":{"lat":46.7,"lon":8.3,"zoom":12},"informationOpen":true}""", file = "settings")
         launch("46.7000° N, 8.3000° E")
+        assertEquals(setOf("settings", "tilesLimit"), kept("settings").all.keys)
         openSettings()
         assertEquals(listOf("Decimal", "Last view"), listOf(value("coordinates"), value("startAt")))
     }

@@ -350,6 +350,16 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
             result("report.txt")?.appendText("$line\n")
         }
 
+        /**
+         * Copies the files to a place that stays when Android forgets the app (`clearPackageData`). The build takes them from
+         * there.
+         */
+        fun keepResults() {
+            val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+            shell("mkdir -p /data/local/tmp/results")
+            shell("cp -r $folder/. /data/local/tmp/results")
+        }
+
         /** What a command says that runs with the rights of `adb shell`. */
         fun shell(command: String): String {
             val out = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)

@@ -1,6 +1,7 @@
 package com.sunshine.app
 
 import android.app.UiAutomation
+import android.content.SharedPreferences
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
@@ -31,7 +32,7 @@ abstract class PhoneTest {
         // A fresh install. The process is fresh, too (`build.gradle.kts`), so that nothing has opened these files yet.
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         for (kept in listOf("tiles", "searches")) context.noBackupFilesDir.resolve(kept).deleteRecursively()
-        context.deleteSharedPreferences("settings")
+        for (file in listOf("settings", "state")) context.deleteSharedPreferences(file)
         keepSettings()
         Phone.connect()
         Phone.turn(UiAutomation.ROTATION_FREEZE_0)
@@ -53,11 +54,14 @@ abstract class PhoneTest {
      * Puts a text in the place where the page finds it at the next start. What a page that has just closed still wants to
      * keep comes first.
      */
-    protected fun keep(name: String, value: String) {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        instrumentation.waitForIdleSync()
-        instrumentation.targetContext.getSharedPreferences("settings", 0).edit(commit = true) { putString(name, value) }
+    protected fun keep(name: String, value: String, file: String = name) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        kept(file).edit(commit = true) { putString(name, value) }
     }
+
+    /** A file in which the app finds something at its next start. */
+    protected fun kept(file: String): SharedPreferences =
+        InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences(file, 0)
 
     /** What an earlier start has left: these settings, and that its user has seen the hint. */
     protected fun keepSettings(vararg settings: Pair<String, Any>) =
@@ -145,6 +149,37 @@ abstract class PhoneTest {
         phone.press("OK")
         waitUntilClosed()
     }
+
+    /** The title of the dialog or the page that the user sees, or `Map`. */
+    protected val front: String?
+        get() = phone.page("(document.querySelector('dialog h2') ?? document.querySelector('.page:not([inert]) h1'))?.textContent ?? 'Map'") as? String
+
+    protected fun waitForFront(title: String) {
+        waitUntil(title, 10) { front == title }
+        // The way back goes to the shell with a message.
+        phone.rest()
+    }
+
+    protected fun back() = shell("input keyevent KEYCODE_BACK")
+
+    protected fun openSettings() {
+        phone.tapOn(".open-settings")
+        waitForFront("Settings")
+    }
+
+    /** Taps on an element of the page, wherever it is. */
+    protected fun scrollToAndTap(selector: String) {
+        phone.page("document.querySelector('$selector').scrollIntoView({ block: 'center' })")
+        phone.tapOn(selector)
+    }
+
+    /** Opens the dialog or the page of an entry of the settings. */
+    protected fun open(name: String, title: String) {
+        scrollToAndTap("[data-opens=$name]")
+        waitForFront(title)
+    }
+
+    protected fun value(name: String) = phone.page("document.querySelector('[data-opens=$name] small').textContent") as? String
 
     protected fun turnToItsSide() {
         Phone.turn(UiAutomation.ROTATION_FREEZE_90)

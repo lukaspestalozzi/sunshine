@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The settings alone go into the phone's backup and to a new phone, and never a tile (PRIVACY-3). -->
+<!-- The settings alone go into the phone's backup and to a new phone, never a tile, a place or the last view (PRIVACY-3). -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="sharedpref" path="settings.xml" />

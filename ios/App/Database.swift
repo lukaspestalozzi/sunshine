@@ -36,13 +36,7 @@ final class DatabaseFile {
     }
 
     private func open(_ prepare: (Database) throws -> Void) throws -> Database {
-        var folder = file.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        // Backups leave tiles and places out (PRIVACY-3).
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try folder.setResourceValues(values)
-
+        try file.deletingLastPathComponent().makeFolderOutsideBackups()
         let database = try Database(file)
         // The file gives back the room of what goes, as Android's always does. Only a new file can be told so. An old one
         // would be written to for it, and on a full phone that fails.

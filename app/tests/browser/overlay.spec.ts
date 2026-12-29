@@ -581,11 +581,18 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
       const edge = width >= 840 && height >= 480 ? 24 : 12;
       const sizes = [box.width, box.height, width - box.right].map((one) => Math.round(100 * one) / 100);
       expect(sizes, state).toEqual([48, 84, Math.max(edge, side + (side ? edge : 0))]);
-      // Under the switch, and at its left on a phone on its side, 10 pt apart.
+      // Under the switch, and at its left on a phone on its side, 10 pt apart. There, large text needs the whole row: then the
+      // button stands under the pill, which keeps its one line.
       const button = await boxOf(location);
       const isSide = height < 480;
-      const apart = isSide ? [box.x - button.right, button.y - box.y] : [button.y - box.bottom, box.x - button.x];
-      expect([button.width, button.height, ...apart].map((one) => Math.round(100 * one) / 100), state).toEqual([48, 48, 10, 0]);
+      const head = await boxOf(sunshine.pill);
+      const isUnderPill = isSide && width - 2 * side < 22 * 16 * (percent / 100);
+      const apart = isUnderPill
+        ? [box.x - button.right, button.y - head.bottom - 8]
+        : isSide
+          ? [box.x - button.right, button.y - box.y]
+          : [button.y - box.bottom, box.x - button.x];
+      expect([button.width, button.height, ...apart].map((one) => Math.round(one) + 0), state).toEqual([48, 48, 10, 0]);
       const others = { altitude, coordinates, settings, information, card, debug, panel, crosshair, sunLine: sunLine.locator('span') };
       const covers: string[] = [];
       for (const [name, part] of Object.entries(others)) {

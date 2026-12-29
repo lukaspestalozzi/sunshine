@@ -299,9 +299,11 @@ main[data-card-room='false']:has(.card) {
   max-width: calc(100% - var(--column));
 }
 
-/* On a phone on its side, the two buttons stand beside each other. */
-.side .pill {
-  max-width: calc(100% - var(--column) - var(--spacing-touch) - var(--apart));
+/* On a phone on its side, the two buttons stand beside each other. Large text needs that place for the pill. */
+@container (width >= 22rem) {
+  .side .pill {
+    max-width: calc(100% - var(--column) - var(--spacing-touch) - var(--apart));
+  }
 }
 
 .column {
@@ -417,6 +419,14 @@ main[data-card-room='false']:has(.card) {
 .side .open-location {
   top: 0;
   right: calc(var(--spacing-touch) + var(--apart));
+}
+
+/* Then it stands under the pill, which has one line there. */
+@container (width < 22rem) {
+  .side .open-location {
+    top: calc(max(var(--spacing-touch), 1lh + 4px) + var(--spacing-2));
+    font: var(--row);
+  }
 }
 
 .open-location[data-state='waiting'] .icon {

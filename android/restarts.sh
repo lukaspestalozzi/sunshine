@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ends the app in every way that Android and its user can, and looks at what the next start shows (VIEW-4, VIEW-5,
-# ANDROID-3). Then it restores a backup of the app (PRIVACY-3). The tests inside the phone can't do that, because they end
-# with the app.
+# ANDROID-3). Then it restores a backup of the app (PRIVACY-3), and takes its access to the location away (POS-2). The tests
+# inside the phone can't do that, because they end with the app.
 #
 #   restarts.sh <apk>
 set -euo pipefail
@@ -41,6 +41,8 @@ card_is_open() { [ -n "$(screen | control Mapterhorn)" ]; }
 settings_are_open() { [ -n "$(screen | control 'Keep screen on')" ]; }
 search_is_open() { [ -n "$(screen | control Back)" ]; }
 has_recent() { [ -n "$(screen | control Recent)" ]; }
+left_the_alps() { [ -n "$(view)" ] && [ "$(view)" != "$alps" ]; }
+is_asked() { screen | grep -q permission_allow_foreground_only_button; }
 finds_the_lake() { [ -n "$(screen | control 'Oeschinensee[^"]*')" ]; }
 # The app's files that hold this text.
 files_with() { phone "run-as $app grep -rlF '$1' . 2> /dev/null" || true; }
@@ -135,6 +137,7 @@ await has_recent
 phone input keyevent KEYCODE_HOME
 sleep 5
 [ -n "$(files_with Oeschinensee)" ] || fail 'the place is not saved'
+[ -n "$(files_with 46.498)" ] || fail 'the last view is not saved'
 # The phone's transport for tests keeps the backup on the phone, as the set 1.
 phone bmgr enable true > /dev/null
 phone bmgr transport com.android.localtransport/.LocalTransport > /dev/null
@@ -146,11 +149,31 @@ restored=$(phone bmgr restore 1 $app)
 [[ $restored == *'restoreFinished: 0'* ]] || fail "nothing restored: $restored"
 [ -n "$(files_with '&quot;keepScreenOn&quot;:true')" ] || fail 'the backup has no settings'
 [ -z "$(files_with Oeschinensee)" ] || fail 'the backup has a place'
-start "$lake"
+[ -z "$(files_with 46.498)" ] || fail 'the backup has the last view'
+start "$alps"
 tap 'Search places'
 await search_is_open
 sleep 2
 if has_recent; then fail 'the backup has recent entries'; fi
-echo 'Restored: the settings, and no place'
+echo 'Restored: the settings, and neither a place nor the last view'
+
+phone input keyevent KEYCODE_BACK
+await shows "$alps"
+for kind in COARSE FINE; do phone pm grant $app android.permission.ACCESS_${kind}_LOCATION; done
+tap 'My location'
+# The simulated phone has a position of its own.
+await left_the_alps
+here=$(view)
+phone input keyevent KEYCODE_HOME
+sleep 5
+for kind in FINE COARSE; do phone pm revoke $app android.permission.ACCESS_${kind}_LOCATION; done
+await is_gone
+start "$here"
+sleep 3
+now=$(screen)
+[ -z "$(control '[^"]*ocation (access )?is [^"]*' <<< "$now")" ] || fail 'the withdrawn access has a notice'
+tap 'My location'
+await is_asked
+echo "Access withdrawn: $here, and the next tap asks"
 
 "$adb" uninstall $app > /dev/null

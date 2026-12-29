@@ -120,7 +120,9 @@ jobs:
         # Together they need more than half an hour.
         part:
           - { name: overlay, tests: class=com.sunshine.app.OverlayTest }
-          - { name: rest, tests: "notClass=com.sunshine.app.OverlayTest,com.sunshine.app.OldWebViewTest", restarts: true }
+          # Before each of them, the phone forgets the app with its access to the location, which a running app can't lose.
+          - { name: location, tests: class=com.sunshine.app.LocationTest, forgets: true }
+          - { name: rest, tests: "notClass=com.sunshine.app.OverlayTest,com.sunshine.app.LocationTest,com.sunshine.app.OldWebViewTest", restarts: true }
         include:
           - phone: { name: Android 11, image: "android-30;aosp_atd" }
             part: { name: web view too old, tests: class=com.sunshine.app.OldWebViewTest }
@@ -158,7 +160,8 @@ jobs:
         run: |
           node app/tests/tile-server.ts &
           android/gradlew -p android :app:connectedCheckedAndroidTest \
-            "-Pandroid.testInstrumentationRunnerArguments.${{ matrix.part.tests }}"
+            "-Pandroid.testInstrumentationRunnerArguments.${{ matrix.part.tests }}" \
+            -Pandroid.testInstrumentationRunnerArguments.clearPackageData=${{ matrix.part.forgets || false }}
       - name: End the app in every way and start it again
         if: matrix.part.restarts
         run: android/restarts.sh android/app/build/outputs/apk/checked/app-checked.apk
@@ -169,7 +172,10 @@ jobs:
         if: always()
         run: |
           timeout 60 "$ANDROID_HOME/platform-tools/adb" logcat -d > "$RUNNER_TEMP/logcat.txt"
-          find android/app/build/outputs/connected_android_test_additional_output -name report.txt -exec cat {} +
+          results=android/app/build/outputs/connected_android_test_additional_output
+          mkdir -p "$results"
+          if ${{ matrix.part.forgets || false }}; then "$ANDROID_HOME/platform-tools/adb" pull /data/local/tmp/results "$results"; fi
+          find "$results" -name report.txt -exec cat {} +
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

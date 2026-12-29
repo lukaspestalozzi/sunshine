@@ -16,6 +16,18 @@ class Sunshine private constructor(context: Context) {
     /** The phone's backup includes this file, and nothing else (`res/xml/backup.xml`). */
     val settings: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+    /**
+     * What else the app finds again at its next start. The last view can be the user's position: no backup includes it
+     * (PRIVACY-3). Up to 0.12.0 it lay among the settings.
+     */
+    val state: SharedPreferences =
+        context.getSharedPreferences("state", Context.MODE_PRIVATE).also { state ->
+            settings.getString("state", null)?.let {
+                state.edit { putString("state", it) }
+                settings.edit { remove("state") }
+            }
+        }
+
     /** The folder that Android leaves out of backups and transfers (PRIVACY-3) and never clears by itself (KEEP-1). */
     private val folder = context.noBackupFilesDir
 
