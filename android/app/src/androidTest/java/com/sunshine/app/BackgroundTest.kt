@@ -46,7 +46,10 @@ class BackgroundTest : PhoneTest() {
         shell("wm dismiss-keyguard")
         Phone.connect()
         for (id in 1L..2L) regions.delete(id)
-        waitUntil("the end of the job") { !regions.isUnfinished && jobs.allPendingJobs.isEmpty() }
+        waitUntil("the end of the download") { !regions.isUnfinished }
+        // It may still wait for its next try.
+        if (Build.VERSION.SDK_INT >= 34) jobs.cancel(1)
+        waitUntil("the end of the job") { jobs.allPendingJobs.isEmpty() }
     }
 
     /** Images of zoom 12, one after the other. */
@@ -149,6 +152,8 @@ class BackgroundTest : PhoneTest() {
         waitForStates("no server")
         waitUntil("the notification to go", 60) { notice == null }
         TileServer.rule()
+        // From Android 14 on, the phone knows of the job, but begins it only when it next has a reason to look at its jobs.
+        if (Build.VERSION.SDK_INT >= 34) waitUntil("the job") { "Running" in shell("cmd jobscheduler run -f $APP 1") }
         if (Build.VERSION.SDK_INT !in 31..33) waitForNotice()
         waitForStates("complete", seconds = 120)
         waitUntil("the notification to go", 10) { notice == null }

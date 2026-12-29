@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
@@ -104,6 +105,8 @@ class MainActivity : ComponentActivity() {
             sunshine.internet.listeners -= tellInternet
             reader.removeTouchExplorationStateChangeListener(tellReader)
             asking.dropAll()
+            // Android wants it out of the window first. Web view 124 has ended the whole app without that.
+            (it.parent as ViewGroup).removeView(it)
             it.destroy()
         }
         super.onDestroy()

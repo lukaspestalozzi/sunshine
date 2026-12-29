@@ -56,11 +56,18 @@ const checks: Record<string, () => Promise<string | undefined>> = {
       new Promise<void>((resolve) => {
         const end = content.subscribe(({ regions }) => isSo(regions.at(-1)) && setTimeout(() => (end(), resolve())));
       });
-    await port.tile('map', 12, 9, 1, never);
+    const size = async (x: number) => {
+      const answer = await port.tile('map', 12, x, 1, never);
+      return answer.kind === 'tile' ? answer.data.byteLength : 0;
+    };
+    await keptTiles.clear();
+    const outside = await size(9);
     keptTiles.addRegion(5, '{"name":"Zürich’s"}', [{ source: 'map', z: 12, west: 7, north: 1, east: 8, south: 1 }]);
     await until((region) => region?.state === 'complete');
     const { done, all, bytes, completedAt } = content.value.regions[0] as KeptRegion;
-    seen.push(done, all, bytes === content.value.bytes.map / 1.5, Math.abs(Date.now() - (completedAt ?? 0)) < 60_000);
+    const inside = (await size(7)) + (await size(8));
+    seen.push(done, all, bytes === inside, content.value.bytes.map === inside + outside);
+    seen.push(Math.abs(Date.now() - (completedAt ?? 0)) < 60_000);
     await keptTiles.clear();
     await look();
     keptTiles.changeRegion(5, 'b');
@@ -72,7 +79,7 @@ const checks: Record<string, () => Promise<string | undefined>> = {
     seen.push(await keptTiles.clear());
     await look();
     const [here, gone] = ['tile', 'unavailable'];
-    return expect(seen, [2, 2, true, true, [['5 {"name":"Zürich’s"}'], [here, here, gone]], true, [[], [gone, gone, gone]]]);
+    return expect(seen, [2, 2, true, true, true, [['5 {"name":"Zürich’s"}'], [here, here, gone]], true, [[], [gone, gone, gone]]]);
   },
   'a 404 means not published': async () => expect((await port.tile('map', 4, 4, 4, never)).kind, 'not published'),
   'a 500 means unavailable': async () => expect((await port.tile('map', 4, 5, 0, never)).kind, 'unavailable'),

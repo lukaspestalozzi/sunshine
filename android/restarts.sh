@@ -62,7 +62,7 @@ kill_app() {
 requests() { curl -sS --noproxy 127.0.0.1 $tiles/log | grep -oE '"path":"/[0-9][^"]*' || true; }
 count() { requests | wc -l; }
 goes_on() { (($(count) >= before + 5)); }
-is_complete() { [ -n "$(screen | control '[0-9-]{10} · [^"]*')" ]; }
+is_complete() { [ -n "$(screen | control '[^"]* [0-9-]{10} · [^"]*')" ]; }
 open_offline_maps() {
   tap Settings
   await settings_are_open

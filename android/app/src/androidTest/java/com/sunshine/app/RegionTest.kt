@@ -58,10 +58,12 @@ class RegionTest : PhoneTest() {
         val (mebibytes, minutes) = Regex(".*, about (\\d+) MiB, about (\\d+) min").matchEntire(cost)!!.destructured
         phone.tapOn(".primary")
         waitUntil("the reason", 10) { phone.text(".note") == "Added to the list below." }
-        waitUntil("a part of it", 90) { percent in 20..90 }
+        // What the page has already stored counts at once.
+        waitUntil("a part of it", 90) { percent in 40..90 }
         phone.picture("offline-maps-downloading")
         val begun = System.currentTimeMillis()
         waitUntil("the end", 240) { dayAndSize.matches(status ?: "") }
+        phone.rest()
         phone.picture("offline-maps-complete")
         report("Offline: $cost. Complete: $status after more than ${(System.currentTimeMillis() - begun) / 1000} s, requests: ${TileServer.log().size} and ${TileServer.elevationLog().size}, planned: $mebibytes MiB, $minutes min")
         // Nothing but the region is left.
@@ -110,6 +112,8 @@ class RegionTest : PhoneTest() {
         openPage()
         phone.tapOn(".primary")
         waitUntil("the download", 30) { percent >= 0 }
+        // So slow, it lasts longer than all that follows.
+        TileServer.rule("delay" to 1500)
         back()
         waitForFront("Settings")
         back()
