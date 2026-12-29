@@ -32,7 +32,7 @@ class BackgroundTest : PhoneTest() {
 
     @Before
     fun openTheApp() {
-        if (Build.VERSION.SDK_INT >= 33) shell("pm grant $APP android.permission.POST_NOTIFICATIONS")
+        allowNotifications()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         onMain { regions = Sunshine.of(context).regions }
     }

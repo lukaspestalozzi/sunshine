@@ -1,6 +1,5 @@
 package com.sunshine.app
 
-import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sunshine.app.Phone.Companion.report
@@ -26,9 +25,7 @@ class RegionTest : PhoneTest() {
     private val dayAndSize = Regex("\\d{4}-\\d\\d-\\d\\d · [1-9]\\d* MiB")
 
     @Before
-    fun allowTheNotification() {
-        if (Build.VERSION.SDK_INT >= 33) shell("pm grant com.sunshine.app android.permission.POST_NOTIFICATIONS")
-    }
+    fun prepare() = allowNotifications()
 
     @After
     fun endTheDownload() {
@@ -95,13 +92,28 @@ class RegionTest : PhoneTest() {
         assertEquals(emptyList<String>(), TileServer.everything().map { it.path })
     }
 
-    /** E07-REQ-15, E07-REQ-32, E07-REQ-34 */
+    private fun moveTheMap(whenever: String) {
+        phone.tapOn(".pause")
+        repeat(4) { i -> phone.fingers({ phone.width / 2 + (if (i % 2 == 0) 100 else -100) * (it - 0.5) to phone.freeMap }) }
+        report("PAUSE $whenever: ${phone.longestPause} ms")
+    }
+
+    /** E07-REQ-15, E07-REQ-18, E07-REQ-32, E07-REQ-34. A simulated phone is slower than a real one, so that its pauses are only reported. */
     @Test
     fun aRegionIsRenamedAndDeletedAndStaysOverARestart() {
+        keepSettings("timings" to true)
         launchAtInterlaken(zoom = 15)
+        tilesArrive()
+        moveTheMap("while the map moves")
         openPage()
         phone.tapOn(".primary")
         waitUntil("the download", 30) { percent >= 0 }
+        back()
+        waitForFront("Settings")
+        back()
+        waitForFront("Map")
+        moveTheMap("while the map moves and a region downloads")
+        openPage()
         phone.tapOn("[aria-label=\"Rename region\"]")
         waitUntil("the dialog", 10) { phone.page("document.querySelector('dialog input') === document.activeElement") == true }
         phone.rest()

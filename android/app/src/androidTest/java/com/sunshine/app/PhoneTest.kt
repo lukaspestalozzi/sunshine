@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.app.UiAutomation
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
@@ -226,8 +227,14 @@ abstract class PhoneTest {
         }
     }
 
+    /** Else the first download of the app leads to a question (REG-5). */
+    protected fun allowNotifications() {
+        if (Build.VERSION.SDK_INT >= 33) shell("pm grant com.sunshine.app android.permission.POST_NOTIFICATIONS")
+    }
+
     /** The results of one of the tests' own pages (`app/contract`), by the name of the check. */
     protected fun resultsOf(page: String): Map<String, String> {
+        allowNotifications()
         phone.load("${MainActivity.ORIGIN}/contract/$page")
         waitUntil("the page $page", 180) { phone.page("document.title") == "done" }
         val results = JSONObject(phone.page("document.body.textContent") as String)

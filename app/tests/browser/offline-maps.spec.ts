@@ -387,9 +387,10 @@ for (const added of [false, true]) {
   });
 }
 
+/** In hundredths of a pixel: Firefox gives a height of 48 as 47.99997 where the element begins at a fraction. */
 const least = async (part: Locator) => {
   const { width, height } = await boxOf(part);
-  return Math.min(width, height);
+  return Math.round(Math.min(width, height) * 100) / 100;
 };
 
 /** How wide its edge is. At its own size, a browser rounds it down to whole pixels, and WebKit does so at every size. */

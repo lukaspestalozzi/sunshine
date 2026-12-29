@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Ends the app in every way that Android and its user can, and looks at what the next start shows (VIEW-4, VIEW-5,
-# ANDROID-3). Then it restores a backup of the app (PRIVACY-3), and takes its access to the location away (POS-2). The tests
-# inside the phone can't do that, because they end with the app.
+# ANDROID-3). A download survives each of them, and a restart of the phone (REG-5). Then it restores a backup of the app
+# (PRIVACY-3), and takes its access to the location away (POS-2). The tests inside the phone can't do that, because they end
+# with the app.
 #
 #   restarts.sh <apk>
 set -euo pipefail
 
 adb=$ANDROID_HOME/platform-tools/adb
 app=com.sunshine.app
+tiles=http://127.0.0.1:8123
 alps='46.8182° N, 8.2275° E'
 lake='46.4985° N, 7.7268° E'
 
@@ -41,6 +43,7 @@ card_is_open() { [ -n "$(screen | control Mapterhorn)" ]; }
 settings_are_open() { [ -n "$(screen | control 'Keep screen on')" ]; }
 search_is_open() { [ -n "$(screen | control Back)" ]; }
 has_recent() { [ -n "$(screen | control Recent)" ]; }
+has_no_region() { [ -n "$(screen | control 'No offline regions yet')" ]; }
 left_the_alps() { [ -n "$(view)" ] && [ "$(view)" != "$alps" ]; }
 is_asked() { screen | grep -q permission_allow_foreground_only_button; }
 finds_the_lake() { [ -n "$(screen | control 'Oeschinensee[^"]*')" ]; }
@@ -53,6 +56,17 @@ kill_app() {
   sleep 5
   phone am kill $app
   await is_gone
+}
+
+# What the tile server was asked for since the download began, one line for each request.
+requests() { curl -sS --noproxy 127.0.0.1 $tiles/log | grep -oE '"path":"/[0-9][^"]*' || true; }
+count() { requests | wc -l; }
+goes_on() { (($(count) >= before + 5)); }
+is_complete() { [ -n "$(screen | control '[0-9-]{10} · [^"]*')" ]; }
+open_offline_maps() {
+  tap Settings
+  await settings_are_open
+  tap 'Offline maps[^"]*'
 }
 
 # As a tap on the app's icon.
@@ -132,6 +146,46 @@ phone input text oeschinensee
 await finds_the_lake
 tap 'Oeschinensee[^"]*'
 await shows "$lake"
+
+if (($(phone getprop ro.build.version.sdk) >= 33)); then phone pm grant $app android.permission.POST_NOTIFICATIONS; fi
+open_offline_maps
+# As slow as this, the download lasts longer than all that follows.
+curl -sS --noproxy 127.0.0.1 -X DELETE $tiles/log > /dev/null
+curl -sS --noproxy 127.0.0.1 -X PUT -d '{"delay":1500}' $tiles/rule > /dev/null
+tap 'Download visible area'
+before=0
+await goes_on
+phone input keyevent KEYCODE_HOME
+sleep 2
+first=$(phone pidof $app)
+phone kill -9 "$first"
+before=$(count)
+await goes_on
+[ "$(phone pidof $app)" != "$first" ] || fail 'the process did not end'
+echo "The app's process ended during a download: it went on by itself after $before images"
+"$(dirname "$0")/phone.sh" restart
+before=$(count)
+await goes_on
+echo "The phone restarted: the download went on by itself after $before images"
+phone am force-stop $app
+await is_gone
+sleep 2
+before=$(count)
+sleep 10
+[ "$(count)" = "$before" ] || fail 'the download goes on after a force stop'
+curl -sS --noproxy 127.0.0.1 -X PUT -d '{}' $tiles/rule > /dev/null
+start "$lake"
+open_offline_maps
+await is_complete
+again=$(($(count) - $(requests | sort -u | wc -l)))
+# At each end, two requests may have been on their way.
+((again <= 6)) || fail "asked for $again images twice"
+echo "Force stop: opening the app completed the region, $(count) requests, $again of them again"
+phone input keyevent KEYCODE_BACK
+await settings_are_open
+phone input keyevent KEYCODE_BACK
+await shows "$lake"
+
 tap 'Search places'
 await has_recent
 phone input keyevent KEYCODE_HOME
@@ -155,10 +209,15 @@ tap 'Search places'
 await search_is_open
 sleep 2
 if has_recent; then fail 'the backup has recent entries'; fi
-echo 'Restored: the settings, and neither a place nor the last view'
-
 # The phone's own Back would first take the keyboard away.
 tap Back
+await shows "$alps"
+open_offline_maps
+await has_no_region
+echo 'Restored: the settings, and neither a place nor the last view nor a region'
+phone input keyevent KEYCODE_BACK
+await settings_are_open
+phone input keyevent KEYCODE_BACK
 await shows "$alps"
 for kind in COARSE FINE; do phone pm grant $app android.permission.ACCESS_${kind}_LOCATION; done
 tap 'My location'
