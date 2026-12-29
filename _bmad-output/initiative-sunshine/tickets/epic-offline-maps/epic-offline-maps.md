@@ -12,7 +12,7 @@ companions:
   - _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md
   - _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md
 after: []
-refined: false
+refined: true
 risk: high
 ---
 
@@ -66,6 +66,7 @@ The rule in brackets holds the details and binds with them. "The app" means the 
 - **E07-REQ-10 — Stays:** The app shall keep the tiles of a region until the user deletes it. (REG-7, KEEP-1)
 - **E07-REQ-11 — Progress:** The app shall show how far each download is, and 100 % only when the region is complete. (REG-5, REG-6, INV-1)
 - **E07-REQ-12 (OKR-4) — Name:** The app shall name a region after the place that was last chosen in the search, if it lies in the area, and after the coordinates of its centre otherwise. Two regions shall not have the same name. (REG-6, FIND-8)
+- **E07-REQ-34 — Rename:** WHEN the user gives a region another name, the app shall keep that name, whether the region is complete or not. (REG-6)
 - **E07-REQ-13 — Show it:** WHEN the user taps a region, the app shall show its area on the map, as after a chosen search result. (REG-6, VIEW-3, VIEW-7, POS-1)
 - **E07-REQ-14 — Complete:** WHEN a region is complete, the app shall show the day and the size of the region. (REG-6, KEEP-4)
 - **E07-REQ-15 — Delete:** WHEN the user deletes a region and confirms it, the app shall remove the region at once, stop its download, and keep the tiles that another region uses. (REG-6)
@@ -98,12 +99,12 @@ The rule in brackets holds the details and binds with them. "The app" means the 
 
 | Story | What Q can try afterwards | Requirements | Invariants |
 | --- | --- | --- | --- |
-| **1** An area works without a network | Download the area of a tour, switch on flight mode, and use Sunshine there as at home | E07-REQ-01 to E07-REQ-20, E07-REQ-25 to E07-REQ-33 | INV-1, INV-3, INV-4, INV-6, INV-7, INV-8 |
+| **1** An area works without a network | Download the area of a tour, switch on flight mode, and use Sunshine there as at home | E07-REQ-01 to E07-REQ-20, E07-REQ-25 to E07-REQ-34 | INV-1, INV-3, INV-4, INV-6, INV-7, INV-8 |
 | **2** The download goes on by itself | Start a download, put the phone away, and find the region complete | E07-REQ-17, E07-REQ-19 to E07-REQ-24, E07-REQ-28, E07-REQ-31 | INV-1, INV-3, INV-4, INV-6, INV-7, INV-8 |
 
 ## Done when
 
-- On Q's phone in flight mode, a downloaded area shows the same map, heights, sun periods and overlay as online (the plan's check for CAP-7), with the images that question 1 decides.
+- On Q's phone in flight mode, a downloaded area shows the same map, heights, sun periods and overlay as online (the plan's check for CAP-7), with images up to zoom 16.
 - A download that Q has started ends by itself, with the screen off and after the network was gone for a while.
 - During a download, no server gets more than 5 requests for it in any second.
 - Q has tried the whole epic on Android, and has decided to go on, to change something or to stop.
@@ -113,7 +114,7 @@ The rule in brackets holds the details and binds with them. "The app" means the 
 - Non-goal: offline maps on the website (SITE-2).
 - Non-goal: searching without a network. Saved places and coordinates are found offline since the fifth epic.
 - Non-goal: areas drawn by hand, a limit for the size of a region, and updates of a region that is complete. Its tiles are renewed when the user looks at them online.
-- Non-goal: outlines of the regions on the map, and names that the user types (REG-6).
+- Non-goal: outlines of the regions on the map (REG-6).
 - Touch point: the settings get their first entry, and `Clear browsed tiles` and the limit leave the regions alone; owner: epic-settings-and-debug.
 - Touch point: the store of the tiles learns which tiles belong to a region (AD-4); owner: epic-map-and-height.
 - Touch point: the recent entries give a region its name; owner: epic-place-search.
@@ -134,24 +135,21 @@ The rule in brackets holds the details and binds with them. "The app" means the 
 
 - Decision: 2026-12-29 — No separate product or architecture document for this epic. Spec section 3.8 has the behaviour, and AD-4 and AD-5 have the frame.
 - Decision: 2026-12-29 — Two stories. The first downloads while Sunshine is open, the second also without it. They are built together and tried as one version, 0.14.0, as Q chose for the last four epics.
-- Source conflict: REG-4 wants the images of all zooms up to 17. The people behind OpenTopoMap welcome apps ["as long as our server isn't strained too much, for example by mass downloads"](https://opentopomap.org/about) (translated). Since January 2026 it has been running on a smaller server. Three quarters of all images of a region belong to zoom 17.
-  - Open question: **1.** Recommended (1a): a region holds the images up to zoom 16. From zoom 15.5 on, the map without a network shows these enlarged: the same paths and contour lines, but blurred and without house numbers (both are at the end of the picture). An area as large as Q's phone shows at zoom 11, 11 × 23 km, then takes 2100 images in place of 8100, and about 8 minutes in place of 28. Else (1b): up to zoom 17, as in the spec.
-  - With 1a, VIEW-6 changes, too: without a network, an image of zoom 17 that isn't stored is no longer grey if the one of zoom 16 is there. This also helps outside the regions.
-  - In both cases, before anybody but Q gets the app, the operators should get a short message about it, as they ask for on the same page. That belongs to the release and not to this epic. Q sends it, and the text will be ready.
-- Source conflict: REG-6 calls each region after the coordinates of its centre, and regions show nowhere on the map. With three or four of them, nobody knows which is which.
-  - Open question: **2.** Recommended (2a): a region gets the name of the place that the user last chose in the search, if it lies in the area, and the coordinates otherwise. A second one at the same place gets a number. A tap on a region shows it on the map, which VIEW-3 and VIEW-7 then allow. Else (2b): coordinates and no tap, as in the spec.
-- Source conflict: Four small places of the spec don't fit any more.
-  - Open question: **3.** Recommended (3a): change all four. Else (3b): Q names those that stay as they are.
-  - The line under the button counts tiles (REG-3), which says nothing to a user. Change: it says which area it is and how much storage and time the download takes, `Lauterbrunnen, 5.1 × 11.1 km, about 55 MiB, about 2 min`.
-  - A stored tile that is out of date is asked for again before it is used (NETW-5). In a valley with a weak network the app would wait for each of them, up to 20 s, although all are there. Change: tiles of a region show at once and are renewed afterwards.
-  - A region says that it waits for the network or for storage (REG-6), but not that a server refuses. It would read `Downloading 99 %` for ever, and `Clear browsed tiles` would stay disabled. Change: it says `Incomplete (99 %) · waiting for the server`, and counts as waiting.
-  - ANDROID-2 lists every permission of the app, and ANDROID-3 names the kind of background work. Change: from Android 14 on, the app has one more permission, for downloads that the user has started (see the assumption about Android 14). Android gives it without asking the user.
+- Decision: 2026-12-29 — Q approved the plan with its picture ("All a. For 2: Additionally, an area can be renamed"): the choices below, and both stories as one version, 0.14.0. Spec draft 0.24 holds the rules, DESIGN.md the look.
+- Decision: 2026-12-29 — A region holds the map images up to zoom 16 (REG-4). From zoom 15.5 on, the map without a network shows these enlarged: the same paths and contour lines, but blurred and without house numbers. The people behind OpenTopoMap welcome apps ["as long as our server isn't strained too much, for example by mass downloads"](https://opentopomap.org/about) (translated), and since January 2026 it has been running on a smaller server. An area as large as Q's phone shows at zoom 11, 11 × 23 km, takes 2100 images in place of 8100, and about 8 minutes in place of 28.
+  - Before anybody but Q gets the app, the operators should get a short message about it, as they ask for on the same page. That belongs to the release and not to this epic. Q sends it, and the text will be ready.
+- Decision: 2026-12-29 — A region gets the name of the place that the user last chose in the search, if it lies in the area, and the coordinates otherwise (REG-6). A second one at the same place gets a number. A tap on a region shows it on the map (VIEW-3, VIEW-7). The user can rename it. The pencil for that and its dialog were not in the picture that Q approved, and stand in the new one.
+- Decision: 2026-12-29 — Four small changes to the spec:
+  - The line under the button says which area it is and how much storage and time the download takes, in place of the number of tiles (REG-3).
+  - Tiles of a region show at once and are renewed afterwards when they are out of date (NETW-5). In a valley with a weak network the app would otherwise wait for each of them, up to 20 s, although all are there.
+  - A region says `Incomplete (99 %) · waiting for the server` when a server refuses, and counts as waiting (REG-6, REG-7). It would otherwise read `Downloading 99 %` for ever.
+  - From Android 14 on, the app has one more permission, for downloads that the user has started (ANDROID-2, ANDROID-3). Android gives it without asking the user.
 - Assumption: A region starts with the coarse images and ends with the fine ones, so that an unfinished one is already of use.
 - Assumption: The size in the line under the button is worked out from the usual size of the images at each zoom, and can be off by about a third. The list shows the real size once a region is complete.
 - Assumption: On a wide window the page stands beside the map, and the line under the button follows the map (VIEW-3).
 - Assumption: A region keeps its name when `Clear saved places` removes the search that gave it.
 - Assumption: A tap on the notification opens Sunshine. A download is stopped by deleting its region.
-- Assumption: From Android 14 on, a download runs as what Android calls a [user-initiated data transfer](https://developer.android.com/develop/background-work/background-tasks/uidt). The architecture names WorkManager, but since Android 16 such work may run for about [20 minutes in an hour](https://developer.android.com/topic/performance/power/power-details), also with a notification. A large region would stand still in between. On Android 10 to 13 WorkManager does it, as planned. (Android's pages, read on 29 December 2026.)
+- Assumption: From Android 14 on, a download runs as what Android calls a [user-initiated data transfer](https://developer.android.com/develop/background-work/background-tasks/uidt). The architecture named only WorkManager, but since Android 16 such work may run for about [20 minutes in an hour](https://developer.android.com/topic/performance/power/power-details), also with a notification. A large region would stand still in between. On Android 10 to 13 WorkManager does it, as planned. (Android's pages, read on 29 December 2026.)
 - Risk: The server of the map belongs to volunteers. It could slow down or block requests for regions. The download then waits and tries again (NETW-8, NETW-9), and the region says what it waits for. They also plan to [switch to vector tiles](https://opentopomap.org/about) and promise to keep serving images.
 - Risk: On iPhones a download in the background can't be tested by us. The simulator has no background work, and nobody here has an iPhone. Apple's own support has confirmed a [fault with a locked screen](https://developer.apple.com/forums/thread/796138), and users still report it for iOS 26.2. The app therefore treats every stop by iOS alike: the region says `Paused · open Sunshine to continue`.
 - Risk: Android's own list of running apps has a button to stop Sunshine. It ends the app at once, and Android then starts no download by itself. The region goes on when Sunshine is opened the next time.

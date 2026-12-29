@@ -1,7 +1,7 @@
 ---
 title: "Architecture of Sunshine"
 template: arch-spine
-version: 1.3.0
+version: 1.4.0
 status: final
 created: "2026-12-25"
 updated: "2026-12-29"
@@ -99,7 +99,9 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 - **Rule:** Each platform has one gate that sends every request and applies NETW-1 to NETW-9. On the website the gate is part of `platform`, one per tab. In the apps it is native and also owns the tile storage. MapLibre gets its tiles from the gate too. The gate answers a tile request with the tile and where it came from (the network or the storage), "not published" or "unavailable", and nothing else. It answers a search with the text that Photon sent, or with "unavailable".
 - **Rule:** A content security policy enforces the gate. It allows the website the three servers of SRC-1 and allows the page in the apps no server at all.
 - **Why native in the apps:** a download goes on after the system has stopped the page.
-- **Rule:** In the apps, the tiles of each server are in one SQLite database, outside every backup, and REG-7 limits its size. Every change to it is a single statement, so a failure on the way (damage, a full phone) leaves a storage that works. E07 adds its regions here; their tiles never make room for others.
+- **Rule:** In the apps, the tiles of each server are in one SQLite database, outside every backup, and REG-7 limits its size. Every change to it is a single statement, so a failure on the way (damage, a full phone) leaves a storage that works. A tile that a region uses carries a mark there and never makes room for others.
+- **Rule:** The list of the regions is a file of its own beside these databases, outside every backup too. It holds each region's name, area, day and ranges of tiles. Whether a region is complete follows from the tiles that are stored, so that a damaged storage leads to a new download and never to a wrong "complete".
+- **Rule:** The gate has a second line for downloads, with limits of its own (NETW-4), and one pause for each server that holds both lines (NETW-9). There is one download, in the shell. What the system offers for work in the background only keeps the app alive for it.
 
 ### AD-5 — Calculations exist once
 
@@ -192,7 +194,9 @@ Read from the registries on 25 December 2026. E01 pins the exact versions.
 | Vitest | 5.1.2 | tests of `core` and `state` |
 | Playwright | 1.66.1 | tests in Chromium, WebKit and Firefox |
 | Node.js | 26 (long-term support) | tools |
-| Kotlin, Android Gradle plugin, AndroidX WebKit, WorkManager | 2.5.0, 9.5.3, 1.18.0, 2.12.0 | the Android shell |
+| Kotlin, Android Gradle plugin, AndroidX WebKit | 2.5.0, 9.5.3, 1.18.0 | the Android shell |
+| WorkManager | 2.12.0 | downloads in the background on Android 10 to 13 |
+| Android's job scheduler | part of Android | downloads in the background from Android 14 on: since Android 16, WorkManager gets only about 20 minutes in an hour |
 | Xcode | 26.6 | the iPhone shell |
 
 Preact, because it is small and Signals change only the parts of the screen whose value changed, which suits values that follow every frame. React or Svelte would work as well. [ASSUMPTION: no measured difference.]
@@ -251,7 +255,7 @@ The fixed test key is public, like the repository. Anyone could sign an app with
 | E04 Sun and shade map | `core`, `work`, `state`, `ui` | AD-5 to AD-9, AD-12 |
 | E05 Place search | `core`, `state`, `ui`, both shells for the gate, the database and the keyboard | AD-3, AD-4, AD-5, AD-10, AD-11 |
 | E06 My location | `core`, `state`, `ui`, both shells for the position and the snapshot | AD-3, AD-9, AD-10, AD-11, AD-13 |
-| E07 Offline maps | both shells, `core` for the tile ranges | AD-4, AD-5, AD-10 |
+| E07 Offline maps | both shells, `core` for the ranges of tiles and the names, `state` and `ui` for the page | AD-3, AD-4, AD-5, AD-10, AD-11 |
 
 ## Explicitly deferred decisions
 

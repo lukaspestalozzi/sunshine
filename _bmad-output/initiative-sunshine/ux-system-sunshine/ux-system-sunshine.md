@@ -22,6 +22,7 @@ The design of the three apps, approved by Q on 25 December 2026.
 
 ## Changes
 
+- 29 December 2026: the page `Offline maps` with its button, regions, bar and question, and the notification on Android, drawn in [14-offline-maps.png](mockups/14-offline-maps.png). Q approved them with the plan of the seventh epic and added that an area can be renamed. The pencil and its dialog were drawn after that.
 - 29 December 2026: the location button, the position dot with its circle, the notices of the location and the note under `Start at`, drawn in [13-my-location.png](mockups/13-my-location.png). Q approved them with the plan of the sixth epic. On a phone on its side the button stands at the left of the switch, which picture 8 shows under it.
 - 28 December 2026: the search with its recent entries, coordinates, notice line and wide window, drawn in [12-search.png](mockups/12-search.png). Q approved it with the plan of the fifth epic and chose 2a there: a large place shows at map zoom 12 at least.
 - 28 December 2026: the sliders, the page `Custom resolution`, unknown areas on the map and the lines of the overlay in the debug box, drawn in [11-sun-and-shade.png](mockups/11-sun-and-shade.png). Q approved them with the plan of the fourth epic.

@@ -51,11 +51,13 @@ components:
   overlay-switch-off: { sky: '{colors.fog}', sun: '{colors.paper}', far: '{colors.off-far}', near: '{colors.off-near}' }
   notice: { background: '{colors.paper}', typography: '{typography.secondary}', rounded: '{rounded.lg}' }
   primary-button: { background: '{colors.sun}', border: '{colors.ink}', rounded: '{rounded.full}', height: 52px }
+  primary-button-off: { background: '{colors.fog}', text: '{colors.slate}' }
+  progress-bar: { background: '{colors.fog}', filled: '{colors.ink}', height: 6px }
 ---
 
 # Sunshine
 
-Q approved this design on 25 December 2026, chose the switch for sun and shade on 26 December 2026, and approved the choice behind a setting, the debug box, the website's dialogs for date and time, and the open details in wide windows on 27 December 2026, and the sliders, the page `Custom resolution`, unknown areas on the map, the new lines of the debug box and the search on 28 December 2026, and the location button with its dot and its notices on 29 December 2026. The [spec](../../../spec/SPEC.md) says what each part does; this file says how it looks. The pictures are in [mockups](mockups/), and the [canvas](https://claude.ai/artifact/Dmqiu3qnmPu2LAep2NXn34) (private to Q) holds the same screens with a sun that can be dragged. Where a picture and this file disagree, this file wins.
+Q approved this design on 25 December 2026, chose the switch for sun and shade on 26 December 2026, and approved the choice behind a setting, the debug box, the website's dialogs for date and time, and the open details in wide windows on 27 December 2026, and the sliders, the page `Custom resolution`, unknown areas on the map, the new lines of the debug box and the search on 28 December 2026, and the location button with its dot and its notices, and the page `Offline maps`, on 29 December 2026. The [spec](../../../spec/SPEC.md) says what each part does; this file says how it looks. The pictures are in [mockups](mockups/), and the [canvas](https://claude.ai/artifact/Dmqiu3qnmPu2LAep2NXn34) (private to Q) holds the same screens with a sun that can be dragged. Where a picture and this file disagree, this file wins.
 
 Sizes are in pt at the default text size.
 
@@ -128,6 +130,9 @@ The pill and the round buttons are fully rounded, cards and notices have `{round
 - **Slider in a row.** The name at the left and the value at the right, in `{colors.slate}`. Under them stands a track of 6 pt, fully rounded, with a hairline in `{colors.ink}`: `{colors.ink}` up to the knob and `{colors.fog}` after it. The knob is a disc of 18 pt in `{colors.ink}`. It can be touched on a height of 48 pt.
 - **`Custom resolution`.** A page with two sliders, `Cell size` (`3 pt`) and `Time step` (`10 min`). Its row stands in the settings under `Shade resolution` while `Custom` is chosen, with both values under its name.
 - **Choice behind a setting.** A white card with 20 pt corners in the middle of the window, 24 pt from its edges and at most 400 pt wide; the page behind it is dimmed with `{colors.ink}` at 40 %. The title is in `{typography.headline}`. Each value is a row with a ring of 24 pt at the left; the chosen one is filled with `{colors.sun}` and has a dot in `{colors.ink}`. Under a coordinate format stands the crosshair's position in that format, in `{typography.secondary}` and `{colors.slate}`. `Cancel` stands at the lower right as text. A tap on a value chooses it and closes the card.
+- **Primary button.** `Download visible area` is the only one: as wide as the page, 52 pt high, fully rounded, `{colors.sun}` with an edge of 1.5 pt in `{colors.ink}` and its label in `{typography.row}` at 600. When it can't be used, it is `{colors.fog}` without an edge and its label is `{colors.slate}`. What it costs, or why it can't be used, stands under it in `{typography.secondary}` and `{colors.slate}`.
+- **Region.** A row with the name, the status under it in `{typography.secondary}` and `{colors.slate}`, and at the right a pencil and a bin, 48 pt each. Under the status of an unfinished region stands a bar of 6 pt, fully rounded, as long as the text column. A tap on the text shows the area on the map. The picture is [14-offline-maps](mockups/14-offline-maps.png).
+- **Question before deleting, and the name of a region.** The card of the choice behind a setting. `Cancel` and the action stand at the lower right as text; `Delete` is in `{colors.here}`. The name stands in a field 52 pt high with corners of `{rounded.md}` and an edge of 1.5 pt in `{colors.ink}`.
 - **Debug box.** White at 92 % with `{rounded.md}`, under the attribution line and the notices. Text of 13 pt on lines of 17 pt in the Mono cut, names at the left and values at the right. The tiles are a table with a column each for `height`, `overlay` and `horizon`.
 
 ## Do's and Don'ts

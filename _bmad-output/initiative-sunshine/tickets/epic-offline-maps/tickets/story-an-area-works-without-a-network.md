@@ -3,7 +3,7 @@ id: 1
 type: story
 title: "An area works without a network"
 parent: epic-offline-maps
-covers: [E07-REQ-01, E07-REQ-02, E07-REQ-03, E07-REQ-04, E07-REQ-05, E07-REQ-06, E07-REQ-07, E07-REQ-08, E07-REQ-09, E07-REQ-10, E07-REQ-11, E07-REQ-12, E07-REQ-13, E07-REQ-14, E07-REQ-15, E07-REQ-16, E07-REQ-17, E07-REQ-18, E07-REQ-19, E07-REQ-20, E07-REQ-25, E07-REQ-26, E07-REQ-27, E07-REQ-28, E07-REQ-29, E07-REQ-30, E07-REQ-31, E07-REQ-32, E07-REQ-33]
+covers: [E07-REQ-01, E07-REQ-02, E07-REQ-03, E07-REQ-04, E07-REQ-05, E07-REQ-06, E07-REQ-07, E07-REQ-08, E07-REQ-09, E07-REQ-10, E07-REQ-11, E07-REQ-12, E07-REQ-13, E07-REQ-14, E07-REQ-15, E07-REQ-16, E07-REQ-17, E07-REQ-18, E07-REQ-19, E07-REQ-20, E07-REQ-25, E07-REQ-26, E07-REQ-27, E07-REQ-28, E07-REQ-29, E07-REQ-30, E07-REQ-31, E07-REQ-32, E07-REQ-33, E07-REQ-34]
 okrs: [OKR-4]
 invariants: [INV-1, INV-3, INV-4, INV-6, INV-7, INV-8]
 context:
@@ -11,7 +11,7 @@ context:
   - _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md
   - _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md
 after: ["4.2", "5.2", "6.2"]
-refined: false
+refined: true
 hitl: false
 risk: high
 ---
@@ -22,7 +22,7 @@ risk: high
 
 The settings get a first entry, `Offline maps`. It opens a page with one button, which downloads the area that the map shows.
 
-**What the user sees.** Under the button stands how large the area is, how much storage it takes and how long the download lasts. A tap adds it to the list below, where a bar grows until the region is complete. From then on Sunshine works in that area without a network. A bin beside each region deletes it, after a question.
+**What the user sees.** Under the button stands how large the area is, how much storage it takes and how long the download lasts. A tap adds it to the list below, where a bar grows until the region is complete. From then on Sunshine works in that area without a network. A pencil beside each region changes its name, and a bin deletes it, after a question.
 
 **What Q does.** Move the map to the area of a tour, zoom to about 11 or 12, and tap `Download visible area` in the settings under `Offline maps`. Wait until the region is complete, switch on flight mode, close Sunshine and open it again. Look at the area at several zooms, move the sun, and switch on sun and shade.
 
@@ -59,6 +59,7 @@ Word for word from the epic. The rule in brackets holds the details and binds wi
 - **E07-REQ-31 — Look:** The app shall show the page, its buttons and its question as DESIGN.md gives them, clear of the phone's own bars, at every text size and without cutting text off. (LOOK-1 to LOOK-5)
 - **E07-REQ-32 — Return:** WHEN the system has ended the app while the page was open, the app shall come back to the page with the same area. (VIEW-4, AD-11)
 - **E07-REQ-33 (OKR-4) — Weak network:** WHILE the network is there but weak, the app shall show the tiles of a complete region at once and renew old ones afterwards. (NETW-5)
+- **E07-REQ-34 — Rename:** WHEN the user gives a region another name, the app shall keep that name, whether the region is complete or not. (REG-6)
 
 ## Invariants & Boundaries
 
@@ -86,6 +87,7 @@ Word for word from the epic. The rule in brackets holds the details and binds wi
 | E07-REQ-10, E07-REQ-26 | A region larger than the limit; some of its tiles are renewed by looking at them online; then browsing beyond the limit; then a lower limit | All tiles of the region stay, the renewed ones too; the least recently used others go | Store tests |
 | E07-REQ-11, INV-1 | A download with some tiles that the server doesn't have, and one that fails | Per cent rounded down; missing tiles count as done; 99 % and not 100 % while one is open | Store tests, engines |
 | E07-REQ-12 | Among the recent entries a place inside the area, only one outside, two inside, none, only coordinates and texts; the same after a restart without opening the search; a second region at the same place | The place, the coordinates, the later place, the coordinates, the coordinates, in the chosen format; the second one gets a number, `Lauterbrunnen 2` | Engines |
+| E07-REQ-34 | A region with a place's name and one with coordinates, renamed while it downloads and when complete; `Cancel`; the same name saved again; spaces around the name, only spaces, 61 characters, a name that another region has; then the app is started again and the coordinates get another format | The new name in the list and in the question before deleting; nothing changes with `Cancel` or the same name; trimmed, not possible, at most 60, with a number; the names stay, and only coordinates follow the format | Unit tests, engines, both phones |
 | E07-REQ-13 | A tap on a region, upright and on a wide window, also while the location button waits | The map shows the area as it was when it was downloaded; page and settings are closed, on the wide window they stay; the button waits no longer | Engines |
 | E07-REQ-14 | A region becomes complete | The day in the phone's time zone and the size of its tiles in MiB | Store tests, engines |
 | E07-REQ-15 | Deleting: `Cancel`; `Delete` while it downloads, while it waits, when complete; two regions that overlap; a phone that is full | The question; it disappears at once and its requests stop; the tiles of the other region stay, the rest count towards the limit | Store tests, engines, both phones |
@@ -122,5 +124,6 @@ Tests never send a request to the real servers. The usual sizes of the images co
 - The gate gets a second line for downloads with limits of its own, so that browsing never waits (NETW-4). The pause of a server holds both (NETW-9).
 - The list of the regions lies in a file of its own. Whether a region is complete follows from the tiles that are there, so that a lost store of tiles leads to a new download and not to a wrong `complete`.
 - After a failure the download waits for the server as a whole. If it waited for each tile alone (NETW-8), a server in trouble would still get 5 requests a second.
+- The name of a region is made in `core`: from the recent entries, the coordinates or the user's text. The shells only keep it. A region without a name of its own keeps none, so that its coordinates follow the setting.
 - The recent entries are read when the search opens for the first time. The page `Offline maps` needs them, too.
 - A download of the smallest region takes about 40 s because of the limit of 5 a second. The tests of the page use a made-up phone, and only few tests on the phones download a whole region.
