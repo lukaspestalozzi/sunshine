@@ -132,8 +132,8 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
         tell("sunshinewindow")
     }
 
-    /// Starts the page anew.
-    func open(isLaunch: Bool) {
+    /// Starts the page anew. The tests have pages of their own.
+    func open(_ page: URL = PageAddress.page, isLaunch: Bool) {
         self.isLaunch = isLaunch
         // A picker would answer a page that didn't ask.
         if presentedViewController != nil { dismiss(animated: false) }
@@ -145,7 +145,7 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
             self?.tell("sunshineregions")
         }
         setStartScripts()
-        webView.load(URLRequest(url: PageAddress.page))
+        webView.load(URLRequest(url: page))
     }
 
     /// The iPhone may have come to another time zone meanwhile (CLOCK-1), and its user to another choice for the location.

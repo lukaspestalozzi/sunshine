@@ -26,11 +26,7 @@ final class PageTests: XCTestCase {
         if kept[.settings] == nil { Kept.settings.text = known() }
         try await TileServer.reset()
         if let rule { try await TileServer.setRule(rule) }
-        if address == PageAddress.page {
-            screen.open(isLaunch: true)
-        } else {
-            screen.webView.load(URLRequest(url: address))
-        }
+        screen.open(address, isLaunch: true)
         try await eventually("the page") { screen.webView.url == address && !screen.webView.isLoading }
         // The iPhone may say so before the page has drawn anything.
         if address == PageAddress.page { try await eventually("the first view") { try await coordinates(screen) != nil } }

@@ -53,8 +53,14 @@ final class SunUITests: PhoneTestCase {
                 if kind == "Time" { turnWheels(to: ["03", "10"]) } else { app.datePickers.staticTexts["20"].firstMatch.tap() }
                 close(kind) {
                     if leave == "Cancel" { return app.buttons["Cancel"].tap() }
-                    let title = app.navigationBars[kind].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-                    title.press(forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: 600)), withVelocity: .fast, thenHoldForDuration: 0)
+                    // On a slow Mac, the sheet once sprang back.
+                    for _ in 0..<3 where app.navigationBars[kind].exists {
+                        let title = app.navigationBars[kind].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+                        title.press(
+                            forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: 600)), withVelocity: .fast,
+                            thenHoldForDuration: 0)
+                        sleep(2)
+                    }
                 }
                 XCTAssertEqual(selected, now, "\(kind), \(leave)")
             }

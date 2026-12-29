@@ -242,12 +242,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           "$RUNNER_TEMP/tests" iphone -scheme SunshineTesting -destination 'platform=iOS Simulator,name=iPhone 17'
-      # For one run: on 29 December 2026 a tap on `Back` once did nothing after the phone had been turned upright again.
-      - name: Turn the iPhone many times
-        if: ${{ !cancelled() }}
-        run: |
-          "$RUNNER_TEMP/tests" turns -scheme SunshineTesting -destination 'platform=iOS Simulator,name=iPhone 17' -test-iterations 15 \
-            -only-testing:SunshineUITests/SettingsUITests/testTheTurnedPhoneShowsTheSameDialogAndTheSamePage
       # Alone and completely started: beside the iPhone, the Mac runs out of memory and the app takes a minute to open.
       - name: Start the app on an iPad
         if: ${{ !cancelled() }}

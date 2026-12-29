@@ -14,8 +14,10 @@ final class RegionUITests: PhoneTestCase {
         sleep(1)
     }
 
-    /// The state of a region, or of the only one.
-    private func state(_ start: String) -> XCUIElement { control(start) }
+    /// The region while it downloads. Its name comes before that.
+    private var downloading: XCUIElement {
+        app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS ' Downloading '")).firstMatch
+    }
 
     /// E07-REQ-01, E07-REQ-03, E07-REQ-08, E07-REQ-12, E07-REQ-15, E07-REQ-24, E07-REQ-31, E07-REQ-34
     func testAnAreaIsDownloadedRenamedAndDeleted() async throws {
@@ -28,16 +30,17 @@ final class RegionUITests: PhoneTestCase {
         control("Back").tap()
         XCTAssertTrue(control("Map information").waitForExistence(timeout: 10))
         sleep(1)
-        // At zoom 12, the download takes longer than this test.
         for _ in 0..<2 {
             place(0, 0).doubleTap()
             sleep(1)
         }
         openPage()
         add(picture("offline-maps"))
+        // So slow, it lasts longer than all that follows.
+        try await TileServer.setRule(.init(delay: 1000))
         control("Download visible area").tap()
         XCTAssertTrue(control("Added to the list below.").waitForExistence(timeout: 10))
-        XCTAssertTrue(state("Downloading").waitForExistence(timeout: 10))
+        XCTAssertTrue(downloading.waitForExistence(timeout: 10))
 
         app.buttons["Rename region"].tap()
         XCTAssertTrue(app.textFields["Name of the region"].waitForExistence(timeout: 10))
@@ -48,9 +51,10 @@ final class RegionUITests: PhoneTestCase {
         sleep(1)
         add(picture("offline-maps-rename"))
         XCTAssertLessThan(app.buttons["Save"].frame.maxY, keyboard.frame.minY, "The buttons are clear of the keyboard")
-        app.textFields["Name of the region"].typeText(" Ost")
+        // The old name is selected.
+        app.textFields["Name of the region"].typeText("Ost")
         app.buttons["Save"].tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS ' Ost'")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(control("Ost Downloading").waitForExistence(timeout: 10))
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10))
         sleep(1)
         add(picture("offline-maps-downloading"))
@@ -63,13 +67,13 @@ final class RegionUITests: PhoneTestCase {
         let after = try await TileServer.everything().count
         XCTAssertEqual(after, before)
         app.activate()
-        XCTAssertTrue(state("Downloading").waitForExistence(timeout: 20))
+        XCTAssertTrue(downloading.waitForExistence(timeout: 20))
         try await more(than: after)
         // Also after iOS has ended the app.
         leaveAndEnd()
         let ended = try await TileServer.everything().count
         app.launch()
-        XCTAssertTrue(state("Downloading").waitForExistence(timeout: 60))
+        XCTAssertTrue(downloading.waitForExistence(timeout: 60))
         try await more(than: ended)
 
         app.buttons["Delete region"].tap()

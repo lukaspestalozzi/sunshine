@@ -100,6 +100,7 @@ final class BackgroundTests: XCTestCase {
 
     func testWithoutATaskTheDownloadWaitsForTheApp() async throws {
         add(1, 20)
+        try await eventually("the question") { scheduler.questions == 1 }
         try await eventually("some tiles") { try await requests() >= 3 }
         background.goToBackground()
         XCTAssertEqual(states, ["paused"])
