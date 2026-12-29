@@ -11,8 +11,8 @@ baseline_revision: "2c4b156fc6a48a6f57ee84e12c4399d663c29d83"
 
 Map page, website, Android app and iPhone app, version 0.3.0. Built and tested by `.github/workflows/build.yml`, run [51948883269](https://github.com/lukaspestalozzi/sunshine/actions/runs/51948883269) on commit `2d32fad`.
 
-- Website: https://lukaspestalozzi.github.io/sunshine/next/
-- Android app: https://lukaspestalozzi.github.io/sunshine/next/sunshine.apk
+- Website: https://lukaspestalozzi.github.io/sunshine/
+- Android app: https://lukaspestalozzi.github.io/sunshine/sunshine.apk
 
 ## Verification & AC Proof
 

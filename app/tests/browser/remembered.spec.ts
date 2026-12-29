@@ -277,13 +277,13 @@ for (const [what, breakIt] of Object.entries(BROKEN)) {
   });
 }
 
-test('E05-REQ-30, KEEP-1: a damaged row costs that row alone, and the old website keeps its own things', async ({ sunshine }) => {
+test('E05-REQ-30, KEEP-1: a damaged row costs that row alone, and what the website before this one stored stays', async ({ sunshine }) => {
   await openNear(sunshine);
   await lookFor(sunshine, 'lau');
   await sunshine.page.evaluate(
     (name) =>
       new Promise<void>((resolve) => {
-        // The names that the old website uses.
+        // The names that the website before this one used.
         localStorage.setItem('sunshine:settings', 'old');
         const old = indexedDB.open('sunshine', 1);
         old.onsuccess = () => old.result.close();

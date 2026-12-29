@@ -226,8 +226,8 @@ Q decided the first two on 26 December 2026.
 
 | | How it gets there |
 | --- | --- |
-| Website (OQ-2) | GitHub Pages under `/sunshine/next/`, beside the old website, while the work is on its branch. Once it is on `main`, it takes the old website's place at `/sunshine/`. Until then, one workflow on the branch publishes both. Q allows the branch to publish once, in the repository's settings. A push to `main` publishes the old website alone, until the next push to the branch. |
-| Android (OQ-3) | A download link on GitHub, as with the trial. The app is called `Sunshine`, has the id `com.sunshine.app` (ANDROID-1) and replaces the old app, which Q uninstalls once. One fixed test key in the repository signs it, so that each version installs over the last. |
+| Website (OQ-2) | GitHub Pages at `/sunshine/`. Every pull request is tested. A push to `main` is tested again and then published by the same workflow. `/sunshine/next/`, the address before the work came to `main` on 29 December 2026, sends its visitors there. |
+| Android (OQ-3) | A download link beside the website, `/sunshine/sunshine.apk`. The app is called `Sunshine`, has the id `com.sunshine.app` (ANDROID-1) and replaces the old app, which Q uninstalls once. One fixed test key in the repository signs it, so that each version installs over the last. |
 | iPhone (OQ-3) | GitHub's hosted Macs build the app and run it in the simulator. No Apple account, as Q decided on 24 December. |
 
 The fixed test key is public, like the repository. Anyone could sign an app with it, so it is replaced before a public release (ANDROID-1).

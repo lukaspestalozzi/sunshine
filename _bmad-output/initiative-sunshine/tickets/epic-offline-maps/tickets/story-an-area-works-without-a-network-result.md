@@ -11,7 +11,7 @@ baseline_revision: "c9853a8"
 
 The settings of the phone apps begin with `Offline maps`. One tap there downloads the area that the map shows, and after that Sunshine works in it without a network: map, heights, horizon, sun periods and overlay. A region gets its name from the last place that was searched there and can be renamed (Q, 29 December 2026: "All a. For 2: Additionally, an area can be renamed"). Story 2 was built with it, and both are in version 0.14.0.
 
-- Android app: https://lukaspestalozzi.github.io/sunshine/next/sunshine.apk
+- Android app: https://lukaspestalozzi.github.io/sunshine/sunshine.apk
 
 ## Verification & AC Proof
 

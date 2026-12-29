@@ -4,7 +4,7 @@ template: prd
 version: 1.5.0
 status: draft
 created: "2026-12-25"
-updated: "2026-12-26"
+updated: "2026-12-29"
 sources:
   - spec/SPEC.md
   - spec/cases/README.md
@@ -37,7 +37,7 @@ Sunshine is a website, an Android app and an iPhone app. All three are built tog
 
 The second purpose is a trial of BMad: does it give a very good product with little work for Q? Q is the only judge.
 
-This is a new build. The earlier apps on `main` are neither a source nor a baseline.
+This is a new build. The earlier apps, which stood on `main` until 29 December 2026, are neither a source nor a baseline.
 
 **What binds, and what guides.** For the look and the operation of the app, the approved design wins: [DESIGN.md](../ux-system-sunshine/DESIGN.md). Draft 0.24 of the spec agrees with it, and is corrected where the two still differ. The spec binds in everything else: the calculations (section 2), what the app can do, honest results (PRIN-2), performance, the limits towards the servers, privacy, and the platform rules.
 
@@ -210,7 +210,7 @@ Saved for this epic:
 | ID | Question | Settled by | Needed |
 | --- | --- | --- | --- |
 | OQ-1 | Which stack? **Decided on 25 December 2026:** one web app for all three, in a small native shell on the phones ([decision](../tech-evaluation-stack/tech-evaluation-stack.md#decision)). | Q | done |
-| OQ-2 | Where is the website published while the old one still has the address? **Decided on 26 December 2026:** beside the old one under `/sunshine/next/`; once the work is on `main`, it replaces the old one ([how](../arch-spine-sunshine/arch-spine-sunshine.md#structural-seed-and-operations)). | Q | done |
+| OQ-2 | Where is the website published while the old one still has the address? **Decided on 26 December 2026:** beside the old one under `/sunshine/next/`; once the work is on `main`, it replaces the old one. That was on 29 December 2026: the website now stands at `/sunshine/` ([how](../arch-spine-sunshine/arch-spine-sunshine.md#structural-seed-and-operations)). | Q | done |
 | OQ-3 | How does the Android build reach Q's phone, and where are the iPhone pictures made? **Decided on 26 December 2026:** a download link on GitHub; the new app replaces the old one. The iPhone pictures come from the simulator on GitHub's Macs ([how](../arch-spine-sunshine/arch-spine-sunshine.md#structural-seed-and-operations)). | Q | done |
 
 | Risk | What is being done |

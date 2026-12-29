@@ -12,7 +12,7 @@ const ADDRESSES: Record<TileSource, (tile: string) => string> = {
 };
 const PHOTON = 'https://photon.komoot.io/api/';
 
-/** The old website uses the same storage (AD-10). */
+/** The website before this one used the names without the number, and what it stored may still be there (AD-10). */
 const STATE = 'sunshine2:state';
 const SETTINGS = 'sunshine2:settings';
 

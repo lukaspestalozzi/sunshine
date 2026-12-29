@@ -12,7 +12,7 @@ export default defineConfig({
   workers: 3,
   // Firefox draws the map without a graphics chip, and slowly.
   timeout: 60_000,
-  use: { baseURL: 'http://localhost:4173/sunshine/next/', viewport: { width: 390, height: 844 } },
+  use: { baseURL: 'http://localhost:4173/sunshine/', viewport: { width: 390, height: 844 } },
   projects: [
     {
       name: 'chromium',
@@ -34,7 +34,7 @@ export default defineConfig({
     },
   ],
   webServer: [
-    { command: 'vite preview --port 4173 --strictPort --base /sunshine/next/', port: 4173, reuseExistingServer: !process.env.CI },
+    { command: 'vite preview --port 4173 --strictPort --base /sunshine/', port: 4173, reuseExistingServer: !process.env.CI },
     { command: 'vite preview -c vite.contract.config.ts --port 4174 --strictPort', port: 4174, reuseExistingServer: !process.env.CI },
   ],
 });

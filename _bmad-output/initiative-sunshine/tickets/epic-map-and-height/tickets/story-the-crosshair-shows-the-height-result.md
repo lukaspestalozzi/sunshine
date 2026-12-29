@@ -11,8 +11,8 @@ baseline_revision: "40d0e03d97a5a3715495ecabd8818bb8ffc5b723"
 
 Height at the crosshair and card with the sources on the website, in the Android app and in the iPhone app, version 0.4.0. Built and tested by `.github/workflows/build.yml`, run 51975539777 on commit `7dfaeb6`.
 
-- Website: https://lukaspestalozzi.github.io/sunshine/next/
-- Android app: https://lukaspestalozzi.github.io/sunshine/next/sunshine.apk
+- Website: https://lukaspestalozzi.github.io/sunshine/
+- Android app: https://lukaspestalozzi.github.io/sunshine/sunshine.apk
 
 The same version carries the icon that Q chose (drawing 131) in place of the placeholders, on the website and in both apps.
 

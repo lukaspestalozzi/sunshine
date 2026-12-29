@@ -11,8 +11,8 @@ baseline_revision: "0c0d88d592356a9afea8a47bb368ea80c2c8eb0f"
 
 The phone apps keep the tiles they fetch and use them without network; the last view is there after every kind of restart; a notice says when the device is offline, and on the website when its own limits slow it down. Version 0.5.0. Built and tested by `.github/workflows/build.yml`, run 52007040782 on commit `76c5f89`.
 
-- Website: https://lukaspestalozzi.github.io/sunshine/next/
-- Android app: https://lukaspestalozzi.github.io/sunshine/next/sunshine.apk
+- Website: https://lukaspestalozzi.github.io/sunshine/
+- Android app: https://lukaspestalozzi.github.io/sunshine/sunshine.apk
 
 ## Verification & AC Proof
 

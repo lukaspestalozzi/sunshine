@@ -9,15 +9,17 @@ when the sun clears it.
 
 ## What is here
 
-This branch restarts the work from the specification. So far the app says for one place, the point under
-the crosshair of its map, whether the sun shines there, until when, and in which periods of the day. It
-counts the mountains up to 150 km away. Drag the sun to choose the time, or pick any day from 2000 to 2100.
-What is missing is the picture of sun and shade on the map itself.
+The app shows a topographic map with a crosshair. For the point under the crosshair it says whether the sun
+shines there, until when, and in which periods of the day. A switch lays sun and shade over the whole map.
+Drag the sun to change the time, or pick any day from 2000 to 2100. Mountains up to 150 km away count.
 
-The settings offer three formats for the coordinates, among them the Swiss grid. The phone apps keep the
-tiles and work without network where you have been before; the settings limit and clear them. Two switches
-under `Debug` show how smoothly the map moves, how long the calculations take and where the height tiles
-come from.
+You can search for a place or let the app go to where you are. The phone apps keep the tiles they have
+fetched and can download an area, so that they work there without a network. The settings offer three
+formats for the coordinates, among them the Swiss grid. Two switches under `Debug` show how smoothly the
+map moves, how long the calculations take and where the height tiles come from.
+
+The website is at <https://lukaspestalozzi.github.io/sunshine/>. The Android app is a trial version: the key
+that signs it is public in this repository. The iPhone app runs only in Apple's simulator so far.
 
 | Path | What |
 |------|------|
@@ -56,8 +58,9 @@ android/restarts.sh android/app/build/outputs/apk/checked/app-checked.apk
 ```
 
 For the iPhone you need Xcode 26 and XcodeGen, which writes the Xcode project from `ios/project.yml`.
-`.github/workflows/build.yml` runs all tests at every push. When those of the website and the Android app
-pass, it publishes both. The iPhone's tests can wait long for a Mac, so publishing doesn't wait for them.
+`.github/workflows/build.yml` runs all tests for every pull request and for every push to `main`. When those
+of the website and the Android app pass on `main`, it publishes both. The iPhone's tests can wait long for a
+Mac, so publishing doesn't wait for them.
 
 ## Working with BMad
 
@@ -70,6 +73,12 @@ another version, run this with the new tag, then `/bmad setup`:
 ```
 npx bmad-method install -m core-tools#v7.3.0,method#v7.3.0 -t claude-code -y
 ```
+
+## Earlier versions
+
+Sunshine was built three times before, and git's history keeps it all: the first Android app (tag `v1-final`),
+a website generated from the specification (tag `v2-final`), and a website, an Android app and an iPhone app
+generated from later drafts of it (commit `912b21e`). This version was built anew.
 
 ## Data sources
 

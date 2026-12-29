@@ -11,8 +11,8 @@ baseline_revision: "436d8d15be8763a9161bbb8e7642669fdf444f37"
 
 Two switches under `Debug` show a box on the map: the longest pause between two frames, and where the height tiles came from. In the phone apps, `Storage` limits the tiles that the phone keeps and clears them. 0.7.0 is published for the website and Android. All tests pass, on the iPhone and the iPad too.
 
-- Website: https://lukaspestalozzi.github.io/sunshine/next/
-- Android app: https://lukaspestalozzi.github.io/sunshine/next/sunshine.apk
+- Website: https://lukaspestalozzi.github.io/sunshine/
+- Android app: https://lukaspestalozzi.github.io/sunshine/sunshine.apk
 
 ## Verification & AC Proof
 

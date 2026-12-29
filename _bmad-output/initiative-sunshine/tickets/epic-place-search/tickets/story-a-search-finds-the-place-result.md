@@ -11,8 +11,8 @@ baseline_revision: "8baf8e9"
 
 The pill at the top opens the search. Photon answers a name, and typed coordinates are understood without it. A tap on an entry shows the place under the crosshair, at a zoom at which sun and shade can be seen. Story 2 was built with it, and both are in version 0.12.0 (Q, 28 December 2026: "All a) go ahead").
 
-- Website: https://lukaspestalozzi.github.io/sunshine/next/
-- Android app: https://lukaspestalozzi.github.io/sunshine/next/sunshine.apk
+- Website: https://lukaspestalozzi.github.io/sunshine/
+- Android app: https://lukaspestalozzi.github.io/sunshine/sunshine.apk
 
 ## Verification & AC Proof
 

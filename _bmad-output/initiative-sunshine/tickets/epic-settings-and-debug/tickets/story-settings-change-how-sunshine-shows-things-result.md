@@ -11,8 +11,8 @@ baseline_revision: "cae47d457b9982e618babfdb7087253654698985"
 
 The button `Settings` opens Sunshine's first page. The format of the coordinates, the screen that stays on and the view at the start can be chosen there, take effect at once and stay from start to start. A second page names the sources and the licences. Published as 0.6.0, and as 0.6.1 with two repairs (run 4 below). Built, tested and published by `.github/workflows/build.yml`, run 52148487170.
 
-- Website: https://lukaspestalozzi.github.io/sunshine/next/
-- Android app: https://lukaspestalozzi.github.io/sunshine/next/sunshine.apk
+- Website: https://lukaspestalozzi.github.io/sunshine/
+- Android app: https://lukaspestalozzi.github.io/sunshine/sunshine.apk
 
 ## Verification & AC Proof
 

@@ -11,8 +11,8 @@ baseline_revision: "548a165"
 
 The switch at the upper right lays sun and shade over the map: one state for every square of 2 pt, computed for the selected time. Story 2 was built with it, and both are in version 0.11.0. There is no 0.10.0 (Q, 28 December 2026: "1b").
 
-- Website: https://lukaspestalozzi.github.io/sunshine/next/
-- Android app: https://lukaspestalozzi.github.io/sunshine/next/sunshine.apk
+- Website: https://lukaspestalozzi.github.io/sunshine/
+- Android app: https://lukaspestalozzi.github.io/sunshine/sunshine.apk
 
 ## Verification & AC Proof
 

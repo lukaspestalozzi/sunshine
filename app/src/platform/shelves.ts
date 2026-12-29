@@ -1,6 +1,6 @@
 import type { Shelf, Shelves } from './port';
 
-/** The old website uses the same browser storage (AD-10). */
+/** The website before this one used the name without the number, and what it stored may still be there (AD-10). */
 const DATABASE = 'sunshine2:shelves';
 const NAMES: readonly Shelf[] = ['places', 'answers', 'recent'];
 /** So many rows come in one piece: with 20 000 at once, Firefox stands still for 50 ms and more. */

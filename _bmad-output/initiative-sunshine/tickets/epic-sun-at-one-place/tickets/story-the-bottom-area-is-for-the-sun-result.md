@@ -1,7 +1,7 @@
 ---
 title: "The bottom area is for the sun"
 ticket: 3
-status: built
+status: done
 interactive: true
 review: none
 baseline_revision: "0c075e103fe4fbcaaf58b328040eddd71689236f"
@@ -11,8 +11,8 @@ baseline_revision: "0c075e103fe4fbcaaf58b328040eddd71689236f"
 
 Every drag and every tap from the sun's path down to the hours is for the time now, and the map stays where it is. The line from the crosshair to the sun shows how high the sun stands: long in the morning and the evening, short at noon in summer. Version 0.15.0.
 
-- Website: https://lukaspestalozzi.github.io/sunshine/next/
-- Android app: https://lukaspestalozzi.github.io/sunshine/next/sunshine.apk
+- Website: https://lukaspestalozzi.github.io/sunshine/
+- Android app: https://lukaspestalozzi.github.io/sunshine/sunshine.apk
 
 ## Verification & AC Proof
 
@@ -45,4 +45,4 @@ The new browser tests failed with 0.14.0 for the reasons that Q had named, befor
 
 - The first full run ([52580898281](https://github.com/lukaspestalozzi/sunshine/actions/runs/52580898281)) found a fault that no browser test had shown: on three Android phones a drag that began beside the sun stopped after a few points, and the old time came back. Chromium passes over `touch-action` on the paths of an SVG and took the drag for its own panning. The rule now stands on the element around the picture (`890b70c`). `app/tests/browser/finger.ts` lets a test touch the page as a phone does; the test with it failed before the correction.
 - One test of the overlay (`overlay.spec.ts` "a phone app starts with the overlay as it was left") asked once too early whether the computing had begun. It waits for it now.
-- NOT VERIFIED: how the drag feels on a real phone (Q's try).
+- On Q's own phone the drag and the line work, too ("cool works", 29 December 2026).

@@ -41,7 +41,7 @@ test('E01-REQ-28, STATE-4: damaged storage opens the Alps overview', async ({ su
   sunshine.knowsHint = false;
   await sunshine.openMap();
   const names = await sunshine.page.evaluate(() => Object.keys(localStorage));
-  // The old website uses the same storage (AD-10).
+  // What the website before this one stored may still be there (AD-10).
   expect(names.every((name) => name.startsWith('sunshine2:'))).toBe(true);
   expect(names.length).toBe(1);
   for (const wrong of ['', 'nonsense', '{"view":{"lat":91,"lon":8,"zoom":10}}']) {
@@ -55,7 +55,7 @@ test('E01-REQ-28, STATE-4: damaged storage opens the Alps overview', async ({ su
 test('E01-REQ-01: the map is there when the look of the page arrives after its code', async ({ sunshine }) => {
   // The iPhone does it by itself, about once in forty starts.
   const links: string[] = [];
-  await sunshine.page.route('**/next/', async (route) => {
+  await sunshine.page.route('**/sunshine/', async (route) => {
     const response = await route.fetch();
     const body = (await response.text()).replace(/<link rel="stylesheet"[^>]*href="([^"]+)">/, (_, address) => {
       links.push(address);

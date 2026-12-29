@@ -11,8 +11,8 @@ baseline_revision: "2ff96d2"
 
 Under the switch for sun and shade stands the location button. One tap brings the place where the user stands under the crosshair, and a red dot with a circle shows it on the map. The position comes from the phone or the browser itself and is told to no server. Story 2 was built with it, and both are in version 0.13.0 (Q, 29 December 2026: "all a").
 
-- Website: https://lukaspestalozzi.github.io/sunshine/next/
-- Android app: https://lukaspestalozzi.github.io/sunshine/next/sunshine.apk
+- Website: https://lukaspestalozzi.github.io/sunshine/
+- Android app: https://lukaspestalozzi.github.io/sunshine/sunshine.apk
 
 ## Verification & AC Proof
 

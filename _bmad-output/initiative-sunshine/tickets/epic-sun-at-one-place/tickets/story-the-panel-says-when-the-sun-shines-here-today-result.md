@@ -11,8 +11,8 @@ baseline_revision: "07446e0d1036da3c240a8743b4bdf8bd6cf8eb6f"
 
 The map has its panel. It says whether the sun shines at the crosshair, until when, and in which periods on the selected day, and it ends at the top in the ridge that the sun passes. Story 2 was built with it, and both are in version 0.9.0. There is no 0.8.0 (Q, 27 December 2026).
 
-- Website: https://lukaspestalozzi.github.io/sunshine/next/
-- Android app: https://lukaspestalozzi.github.io/sunshine/next/sunshine.apk
+- Website: https://lukaspestalozzi.github.io/sunshine/
+- Android app: https://lukaspestalozzi.github.io/sunshine/sunshine.apk
 
 ## Verification & AC Proof
 
