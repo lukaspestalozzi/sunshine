@@ -1,5 +1,5 @@
 import { useSignal } from '@preact/signals';
-import { useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { type Extent, cameraOver } from '../core/map';
 import { LONGEST_NAME } from '../core/region';
 import { dayAt, isoDate } from '../core/time';
@@ -138,7 +138,9 @@ interface RenameProps {
 /** The dialog `Name of the region` (REG-6). */
 function Rename({ region, keyboard, save, back }: RenameProps) {
   const name = useSignal(region.name);
-  const isSelected = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
+  // The dialog has opened before and has given the field its focus.
+  useLayoutEffect(() => field.current?.select(), []);
   const isEmpty = isNameless(name.value);
   const submit = (event: Event) => {
     event.preventDefault();
@@ -150,6 +152,7 @@ function Rename({ region, keyboard, save, back }: RenameProps) {
     <Dialog title={texts.nameOfRegion} class="question" keyboard={keyboard} back={back}>
       <form action={UNSENT} onSubmit={submit}>
         <input
+          ref={field}
           type="text"
           aria-label={texts.nameOfRegion}
           autofocus
@@ -158,11 +161,6 @@ function Rename({ region, keyboard, save, back }: RenameProps) {
           spellcheck={false}
           maxLength={LONGEST_NAME}
           value={name}
-          onFocus={({ currentTarget }) => {
-            // Not again when the user comes back from another app.
-            if (!isSelected.current) currentTarget.select();
-            isSelected.current = true;
-          }}
           onInput={({ currentTarget }) => {
             name.value = currentTarget.value;
           }}

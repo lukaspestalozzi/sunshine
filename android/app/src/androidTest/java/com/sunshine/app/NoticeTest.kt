@@ -41,9 +41,13 @@ class NoticeTest : PhoneTest() {
         get() = device.hasObject(By.pkg("com.android.permissioncontroller"))
 
     private fun choose(name: String) {
-        val button = device.wait(Until.findObject(By.res("com.android.permissioncontroller", "permission_$name")), 20_000)
-        checkNotNull(button) { "There is no $name" }.click()
-        waitUntil("the dialog to close", 20) { !isAsked }
+        val button = By.res("com.android.permissioncontroller", "permission_$name")
+        // While the dialog is still opening, a slow phone can lose a tap.
+        repeat(3) {
+            checkNotNull(device.wait(Until.findObject(button), 20_000)) { "There is no $name" }.click()
+            if (device.wait(Until.gone(By.pkg("com.android.permissioncontroller")), 5_000)) return
+        }
+        throw AssertionError("The dialog is still open")
     }
 
     /** As the page does it after a tap on `Download visible area`: a few images of zoom 12. */
@@ -65,9 +69,9 @@ class NoticeTest : PhoneTest() {
     /** E07-REQ-23 */
     @Test
     fun theDownloadRunsWhateverTheAnswerIsAndTheQuestionEndsAfterTwoRefusals() {
-        for (id in 1..2) {
+        for ((id, refusal) in listOf(1 to "deny_button", 2 to "deny_and_dont_ask_again_button")) {
             download(id, images = 5)
-            choose("deny_button")
+            choose(refusal)
             waitUntilComplete(id)
         }
         download(3, images = 5)

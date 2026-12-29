@@ -55,6 +55,9 @@ class BackgroundTest : PhoneTest() {
         regions.add(id, """{"area":[7.8,46.6,7.9,46.5]}""", mapOf(Server.MAP to listOf(row), Server.ELEVATION to emptyList()))
     }
 
+    /** The requests for them. The page asks for the images of its own map. */
+    private fun regionLog() = TileServer.log().filter { it.zoom == 12 && it.column <= 150 }
+
     private val states: List<String>
         get() {
             val list = JSONObject(regions.content).getJSONArray("regions")
@@ -103,8 +106,8 @@ class BackgroundTest : PhoneTest() {
         assertTrue("$seen", seen.size > 20 && seen.zipWithNext().count { (one, next) -> next < one } == 1 && seen.max() < 100)
         waitUntil("the notification to go", 10) { notice == null }
         waitUntil("the job to end", 10) { jobs.allPendingJobs.isEmpty() }
-        val starts = TileServer.log().map { it.start }
-        assertEquals(120, TileServer.log().map { it.path }.toSet().size)
+        val starts = regionLog().map { it.start }
+        assertEquals(120, regionLog().map { it.path }.toSet().size)
         assertEquals(120, starts.size)
         val most = starts.maxOf { one -> starts.count { it in one until one + 950 } }
         assertTrue("$most in a second", most <= 5)
@@ -119,9 +122,9 @@ class BackgroundTest : PhoneTest() {
         Phone.disconnect()
         waitForStates("no network")
         waitUntil("the notification to go", 30) { notice == null }
-        val before = TileServer.log().size
+        val before = regionLog().size
         Thread.sleep(2000)
-        assertEquals(before, TileServer.log().size)
+        assertEquals(before, regionLog().size)
         Phone.connect()
         waitForStates("downloading")
         // Android 12 and 13 may refuse it, because the app isn't visible.
@@ -131,8 +134,8 @@ class BackgroundTest : PhoneTest() {
         waitUntil("the notification to go", 30) { notice == null }
         shell("cmd devicestoragemonitor reset -f")
         waitForStates("complete")
-        assertEquals(150, TileServer.log().map { it.path }.toSet().size)
-        assertEquals(150, TileServer.log().size)
+        assertEquals(150, regionLog().map { it.path }.toSet().size)
+        assertEquals(150, regionLog().size)
         comeBackInFront()
     }
 

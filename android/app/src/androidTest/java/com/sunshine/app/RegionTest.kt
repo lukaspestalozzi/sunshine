@@ -81,7 +81,9 @@ class RegionTest : PhoneTest() {
         waitUntil("the overlay", 90) { phone.page("document.querySelector('.overlay-switch').dataset.computing") == "false" }
         assertEquals("unavailable", 0, phone.debugCounts("unavailable").sum())
         phone.tapOn(".overlay-switch")
-        // From zoom 15.5 on, there are the images of zoom 16, enlarged.
+        assertEquals(emptyList<String>(), TileServer.everything().map { it.path })
+        // From zoom 15.5 on, there are the images of zoom 16, enlarged. The tests' server answers without a network, too.
+        TileServer.rule("path" to "^/17/", "status" to 500)
         repeat(2) {
             phone.doubleTap(phone.width / 2, phone.freeMap)
             phone.rest()
@@ -89,7 +91,7 @@ class RegionTest : PhoneTest() {
         phone.picture("offline-region")
         val fog = listOf(0xe1, 0xe6, 0xeb)
         waitUntil("a map at zoom 17", 20) { phone.colourAt(phone.picture(), phone.width / 2 - 30, phone.freeMap + 30) != fog }
-        assertEquals(emptyList<String>(), TileServer.everything().map { it.path })
+        assertEquals(emptyList<String>(), TileServer.everything().map { it.path }.filterNot { it.startsWith("/17/") })
     }
 
     private fun moveTheMap(whenever: String) {
