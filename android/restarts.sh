@@ -178,8 +178,8 @@ start "$lake"
 open_offline_maps
 await is_complete
 again=$(($(count) - $(requests | sort -u | wc -l)))
-# At each end, two requests may have been on their way.
-((again <= 6)) || fail "asked for $again images twice"
+# At each of the three ends, two requests to each of the two servers may have been on their way (NETW-4).
+((again <= 12)) || fail "asked for $again images twice"
 echo "Force stop: opening the app completed the region, $(count) requests, $again of them again"
 phone input keyevent KEYCODE_BACK
 await settings_are_open

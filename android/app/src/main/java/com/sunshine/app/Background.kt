@@ -48,9 +48,7 @@ class Background(private val context: Context, private val regions: Regions) {
 
     private fun ask() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val jobs = context.getSystemService(JobScheduler::class.java)
-            // The user can take away the right to such jobs. Then an ordinary one takes the place.
-            if (jobs.schedule(job(isUserInitiated = true)) != JobScheduler.RESULT_SUCCESS) jobs.schedule(job(isUserInitiated = false))
+            context.getSystemService(JobScheduler::class.java).schedule(job())
         } else {
             val whileFree = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresStorageNotLow(true).build()
             val work =
@@ -63,9 +61,9 @@ class Background(private val context: Context, private val regions: Regions) {
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun job(isUserInitiated: Boolean) =
+    private fun job() =
         JobInfo.Builder(JOB, ComponentName(context, DownloadJob::class.java))
-            .setUserInitiated(isUserInitiated)
+            .setUserInitiated(true)
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setRequiresStorageNotLow(true)
             .setPersisted(true)

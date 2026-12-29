@@ -105,10 +105,12 @@ class MainActivity : ComponentActivity() {
             sunshine.internet.listeners -= tellInternet
             reader.removeTouchExplorationStateChangeListener(tellReader)
             asking.dropAll()
-            // Android wants it out of the window first. Web view 124 has ended the whole app without that.
+            // Android wants it out of the window first.
             (it.parent as ViewGroup).removeView(it)
             it.destroy()
         }
+        // Some messages for the page may still be on their way. Web view 124 would end the whole app with one.
+        web = null
         super.onDestroy()
     }
 

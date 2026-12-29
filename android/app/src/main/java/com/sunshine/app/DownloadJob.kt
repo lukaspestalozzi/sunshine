@@ -16,10 +16,8 @@ class DownloadJob : JobService() {
         run =
             sunshine.background.Run(
                 begin = { run, notification ->
-                    if (job.isUserInitiatedJob) {
-                        setNotification(job, DownloadNotice.ID, notification, JOB_END_NOTIFICATION_POLICY_REMOVE)
-                        run.isShown = true
-                    }
+                    setNotification(job, DownloadNotice.ID, notification, JOB_END_NOTIFICATION_POLICY_REMOVE)
+                    run.isShown = true
                 },
                 end = { isAgain -> jobFinished(job, isAgain) },
             )

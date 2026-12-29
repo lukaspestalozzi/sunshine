@@ -2,6 +2,7 @@ package com.sunshine.app
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.os.Build
 import androidx.lifecycle.Lifecycle
@@ -15,7 +16,7 @@ import com.sunshine.app.Phone.Companion.waitUntil
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -159,22 +160,20 @@ class BackgroundTest : PhoneTest() {
         waitUntil("the notification to go", 10) { notice == null }
     }
 
-    /** E07-REQ-21: the phone lets the job end after a while, or the user has taken away the right to such jobs. */
+    /** E07-REQ-21, E07-REQ-22: a job that has taken very long goes on as an ordinary one. */
     @Test
-    fun withoutTheRightToAJobOfItsKindTheDownloadGoesOnWithoutTheNotification() {
+    fun asAnOrdinaryJobTheDownloadGoesOnToo() {
         assumeTrue(Build.VERSION.SDK_INT >= 34)
-        shell("appops set $APP RUN_USER_INITIATED_JOBS deny")
-        try {
-            download(1, images = 60)
-            waitUntil("the job") { "active" in shell("cmd jobscheduler get-job-state $APP 1") }
-            leave()
-            waitUntil("the end", 60) {
-                assertNull(notice)
-                states == listOf("complete")
-            }
-        } finally {
-            shell("appops set $APP RUN_USER_INITIATED_JOBS allow")
-        }
+        download(1, images = 100)
+        waitForNotice()
+        val ordinary = JobInfo.Builder(1, jobs.allPendingJobs.single().service).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build()
+        assertEquals(JobScheduler.RESULT_SUCCESS, jobs.schedule(ordinary))
+        waitUntil("the ordinary job") { "active" in shell("cmd jobscheduler get-job-state $APP 1") }
+        assertFalse(jobs.allPendingJobs.single().isUserInitiated)
+        leave()
+        waitForNotice()
+        waitForStates("complete")
+        waitUntil("the notification to go", 10) { notice == null }
     }
 
     /**
@@ -209,6 +208,18 @@ class BackgroundTest : PhoneTest() {
         }
         opens.send()
         waitUntil("the app in front") { scenario.state == Lifecycle.State.RESUMED }
+    }
+
+    /** Web view 124 ended the whole app when a message for the page came after the end of the page. */
+    @Test
+    fun aMessageThatComesAfterTheEndOfThePageIsLost() {
+        download(1, images = 100)
+        waitForNotice()
+        val onTheWay = regions.listeners.toList()
+        scenario.close()
+        onTheWay.forEach { it() }
+        onMain {}
+        waitForStates("downloading")
     }
 
     private fun comeBackInFront() {
