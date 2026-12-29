@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { formatPosition } from '../core/coordinates';
 import type { Port, Trail } from '../platform/port';
 import type { ElevationTiles } from '../state/elevation';
+import type { MyLocation } from '../state/my-location';
 import type { Overlay } from '../state/overlay';
 import type { Result } from '../state/result';
 import type { Search } from '../state/search';
@@ -16,7 +17,8 @@ import { DebugBox } from './DebugBox';
 import { ground, hasCardRoom, hasHintRoom } from './ground';
 import { Hint } from './Hint';
 import { Icon } from './Icon';
-import { layout, layoutOf } from './layout';
+import { LocationButton } from './LocationButton';
+import { isMapOpen, layout, layoutOf } from './layout';
 import { MapInformation } from './MapInformation';
 import { MapView } from './MapView';
 import { zoomBy } from './motion';
@@ -37,11 +39,12 @@ interface AppProps {
   readonly sun: Sun;
   readonly overlay: Overlay;
   readonly search: Search;
+  readonly location: MyLocation;
   /** The tiles of the altitude. */
   readonly tiles: Pick<ElevationTiles, 'counts' | 'usedMiB'>;
 }
 
-export function App({ port, altitude, sun, overlay, search, tiles }: AppProps) {
+export function App({ port, altitude, sun, overlay, search, location, tiles }: AppProps) {
   const { trail, keepScreenOn } = port;
   const coordinates = useComputed(() => formatPosition(camera.value, settings.coordinates.value).split(/(?<=,) /));
   const first = useComputed(() => coordinates.value[0]);
@@ -63,10 +66,8 @@ export function App({ port, altitude, sun, overlay, search, tiles }: AppProps) {
   const window = useRef<HTMLElement>(null);
   useLayoutEffect(() => followSize(window.current as HTMLElement), []);
   useLayoutEffect(measureBoxes, [layout.value]);
-  useSignalEffect(() => {
-    const isInFront = topPage(trail.steps.value) === undefined || layout.value.shape === 'wide';
-    keepScreenOn?.(settings.keepScreenOn.value && isInFront);
-  });
+  const isOpen = useMemo(() => isMapOpen(trail), [trail]);
+  useSignalEffect(() => keepScreenOn?.(settings.keepScreenOn.value && isOpen.value));
   useWaysBack(trail);
   // In the wide layout the pill and the button are still there while a page is open. Only one page opens from the map.
   const openSearch = () => (page ? trail.replace('search') : trail.open('search'));
@@ -101,7 +102,7 @@ export function App({ port, altitude, sun, overlay, search, tiles }: AppProps) {
       }}
     >
       <div class="screen" inert={page !== undefined && !isWide}>
-        <MapView port={port} overlay={overlay} />
+        <MapView port={port} overlay={overlay} location={location} />
         <SunLine sun={sun} picture={picture} />
         <svg class="crosshair" viewBox="-12 -12 24 24" aria-hidden="true">
           <circle class="halo" r="9" />
@@ -131,6 +132,7 @@ export function App({ port, altitude, sun, overlay, search, tiles }: AppProps) {
               {isWide && settingsButton}
               <div class="column">
                 <OverlaySwitch isComputing={overlay.isComputing} />
+                <LocationButton location={location} />
               </div>
               <button
                 type="button"
@@ -142,7 +144,7 @@ export function App({ port, altitude, sun, overlay, search, tiles }: AppProps) {
               >
                 {texts.attribution}
               </button>
-              <Notice port={port} overlay={overlay} />
+              <Notice port={port} overlay={overlay} location={location} />
             </div>
             {informationOpen.value ? (
               <MapInformation />
@@ -161,7 +163,7 @@ export function App({ port, altitude, sun, overlay, search, tiles }: AppProps) {
         <Panel port={port} sun={sun} picture={picture} />
       </div>
       <SearchPage port={port} search={search} />
-      <Settings port={port} search={search} />
+      <Settings port={port} search={search} location={location} />
       <CustomResolution trail={trail} />
       <Sources trail={trail} />
     </main>

@@ -1,4 +1,6 @@
-import { signal } from '@preact/signals';
+import { computed, type ReadonlySignal, signal } from '@preact/signals';
+import type { Trail } from '../platform/port';
+import { topPage } from '../state/trail';
 
 export type Shape = 'upright' | 'side' | 'wide';
 
@@ -19,3 +21,7 @@ export function layoutOf(width: number, height: number): Layout {
 
 /** The layout of the window as it is now. */
 export const layout = signal(layoutOf(innerWidth, innerHeight));
+
+/** Whether the user can see the map: in the wide layout, a page stands beside it (VIEW-1). */
+export const isMapOpen = ({ steps }: Trail): ReadonlySignal<boolean> =>
+  computed(() => topPage(steps.value) === undefined || layout.value.shape === 'wide');

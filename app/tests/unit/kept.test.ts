@@ -52,6 +52,12 @@ describe('restore', () => {
     expect(informationOpen.value).toBe(false);
   });
 
+  test('VIEW-9: with My location, a launch shows the last view and waits there', () => {
+    settings.startAt.value = 'My location';
+    expect(start({ isLaunch: true, kept })).toEqual([]);
+    expect(camera.value).toEqual(EIGER);
+  });
+
   test('VIEW-4, E03-REQ-33: a return shows the last view at the selected time, with the card, the page and the dialog open', () => {
     expect(start({ isLaunch: false, kept })).toEqual(['settings', 'coordinates']);
     expect(camera.value).toEqual(EIGER);

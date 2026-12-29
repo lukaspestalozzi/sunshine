@@ -3,6 +3,7 @@ import { placeOf, rowBytes, SHADE, SUN } from '../core/cells';
 import type { Overlay, Shown } from '../state/overlay';
 import { settings } from '../state/settings';
 import { mapView } from '../state/view';
+import { programOf, vectorOf } from './program';
 
 /** LOOK-1 */
 const COLOURS = { shade: '#3A6496', fog: '#E1E6EB', hatch: '#66717D' };
@@ -29,11 +30,6 @@ void main() {
   cell = corner * size;
   gl_Position = vec4(mix(topLeft, bottomRight, corner), 0.0, 1.0);
 }`;
-
-/** A colour as the shader takes it. */
-function vectorOf(colour: string): string {
-  return `vec3(${[1, 3, 5].map((at) => (Number.parseInt(colour.slice(at, at + 2), 16) / 255).toFixed(4)).join(', ')})`;
-}
 
 /** Each pixel looks up its cell, so that the edges are crisp at every zoom (OVL-5). */
 const FRAGMENT = `#version 300 es
@@ -77,7 +73,7 @@ export class OverlayLayer implements CustomLayerInterface {
   }
 
   onAdd(_map: unknown, gl: WebGL2RenderingContext): void {
-    const program = programOf(gl);
+    const program = programOf(gl, VERTEX, FRAGMENT);
     const at = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)])) as Tools['at'];
     this.tools = { program, at, texture: gl.createTexture() };
     this.drawn = null;
@@ -124,19 +120,4 @@ function load(gl: WebGL2RenderingContext, shown: Shown): void {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8UI, width, height, 0, gl.RED_INTEGER, gl.UNSIGNED_BYTE, states);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-}
-
-function programOf(gl: WebGL2RenderingContext): WebGLProgram {
-  const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
-    const shader = gl.createShader(type) as WebGLShader;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
-    throw new Error(`The overlay can't be drawn: ${gl.getProgramInfoLog(program)}`);
-  }
-  return program;
 }

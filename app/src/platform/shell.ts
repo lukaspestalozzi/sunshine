@@ -1,8 +1,8 @@
-import { computed, type ReadonlySignal, signal } from '@preact/signals';
+import { batch, computed, type ReadonlySignal, signal } from '@preact/signals';
 import type { CalendarDate } from '../core/time';
 import { textOf } from './gate';
 import { windowKeyboard } from './keyboard';
-import type { Pickers, Port, Shelves, Start, TileAnswer, Trail } from './port';
+import type { Access, Fix, Locator, Pickers, Port, Shelves, Start, TileAnswer, Trail } from './port';
 
 /*
  * What a phone app's shell and the page say to each other (AD-2). Both shells keep to this file.
@@ -55,6 +55,18 @@ import type { Pickers, Port, Shelves, Start, TileAnswer, Trail } from './port';
  * Time zone. Before the page runs, the shell sets `window.sunshineTimeZone` to the IANA name of the phone's zone. When the
  * app returns to the front, it sets it again and sends the event `sunshinetimezone` to the window.
  *
+ * Location. Before the page runs, the shell sets `window.sunshineLocation`: the access that the app has, and whether the phone's
+ * location is switched on. At every change it sets it again and sends the event `sunshinelocation` to the window. The page
+ * sends texts to these objects:
+ * - `sunshineAskLocation`: an empty text, to ask the user for access. The shell answers with the event `sunshinelocationasked`,
+ *   a `CustomEvent` whose `detail` says how that ended: `allowed`, `refused`, or `refused before` where the phone shows no
+ *   dialog any more. By then it has said the new access.
+ * - `sunshinePosition`: `watch` to get positions, as exact as the phone can and at most one a second, `again` to ask for one
+ *   now, and `stop`. The shell gives them only while the app is in front, and writes them down nowhere. Each is the event
+ *   `sunshineposition`, a `CustomEvent` whose `detail` is a `Fix`. A page that starts wants none.
+ * - `sunshineOpenSettings`: opens the phone's settings, `app` those of the app and `location` those of the location. An iPhone
+ *   has only the first ones for an app to open.
+ *
  * Network. Before the page runs, the shell sets `window.sunshineOnline`. At every change it sets it again
  * and sends the event `sunshineonline` to the window.
  */
@@ -66,6 +78,8 @@ export interface ShellWindow {
   readonly insets?: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
   /** How far the keyboard reaches up from the window's lower edge, in pt. Without it, the page asks the web view. */
   readonly keyboard?: number;
+  /** Whether a screen reader is on. */
+  readonly isReadAloud: boolean;
 }
 
 /** Android's object for asking. */
@@ -85,7 +99,10 @@ type ShellInbox =
   | 'sunshineShelve'
   | 'sunshineClearShelves'
   | 'sunshinePickDate'
-  | 'sunshinePickTime';
+  | 'sunshinePickTime'
+  | 'sunshineAskLocation'
+  | 'sunshinePosition'
+  | 'sunshineOpenSettings';
 type ShellInboxes = { readonly [Name in ShellInbox]: { postMessage(message: string): void } };
 
 declare global {
@@ -95,6 +112,7 @@ declare global {
     sunshineStart?: Start & Pick<Port, 'settings'>;
     sunshineOnline?: boolean;
     sunshineTimeZone?: string;
+    sunshineLocation?: { readonly access: Exclude<Access, 'unknown'>; readonly isOn: boolean };
     webkit?: { readonly messageHandlers: ShellInboxes };
   }
 }
@@ -130,6 +148,16 @@ export function followShellKeyboard(): ReadonlySignal<number> {
   window.addEventListener('sunshinewindow', read);
   const ofWindow = windowKeyboard();
   return computed(() => Math.max(ofShell.value, ofWindow.value));
+}
+
+/** Whether a screen reader is on, as the shell says it. */
+export function followShellReader(): ReadonlySignal<boolean> {
+  const read = () => (window.sunshineWindow as ShellWindow).isReadAloud;
+  const isReadAloud = signal(read());
+  window.addEventListener('sunshinewindow', () => {
+    isReadAloud.value = read();
+  });
+  return isReadAloud;
 }
 
 /** Whether the phone has working internet, as the shell says it. */
@@ -218,6 +246,44 @@ export const shellPickers: Pickers = {
     return hour === undefined || minute === undefined || rest.length > 0 ? null : hour * 60 + minute;
   },
 };
+
+/** The phone's own location service. */
+export function shellLocator(): Locator {
+  const said = () => {
+    if (!window.sunshineLocation) throw new Error('The shell says nothing about the location');
+    return window.sunshineLocation;
+  };
+  const access = signal<Access>(said().access);
+  const isOn = signal(said().isOn);
+  window.addEventListener('sunshinelocation', () =>
+    batch(() => {
+      access.value = said().access;
+      isOn.value = said().isOn;
+    }),
+  );
+  return {
+    access,
+    isOn,
+    ask: () =>
+      new Promise((resolve) => {
+        window.addEventListener('sunshinelocationasked', (event) => resolve((event as CustomEvent).detail), { once: true });
+        tellShell('sunshineAskLocation', '');
+      }),
+    watch: (got) => {
+      const hear = (event: Event) => got((event as CustomEvent<Fix>).detail);
+      window.addEventListener('sunshineposition', hear);
+      tellShell('sunshinePosition', 'watch');
+      return {
+        again: () => tellShell('sunshinePosition', 'again'),
+        stop: () => {
+          window.removeEventListener('sunshineposition', hear);
+          tellShell('sunshinePosition', 'stop');
+        },
+      };
+    },
+    openSettings: (which) => tellShell('sunshineOpenSettings', which),
+  };
+}
 
 /** The pages, with the phone's own way back. */
 export function shellTrail(): Trail {

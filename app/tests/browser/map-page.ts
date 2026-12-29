@@ -188,12 +188,14 @@ export class MapPage {
       });
       const names = [
         'sunshineState', 'sunshineSettings', 'sunshineBack', 'sunshineScreenOn', 'sunshineTilesLimit', 'sunshineClearTiles',
-        'sunshineShelve', 'sunshineClearShelves', 'sunshinePickDate', 'sunshinePickTime',
+        'sunshineShelve', 'sunshineClearShelves', 'sunshinePickDate', 'sunshinePickTime', 'sunshineAskLocation',
+        'sunshinePosition', 'sunshineOpenSettings',
       ];
       Object.assign(window, {
         told,
         clears: true,
-        sunshineWindow: { textScale: 1 },
+        sunshineWindow: { textScale: 1, isReadAloud: false },
+        sunshineLocation: { access: 'missing', isOn: true },
         sunshineOnline: true,
         sunshineTimeZone: 'Europe/Zurich',
         sunshineStart: { isLaunch: true, kept: null, settings },
@@ -224,6 +226,20 @@ export class MapPage {
         })
         .catch(() => undefined);
     });
+  }
+
+  /** The shell of a phone app says something that it has said before: it sets `window[name]` anew and sends its event. */
+  async shellSays(name: 'sunshineLocation' | 'sunshineWindow', value: object): Promise<void> {
+    await this.page.evaluate(([which, what]) => {
+      const known = window as unknown as Record<string, object>;
+      known[which] = { ...known[which], ...what };
+      window.dispatchEvent(new Event(which.toLowerCase()));
+    }, [name, value] as const);
+  }
+
+  /** The shell sends an event with an answer or a position. */
+  async shellSends(name: 'sunshinelocationasked' | 'sunshineposition', detail: unknown): Promise<void> {
+    await this.page.evaluate(([event, what]) => window.dispatchEvent(new CustomEvent(event as string, { detail: what })), [name, detail]);
   }
 
   /** What the page has said to the shell under a name. */
@@ -395,6 +411,24 @@ export class MapPage {
 
   switch(name: string) {
     return this.front.getByRole('switch', { name, exact: true });
+  }
+
+  /** The button that goes to the user's position. */
+  get location() {
+    return this.page.getByRole('button', { name: 'My location', exact: true });
+  }
+
+  /** Waits until the button says what it does: `idle`, `waiting` or `ready`. */
+  async locationIs(state: 'idle' | 'waiting' | 'ready'): Promise<void> {
+    await expect(this.location).toHaveAttribute('data-state', state);
+  }
+
+  /** The user goes to another app or tab, or comes back. */
+  async isSeen(isSeen: boolean): Promise<void> {
+    await this.page.evaluate((state) => {
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, isSeen ? 'visible' : 'hidden');
   }
 
   get altitude() {

@@ -1,4 +1,5 @@
 import type { ReadonlySignal } from '@preact/signals';
+import type { Position } from '../core/map';
 import type { CalendarDate } from '../core/time';
 
 /** The servers of tiles (SRC-1). */
@@ -58,6 +59,38 @@ export interface Shelves {
   clear(): Promise<boolean>;
 }
 
+/** A position of the device, as the platform reports it. */
+export interface Fix extends Position {
+  readonly accuracyM: number;
+  /** How long ago the device was there. */
+  readonly ageMs: number;
+}
+
+/** What the platform tells the app of the device's position (POS-2). A browser needs a moment to say it. */
+export type Access = 'precise' | 'approximate' | 'missing' | 'unknown';
+
+/** The device's position (section 3.6). The app decides what happens with it (AD-13). */
+export interface Locator {
+  readonly access: ReadonlySignal<Access>;
+  /** Whether the device's location is switched on. A browser doesn't tell, so there it always is. */
+  readonly isOn: ReadonlySignal<boolean>;
+  /** Asks the user for access, and says how that ended: refused in a dialog, or before without one. */
+  ask(): Promise<'allowed' | 'refused' | 'refused before'>;
+  /**
+   * Gives positions, as exact as the device can, until `stop` is called. `failed` says that there is none now, which only a
+   * browser does. With access only, so that nobody is asked.
+   */
+  watch(got: (fix: Fix) => void, failed: () => void): Watch;
+  /** Opens the phone's settings, of the app or of the location. The website can't. */
+  readonly openSettings?: (which: 'app' | 'location') => void;
+}
+
+export interface Watch {
+  /** Asks once more: a device that stands still may say nothing by itself. */
+  again(): void;
+  stop(): void;
+}
+
 /** The only way from the app to the outside (AD-3). */
 export interface Port {
   /**
@@ -74,7 +107,7 @@ export interface Port {
   readonly shelves: Shelves;
 
   readonly start: Start;
-  /** Keeps the state of the app for its next start. */
+  /** Keeps the state of the app for its next start, outside every backup (AD-10). */
   keep(state: string): void;
 
   /** What `keepSettings` got last. */
@@ -97,6 +130,11 @@ export interface Port {
 
   /** Keeps the screen on while the app is in front. There is none where the platform can't (CFG-2). */
   readonly keepScreenOn?: (isOn: boolean) => void;
+
+  readonly locator: Locator;
+
+  /** Whether a screen reader is on, as far as the platform tells it (POS-3). */
+  readonly isReadAloud: ReadonlySignal<boolean>;
 
   /** The device's time zone when the app started or last returned to the front, as its IANA name (CLOCK-1). */
   readonly timeZone: ReadonlySignal<string>;

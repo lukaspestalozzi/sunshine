@@ -235,7 +235,7 @@ test('E02-REQ-15: after the update from version 0.5.0 the last view is there, an
 for (const [damaged, format] of [
   ['nonsense', 'Decimal'],
   ['null', 'Decimal'],
-  ['{"coordinates":"Swiss grid LV95","keepScreenOn":"yes","startAt":"My location"}', 'Swiss grid LV95'],
+  ['{"coordinates":"Swiss grid LV95","keepScreenOn":"yes","startAt":"Here"}', 'Swiss grid LV95'],
 ] as const satisfies [string, CoordinateFormat][]) {
   test(`E02-REQ-16, STATE-4: with the kept settings ${damaged} the website starts, with defaults for what is wrong`, async ({ sunshine }) => {
     await sunshine.page.addInitScript((text) => localStorage.setItem('sunshine2:settings', text), damaged);

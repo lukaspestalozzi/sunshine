@@ -8,11 +8,13 @@ interface ChoiceProps<T extends string> {
   readonly setting: Signal<T>;
   /** What stands under a value. */
   readonly example?: (value: T) => string;
+  /** What a choice does besides, also of the value that was chosen before. */
+  readonly onChoose?: (value: T) => void;
   readonly back: () => void;
 }
 
 /** The dialog with the values of a setting (CFG-1). A tap on a value chooses it; every other way out changes nothing. */
-export function Choice<T extends string>({ title, values, setting, example, back }: ChoiceProps<T>) {
+export function Choice<T extends string>({ title, values, setting, example, onChoose, back }: ChoiceProps<T>) {
   const move = (event: KeyboardEvent) => {
     const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (!by) return;
@@ -33,6 +35,7 @@ export function Choice<T extends string>({ title, values, setting, example, back
             autofocus={value === setting.value}
             onClick={() => {
               setting.value = value;
+              onChoose?.(value);
               back();
             }}
           >

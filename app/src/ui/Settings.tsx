@@ -2,6 +2,7 @@ import { type Signal, useSignal } from '@preact/signals';
 import { version } from '../../package.json';
 import { COORDINATE_FORMATS, formatPosition } from '../core/coordinates';
 import type { Port, Trail } from '../platform/port';
+import type { MyLocation } from '../state/my-location';
 import type { Search } from '../state/search';
 import { OPACITIES, RESOLUTIONS, REUSE_TIMES, START_VIEWS, settings, TILES_LIMITS } from '../state/settings';
 import type { Step } from '../state/trail';
@@ -13,9 +14,16 @@ import { Page } from './Page';
 import { Slider } from './Slider';
 import { licence, texts } from './texts';
 
+interface SettingsProps {
+  readonly port: Port;
+  readonly search: Pick<Search, 'clear'>;
+  readonly location: Pick<MyLocation, 'askForStart'>;
+}
+
 /** The page `Settings` with the dialogs of its entries (CFG-1). */
-export function Settings({ port: { trail, keepScreenOn, keptTiles }, search }: { port: Port; search: Pick<Search, 'clear'> }) {
+export function Settings({ port: { trail, keepScreenOn, keptTiles, locator }, search, location }: SettingsProps) {
   const steps = trail.steps.value;
+  const isStartMissing = settings.startAt.value === 'My location' && locator.access.value === 'missing';
   /** What an entry says about its clearing ends with the page. */
   const visit = String(steps.includes('settings'));
   return (
@@ -25,7 +33,13 @@ export function Settings({ port: { trail, keepScreenOn, keptTiles }, search }: {
         <Entry name={texts.coordinates} value={settings.coordinates.value} opens="coordinates" trail={trail} />
         {keepScreenOn && <Switch name={texts.keepScreenOn} setting={settings.keepScreenOn} />}
         <h2>{texts.map}</h2>
-        <Entry name={texts.startAt} value={settings.startAt.value} opens="startAt" trail={trail} />
+        <Entry
+          name={texts.startAt}
+          value={settings.startAt.value}
+          note={isStartMissing ? texts.startWithoutAccess : undefined}
+          opens="startAt"
+          trail={trail}
+        />
         <Slider
           name={texts.overlayOpacity}
           values={OPACITIES}
@@ -84,7 +98,15 @@ export function Settings({ port: { trail, keepScreenOn, keptTiles }, search }: {
         />
       )}
       {steps.includes('startAt') && (
-        <Choice title={texts.startAt} values={START_VIEWS} setting={settings.startAt} back={trail.back} />
+        <Choice
+          title={texts.startAt}
+          values={START_VIEWS}
+          setting={settings.startAt}
+          onChoose={(view) => {
+            if (view === 'My location') location.askForStart();
+          }}
+          back={trail.back}
+        />
       )}
       {steps.includes('shadeResolution') && (
         <Choice title={texts.shadeResolution} values={RESOLUTIONS} setting={settings.shadeResolution} back={trail.back} />
@@ -99,13 +121,23 @@ export function Settings({ port: { trail, keepScreenOn, keptTiles }, search }: {
   );
 }
 
+interface EntryProps {
+  readonly name: string;
+  readonly value?: string;
+  /** What the value needs besides. */
+  readonly note?: string;
+  readonly opens: Step;
+  readonly trail: Trail;
+}
+
 /** A row that opens something. */
-function Entry({ name, value, opens, trail }: { name: string; value?: string; opens: Step; trail: Trail }) {
+function Entry({ name, value, note, opens, trail }: EntryProps) {
   return (
     <button type="button" class="row" data-opens={opens} onClick={() => trail.open(opens)}>
       <span>
         {name}
         {value && <small>{value}</small>}
+        {note && <small>{note}</small>}
       </span>
       <Icon name="chevron_right" />
     </button>

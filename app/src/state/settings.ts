@@ -4,7 +4,7 @@ import type { Port } from '../platform/port';
 import { recordIn } from './stored';
 
 /** The views that `Start at` offers (VIEW-9). */
-export const START_VIEWS = ['Last view', 'Alps overview'] as const;
+export const START_VIEWS = ['Last view', 'My location', 'Alps overview'] as const;
 
 /** `Browsed tiles limit`, for each source (CFG-1). */
 export const TILES_LIMITS = ['128 MiB', '256 MiB', '512 MiB', '1024 MiB', '2048 MiB'] as const;

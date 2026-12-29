@@ -46,7 +46,7 @@ test.each([
   'null',
   '[]',
   '{}',
-  '{"coordinates":"decimal","keepScreenOn":"true","startAt":"My location","browsedTilesLimit":"64 MiB","reuseSearches":"2 days","overlayOpacity":65,"shadeResolution":"Slow","customCell":9,"customStep":"5","timings":"on","tiles":0,"dayState":"yes","agreementCheck":1,"overlay":"on","detailsOpen":"yes","hintDismissed":1}',
+  '{"coordinates":"decimal","keepScreenOn":"true","startAt":"Here","browsedTilesLimit":"64 MiB","reuseSearches":"2 days","overlayOpacity":65,"shadeResolution":"Slow","customCell":9,"customStep":"5","timings":"on","tiles":0,"dayState":"yes","agreementCheck":1,"overlay":"on","detailsOpen":"yes","hintDismissed":1}',
   '{"coordinates":null,"keepScreenOn":1,"startAt":["Alps overview"],"browsedTilesLimit":128,"reuseSearches":30,"overlayOpacity":"60","shadeResolution":2,"customCell":2.5,"customStep":25,"timings":null,"tiles":{},"dayState":null,"agreementCheck":[],"overlay":null,"detailsOpen":null,"hintDismissed":[]}',
 ])('E02-REQ-16, STATE-4: %s gives the defaults of CFG-1', (kept) => {
   restoreSettings(JSON.stringify(OTHERS));

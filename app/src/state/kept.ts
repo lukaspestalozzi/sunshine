@@ -27,7 +27,8 @@ interface State {
 /** Brings back what the last start left. A value that is missing or wrong keeps its default (STATE-4). */
 export function restore({ start, trail }: Pick<Port, 'start' | 'trail'>): void {
   const state = recordIn(start.kept);
-  const isView = !start.isLaunch || settings.startAt.peek() === 'Last view';
+  // With `My location`, the map waits there for the position (VIEW-9).
+  const isView = !start.isLaunch || settings.startAt.peek() !== 'Alps overview';
   if (isView && isCamera(state.view)) camera.value = state.view;
   // A launch opens the map without a page and with the card closed (VIEW-5, STATE-3).
   if (start.isLaunch) return;

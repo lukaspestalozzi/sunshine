@@ -566,7 +566,7 @@ test('AD-12: when the system takes the graphics from the page, map and shade are
 });
 
 for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => window.percents.map((percent) => ({ ...window, percent })))) {
-  test(`E04-REQ-39, VIEW-11: the switch at ${width} × ${height} and ${percent} % covers nothing, and nothing covers it`, async ({ sunshine }) => {
+  test(`E04-REQ-39, E06-REQ-01, VIEW-11: the switch and the location button at ${width} × ${height} and ${percent} % cover nothing, and nothing covers them`, async ({ sunshine }) => {
     await sunshine.page.setViewportSize({ width, height });
     await sunshine.withoutHorizon();
     const overlay = await open(sunshine, { zoom: 10.9, settings: { overlay: false, timings: true, tiles: true, dayState: true } });
@@ -574,23 +574,31 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
     await dress(sunshine, covered, percent);
     const [top, side, bottom] = covered;
     const crosshair = sunshine.page.locator('.crosshair');
-    const { altitude, coordinates, settings, information, notice, card, debug, panel } = sunshine;
+    const { altitude, coordinates, settings, information, notice, card, debug, panel, location, sunLine } = sunshine;
     const check = async (state: string) => {
       await sunshine.frames(3);
       const box = await boxOf(overlay.switch);
       const edge = width >= 840 && height >= 480 ? 24 : 12;
       const sizes = [box.width, box.height, width - box.right].map((one) => Math.round(100 * one) / 100);
       expect(sizes, state).toEqual([48, 84, Math.max(edge, side + (side ? edge : 0))]);
-      const others = { altitude, coordinates, settings, information, card, debug, panel, crosshair };
+      // Under the switch, and at its left on a phone on its side, 10 pt apart.
+      const button = await boxOf(location);
+      const isSide = height < 480;
+      const apart = isSide ? [box.x - button.right, button.y - box.y] : [button.y - box.bottom, box.x - button.x];
+      expect([button.width, button.height, ...apart].map((one) => Math.round(100 * one) / 100), state).toEqual([48, 48, 10, 0]);
+      const others = { altitude, coordinates, settings, information, card, debug, panel, crosshair, sunLine: sunLine.locator('span') };
       const covers: string[] = [];
       for (const [name, part] of Object.entries(others)) {
-        if (await part.isVisible() && overlap(box, await boxOf(part))) covers.push(name);
+        if (!(await part.isVisible())) continue;
+        const place = await boxOf(part);
+        if (overlap(box, place)) covers.push(name);
+        if (overlap(button, place)) covers.push(`${name} (location)`);
       }
       const notices = await Promise.all((await notice.all()).map(async (one) => ((await one.isVisible()) ? boxOf(one) : null)));
       const seen = notices.filter((one) => one !== null);
-      if (seen.some((one) => overlap(box, one))) covers.push('notice');
+      if (seen.some((one) => overlap(box, one) || overlap(button, one))) covers.push('notice');
       expect(covers, state).toEqual([]);
-      expect(box.y >= top && box.bottom <= height - bottom, state).toBe(true);
+      expect(box.y >= top && Math.max(box.bottom, button.bottom) <= height - bottom, state).toBe(true);
       // As in `information.spec.ts`, where a low window can't keep it free.
       if (percent <= 200 && height >= 22 * 16 * (percent / 100)) {
         const place = await boxOf(crosshair);

@@ -76,6 +76,20 @@ export function cameraShowing(position: Position, offset: Offset, zoom: number):
   return { lat: clamp(centre.lat, -MAX_LATITUDE, MAX_LATITUDE), lon: centre.lon, zoom: within };
 }
 
+/** Where `camera` shows `position`, the nearer way round the world. */
+export function offsetOf(position: Position, camera: Camera): Offset {
+  const world = worldWidthPt(camera.zoom);
+  return {
+    x: (wrapLongitude(position.lon - camera.lon) / 360) * world,
+    y: ((northing(camera.lat) - northing(position.lat)) / (2 * Math.PI)) * world,
+  };
+}
+
+/** How far the device can be from a position that is only approximate: 0.04° each way (POS-2), farthest towards the equator. */
+export function approximateReach({ lat, lon }: Position): number {
+  return distance({ lat, lon }, { lat: lat + (lat > 0 ? -0.04 : 0.04), lon: lon + 0.04 });
+}
+
 /**
  * The camera at `progress` (0 to 1) on the way from `start` to `target`. A change of zoom goes about
  * the one point of the view that shows the same position at both ends.

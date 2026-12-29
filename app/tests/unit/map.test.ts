@@ -8,6 +8,7 @@ import {
   distance,
   type Extent,
   metresPerPt,
+  offsetOf,
   positionAt,
   zoomShowing,
 } from '../../src/core/map';
@@ -34,6 +35,19 @@ describe('positionAt', () => {
   });
   test('goes on beyond the 180° meridian', () => {
     expect(positionAt({ lat: 0, lon: 179, zoom: 5 }, { x: 16384 / 180, y: 0 }).lon).toBeCloseTo(-179, 9);
+  });
+});
+
+describe('offsetOf', () => {
+  test('is the way back from positionAt', () => {
+    const view = { lat: 46.5776, lon: 8.0053, zoom: 13.4 };
+    const offset = offsetOf(positionAt(view, { x: -150, y: 260 }), view);
+    expect(offset.x).toBeCloseTo(-150, 6);
+    expect(offset.y).toBeCloseTo(260, 6);
+  });
+  test('takes the short way over the 180° meridian', () => {
+    // At zoom 5 the world is 16384 pt wide: 2° are 91.02 pt.
+    expect(offsetOf({ lat: 0, lon: -179 }, { lat: 0, lon: 179, zoom: 5 }).x).toBeCloseTo(91.02, 2);
   });
 });
 

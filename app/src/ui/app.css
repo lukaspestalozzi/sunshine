@@ -46,6 +46,9 @@ main {
   --altitude-reach: calc(19px + 1.25rem);
   /* What the column of buttons takes at the right, with its distance to what stands beside it. */
   --column: calc(var(--spacing-touch) + 12px);
+  /* The height of the switch for sun and shade, and the space between two buttons. */
+  --switch: 84px;
+  --apart: 10px;
   position: absolute;
   inset: 0;
 }
@@ -291,10 +294,14 @@ main[data-card-room='false']:has(.card) {
  * phone, where the column begins under it. What stands under the pill leaves the column free.
  */
 .wide .pill,
-.side .pill,
 .information,
 .notices {
   max-width: calc(100% - var(--column));
+}
+
+/* On a phone on its side, the two buttons stand beside each other. */
+.side .pill {
+  max-width: calc(100% - var(--column) - var(--spacing-touch) - var(--apart));
 }
 
 .column {
@@ -317,7 +324,7 @@ main[data-card-room='false']:has(.card) {
   top: 2px;
   right: 0;
   width: var(--spacing-touch);
-  height: 84px;
+  height: var(--switch);
   padding: 4px;
   background: var(--paper);
   border-radius: var(--rounded-full);
@@ -329,7 +336,7 @@ main[data-card-room='false']:has(.card) {
 }
 
 .wide .overlay-switch {
-  top: calc(var(--spacing-touch) + 10px);
+  top: calc(var(--spacing-touch) + var(--apart));
 }
 
 .overlay-switch[aria-checked='true'] {
@@ -388,6 +395,49 @@ main[data-card-room='false']:has(.card) {
   width: var(--spacing-touch);
   background: var(--paper);
   box-shadow: var(--shadow);
+}
+
+.open-location {
+  position: absolute;
+  top: calc(2px + var(--switch) + var(--apart));
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  background: var(--paper);
+  border-radius: var(--rounded-full);
+  box-shadow: var(--shadow);
+}
+
+.wide .open-location {
+  top: calc(var(--spacing-touch) + var(--switch) + 2 * var(--apart));
+}
+
+.side .open-location {
+  top: 0;
+  right: calc(var(--spacing-touch) + var(--apart));
+}
+
+.open-location[data-state='waiting'] .icon {
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .open-location[data-state='waiting'] .icon {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.25;
+  }
 }
 
 .icon {
@@ -466,6 +516,24 @@ button.information {
 .notice .icon {
   width: 1.25rem;
   height: 1.25rem;
+}
+
+.notice button {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+  padding-left: var(--spacing-2);
+  font: inherit;
+  font-weight: 600;
+}
+
+/* It can be tapped on the height of a finger. */
+.notice button::after {
+  content: '';
+  position: absolute;
+  inset: 50% -14px auto 0;
+  height: var(--spacing-touch);
+  translate: 0 -50%;
 }
 
 /*
@@ -569,8 +637,8 @@ button.information {
  * when very large text needs the room. On a phone on its side they have the right half.
  */
 @container not ((height >= calc(165px + 22.5rem)) or (width >= calc(240px + 17rem))) {
-  /* There is room for one of them. */
-  .notice + .notice {
+  /* There is room for one of them. The one of the location never hides the one before it. */
+  .notice + .notice:not(.of-location) {
     display: none;
   }
 
@@ -832,6 +900,12 @@ button.information {
 @container (width < 13.5rem) {
   .notice .icon {
     display: none;
+  }
+
+  .notice:has(button) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
   }
 }
 

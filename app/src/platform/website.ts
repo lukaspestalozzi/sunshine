@@ -1,5 +1,6 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals';
 import { Gate, LIMITS, textOf } from './gate';
+import { browserLocator } from './geolocation';
 import { windowKeyboard } from './keyboard';
 import type { Port, TileSource, Trail } from './port';
 import { browserShelves } from './shelves';
@@ -34,6 +35,9 @@ export function website(): Port {
     keepSettings: (settings) => write(SETTINGS, settings),
     trail: historyTrail(),
     keyboard: windowKeyboard(),
+    locator: browserLocator(),
+    // A browser doesn't tell.
+    isReadAloud: signal(false),
     timeZone: browserZone(),
     keepScreenOn: navigator.wakeLock && screenLock(navigator.wakeLock),
     isOnline,

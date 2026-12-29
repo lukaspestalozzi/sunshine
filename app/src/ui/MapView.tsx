@@ -4,12 +4,14 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { MAX_ZOOM } from '../core/map';
 import type { Port } from '../platform/port';
+import type { MyLocation } from '../state/my-location';
 import type { Overlay } from '../state/overlay';
 import { settings } from '../state/settings';
 import { camera, viewSize } from '../state/view';
 import { listen } from './gestures';
 import { layout } from './layout';
 import { OverlayLayer } from './overlay-layer';
+import { PositionLayer } from './position-layer';
 import { texts } from './texts';
 import { MapTiles } from './tiles';
 
@@ -22,12 +24,18 @@ setMaxParallelImageRequests(Number.MAX_SAFE_INTEGER);
 /** A size is no whole number only because of how the browser reckons with it. */
 const HAIR_PT = 0.01;
 
-export function MapView({ port, overlay }: { port: Port; overlay: Overlay }) {
+interface MapViewProps {
+  readonly port: Port;
+  readonly overlay: Overlay;
+  readonly location: MyLocation;
+}
+
+export function MapView({ port, overlay, location }: MapViewProps) {
   const element = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (element.current && canvas.current) showMap(element.current, canvas.current, port, overlay);
-  }, [port, overlay]);
+    if (element.current && canvas.current) showMap(element.current, canvas.current, port, overlay, location);
+  }, [port, overlay, location]);
   return (
     <div class="map" ref={element} tabIndex={0} role="application" aria-label={texts.map}>
       <div class="map-canvas" ref={canvas} />
@@ -35,7 +43,7 @@ export function MapView({ port, overlay }: { port: Port; overlay: Overlay }) {
   );
 }
 
-function showMap(element: HTMLElement, container: HTMLElement, port: Port, { shown }: Overlay): void {
+function showMap(element: HTMLElement, container: HTMLElement, port: Port, { shown }: Overlay, { dot }: MyLocation): void {
   const tiles = new MapTiles(port);
   addProtocol('tile', tiles.answer);
   const map = new MapLibre({
@@ -55,10 +63,11 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port, { sho
     // `core` keeps the camera within its limits. The crosshair may reach the edge of the world.
     transformConstrain: (center, zoom) => ({ center, zoom }),
   });
-  // Once more when the system has taken the graphics from the page: MapLibre then builds its source anew, and not this layer.
+  // Once more when the system has taken the graphics from the page: MapLibre then builds its source anew, and not these layers.
   map.on('style.load', () => {
     tiles.follow(map.getSource('map') as RasterTileSource);
     map.addLayer(new OverlayLayer(shown));
+    map.addLayer(new PositionLayer(dot));
   });
   map.once('style.load', () => {
     port.isOnline.subscribe((isOnline) => {
@@ -67,7 +76,7 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port, { sho
   });
   effect(() => {
     // The map draws them with its next frame.
-    void [shown.value, settings.overlayOpacity.value];
+    void [shown.value, settings.overlayOpacity.value, dot.value];
     map.triggerRepaint();
   });
 
