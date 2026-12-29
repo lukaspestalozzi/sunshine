@@ -11,7 +11,7 @@ context:
   - _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md
   - _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md
 after: ["2.2"]
-refined: false
+refined: true
 hitl: false
 risk: medium
 ---
@@ -33,27 +33,27 @@ Word for word from the epic. The rule in brackets holds the details and binds wi
 - **E06-REQ-01 (OKR-4) — Always there:** The app shall show the location button on the map, online and offline. (POS-1, VIEW-10, VIEW-11)
 - **E06-REQ-02 — Says what it does:** The location button shall show whether it is idle, waits for a position or knows a fresh one. (POS-1, LOOK-4, LOOK-5)
 - **E06-REQ-03 (OKR-2) — Go there:** WHEN the user taps the button while a fresh position is known, the app shall bring that position under the crosshair at once. (POS-1, VIEW-7, BUDGET-3)
-- **E06-REQ-04 (OKR-2) — One tap is enough:** WHEN a fresh position arrives while the button waits, the app shall bring it under the crosshair. (question 1; POS-1)
-- **E06-REQ-05 (OKR-2) — More exact:** WHEN a clearly more exact position comes within 30 s after the app has gone to a rough one, the app shall bring it under the crosshair. (question 1; POS-1)
-- **E06-REQ-06 — Never against the user:** WHEN the user moves the map or chooses a search result, the app shall neither go to the position any more nor correct the place. (VIEW-9, FIND-7)
-- **E06-REQ-07 — End of waiting:** WHEN the user taps the waiting button, a page covers the map, the app leaves the screen or no position can come, the app shall end the waiting. (question 1; POS-1)
-- **E06-REQ-08 (OKR-2) — Zoom:** IF the map is too far out for sun and shade when it goes to the position, THEN the app shall zoom in to 13. (question 2; POS-1, OVL-2)
-- **E06-REQ-09 — Time stays:** WHEN the map goes to the position, the app shall leave the time and the switch for sun and shade as they were. (VIEW-7)
+- **E06-REQ-04 (OKR-2) — One tap is enough:** WHEN a fresh position arrives while the button waits, the app shall bring it under the crosshair. (POS-1)
+- **E06-REQ-05 (OKR-2) — More exact:** WHEN a clearly more exact position comes within 30 s after the app has gone to a rough one, the app shall bring it under the crosshair. (POS-6)
+- **E06-REQ-06 — Never against the user:** WHEN the user moves the map or chooses a search result, the app shall neither go to the position any more nor correct the place. (POS-1, POS-6, FIND-7)
+- **E06-REQ-07 — End of waiting:** WHEN the user taps the waiting button, a page covers the map, the app leaves the screen or no position can come, the app shall end the waiting. (POS-1)
+- **E06-REQ-08 (OKR-2) — Zoom:** IF the map is too far out for sun and shade when it goes to the position, THEN the app shall zoom in to 13. (POS-6, OVL-2)
+- **E06-REQ-09 — Time stays:** WHEN the map goes to the position, the app shall leave the time and the switch for sun and shade as they were. (POS-6)
 - **E06-REQ-10 — Asks only when needed:** The app shall ask for the location only after a tap on the button or the choice of `My location` for `Start at`. (POS-2)
 - **E06-REQ-11 — While in use:** The phone apps shall ask for access while the app is in use, precise or approximate, and for nothing more. (POS-2, ANDROID-2, APPLE-2)
 - **E06-REQ-12 — The tap goes on:** WHEN the user allows access in the dialog that a tap has opened, the app shall go on as if the access had been there before. (POS-2)
 - **E06-REQ-13 — Refused:** IF access is refused for good, THEN a tap shall show `Location access is off for Sunshine.`, in the phone apps with a way to the settings of the app. (POS-2, SITE-5)
 - **E06-REQ-14 — Switched off:** IF the location of the phone is switched off, THEN a tap shall show `Location is switched off.` with a way to the settings. (POS-2, APPLE-2)
-- **E06-REQ-15 — No position in the browser:** IF the browser says that it has no position, THEN the website shall say so after a tap. (question 3; SITE-5)
+- **E06-REQ-15 — No position in the browser:** IF the browser says that it has no position, THEN the website shall say so after a tap. (SITE-5)
 - **E06-REQ-16 — Approximate:** WHILE a phone app may use the approximate location only, a tap shall also show `Approximate location only. Allow precise location for your exact position.` (POS-2)
 - **E06-REQ-17 — Withdrawn:** IF the user has withdrawn the access, THEN the app shall remove the dot without a notice. (POS-2)
 - **E06-REQ-18 — Notices:** The app shall show one notice of the location at a time, for at least 8 s and without blocking anything. (POS-3, VIEW-10, LOOK-5)
 - **E06-REQ-19 (OKR-2) — Dot:** WHILE access is allowed and the map is visible, the app shall show the latest position as a red dot, without a tap. (POS-4, SITE-5)
-- **E06-REQ-20 — How exact:** The app shall draw a circle around the dot that is as large as the reported accuracy, and with the approximate location at least as large as the area where the phone can be. (question 3; POS-4, INV-1)
+- **E06-REQ-20 — How exact:** The app shall draw a circle around the dot that is as large as the reported accuracy, and with the approximate location at least as large as the area where the phone can be. (POS-4, INV-1)
 - **E06-REQ-21 — Old:** IF no position has come for 30 s, or none since the app returned from the background, THEN the app shall show the dot in grey. (POS-4, LOOK-1)
 - **E06-REQ-22 — Standing still:** WHILE the device stands still and still knows its position, the app shall keep the dot fresh. (POS-4)
 - **E06-REQ-23 — Part of the map:** The app shall draw the dot over sun and shade and under the crosshair, and move it with the map in the same frame. (OVL-5)
-- **E06-REQ-24 — Only while needed:** The app shall receive positions only while the map is visible, at most once per second. (question 3; POS-5)
+- **E06-REQ-24 — Only while needed:** The app shall receive positions only while the map is visible, at most once per second. (POS-5)
 - **E06-REQ-25 — As exact as possible:** The app shall ask the device for the most exact position it can give, also without internet. (POS-5)
 - **E06-REQ-26 — Without Google:** The Android app shall get its positions from the phone itself, without Google Play services. (ANDROID-1, ANDROID-3)
 - **E06-REQ-31 — Stays on the device:** The app shall send the position to no server and keep it only as the last view. (PRIVACY-2, INV-5)

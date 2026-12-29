@@ -55,7 +55,7 @@ components:
 
 # Sunshine
 
-Q approved this design on 25 December 2026, chose the switch for sun and shade on 26 December 2026, and approved the choice behind a setting, the debug box, the website's dialogs for date and time, and the open details in wide windows on 27 December 2026, and the sliders, the page `Custom resolution`, unknown areas on the map, the new lines of the debug box and the search on 28 December 2026. The [spec](../../../spec/SPEC.md) says what each part does; this file says how it looks. The pictures are in [mockups](mockups/), and the [canvas](https://claude.ai/artifact/Dmqiu3qnmPu2LAep2NXn34) (private to Q) holds the same screens with a sun that can be dragged. Where a picture and this file disagree, this file wins.
+Q approved this design on 25 December 2026, chose the switch for sun and shade on 26 December 2026, and approved the choice behind a setting, the debug box, the website's dialogs for date and time, and the open details in wide windows on 27 December 2026, and the sliders, the page `Custom resolution`, unknown areas on the map, the new lines of the debug box and the search on 28 December 2026, and the location button with its dot and its notices on 29 December 2026. The [spec](../../../spec/SPEC.md) says what each part does; this file says how it looks. The pictures are in [mockups](mockups/), and the [canvas](https://claude.ai/artifact/Dmqiu3qnmPu2LAep2NXn34) (private to Q) holds the same screens with a sun that can be dragged. Where a picture and this file disagree, this file wins.
 
 Sizes are in pt at the default text size.
 
@@ -70,7 +70,7 @@ The map is the product, and everything else stays light. White surfaces, thin li
 - `{colors.shade-far}`, `{colors.off-far}` and `{colors.off-near}` are for the ridges in the switch only.
 - `{colors.night}` fills the sun at night. `{colors.fog}` fills it while computing, and fills map tiles that are missing.
 - The hatching for unknown is `{colors.hatch}` on `{colors.fog}`: stripes 2.5 pt wide, 8 pt apart, at 45°. On the map it lies on the terrain and has the opacity of the shade.
-- `{colors.here}` is for the user's own position and for destructive actions, `{colors.stale}` for an old position.
+- `{colors.here}` is for the user's own position and for destructive actions, `{colors.stale}` for an old position. Each fills the circle of the accuracy at 8 % and draws its edge at 60 %.
 - The map keeps its own colours. This is Q's choice for now, not for good.
 
 ## Typography
@@ -92,7 +92,7 @@ Digits are tabular, so that times don't jump while the sun is dragged. The wide 
 - With the details open, the zero line moves up by 200 pt on the upright phone, by 124 pt in wide windows and by 112 pt on the phone on its side. Ridge and path then rise by at most 90, 170 and 40 pt, and on the phone on its side the sun line is 42 pt long.
 - With a page open beside the map, the panel ends at the page's edge, so that the page covers nothing of it. Where headline, sun periods, date, time and `Now` don't fit in one row, the row wraps.
 - The ridge runs to both edges of the window. The path keeps 14 pt from each.
-- The search pill, the attribution line and the notices stand at the top left, 8 pt apart. The switch and the round buttons stand in a column at the top right, 10 pt apart. On the phone, upright and on its side, the Settings button is inside the pill, because the column would otherwise reach down to the ridge on a phone on its side.
+- The search pill, the attribution line and the notices stand at the top left, 8 pt apart. The switch and the round buttons stand in a column at the top right, 10 pt apart, the location button under the switch. On the phone on its side, the location button stands at the left of the switch instead, because ridge and sun can reach up to the place under it. On the phone, upright and on its side, the Settings button is inside the pill, because the column would otherwise reach down to the ridge on a phone on its side.
 - With large text the panel grows, and ridge and path get lower (80 pt at 200 %). Hours thin out, and the row with date and time wraps.
 
 ## Elevation & Depth
@@ -115,6 +115,10 @@ The pill and the round buttons are fully rounded, cards and notices have `{round
 - **Date dialog (website).** A card like the choice behind a setting, 366 pt wide. Under the title `Date` stand an arrow for the month before, the month and the year with a chevron each, which open a list, and an arrow for the next month. The week starts on Monday. The days stand 48 pt apart; the selected one is a disc of 42 pt in `{colors.sun}` with an edge of 1.8 pt in `{colors.ink}`, and today has a line of 16 pt under it. `Cancel` and `OK` stand at the lower right as text.
 - **Time dialog (website).** The same card, 296 pt wide, with the title `Time`. Hour and minute are two fields of 88 × 64 pt with digits of 32 pt at 600, a colon between them, and an arrow above and below each. They can be typed.
 - **Overlay switch.** Upright, as wide as the round buttons, 48 × 84 pt. Inside a white edge of 4 pt, two ridges stand before a sun of 26 pt with an edge of 1.8 pt in `{colors.ink}`. On, the sun stands in the sky, its centre 25 pt from the top. Off, it has set behind the ridges, at 60 pt, and everything is grey. The sun moves in 260 ms, at once with reduced motion. While `Computing sun and shade …` shows, the sun is `{colors.fog}` with a dashed edge. The colours change together with the sun. The shapes are in [the drawing](mockups/7-overlay-switch.svg).
+- **Location button.** A round button with `location_searching`, or `my_location` with its middle filled while a fresh position is known. While it waits, the icon fades to 25 % and back in 1.6 s; with reduced motion it stands still at 40 %. The picture is [13-my-location](mockups/13-my-location.png).
+- **Position dot.** A disc of 14 pt in `{colors.here}` with a white edge of 2 pt, so that it fills the ring of the crosshair when the map is centred on it. Its circle has an edge of 1.5 pt and shows only where it is larger than the dot. Both lie over sun and shade and under the crosshair. An old position has the same shapes in `{colors.stale}`.
+- **Notice with an action.** The action stands at the right of the text at 600, on a height of 48 pt that can be touched. A notice of the location stands before the ones of the overlay and after the one for `offline`.
+- **Note under a setting.** A second line under the value, in `{typography.secondary}` and `{colors.slate}`.
 - **Pages.** Rows at least 56 pt high with hairlines, section titles in `{typography.secondary}` at 600. The first row of a section has no hairline above it. The title stands in `{typography.headline}` beside the back arrow; in a panel it stands at the left and the close button at the right. On wide windows, settings are a panel of 400 pt at the right with a hairline in `{colors.fog}` at its left, and search grows out of the pill to 400 pt. The map's own controls move to the edge of the panel.
 - **Switch in a row.** 48 × 28 pt, fully rounded, with an edge of 1.8 pt in `{colors.ink}` and a knob of 16 pt. Off, the knob is white with the same edge and stands at the left. On, the switch is `{colors.sun}` and the knob is `{colors.ink}` and stands at the right.
 - **Search pill.** The magnifier at the left, then the coordinates, then the Settings button on the phone. A tap anywhere but on that button opens the search.

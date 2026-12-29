@@ -12,7 +12,7 @@ companions:
   - _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md
   - _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md
 after: []
-refined: false
+refined: true
 risk: medium
 ---
 
@@ -48,19 +48,19 @@ Word for word from the [plan](../../prd-sunshine/prd-sunshine.md#invariants), wh
 
 ## Requirements
 
-The rule in brackets holds the details and binds with them. "The app" means all three platforms. "Question" stands where the spec says something else or nothing, and Q decides (see Notes).
+The rule in brackets holds the details and binds with them. "The app" means all three platforms.
 
 **The button**
 
 - **E06-REQ-01 (OKR-4) — Always there:** The app shall show the location button on the map, online and offline. (POS-1, VIEW-10, VIEW-11)
 - **E06-REQ-02 — Says what it does:** The location button shall show whether it is idle, waits for a position or knows a fresh one. (POS-1, LOOK-4, LOOK-5)
 - **E06-REQ-03 (OKR-2) — Go there:** WHEN the user taps the button while a fresh position is known, the app shall bring that position under the crosshair at once. (POS-1, VIEW-7, BUDGET-3)
-- **E06-REQ-04 (OKR-2) — One tap is enough:** WHEN a fresh position arrives while the button waits, the app shall bring it under the crosshair. (question 1; POS-1)
-- **E06-REQ-05 (OKR-2) — More exact:** WHEN a clearly more exact position comes within 30 s after the app has gone to a rough one, the app shall bring it under the crosshair. (question 1; POS-1)
-- **E06-REQ-06 — Never against the user:** WHEN the user moves the map or chooses a search result, the app shall neither go to the position any more nor correct the place. (VIEW-9, FIND-7)
-- **E06-REQ-07 — End of waiting:** WHEN the user taps the waiting button, a page covers the map, the app leaves the screen or no position can come, the app shall end the waiting. (question 1; POS-1)
-- **E06-REQ-08 (OKR-2) — Zoom:** IF the map is too far out for sun and shade when it goes to the position, THEN the app shall zoom in to 13. (question 2; POS-1, OVL-2)
-- **E06-REQ-09 — Time stays:** WHEN the map goes to the position, the app shall leave the time and the switch for sun and shade as they were. (VIEW-7)
+- **E06-REQ-04 (OKR-2) — One tap is enough:** WHEN a fresh position arrives while the button waits, the app shall bring it under the crosshair. (POS-1)
+- **E06-REQ-05 (OKR-2) — More exact:** WHEN a clearly more exact position comes within 30 s after the app has gone to a rough one, the app shall bring it under the crosshair. (POS-6)
+- **E06-REQ-06 — Never against the user:** WHEN the user moves the map or chooses a search result, the app shall neither go to the position any more nor correct the place. (POS-1, POS-6, FIND-7)
+- **E06-REQ-07 — End of waiting:** WHEN the user taps the waiting button, a page covers the map, the app leaves the screen or no position can come, the app shall end the waiting. (POS-1)
+- **E06-REQ-08 (OKR-2) — Zoom:** IF the map is too far out for sun and shade when it goes to the position, THEN the app shall zoom in to 13. (POS-6, OVL-2)
+- **E06-REQ-09 — Time stays:** WHEN the map goes to the position, the app shall leave the time and the switch for sun and shade as they were. (POS-6)
 
 **Access**
 
@@ -69,7 +69,7 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 - **E06-REQ-12 — The tap goes on:** WHEN the user allows access in the dialog that a tap has opened, the app shall go on as if the access had been there before. (POS-2)
 - **E06-REQ-13 — Refused:** IF access is refused for good, THEN a tap shall show `Location access is off for Sunshine.`, in the phone apps with a way to the settings of the app. (POS-2, SITE-5)
 - **E06-REQ-14 — Switched off:** IF the location of the phone is switched off, THEN a tap shall show `Location is switched off.` with a way to the settings. (POS-2, APPLE-2)
-- **E06-REQ-15 — No position in the browser:** IF the browser says that it has no position, THEN the website shall say so after a tap. (question 3; SITE-5)
+- **E06-REQ-15 — No position in the browser:** IF the browser says that it has no position, THEN the website shall say so after a tap. (SITE-5)
 - **E06-REQ-16 — Approximate:** WHILE a phone app may use the approximate location only, a tap shall also show `Approximate location only. Allow precise location for your exact position.` (POS-2)
 - **E06-REQ-17 — Withdrawn:** IF the user has withdrawn the access, THEN the app shall remove the dot without a notice. (POS-2)
 - **E06-REQ-18 — Notices:** The app shall show one notice of the location at a time, for at least 8 s and without blocking anything. (POS-3, VIEW-10, LOOK-5)
@@ -77,17 +77,17 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 **The dot**
 
 - **E06-REQ-19 (OKR-2) — Dot:** WHILE access is allowed and the map is visible, the app shall show the latest position as a red dot, without a tap. (POS-4, SITE-5)
-- **E06-REQ-20 — How exact:** The app shall draw a circle around the dot that is as large as the reported accuracy, and with the approximate location at least as large as the area where the phone can be. (question 3; POS-4, INV-1)
+- **E06-REQ-20 — How exact:** The app shall draw a circle around the dot that is as large as the reported accuracy, and with the approximate location at least as large as the area where the phone can be. (POS-4, INV-1)
 - **E06-REQ-21 — Old:** IF no position has come for 30 s, or none since the app returned from the background, THEN the app shall show the dot in grey. (POS-4, LOOK-1)
 - **E06-REQ-22 — Standing still:** WHILE the device stands still and still knows its position, the app shall keep the dot fresh. (POS-4)
 - **E06-REQ-23 — Part of the map:** The app shall draw the dot over sun and shade and under the crosshair, and move it with the map in the same frame. (OVL-5)
-- **E06-REQ-24 — Only while needed:** The app shall receive positions only while the map is visible, at most once per second. (question 3; POS-5)
+- **E06-REQ-24 — Only while needed:** The app shall receive positions only while the map is visible, at most once per second. (POS-5)
 - **E06-REQ-25 — As exact as possible:** The app shall ask the device for the most exact position it can give, also without internet. (POS-5)
 - **E06-REQ-26 — Without Google:** The Android app shall get its positions from the phone itself, without Google Play services. (ANDROID-1, ANDROID-3)
 
 **Start**
 
-- **E06-REQ-27 (OKR-2) — Starts here:** WHEN the app is launched with `Start at` `My location`, the app shall open the last view and wait for the position as after a tap. (questions 1 and 3; VIEW-9)
+- **E06-REQ-27 (OKR-2) — Starts here:** WHEN the app is launched with `Start at` `My location`, the app shall open the last view and wait for the position as after a tap. (VIEW-9, POS-1)
 - **E06-REQ-28 — Quiet start:** IF access is missing or no position can come at such a launch, THEN the app shall stay at the last view, without a dialog or a notice. (VIEW-9, POS-2)
 - **E06-REQ-29 — Choice:** WHEN the user chooses `My location` for `Start at`, the app shall ask for access if it is missing, and keep the choice whatever the answer is. (CFG-1, POS-2)
 - **E06-REQ-30 — Note:** WHILE `My location` is chosen and access is missing, the settings shall say `Location access is off: the map opens at the last view.` (POS-2)
@@ -95,7 +95,7 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 **Privacy, look and speed**
 
 - **E06-REQ-31 — Stays on the device:** The app shall send the position to no server and keep it only as the last view. (PRIVACY-2, INV-5)
-- **E06-REQ-32 — Not in a backup:** The phone apps shall keep the last view out of the phone's backup and of a transfer to a new phone. (question 3; PRIVACY-3, AD-10)
+- **E06-REQ-32 — Not in a backup:** The phone apps shall keep the last view out of the phone's backup and of a transfer to a new phone. (PRIVACY-3, AD-10)
 - **E06-REQ-33 — Look:** The app shall show the button, the notices, the dot and the note as DESIGN.md gives them, clear of the phone's own bars, at every text size and without cutting text off. (LOOK-1 to LOOK-5, VIEW-11)
 - **E06-REQ-34 — No pauses:** WHILE positions arrive, no two frames shall be more than 100 ms apart. (BUDGET-3)
 
@@ -140,18 +140,16 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 
 - Decision: 2026-12-29 — No separate product or architecture document for this epic. Spec section 3.6 has the behaviour, and AD-3 and AD-10 have the frame.
 - Decision: 2026-12-29 — Two stories. The first shows the position, the second starts there. They are built together and tried as one version, 0.13.0, as Q chose for the last three epics.
-- Source conflict: The plan checks that "one tap centres the map". POS-1 of the spec lets the first tap only wait: the map moves when the user taps a second time, after the position is there. A start with `My location` moves the map once (VIEW-9).
-  - Open question: **1.** Recommended (1a): the map goes there by itself as soon as the position arrives, unless the user has moved it meanwhile. The first position is often rough, up to a few hundred metres off until the satellites are found, and the sun times would belong to another slope. So the map corrects itself once a better one arrives within 30 s, after a tap and after a start with `My location`. Else (1b): as in the spec, a second tap and no correction.
-- Source conflict: POS-1 and VIEW-9 keep the zoom. From the Alps overview (zoom 10), the map would go to the user and show neither sun nor shade, because these start at zoom 11 (OVL-2).
-  - Open question: **2.** Recommended (2a): the zoom stays as it is where sun and shade can show, and becomes 13 further out. Else (2b): it always stays.
-- Source conflict: Six small places of the spec and the design don't fit any more.
-  - Open question: **3.** Recommended (3a): change all six. Else (3b): Q names those that stay.
-  - The last view goes into the phone's backup with the settings (PRIVACY-3). After a tap on the button it is the user's position, which then lies on a server of Google or Apple (INV-5). Change: the last view stays out of the backup. A new phone starts at the Alps overview, with all settings.
-  - POS-5 stops the positions "on every page". On a wide window the map stays visible beside the settings and the search (VIEW-1), and the dot would turn grey there. Change: they stop only when a page covers the map.
-  - `Location is switched off.` would often be wrong on the website. A browser says only that it has no position, for example on a laptop without a network. Change: the website says `Your browser gives no position right now.`
-  - With the approximate location, POS-2 expects the phone to be up to 0.04° off, about 5 km, while Android may report 2 km. Change to POS-4: the circle then covers the whole area where the phone can be.
-  - At a start with `My location`, POS-1 shows the button idle although the map will move by itself. Change: the button pulses, and a tap on it calls the move off.
-  - On a phone on its side, picture 8 has the button under the switch. With the details open, the ridge and the time of the sun can reach up to it (calculated from the layout of 0.12.0). Change to the design: there the button stands at the left of the switch.
+- Decision: 2026-12-29 — Q approved the plan with its picture ("all a"): the three choices below, and both stories as one version, 0.13.0. Spec draft 0.23 holds the rules, DESIGN.md the look.
+- Decision: 2026-12-29 — One tap is enough (POS-1, POS-6). The map goes to the position by itself as soon as it arrives, unless the user has moved the map meanwhile. The first position is often rough, up to a few hundred metres off until the satellites are found, and the sun times would belong to another slope. So the map corrects itself once a better one arrives within 30 s, after a tap and after a start with `My location`.
+- Decision: 2026-12-29 — The zoom stays where sun and shade can show, from 11 on, and becomes 13 further out (POS-6).
+- Decision: 2026-12-29 — Six small changes to the spec and the design:
+  - The last view stays out of the phone's backup (PRIVACY-3). After a tap on the button it is the user's position, which would lie on a server of Google or Apple (INV-5). A new phone starts at the Alps overview, with all settings.
+  - Positions stop only when a page covers the map (POS-5). On a wide window the map stays visible beside the settings and the search (VIEW-1), and the dot would turn grey there.
+  - The website says `Your browser gives no position right now.` (SITE-5). A browser says only that it has no position, for example on a laptop without a network, so `Location is switched off.` would often be wrong.
+  - With the approximate location, the circle covers the whole area where the phone can be (POS-4). The phone can be up to 0.04° off, about 5 km, while Android may report 2 km.
+  - At a start with `My location`, the button pulses, and a tap on it calls the move off (POS-1).
+  - On a phone on its side, the button stands at the left of the switch. Picture 8 has it under the switch, but with the details open, the ridge and the time of the sun can reach up to it (calculated from the layout of 0.12.0).
 - Assumption: A position counts as fresh for 30 s (POS-4 allows 20 to 60 s).
 - Assumption: A position is rough while its accuracy is above 100 m. The map corrects itself only from a rough one, and only to one that is at least twice as exact. The 30 s run from the first move. A tap while the position is known goes to the latest one and lets the map correct itself anew.
 - Assumption: The waiting has no limit in time. The pulse says that the map will move.
@@ -162,7 +160,7 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 - Assumption: A browser has no question for access apart from the one for a position. After the choice of `My location` in the settings the website asks for one position and drops it while the page covers the map.
 - Assumption: While the app may use the approximate location only, the map goes to the place that the phone gives, up to about 5 km off (POS-2), and the circle shows it.
 - Assumption: On Android 10 and 11 the phone's dialog has no choice between precise and approximate. It exists from Android 12 on ([Android's documentation](https://developer.android.com/develop/sensors-and-location/location/permissions/runtime), read on 29 December 2026).
-- Assumption: The look, as in the picture `13-my-location.png`: the button is round, 48 pt, under the switch, with the symbols that POS-1 names, the ready one filled. The dot is 14 pt in `{colors.here}` with a white edge, so that it fills the ring of the crosshair when the map is centred on it. The circle is filled at 8 % with a thin edge, so that sun and shade can still be told apart. DESIGN.md gets these rules with Q's approval.
+- Assumption: The look, as in the picture `13-my-location.png`: the button is round, 48 pt, under the switch, with the symbols that POS-1 names, the ready one filled. The dot is 14 pt in `{colors.here}` with a white edge, so that it fills the ring of the crosshair when the map is centred on it. The circle is filled at 8 % with a thin edge, so that sun and shade can still be told apart. DESIGN.md has these rules.
 - Risk: A device that stands still. A browser may leave out positions that say nothing new ([the standard](https://www.w3.org/TR/geolocation/) leaves it open), and Chrome on a computer looks for one less and less often. The app therefore asks by itself before a position gets old. How iPhones behave is seen in the simulator only.
 - Risk: Safari forgets at every page load that access was allowed, until the page asks again ([WebKit bug 275950](https://bugs.webkit.org/show_bug.cgi?id=275950); not confirmed for the Safari of iOS 26). There the dot comes with the first tap, and `Start at` `My location` opens the last view. Asking at the start would break POS-2. Firefox does the same unless the user lets it remember the answer. Chrome remembers it.
 - Risk: Android 17 makes the approximate location coarser where few people live ([Android's blog](https://developer.android.com/blog/posts/redefining-location-privacy-new-tools-and-improvements-for-android-17)), but may still report 2 km. The simulated phone will show how large the area is, and the circle gets that size.

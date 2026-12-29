@@ -1,10 +1,10 @@
 ---
 title: "Architecture of Sunshine"
 template: arch-spine
-version: 1.2.0
+version: 1.3.0
 status: final
 created: "2026-12-25"
-updated: "2026-12-28"
+updated: "2026-12-29"
 sources:
   - spec/SPEC.md
   - _bmad-output/initiative-sunshine/prd-sunshine/prd-sunshine.md
@@ -136,11 +136,11 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 - **Prevents:** a missing height that turns into 0 m, or an old result under a new place (INV-1).
 - **Rule:** Each result in `state` is one of three things: loading, unknown with its reason, or known with its value. No function returns 0, an empty list or nothing in place of "unknown".
 
-### AD-10 — Stored data has two boxes
+### AD-10 — Only the settings go into a backup
 
-- **Binds:** E02, E05, E07
-- **Prevents:** saved places in a backup (PRIVACY-3), and data that the system throws away with the web view's own storage (KEEP-1).
-- **Rule:** The port has one box for settings, which backups include, and one for places and searches, which they don't. In the apps both are native storage, and the page keeps nothing in the web view. Settings are there before the first frame of the map (STATE-4). The second box is a database of its own: SQLite in the apps, beside the ones for the tiles, and IndexedDB on the website. The page reads all saved places from it when the search first opens, and matches them itself. A storage that fails holds nothing up; the search then works without it. On the website, every stored name starts with `sunshine2:`, because the old website uses the same storage and its values must not be read by mistake.
+- **Binds:** E01, E02, E05, E06, E07
+- **Prevents:** saved places and the user's position in a backup (PRIVACY-3), and data that the system throws away with the web view's own storage (KEEP-1).
+- **Rule:** The port has three boxes: one for the settings, which backups include; one for the snapshot of the page (AD-11), whose last view is often the user's position; and one for places and searches. Backups include neither of the last two. In the apps all are native storage, and the page keeps nothing in the web view. Settings and snapshot are there before the first frame of the map (STATE-4). The box for places is a database of its own: SQLite in the apps, beside the ones for the tiles, and IndexedDB on the website. The page reads all saved places from it when the search first opens, and matches them itself. A storage that fails holds nothing up; the search then works without it. On the website, every stored name starts with `sunshine2:`, because the old website uses the same storage and its values must not be read by mistake.
 
 ### AD-11 — The shell decides what a launch is
 
@@ -154,6 +154,14 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 - **Prevents:** a shade that lags behind the terrain while the map moves (OVL-5), and a computation for every change of its look.
 - **Rule:** The map draws the overlay itself, in the same frame, from the state of each cell (sun, shade or unknown). Opacity, colours and hatching are added while it draws, so they compute nothing.
 - **Rule:** A worker of its own computes one time after the other, along one ray for each cell. `state` decides which time is next and keeps the finished ones.
+
+### AD-13 — The page decides what happens with a position
+
+- **Binds:** E06
+- **Prevents:** three platforms that treat a position differently (INV-7), and one that is asked for or kept without need (INV-5).
+- **Rule:** The port says what access there is, asks for it, and gives positions as the platform reports them: latitude, longitude, accuracy and age. `state` alone decides which one counts, how long it is fresh, and when the map moves.
+- **Rule:** The page asks for positions only while the map is visible, and a shell gives none while its app isn't in front, whatever the page has asked for. No part writes a position to a log, and only the snapshot (AD-10) holds one, as the last view.
+- **Rule:** The dot is a layer of the map, as the overlay is (AD-12), so that both move in the same frame.
 
 ## Consistency conventions
 
@@ -242,7 +250,7 @@ The fixed test key is public, like the repository. Anyone could sign an app with
 | E03 Sun at one place | `core`, `work`, `state`, `ui`, both shells for the time zone and the pickers | AD-3 to AD-9, AD-11 |
 | E04 Sun and shade map | `core`, `work`, `state`, `ui` | AD-5 to AD-9, AD-12 |
 | E05 Place search | `core`, `state`, `ui`, both shells for the gate, the database and the keyboard | AD-3, AD-4, AD-5, AD-10, AD-11 |
-| E06 My location | `ui`, both shells | AD-3, AD-9 |
+| E06 My location | `core`, `state`, `ui`, both shells for the position and the snapshot | AD-3, AD-9, AD-10, AD-11, AD-13 |
 | E07 Offline maps | both shells, `core` for the tile ranges | AD-4, AD-5, AD-10 |
 
 ## Explicitly deferred decisions

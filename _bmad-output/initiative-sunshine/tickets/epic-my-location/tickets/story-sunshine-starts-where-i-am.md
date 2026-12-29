@@ -11,7 +11,7 @@ context:
   - _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md
   - _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md
 after: [1]
-refined: false
+refined: true
 hitl: false
 risk: low
 ---
@@ -30,15 +30,15 @@ The setting `Start at` offers `Last view` and `Alps overview` so far. With this 
 
 Word for word from the epic. The rule in brackets holds the details and binds with them.
 
-- **E06-REQ-05 (OKR-2) — More exact:** WHEN a clearly more exact position comes within 30 s after the app has gone to a rough one, the app shall bring it under the crosshair. (question 1; POS-1)
-- **E06-REQ-06 — Never against the user:** WHEN the user moves the map or chooses a search result, the app shall neither go to the position any more nor correct the place. (VIEW-9, FIND-7)
-- **E06-REQ-07 — End of waiting:** WHEN the user taps the waiting button, a page covers the map, the app leaves the screen or no position can come, the app shall end the waiting. (question 1; POS-1)
-- **E06-REQ-08 (OKR-2) — Zoom:** IF the map is too far out for sun and shade when it goes to the position, THEN the app shall zoom in to 13. (question 2; POS-1, OVL-2)
-- **E06-REQ-27 (OKR-2) — Starts here:** WHEN the app is launched with `Start at` `My location`, the app shall open the last view and wait for the position as after a tap. (questions 1 and 3; VIEW-9)
+- **E06-REQ-05 (OKR-2) — More exact:** WHEN a clearly more exact position comes within 30 s after the app has gone to a rough one, the app shall bring it under the crosshair. (POS-6)
+- **E06-REQ-06 — Never against the user:** WHEN the user moves the map or chooses a search result, the app shall neither go to the position any more nor correct the place. (POS-1, POS-6, FIND-7)
+- **E06-REQ-07 — End of waiting:** WHEN the user taps the waiting button, a page covers the map, the app leaves the screen or no position can come, the app shall end the waiting. (POS-1)
+- **E06-REQ-08 (OKR-2) — Zoom:** IF the map is too far out for sun and shade when it goes to the position, THEN the app shall zoom in to 13. (POS-6, OVL-2)
+- **E06-REQ-27 (OKR-2) — Starts here:** WHEN the app is launched with `Start at` `My location`, the app shall open the last view and wait for the position as after a tap. (VIEW-9, POS-1)
 - **E06-REQ-28 — Quiet start:** IF access is missing or no position can come at such a launch, THEN the app shall stay at the last view, without a dialog or a notice. (VIEW-9, POS-2)
 - **E06-REQ-29 — Choice:** WHEN the user chooses `My location` for `Start at`, the app shall ask for access if it is missing, and keep the choice whatever the answer is. (CFG-1, POS-2)
 - **E06-REQ-30 — Note:** WHILE `My location` is chosen and access is missing, the settings shall say `Location access is off: the map opens at the last view.` (POS-2)
-- **E06-REQ-32 — Not in a backup:** The phone apps shall keep the last view out of the phone's backup and of a transfer to a new phone. (question 3; PRIVACY-3, AD-10)
+- **E06-REQ-32 — Not in a backup:** The phone apps shall keep the last view out of the phone's backup and of a transfer to a new phone. (PRIVACY-3, AD-10)
 - **E06-REQ-33 — Look:** The app shall show the button, the notices, the dot and the note as DESIGN.md gives them, clear of the phone's own bars, at every text size and without cutting text off. (LOOK-1 to LOOK-5, VIEW-11)
 
 ## Invariants & Boundaries
