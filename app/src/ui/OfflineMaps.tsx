@@ -1,8 +1,10 @@
 import { useSignal } from '@preact/signals';
+import { useRef } from 'preact/hooks';
 import { type Extent, cameraOver } from '../core/map';
+import { LONGEST_NAME } from '../core/region';
 import { dayAt, isoDate } from '../core/time';
 import type { KeptTiles, Port } from '../platform/port';
-import { isNameless, LONGEST_NAME, type Region, type Regions } from '../state/regions';
+import { isNameless, type Region, type Regions } from '../state/regions';
 import { viewSize } from '../state/view';
 import { Dialog, UNSENT } from './Dialog';
 import { Icon } from './Icon';
@@ -20,7 +22,8 @@ interface OfflineMapsProps {
 /** The page `Offline maps` with its two dialogs (REG-2 to REG-6). */
 export function OfflineMaps({ port: { trail, timeZone, keyboard }, keptTiles, regions }: OfflineMapsProps) {
   const steps = trail.steps.value;
-  const offer = regions.offer.value;
+  // While it is closed, the page doesn't follow the map: that would cost time in every frame of a drag.
+  const offer = steps.includes('offlineMaps') ? regions.offer.value : regions.offer.peek();
   const isOffered = typeof offer !== 'string';
   const list = regions.list.value;
   const { bytes } = keptTiles.content.value;
@@ -45,8 +48,10 @@ export function OfflineMaps({ port: { trail, timeZone, keyboard }, keptTiles, re
         <button type="button" class="primary" aria-disabled={!isOffered} onClick={() => regions.add()}>
           {texts.downloadArea}
         </button>
-        <p class="note" role="status">
-          {isOffered ? texts.cost(offer) : texts.notOffered[offer]}
+        {/* A screen reader says by itself why it isn't possible, but not each new size while the map moves beside the page. */}
+        <p class="note">
+          <span role="status">{!isOffered && texts.notOffered[offer]}</span>
+          {isOffered && texts.cost(offer)}
         </p>
         <h2>{texts.regions}</h2>
         {list.length === 0 && <p class="none">{texts.noRegions}</p>}
@@ -133,6 +138,7 @@ interface RenameProps {
 /** The dialog `Name of the region` (REG-6). */
 function Rename({ region, keyboard, save, back }: RenameProps) {
   const name = useSignal(region.name);
+  const isSelected = useRef(false);
   const isEmpty = isNameless(name.value);
   const submit = (event: Event) => {
     event.preventDefault();
@@ -152,7 +158,11 @@ function Rename({ region, keyboard, save, back }: RenameProps) {
           spellcheck={false}
           maxLength={LONGEST_NAME}
           value={name}
-          onFocus={({ currentTarget }) => currentTarget.select()}
+          onFocus={({ currentTarget }) => {
+            // Not again when the user comes back from another app.
+            if (!isSelected.current) currentTarget.select();
+            isSelected.current = true;
+          }}
           onInput={({ currentTarget }) => {
             name.value = currentTarget.value;
           }}

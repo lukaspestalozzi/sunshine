@@ -23,14 +23,16 @@ export const viewSize = signal<ViewSize | null>(null);
 /** Everything that the map shows. */
 export const mapView = computed<MapView | null>(() => viewSize.value && { ...camera.value, ...viewSize.value });
 
-/** What the user saw of the map last. While a page covers the map, it stays as it was, however the phone is turned (VIEW-3). */
+/**
+ * What the user saw of the map last. While a page covers the map, it stays as it was, however the phone is turned (VIEW-3). An app
+ * that comes back with an open page and doesn't know it, as after an update from 0.13, takes the view behind the page.
+ */
 export const visibleArea = signal<MapView | null>(null);
 
-export function followVisibleArea(isMapOpen: ReadonlySignal<boolean>): void {
+export const followVisibleArea = (isMapOpen: ReadonlySignal<boolean>) =>
   effect(() => {
-    if (isMapOpen.value && mapView.value) visibleArea.value = mapView.value;
+    if (mapView.value && (isMapOpen.value || !visibleArea.peek())) visibleArea.value = mapView.value;
   });
-}
 
 /** Whether the information card is open (VIEW-13). */
 export const informationOpen = signal(false);

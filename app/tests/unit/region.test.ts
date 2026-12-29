@@ -123,6 +123,10 @@ describe('REG-6: a region', () => {
     expect(freeName('Lauterbrunnen', ['Lauterbrunnen'])).toBe('Lauterbrunnen 2');
     expect(freeName('Lauterbrunnen', ['Lauterbrunnen', 'Lauterbrunnen 2', 'Lauterbrunnen 4'])).toBe('Lauterbrunnen 3');
     expect(freeName('Lauterbrunnen', ['Lauterbrunnen 2'])).toBe('Lauterbrunnen');
+    // With the number, too, it has at most 60 characters.
+    const long = 'x'.repeat(60);
+    expect(freeName(long, [long])).toBe(`${'x'.repeat(58)} 2`);
+    expect(freeName(long, [long, ...Array.from({ length: 8 }, (_, i) => `${'x'.repeat(58)} ${i + 2}`)])).toBe(`${'x'.repeat(57)} 10`);
   });
 
   test.each(PLACES)('shows on the map as it was, %s', (_, place) => {
@@ -130,6 +134,17 @@ describe('REG-6: a region', () => {
     const camera = cameraOver(seenExtent(view) as Extent, view);
     expect(distance(camera, view)).toBeLessThan(0.5);
     expect(camera.zoom).toBeCloseTo(12.3, 6);
+  });
+
+  // Below 11, there would be no overlay for it and no other region like it.
+  test.each([11, 12, 13])('is at zoom %s and not a hair below it', (zoom) => {
+    for (const [width, height] of [[411, 891], [412, 915], [393, 852], [390, 844], [880, 800]] as const) {
+      const size = { width, height, crosshair: { x: width / 2, y: 0.41 * height } };
+      for (let i = 0; i < 200; i++) {
+        const place = { lat: 45.8 + 0.01 * i, lon: 5.9 + 0.0231 * i };
+        expect(cameraOver(seenExtent({ ...place, zoom, ...size }) as Extent, size).zoom).toBe(zoom);
+      }
+    }
   });
 
   test('shows all of its area in a window of another shape', () => {

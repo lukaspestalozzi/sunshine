@@ -165,7 +165,7 @@ describe('E07-REQ-32, VIEW-4: the area of the page `Offline maps`', () => {
 
   test('stays as it was while a page covers the map, and follows the map otherwise', () => {
     const isMapOpen = signal(true);
-    followVisibleArea(isMapOpen);
+    const stop = followVisibleArea(isMapOpen);
     viewSize.value = { width: 411, height: 891, crosshair: { x: 205.5, y: 365 } };
     camera.value = EIGER;
     expect(visibleArea.value).toEqual(area);
@@ -174,6 +174,19 @@ describe('E07-REQ-32, VIEW-4: the area of the page `Offline maps`', () => {
     expect(visibleArea.value).toEqual(area);
     isMapOpen.value = true;
     expect(visibleArea.value).toMatchObject({ ...EIGER, width: 891 });
+    stop();
+    viewSize.value = null;
+    visibleArea.value = null;
+  });
+
+  test('is the view behind the page where an earlier version of the app has kept none', () => {
+    const stop = followVisibleArea(signal(false));
+    camera.value = EIGER;
+    viewSize.value = { width: 411, height: 891, crosshair: { x: 205.5, y: 365 } };
+    expect(visibleArea.value).toEqual(area);
+    camera.value = { ...EIGER, zoom: 9 };
+    expect(visibleArea.value).toEqual(area);
+    stop();
     viewSize.value = null;
     visibleArea.value = null;
   });

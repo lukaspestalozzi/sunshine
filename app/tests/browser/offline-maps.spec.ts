@@ -37,7 +37,8 @@ const EACH = [
 ];
 
 const button = (sunshine: MapPage) => sunshine.front.getByRole('button', { name: 'Download visible area', exact: true });
-const line = (sunshine: MapPage) => sunshine.front.getByRole('status');
+/** What it costs, or why it isn't possible. */
+const line = (sunshine: MapPage) => sunshine.front.locator('.note').first();
 const rows = (sunshine: MapPage) => sunshine.front.getByRole('listitem');
 const row = (sunshine: MapPage, name: string) => rows(sunshine).filter({ hasText: name });
 const names = (sunshine: MapPage) =>
@@ -98,7 +99,7 @@ test('E07-REQ-02, E07-REQ-25: the page without a region, and the storage used', 
       - button "Back"
       - heading "Offline maps" [level=1]
       - button "Download visible area"
-      - status: ${COST}
+      - paragraph: ${COST}
       - heading "Regions" [level=2]
       - paragraph: No offline regions yet
       - list
@@ -187,13 +188,27 @@ test('E07-REQ-05: on a wide window it is the area that the map shows beside the 
   await sunshine.map.focus();
   await sunshine.page.keyboard.press('+');
   await expect(line(sunshine)).toHaveText(/, 5\.8 × 5\.2 km, /);
+  // A screen reader doesn't read each new size while the map moves.
+  await expect(sunshine.front.getByRole('status')).toHaveText('');
   await button(sunshine).click();
-  await expect(line(sunshine)).toHaveText('Added to the list below.');
+  await expect(sunshine.front.getByRole('status')).toHaveText('Added to the list below.');
   // It says so until the page is opened again (REG-3).
   await sunshine.map.focus();
   await sunshine.page.keyboard.press('+');
   await sunshine.rest();
   await expect(line(sunshine)).toHaveText('Added to the list below.');
+});
+
+test('E07-REQ-18: while the page is closed, nothing in it follows the map', async ({ sunshine }) => {
+  await openPhone(sunshine);
+  const closed = sunshine.page.locator('.page', { has: sunshine.page.locator('h1', { hasText: 'Offline maps' }) }).locator('.note').first();
+  const before = await closed.textContent();
+  await sunshine.map.focus();
+  await sunshine.page.keyboard.press('+');
+  await sunshine.rest();
+  expect(await closed.textContent()).toBe(before);
+  await openPage(sunshine);
+  await expect(line(sunshine)).toHaveText(/, 2\.6 × 5\.5 km, /);
 });
 
 test.describe('E07-REQ-12: the name', () => {
@@ -333,6 +348,12 @@ test('E07-REQ-34: a region gets another name, whether it is complete or not', as
   }
   expect(await sunshine.told('sunshineChangeRegion')).toEqual([]);
 
+  // After a look at another app, nothing of it is lost.
+  await field.fill('Winter');
+  await field.blur();
+  await field.focus();
+  expect(await field.evaluate((input: HTMLInputElement) => input.selectionStart === input.selectionEnd)).toBe(true);
+
   await field.fill('  Winter tour ');
   await field.press('Enter');
   await expect.poll(() => names(sunshine)).toEqual(['46.5500° N, 7.8500° E', 'Winter tour']);
@@ -417,7 +438,8 @@ test('E07-REQ-31: the page looks as DESIGN.md says', async ({ sunshine, browserN
   await sunshine.rest();
   const place = await boxOf(main);
   expect([place.x, place.width, place.height]).toEqual([20, 350, 52]);
-  expect(await styles(line(sunshine), ['color', 'font-size'])).toEqual({ color: colour('slate'), 'font-size': size('secondary', 'fontSize') });
+  const secondary = { color: colour('slate'), 'font-size': size('secondary', 'fontSize') };
+  expect(await styles(line(sunshine), ['color', 'font-size'])).toEqual(secondary);
   await main.click();
   await expect(main).toHaveCSS('background-color', colour('fog'));
   expect(await styles(main, ['border-top-color', 'color'])).toEqual({ 'border-top-color': 'rgba(0, 0, 0, 0)', color: colour('slate') });
@@ -426,7 +448,7 @@ test('E07-REQ-31: the page looks as DESIGN.md says', async ({ sunshine, browserN
   const text = await boxOf(one.locator('small'));
   const bar = await boxOf(one.getByRole('progressbar'));
   expect([bar.height, bar.width, bar.y > text.bottom]).toEqual([6, 350 - 2 * 48 + 12, true]);
-  expect(await styles(one.locator('small'), ['color', 'font-size'])).toEqual({ color: colour('slate'), 'font-size': size('secondary', 'fontSize') });
+  expect(await styles(one.locator('small'), ['color', 'font-size'])).toEqual(secondary);
   for (const name of ['Rename region', 'Delete region']) {
     const { width, height } = await boxOf(one.getByRole('button', { name, exact: true }));
     expect([name, width, height]).toEqual([name, 48, 48]);
@@ -448,7 +470,8 @@ for (const { width, height, covered, percents } of WINDOWS) {
   for (const percent of percents) {
     test(`E07-REQ-31, INV-6: at ${width} × ${height} and ${percent} % nothing is cut off`, async ({ sunshine }) => {
       await sunshine.page.setViewportSize({ width, height });
-      await open(sunshine, { regions: [...EACH, region(8, 'Lauterbrunnen beim Staubbachfall und Umgebung, Berner Oberland', 'no server')] });
+      const longest = region(8, 'Lauterbrunnen beim Staubbachfall und Umgebung, Berner Oberland', 'no server');
+      await open(sunshine, { regions: [...EACH, longest] });
       await dress(sunshine, covered, percent);
       await expect(rows(sunshine)).toHaveCount(8);
       const [top, side, bottom] = covered;

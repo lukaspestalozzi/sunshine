@@ -125,7 +125,9 @@ export function zoomShowing([west, north, east, south]: Extent, centre: Position
 /** The camera whose view shows an extent as large as it can, with the middle of the extent in the middle of the view. */
 export function cameraOver([west, north, east, south]: Extent, { width, height, crosshair }: ViewSize): Camera {
   const [top, bottom] = [northing(north), northing(south)];
-  const zoom = Math.min(Math.log2((width * 360) / (512 * (east - west))), Math.log2((height * 2 * Math.PI) / (512 * (top - bottom))));
+  const exact = Math.min(Math.log2((width * 360) / (512 * (east - west))), Math.log2((height * 2 * Math.PI) / (512 * (top - bottom))));
+  // The view of a whole zoom comes back at that zoom, and not a hair below it.
+  const zoom = Math.round(exact * 1e6) / 1e6;
   const middle = { lat: latitudeAt((top + bottom) / 2), lon: (west + east) / 2 };
   return cameraShowing(middle, { x: width / 2 - crosshair.x, y: height / 2 - crosshair.y }, zoom);
 }

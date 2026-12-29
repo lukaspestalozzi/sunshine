@@ -145,9 +145,12 @@ export function costOf(ranges: readonly TileRange[]): { readonly bytes: number; 
   };
 }
 
+/** How many characters the name of a region has at most (REG-6). Only the title of a place can be longer. */
+export const LONGEST_NAME = 60;
+
 /** A name that no other region has: with the lowest free number from 2 on where it is taken (REG-6). */
 export function freeName(name: string, taken: readonly string[]): string {
   let free = name;
-  for (let number = 2; taken.includes(free); number++) free = `${name} ${number}`;
+  for (let number = 2; taken.includes(free); number++) free = `${name.slice(0, LONGEST_NAME - ` ${number}`.length).trimEnd()} ${number}`;
   return free;
 }

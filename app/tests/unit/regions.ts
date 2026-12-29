@@ -13,6 +13,8 @@ export const PLACES: [string, Position][] = [
   ['at 70° N', FAR_NORTH],
   ['at the equator', { lat: 0, lon: -78 }],
   ['in the southern half', { lat: -43.6, lon: 170.1 }],
+  ['east of the 180° meridian, at 80° N', { lat: 80, lon: -179.92 }],
+  ['west of the 180° meridian', { lat: -17, lon: 179.92 }],
 ];
 
 /** The map view of Q's phone. */

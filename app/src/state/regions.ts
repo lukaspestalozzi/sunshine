@@ -1,15 +1,12 @@
 import { batch, computed, effect, type ReadonlySignal, signal, untracked } from '@preact/signals';
 import { formatPosition } from '../core/coordinates';
 import type { Extent } from '../core/map';
-import { costOf, freeName, isWithin, seenExtent, sizeOf, tilesOf } from '../core/region';
+import { costOf, freeName, isWithin, LONGEST_NAME, seenExtent, sizeOf, tilesOf } from '../core/region';
 import { OVERLAY_MIN_ZOOM } from '../core/overlay';
 import type { KeptRegion, KeptTiles, Trail } from '../platform/port';
 import { type Place, plain } from './places';
 import { settings } from './settings';
 import { visibleArea } from './view';
-
-/** REG-6 */
-export const LONGEST_NAME = 60;
 
 export const isNameless = (typed: string) => plain(typed) === '';
 
@@ -98,9 +95,9 @@ export class Regions {
   /** Gives a region the name that the user has typed (REG-6). */
   rename(id: number, typed: string): void {
     const region = this.list.peek().find((one) => one.id === id);
-    const name = plain(plain(typed).slice(0, LONGEST_NAME));
+    const name = plain(typed);
     if (!region || !name || name === region.name) return;
-    const kept: Kept = { name: freeName(name, this.names(id)), area: region.area };
+    const kept: Kept = { name: freeName(plain(name.slice(0, LONGEST_NAME)), this.names(id)), area: region.area };
     this.tiles.changeRegion(id, JSON.stringify(kept));
   }
 

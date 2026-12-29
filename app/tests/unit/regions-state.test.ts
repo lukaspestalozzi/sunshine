@@ -185,6 +185,15 @@ describe('REG-6: the name', () => {
     expect(names(regions)).toEqual(['ü'.repeat(60)]);
   });
 
+  test('stays when it is longer because a place is called so, and is saved again', () => {
+    const long = 'Gemeinschaft der Alphütten von Oberhalb, Unterhalb und Ausserhalb des Waldes';
+    recent.value = [place(long, LAUTERBRUNNEN)];
+    const regions = start();
+    regions.add();
+    regions.rename(first(regions).id, long);
+    expect(names(regions)).toEqual([long]);
+  });
+
   test('gets a number, too, where the user gives one that another region has', () => {
     const regions = start();
     regions.add();
