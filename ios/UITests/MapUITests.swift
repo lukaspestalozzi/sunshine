@@ -246,7 +246,13 @@ final class MapUITests: PhoneTestCase {
         middle(0.999).press(forDuration: 0.1, thenDragTo: middle(0.6), withVelocity: .slow, thenHoldForDuration: 1)
         sleep(1)
         add(picture("open-apps"))
-        middle(0.5).press(forDuration: 0.05, thenDragTo: middle(0.05), withVelocity: .fast, thenHoldForDuration: 0)
+        // With another app beside it, the picture isn't in the middle.
+        let ofSunshine = NSPredicate(format: "identifier BEGINSWITH 'card:com.sunshine.app'")
+        let card = phone.descendants(matching: .any).matching(ofSunshine).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        let start = middle(0.5).withOffset(CGVector(dx: max(0, card.frame.minX + 40 - phone.frame.width / 2), dy: 0))
+        let up = CGVector(dx: 0, dy: -0.45 * phone.frame.height)
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(up), withVelocity: .fast, thenHoldForDuration: 0)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 20))
         app.launch()
         XCTAssertTrue(app.staticTexts[view].waitForExistence(timeout: 60))

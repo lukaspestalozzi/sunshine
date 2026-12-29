@@ -13,6 +13,9 @@ final class LocationUITests: PhoneTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
+        // The question of a test that failed would stay and be in the way of this one.
+        let left = phone.alerts.firstMatch.buttons
+        if left.count > 0 { left.element(boundBy: left.count - 1).tap() }
         app.resetAuthorizationStatus(for: .location)
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 46.6456, longitude: 7.6543))
     }
@@ -22,6 +25,27 @@ final class LocationUITests: PhoneTestCase {
         let alert = phone.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 20))
         return alert
+    }
+
+    private func row(_ start: String) -> XCUIElement {
+        settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+    }
+
+    /// Opens the page with the app's access to the location. The simulated iPhone opens its settings at their first page instead of
+    /// the app's own, and its question has no switch for the approximate location. So the tests go there by hand.
+    private func openAccess() {
+        let access = row("Location")
+        if !access.waitForExistence(timeout: 5) {
+            print("SETTINGS opened at the first page")
+            let apps = settings.descendants(matching: .any).matching(NSPredicate(format: "label == 'Apps'")).firstMatch
+            for _ in 0..<5 where !(apps.exists && apps.isHittable) { settings.swipeUp() }
+            apps.tap()
+            XCTAssertTrue(row("Sunshine").waitForExistence(timeout: 10))
+            row("Sunshine").tap()
+        }
+        XCTAssertTrue(access.waitForExistence(timeout: 10))
+        access.tap()
+        XCTAssertTrue(row("While Using the App").waitForExistence(timeout: 10))
     }
 
     /// E06-REQ-10, E06-REQ-11, E06-REQ-12, E06-REQ-04, E06-REQ-19
@@ -60,12 +84,8 @@ final class LocationUITests: PhoneTestCase {
         XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 20))
         sleep(2)
         add(picture("location-settings"))
-        let location = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Location'")).firstMatch
-        XCTAssertTrue(location.waitForExistence(timeout: 20))
-        location.tap()
-        let whileUsing = settings.descendants(matching: .any).matching(NSPredicate(format: "label == 'While Using the App'")).firstMatch
-        XCTAssertTrue(whileUsing.waitForExistence(timeout: 20))
-        whileUsing.tap()
+        openAccess()
+        row("While Using the App").tap()
         sleep(1)
         app.activate()
         sleep(3)
@@ -79,11 +99,19 @@ final class LocationUITests: PhoneTestCase {
     func testTheApproximateLocationIsSaidAtEveryTap() {
         launch()
         button.tap()
-        let alert = question()
-        let precise = alert.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Precise'")).firstMatch
+        question().buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch.tap()
+        settings.terminate()
+        settings.launch()
+        openAccess()
+        row("While Using the App").tap()
+        let precise = settings.switches["Precise Location"]
         XCTAssertTrue(precise.waitForExistence(timeout: 10))
-        precise.tap()
-        alert.buttons["Allow While Using App"].tap()
+        precise.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        sleep(1)
+        add(picture("location-precise-off"))
+        app.activate()
+        sleep(3)
+        button.tap()
         let notice = control("Approximate location only. Allow precise location for your exact position.")
         XCTAssertTrue(notice.waitForExistence(timeout: 10))
         let start = app.staticTexts["46.8182° N, 8.2275° E"]
