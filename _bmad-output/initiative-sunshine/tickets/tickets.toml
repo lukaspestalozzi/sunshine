@@ -60,4 +60,4 @@ title = "Offline maps"
 description = "A user downloads an area on Android or iPhone and uses Sunshine there without a connection."
 covers = ["CAP-7"]
 okrs = ["OKR-4"]
-after = [{ epic = 4, needs = "the terrain that the overlay reads" }]
+after = [{ epic = 4, needs = "the terrain that the overlay reads" }, { epic = 5, needs = "the recent entries, which give a region its name" }]
