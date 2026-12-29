@@ -18,6 +18,8 @@ fail() {
   trap - ERR
   echo "restarts.sh: $*" >&2
   screen >&2
+  # Whether Android still has the job of a download, and what the job waits for.
+  phone dumpsys jobscheduler $app | grep -A 40 'JOB #' >&2 || true
   exit 1
 }
 trap 'fail "line $LINENO"' ERR
@@ -160,6 +162,10 @@ sleep 2
 first=$(phone pidof $app)
 phone kill -9 "$first"
 before=$(count)
+# Android gives the job back to its list and begins it when it next looks there (JobSchedulerService). On a phone in use
+# that is soon. Here nothing else happens, so somebody unplugs the charger, until the phone restarts.
+sleep 5
+phone dumpsys battery unplug
 await goes_on
 [ "$(phone pidof $app)" != "$first" ] || fail 'the process did not end'
 echo "The app's process ended during a download: it went on by itself after $before images"

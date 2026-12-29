@@ -54,6 +54,16 @@ object TileServer {
         send("DELETE", "log")
     }
 
+    /**
+     * How many ms a request of a download came too early for the pace of NETW-4, one in 200 ms. The clock is this
+     * server's, and a slow phone can hold any request back on its way, so up to [HELD_BACK_MS] are no fault. [GateTest]
+     * looks at the phone's own clock.
+     */
+    fun aheadOfPace(log: List<Entry>): Long =
+        log.indices.maxOf { last -> (0..last).maxOf { first -> 200 * (last - first) - (log[last].start - log[first].start) } }
+
+    const val HELD_BACK_MS = 500L
+
     fun rule(vararg rule: Pair<String, Any>) {
         send("PUT", "rule", JSONObject(rule.toMap()).toString())
     }

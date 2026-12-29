@@ -74,7 +74,7 @@ class LoaderTest {
 
     private fun List<TileServer.Entry>.together() = maxOf { one -> count { it.start <= one.start && it.end!! > one.start } }
 
-    /** At most so many begin within a second. The clock is the server's, and its computer is a busy one. */
+    /** So many begin within a second, at the most. */
     private fun List<TileServer.Entry>.inASecond() =
         map { it.start }.let { all -> all.maxOf { one -> all.count { it in one until one + 950 } } }
 
@@ -97,7 +97,8 @@ class LoaderTest {
         assertEquals(15, heights.map { it.path }.toSet().size)
         for (log in listOf(map, heights)) {
             assertEquals(2, log.together())
-            assertTrue("${log.inASecond()}", log.inASecond() in 4..5)
+            assertTrue("${log.inASecond()}", log.inASecond() >= 4)
+            assertTrue("${TileServer.aheadOfPace(log)} ms", TileServer.aheadOfPace(log) <= TileServer.HELD_BACK_MS)
         }
         val region = org.json.JSONObject(regions.content).getJSONArray("regions").getJSONObject(0)
         assertTrue(System.currentTimeMillis() - region.getLong("completedAt") < 60_000)

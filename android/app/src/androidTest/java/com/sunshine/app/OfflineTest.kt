@@ -96,7 +96,7 @@ class OfflineTest : PhoneTest() {
         val view = phone.coordinates
         assertTrue(view != ALPS)
         shell("input keyevent KEYCODE_BACK")
-        waitUntil("the end of the screen", 10) { scenario.state == Lifecycle.State.DESTROYED }
+        waitForState(Lifecycle.State.DESTROYED, 10)
         launch(view)
         phone.rest()
         assertEquals(false, cardIsOpen)

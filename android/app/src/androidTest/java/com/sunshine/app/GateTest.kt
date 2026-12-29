@@ -342,4 +342,32 @@ class GateTest {
             assertTrue("$rule: ${second.start - first.end!!}", second.start - first.end in least - 100L..least + 2500L)
         }
     }
+
+    /** NETW-4: at most 5 in any second and 2 in progress, on the phone's own clock. */
+    @Test
+    fun theRequestsOfADownloadBegin200MsApart() {
+        val gate = Gate("Tests", Server.MAP.limits)
+        val begun = mutableListOf<Long>()
+        var (inProgress, most) = 0 to 0
+        val ends = CountDownLatch(12)
+        gate.beginDownload = {
+            val isNext = begun.size < 12
+            if (isNext) {
+                begun += SystemClock.elapsedRealtimeNanos()
+                most = maxOf(most, ++inProgress)
+                gate.sendDownload(okhttp3.Request.Builder().url("${BuildConfig.MAP_SERVER}/11/${begun.size}/1.png")) {
+                    inProgress--
+                    ends.countDown()
+                    gate.download()
+                }
+            }
+            isNext
+        }
+        TileServer.rule("delay" to 300)
+        gate.execute(gate::download)
+        assertTrue(ends.await(30, TimeUnit.SECONDS))
+        val between = begun.zipWithNext { one, next -> (next - one) / 1e6 }
+        assertTrue("$between", between.all { it >= 200 } && between.count { it < 400 } > 5)
+        assertEquals(2, most)
+    }
 }

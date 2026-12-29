@@ -122,7 +122,7 @@ class SettingsTest : PhoneTest() {
         waitForFront("Map")
         assertEquals(Lifecycle.State.RESUMED, scenario.state)
         back()
-        waitUntil("the end of the screen", 10) { scenario.state == Lifecycle.State.DESTROYED }
+        waitForState(Lifecycle.State.DESTROYED, 10)
         launch(view)
         assertEquals("Map", front)
     }

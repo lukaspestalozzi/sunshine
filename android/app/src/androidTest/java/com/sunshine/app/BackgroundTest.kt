@@ -110,11 +110,10 @@ class BackgroundTest : PhoneTest() {
         assertTrue("$seen", seen.size > 20 && seen.zipWithNext().count { (one, next) -> next < one } == 1 && seen.max() < 100)
         waitUntil("the notification to go", 10) { notice == null }
         waitUntil("the job to end", 10) { jobs.allPendingJobs.isEmpty() }
-        val starts = regionLog().map { it.start }
-        assertEquals(120, regionLog().map { it.path }.toSet().size)
-        assertEquals(120, starts.size)
-        val most = starts.maxOf { one -> starts.count { it in one until one + 950 } }
-        assertTrue("$most in a second", most <= 5)
+        val log = regionLog()
+        assertEquals(120, log.map { it.path }.toSet().size)
+        assertEquals(120, log.size)
+        assertTrue("${TileServer.aheadOfPace(log)} ms", TileServer.aheadOfPace(log) <= TileServer.HELD_BACK_MS)
     }
 
     /** E07-REQ-19, E07-REQ-20, E07-REQ-22, KEEP-3 */
@@ -207,7 +206,7 @@ class BackgroundTest : PhoneTest() {
             shell("cmd statusbar collapse")
         }
         opens.send()
-        waitUntil("the app in front") { scenario.state == Lifecycle.State.RESUMED }
+        waitForState(Lifecycle.State.RESUMED)
     }
 
     /** Web view 124 ended the whole app when a message for the page came after the end of the page. */
@@ -224,7 +223,7 @@ class BackgroundTest : PhoneTest() {
 
     private fun comeBackInFront() {
         shell("am start -n $APP/.MainActivity --activity-single-top")
-        waitUntil("the app in front") { scenario.state == Lifecycle.State.RESUMED }
+        waitForState(Lifecycle.State.RESUMED)
     }
 
     private companion object {

@@ -207,14 +207,24 @@ abstract class PhoneTest {
         phone.rest()
     }
 
+    /** While the state of the app's screen changes, it can't be read. */
+    protected fun waitForState(state: Lifecycle.State, seconds: Int = 60) =
+        waitUntil("the app's screen to be $state", seconds) {
+            try {
+                scenario.state == state
+            } catch (_: NullPointerException) {
+                false
+            }
+        }
+
     protected fun leave() {
         shell("input keyevent KEYCODE_HOME")
-        waitUntil("the app in the background") { scenario.state == Lifecycle.State.CREATED }
+        waitForState(Lifecycle.State.CREATED)
     }
 
     protected fun comeBack() {
         shell("am start -n com.sunshine.app/.MainActivity --activity-single-top")
-        waitUntil("the app in front") { scenario.state == Lifecycle.State.RESUMED }
+        waitForState(Lifecycle.State.RESUMED)
         phone.rest()
     }
 

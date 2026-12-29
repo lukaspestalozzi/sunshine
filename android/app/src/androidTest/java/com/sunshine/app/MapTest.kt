@@ -167,10 +167,10 @@ class MapTest : PhoneTest() {
 
         phone.page("window.before = 'the same page'")
         shell("input keyevent KEYCODE_HOME")
-        waitUntil("the app in the background") { scenario.state == Lifecycle.State.CREATED }
+        waitForState(Lifecycle.State.CREATED)
         Thread.sleep(60_000)
         shell("am start -n com.sunshine.app/.MainActivity --activity-single-top")
-        waitUntil("the app in front") { scenario.state == Lifecycle.State.RESUMED }
+        waitForState(Lifecycle.State.RESUMED)
         phone.rest()
         assertEquals("the same page", phone.page("window.before"))
         assertEquals(pause, phone.longestPause)
