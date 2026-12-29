@@ -9,26 +9,76 @@ when the sun clears it.
 
 ## What is here
 
-AI agents generate three implementations from the specification without supervision: a static website
-(`web/`), an Android app (`android/`) and an iPhone and iPad app (`ios/`). The README in each folder says
-how to install, build, run and test it, and `docs/implementation-overview.md` how it is made.
+The app shows a topographic map with a crosshair. For the point under the crosshair it says whether the sun
+shines there, until when, and in which periods of the day. A switch lays sun and shade over the whole map.
+Drag the sun to change the time, or pick any day from 2000 to 2100. Mountains up to 150 km away count.
 
-A generation starts from these files (GEN-11 of the specification):
+You can search for a place or let the app go to where you are. The phone apps keep the tiles they have
+fetched and can download an area, so that they work there without a network. The settings offer three
+formats for the coordinates, among them the Swiss grid. Two switches under `Debug` show how smoothly the
+map moves, how long the calculations take and where the height tiles come from.
+
+The website is at <https://lukaspestalozzi.github.io/sunshine/>. The Android app is a trial version: the key
+that signs it is public in this repository. The iPhone app runs only in Apple's simulator so far.
 
 | Path | What |
 |------|------|
-| `spec/SPEC.md` | The specification, draft 0.14, the single source of truth. Section 7 describes how a generation runs; GEN-20 holds the prompt that starts one. |
-| `spec/cases/` | The approved test cases of the calculations, with their expected values. `spec/cases/README.md` defines their format (QA-4). |
-| `spec/testdata/` | The elevation tiles that the tests read, with their `ATTRIBUTION.md`; `SETS.md` defines the tile sets. |
-| `spec/notes.md` | Notes from earlier runs: approaches that worked and what they cost. They bind nothing (GEN-1). |
-| `openspec/STEPS.md` | The step vocabulary that every scenario of the three platforms is written in (QA-1). |
+| `app/` | The app: one set of web files for the website and for both phones. |
+| `android/`, `ios/` | The phone apps around it. They ask the map server for the tiles. |
+| `spec/SPEC.md` | What Sunshine does and the limits it works within. |
+| `spec/cases/` | The approved test cases of the calculations with their expected values. Its README defines the format. |
+| `spec/testdata/` | The elevation tiles that the cases read, with their `ATTRIBUTION.md`; `SETS.md` defines the tile sets. |
+| `_bmad/` | BMad's settings and scripts. `_bmad/custom/rules.toml` points every BMad agent at the specification. |
+| `_bmad-output/` | The plans and tickets that BMad writes. |
+| `.claude/skills/` | The BMad skills for Claude Code, version 7.3.0. |
+| `skills-lock.json` | The exact commit each skill comes from. |
 
-Everything else is written by a generation: the requirements and scenarios, the checks, CI, the
-documents and the code.
+## Building and testing
 
-Two earlier implementations stay in git's history, and no generation reads them (GEN-7): the first
-Android app, built before the specification existed, under the tag `v1-final`, and the website
-generated from draft 0.11, under the tag `v2-final`.
+The app needs Node 26 and pnpm:
+
+```
+pnpm --dir app install
+pnpm --dir app build
+pnpm --dir app types
+pnpm --dir app unit
+pnpm --dir app browser --project=chromium
+pnpm --dir app browser:alone --project=chromium
+```
+
+The phone apps include `app/dist`, so build the app first. For Android you need Java 21 and the Android
+SDK; `android/phone.sh` starts a simulated phone:
+
+```
+android/gradlew -p android :app:assembleRelease
+android/phone.sh start "android-37.2;aosp_atd"
+node app/tests/tile-server.ts &
+android/gradlew -p android :app:connectedCheckedAndroidTest
+android/restarts.sh android/app/build/outputs/apk/checked/app-checked.apk
+```
+
+For the iPhone you need Xcode 26 and XcodeGen, which writes the Xcode project from `ios/project.yml`.
+`.github/workflows/build.yml` runs all tests for every pull request and for every push to `main`. When those
+of the website and the Android app pass on `main`, it publishes both. The iPhone's tests can wait long for a
+Mac, so publishing doesn't wait for them.
+
+## Working with BMad
+
+[BMad](https://docs.bmad-method.org/) needs Node 22 and [uv](https://docs.astral.sh/uv/). Open Claude
+Code in this folder and type `/bmad` to ask what to do next.
+
+`npx bmad-method status` shows what is installed. The skills are pinned to the tag `v7.3.0`. To move to
+another version, run this with the new tag, then `/bmad setup`:
+
+```
+npx bmad-method install -m core-tools#v7.3.0,method#v7.3.0 -t claude-code -y
+```
+
+## Earlier versions
+
+Sunshine was built three times before, and git's history keeps it all: the first Android app (tag `v1-final`),
+a website generated from the specification (tag `v2-final`), and a website, an Android app and an iPhone app
+generated from later drafts of it (commit `912b21e`). This version was built anew.
 
 ## Data sources
 
@@ -48,17 +98,3 @@ Sunshine is licensed under the Apache License, Version 2.0 (SPDX: `Apache-2.0`).
 License, version 3 or later.
 
 The map and elevation data and the icons keep their own licences (see "Data sources").
-
-## Spec-first workflow
-
-Sunshine is developed spec-first with [OpenSpec](https://github.com/Fission-AI/OpenSpec): no code
-is written without a change. [`CLAUDE.md`](CLAUDE.md) describes the workflow step by step, and
-[`docs/README.md`](docs/README.md) indexes every document.
-
-| Path | What |
-|------|------|
-| `openspec/specs/` | The requirements and scenarios, one spec per capability. |
-| `openspec/changes/` | Changes in progress; finished ones are under `archive/`, with their proposal, design decisions and tasks. |
-| `openspec/config.yaml` | Project context and rules: product, hard constraints, stack, modules, quality bar and glossary. |
-| `docs/roadmap.md` | The planned work and its status. |
-| `scripts/verify-local.sh` | Every check that CI runs, run locally (`--quick` for the quick one). |

@@ -1,9 +1,0 @@
-{
-  "elements": {
-    "position-dot": { "states": { "age": "fresh" } }
-  },
-  "map": {
-    "camera": [46.6745, 7.8529, 9],
-    "dot": { "at": [46.6745, 7.8529], "accuracyM": 50 }
-  }
-}

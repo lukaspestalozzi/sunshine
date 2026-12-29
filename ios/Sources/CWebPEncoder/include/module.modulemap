@@ -1,4 +1,0 @@
-module CWebPEncoder {
-  header "CWebPEncoder.h"
-  export *
-}

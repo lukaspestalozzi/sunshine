@@ -1,0 +1,373 @@
+package com.sunshine.app
+
+import android.os.SystemClock
+import androidx.core.content.edit
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.util.Optional
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The gate and the kept tiles against the tests' own tile server, without the page. */
+@RunWith(AndroidJUnit4::class)
+class GateTest {
+    private val folder = InstrumentationRegistry.getInstrumentation().targetContext.noBackupFilesDir.resolve("tests")
+    private var isOnline = true
+    private val store = storeOf(Server.MAP)
+    private val tiles = tilesOf(Server.MAP, store)
+    private val tile = TileId(11, 1070, 721)
+
+    @Before
+    fun start() {
+        folder.deleteRecursively()
+        TileServer.reset()
+    }
+
+    private fun storeOf(server: Server) = TileStore(folder.resolve("${server.type}.db"), 1L shl 30)
+
+    private fun tilesOf(server: Server, store: TileStore, address: String = BuildConfig.MAP_SERVER) =
+        KeptTiles(Gate("Tests", server.limits), server, address, { isOnline }) { store }
+
+    private fun ask(id: TileId = tile, tiles: KeptTiles = this.tiles): TileAnswer {
+        val answer = CompletableFuture<TileAnswer>()
+        tiles.get(id, answer::complete)
+        return answer.get(30, TimeUnit.SECONDS)
+    }
+
+    private fun data(answer: TileAnswer) = (answer as TileAnswer.Tile).data
+
+    private fun origin(answer: TileAnswer) = (answer as TileAnswer.Tile).origin
+
+    /** The server closes a connection that rests for more than 5 s. The next request must not fail on it. */
+    @Test
+    fun aTileArrivesAfterARest() {
+        assertTrue(ask(TileId(11, 1, 1)) is TileAnswer.Tile)
+        Thread.sleep(8000)
+        assertTrue(ask(TileId(11, 2, 1)) is TileAnswer.Tile)
+    }
+
+    /** NETW-6: the elevation server has 20 s for its answer, but only 10 s for a connection. */
+    @Test
+    fun aServerThatCannotBeReachedFailsAfter10Seconds() {
+        // It takes no connection, and once two wait, the phone answers no other one.
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            val waiting = List(3) { Socket() }
+            for (socket in waiting) {
+                try {
+                    socket.connect(server.localSocketAddress, 500)
+                } catch (_: SocketTimeoutException) {
+                    // This one waits in vain already.
+                }
+            }
+            val start = SystemClock.elapsedRealtime()
+            val elevation = tilesOf(Server.ELEVATION, storeOf(Server.ELEVATION), "http://127.0.0.1:${server.localPort}")
+            assertEquals(TileAnswer.Unavailable, ask(TileId(1, 2, 3), elevation))
+            val waited = SystemClock.elapsedRealtime() - start
+            assertTrue("$waited", waited in 9_900..14_000)
+            waiting.forEach(Socket::close)
+        }
+    }
+
+    /** NETW-4: the map's 20 and the elevation's 5 at the same time. */
+    @Test
+    fun eachServerHasItsOwnLimit() {
+        TileServer.rule("delay" to 300)
+        val servers = Server.entries.map { tilesOf(it, storeOf(it)) }
+        val all = servers.flatMap { tiles -> List(40) { tiles to it } }
+        val answers = CountDownLatch(all.size)
+        for ((tiles, x) in all) tiles.get(TileId(12, x, 1)) { answers.countDown() }
+        assertTrue(answers.await(30, TimeUnit.SECONDS))
+        fun together(log: List<TileServer.Entry>) = log.maxOf { one -> log.count { it.start <= one.start && it.end!! > one.start } }
+        val (map, elevation) = together(TileServer.log()) to together(TileServer.elevationLog())
+        assertTrue("$map", map in 10..20)
+        assertTrue("$elevation", elevation in 3..5)
+    }
+
+    /** REG-1, NETW-5 */
+    @Test
+    fun aFreshTileIsUsedWithoutARequest() {
+        val first = data(ask())
+        assertArrayEquals(first, data(ask()))
+        // As after a restart of the app.
+        assertArrayEquals(first, data(ask(tiles = tilesOf(Server.MAP, storeOf(Server.MAP)))))
+        assertEquals(1, TileServer.log().size)
+    }
+
+    /** NETW-5: `max-age` less `Age`, else until `Expires`, else 7 days. */
+    @Test
+    fun theServerSaysHowLongATileIsFresh() {
+        val day = 86_400_000L
+        val now = System.currentTimeMillis()
+        val expires = "Sat, 01 Jan 2050 00:00:00 GMT"
+        for ((x, headers, expected) in
+            listOf(
+                Triple(1, mapOf("Cache-Control" to "public, max-age=604800", "Age" to "86400", "Expires" to expires), now + 6 * day),
+                Triple(2, mapOf("Cache-Control" to "max-age=60"), now + 60_000),
+                Triple(3, mapOf("Cache-Control" to "public", "Expires" to expires), 2_524_608_000_000),
+                Triple(4, mapOf("Expires" to "0"), now),
+                Triple(5, emptyMap(), now + 7 * day),
+                Triple(6, mapOf("Cache-Control" to "max-age=60", "Age" to "3600"), now - 3_540_000),
+            )) {
+            TileServer.rule("headers" to headers)
+            ask(TileId(11, x, 1))
+            val freshUntil = store.find(TileId(11, x, 1))!!.freshUntil
+            assertTrue("$headers: $freshUntil in place of $expected", abs(freshUntil - expected) < 20_000)
+        }
+    }
+
+    /** NETW-5: a conditional request with the `ETag`, else with `Last-Modified`; 304 makes the tile fresh again. */
+    @Test
+    fun anExpiredTileIsAskedForWithACondition() {
+        val date = "Fri, 25 Dec 2026 10:00:00 GMT"
+        for ((x, validators, expected) in
+            listOf(
+                Triple(1, mapOf("ETag" to "\"a\"", "Last-Modified" to date), "\"a\"" to ""),
+                Triple(2, mapOf("Last-Modified" to date), "" to date),
+                Triple(3, emptyMap(), "" to ""),
+            )) {
+            val id = TileId(11, x, 1)
+            TileServer.reset()
+            TileServer.rule("headers" to validators + ("Cache-Control" to "max-age=0"))
+            val first = data(ask(id))
+            TileServer.rule("headers" to validators + ("Cache-Control" to "max-age=600"))
+            assertArrayEquals(first, data(ask(id)))
+            assertArrayEquals(first, data(ask(id)))
+            val log = TileServer.log()
+            assertEquals("$validators", listOf(200, if (validators.isEmpty()) 200 else 304), log.map { it.status })
+            assertEquals("$validators", listOf("" to "", expected), log.map { it.ifNoneMatch to it.ifModifiedSince })
+        }
+    }
+
+    /** E02-REQ-24: a tile that the server only confirms needed a request, one that is used in place of an answer didn't. */
+    @Test
+    fun aTileSaysWhereItCameFrom() {
+        assertEquals(Origin.NETWORK, origin(ask()))
+        assertEquals(Origin.STORAGE, origin(ask()))
+        val old = TileId(11, 1, 1)
+        TileServer.rule("headers" to mapOf("ETag" to "\"a\"", "Cache-Control" to "max-age=0"))
+        assertEquals(Origin.NETWORK, origin(ask(old)))
+        assertEquals(Origin.NETWORK, origin(ask(old)))
+        assertEquals(listOf(200, 200, 304), TileServer.log().map { it.status })
+        TileServer.rule("status" to 500)
+        assertEquals(Origin.STORAGE, origin(ask(old)))
+        isOnline = false
+        assertEquals(Origin.STORAGE, origin(ask(old)))
+        assertEquals(4, TileServer.log().size)
+    }
+
+    private fun clear(): Boolean {
+        val answer = CompletableFuture<Boolean>()
+        tiles.clear(answer::complete)
+        return answer.get(30, TimeUnit.SECONDS)
+    }
+
+    /** E02-REQ-19, E02-REQ-20 */
+    @Test
+    fun theKeptTilesCanBeLimitedAndClearedWithoutARequest() {
+        ask()
+        tiles.limit(0)
+        assertEquals(Origin.NETWORK, origin(ask()))
+        tiles.limit(1L shl 30)
+        assertTrue(clear())
+        assertEquals(2, TileServer.log().size)
+        assertEquals(Origin.NETWORK, origin(ask()))
+        assertEquals(Origin.STORAGE, origin(ask()))
+    }
+
+    /** INV-4 */
+    @Test
+    fun aLowerLimitAndClearingChangeNothingForTheRequestsOnTheirWay() {
+        TileServer.rule("delay" to 300)
+        val answers = List(60) { x -> CompletableFuture<TileAnswer>().also { tiles.get(TileId(12, x, 1), it::complete) } }
+        Thread.sleep(400)
+        tiles.limit(1000)
+        assertTrue(clear())
+        for (answer in answers) assertEquals(Origin.NETWORK, origin(answer.get(30, TimeUnit.SECONDS)))
+        val log = TileServer.log()
+        assertEquals((0 until 60).toSet(), log.map { it.column }.toSet())
+        assertEquals(60, log.size)
+        val together = log.maxOf { one -> log.count { it.start <= one.start && it.end!! > one.start } }
+        assertTrue("$together", together in 10..20)
+    }
+
+    /** E02-REQ-29: at a start the app knows the limit by itself, before the page has said anything. */
+    @Test
+    fun theChosenLimitHoldsFromTheStart() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.noBackupFilesDir.resolve("tiles").deleteRecursively()
+        context.getSharedPreferences("settings", 0).edit(commit = true) { putInt("tilesLimit", 0) }
+        lateinit var tiles: KeptTiles
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { tiles = Sunshine.of(context).tiles.getValue(Server.MAP) }
+        // A single tile always has room.
+        val origins = listOf(1, 1, 2, 1).map { origin(ask(TileId(11, it, 1), tiles)) }
+        context.deleteSharedPreferences("settings")
+        assertEquals(listOf(Origin.NETWORK, Origin.STORAGE, Origin.NETWORK, Origin.NETWORK), origins)
+    }
+
+    @Test
+    fun aChangedTileReplacesTheKeptOne() {
+        TileServer.rule("headers" to mapOf("ETag" to "\"a\"", "Cache-Control" to "max-age=0"))
+        val first = data(ask())
+        TileServer.rule("headers" to mapOf("ETag" to "\"b\"", "Cache-Control" to "max-age=600"), "body" to "/11/5/5.png")
+        val second = data(ask())
+        assertTrue(!first.contentEquals(second))
+        assertArrayEquals(second, data(ask()))
+        assertEquals(listOf(200, 200), TileServer.log().map { it.status })
+    }
+
+    /** REG-1, TERR-2 */
+    @Test
+    fun aTileThatIsNotPublishedIsKeptAsSuch() {
+        TileServer.rule("status" to 404)
+        assertEquals(TileAnswer.NotPublished, ask())
+        TileServer.rule("status" to 200)
+        assertEquals(TileAnswer.NotPublished, ask())
+        assertEquals(1, TileServer.log().size)
+    }
+
+    /** NETW-6: on a failure the kept tile is used whatever its age, else the tile is unavailable. */
+    @Test
+    fun aFailureKeepsNothingAndUsesTheKeptTile() {
+        val failures = listOf(mapOf("status" to 500), mapOf("status" to 403), mapOf("body" to "no picture"), mapOf("body" to "half a picture"), mapOf("delay" to -1))
+        for (failure in failures) {
+            TileServer.rule(*failure.toList().toTypedArray())
+            assertEquals("$failure", TileAnswer.Unavailable, ask(TileId(11, 1, 1)))
+        }
+        TileServer.rule("headers" to mapOf("Cache-Control" to "max-age=0"))
+        val kept = data(ask())
+        for (failure in failures) {
+            TileServer.rule(*failure.toList().toTypedArray())
+            assertArrayEquals("$failure", kept, data(ask()))
+        }
+        assertEquals(11, TileServer.log().size)
+    }
+
+    /** NETW-6: the heights' pictures say their length. */
+    @Test
+    fun aPictureThatWasCutOffIsNone() {
+        val picture = "RIFF".toByteArray() + byteArrayOf(8, 1, 0, 0) + "WEBP".toByteArray() + ByteArray(260)
+        assertEquals(true, Server.ELEVATION.isPicture(picture))
+        assertEquals(false, Server.ELEVATION.isPicture(picture.copyOf(picture.size - 1)))
+    }
+
+    /** E01-REQ-24 */
+    @Test
+    fun offlineAKeptTileOfAnyAgeIsUsedWithoutARequest() {
+        TileServer.rule("headers" to mapOf("Cache-Control" to "max-age=0"))
+        val kept = data(ask())
+        isOnline = false
+        assertArrayEquals(kept, data(ask()))
+        assertEquals(1, TileServer.log().size)
+        isOnline = true
+        ask()
+        assertEquals(2, TileServer.log().size)
+    }
+
+    private val photon = Photon(Gate("Tests", Photon.LIMITS), BuildConfig.SEARCH_SERVER)
+
+    /** What Photon gives for a text, or nothing. */
+    private fun search(text: String): String? {
+        val answer = CompletableFuture<Optional<String>>()
+        photon.get(question(text)) { answer.complete(Optional.ofNullable(it?.decodeToString())) }
+        return answer.get(30, TimeUnit.SECONDS).orElse(null)
+    }
+
+    private fun question(text: String) = "q=$text&lat=46.6&lon=8.0&limit=10&lang=default"
+
+    /** E05-REQ-34, NETW-2 */
+    @Test
+    fun aSearchSendsTheQuestionAsItIs() {
+        assertTrue("Lauteraar Rothörner" in search("lauteraar%20roth")!!)
+        assertEquals(listOf("/api/?${question("lauteraar%20roth")}" to "Tests"), TileServer.everything().map { it.path to it.userAgent })
+    }
+
+    /** E05-REQ-09, E05-REQ-35, NETW-4: one at a time, and none that was dropped while it waited. */
+    @Test
+    fun searchesGoOneByOne() {
+        TileServer.rule("delay" to 1000)
+        val answers = CountDownLatch(4)
+        val requests = "abcdef".map { letter -> photon.get(question("$letter")) { answers.countDown() } }
+        Phone.waitUntil("the first request") { TileServer.everything().isNotEmpty() }
+        requests[0].drop()
+        requests[2].drop()
+        assertTrue(answers.await(30, TimeUnit.SECONDS))
+        val log = TileServer.everything()
+        assertEquals("abdef", log.joinToString("") { it.path.substringAfter("q=").take(1) })
+        for ((one, next) in log.zipWithNext()) assertTrue("${one.end} and ${next.start}", next.start >= one.end!!)
+    }
+
+    /** E05-REQ-35, NETW-6: for a search, everything but a whole answer is a failure. */
+    @Test
+    fun aSearchWithoutAWholeAnswerFails() {
+        for (status in listOf(404, 500, 302)) {
+            TileServer.rule("status" to status)
+            assertEquals("$status", null, search("lau"))
+        }
+        TileServer.rule()
+        // One space a second: it is never silent, but never whole.
+        val start = SystemClock.elapsedRealtime()
+        assertEquals(null, search("slow"))
+        val waited = SystemClock.elapsedRealtime() - start
+        assertTrue("$waited", waited in 9_900..14_000)
+    }
+
+    /** E05-REQ-35, NETW-9 */
+    @Test
+    fun aSearchWaitsForTheEndOfThePauseThatPhotonAsksFor() {
+        for ((rule, least) in
+            listOf(
+                mapOf("status" to 429, "retryAfter" to "3") to 3000,
+                mapOf("status" to 503, "retryAfter" to "2") to 2000,
+                mapOf("status" to 429) to 5000,
+                mapOf("status" to 503) to 0,
+            )) {
+            TileServer.reset()
+            TileServer.rule(*rule.toList().toTypedArray())
+            assertEquals("$rule", null, search("lau"))
+            TileServer.rule()
+            assertTrue("$rule", search("lau") != null)
+            val (first, second) = TileServer.everything()
+            assertTrue("$rule: ${second.start - first.end!!}", second.start - first.end in least - 100L..least + 2500L)
+        }
+    }
+
+    /** NETW-4: at most 5 in any second and 2 in progress, on the phone's own clock. */
+    @Test
+    fun theRequestsOfADownloadBegin200MsApart() {
+        val gate = Gate("Tests", Server.MAP.limits)
+        val begun = mutableListOf<Long>()
+        var (inProgress, most) = 0 to 0
+        val ends = CountDownLatch(12)
+        gate.beginDownload = {
+            val isNext = begun.size < 12
+            if (isNext) {
+                begun += SystemClock.elapsedRealtimeNanos()
+                most = maxOf(most, ++inProgress)
+                gate.sendDownload(okhttp3.Request.Builder().url("${BuildConfig.MAP_SERVER}/11/${begun.size}/1.png")) {
+                    inProgress--
+                    ends.countDown()
+                    gate.download()
+                }
+            }
+            isNext
+        }
+        TileServer.rule("delay" to 300)
+        gate.execute(gate::download)
+        assertTrue(ends.await(30, TimeUnit.SECONDS))
+        val between = begun.zipWithNext { one, next -> (next - one) / 1e6 }
+        assertTrue("$between", between.all { it >= 200 } && between.count { it < 400 } > 5)
+        assertEquals(2, most)
+    }
+}

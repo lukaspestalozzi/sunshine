@@ -1,0 +1,48 @@
+import type { ComponentChildren } from 'preact';
+import { useId, useLayoutEffect, useRef } from 'preact/hooks';
+
+interface DialogProps {
+  readonly title: string;
+  readonly class: string;
+  /** What the phone's keyboard covers, in pt. The dialog stays above it. */
+  readonly keyboard?: number;
+  readonly back: () => void;
+  readonly children: ComponentChildren;
+}
+
+/**
+ * The address of a form that is never sent. By it, Chrome and Android's web view take the form for a search. The shape of any
+ * other form they send to a server of Google, to learn how to fill it in (PRIVACY-2).
+ */
+export const UNSENT = 'search';
+
+/** A dialog over everything else. Escape and a tap beside it lead back. */
+export function Dialog({ title, class: name, keyboard = 0, back, children }: DialogProps) {
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const hasRing = document.activeElement?.matches(':focus-visible');
+    dialog.current?.showModal();
+    if (hasRing) return;
+    // Safari shows a ring around what has the focus now, even after a tap.
+    const inside = document.activeElement as HTMLElement;
+    inside.blur();
+    inside.focus({ focusVisible: false });
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      class={name}
+      aria-labelledby={id}
+      style={{ '--keyboard': `${keyboard}px` }}
+      // Escape and Chrome's own way back close a dialog by themselves.
+      onClose={back}
+      onClick={({ target }) => target === dialog.current && back()}
+    >
+      <div>
+        <h2 id={id}>{title}</h2>
+        {children}
+      </div>
+    </dialog>
+  );
+}

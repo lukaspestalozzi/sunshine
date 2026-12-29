@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For the status bar: the system gives the colour, only the opacity counts. The sun above the ridge, as in the app's icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12 6.5A3.5 3.5 0 0 1 15.5 10A3.5 3.5 0 0 1 14.6 12.4L12 15L9.4 12.4A3.5 3.5 0 0 1 12 6.5Z" />
+    <path
+        android:pathData="M12 2V4M6.3 4.3L7.7 5.7M17.7 4.3L16.3 5.7M4 10H6M18 10H20"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeColor="#FF000000" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M2 22L7 13.5L12 18.5L17 13.5L22 22Z" />
+</vector>

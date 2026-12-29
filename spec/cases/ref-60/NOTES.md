@@ -10,8 +10,7 @@ app's result differs from the reference in the data resolution, the azimuth grid
 which the horizon is seen (the reference computation used an eye 1.7 m above the ground, the app
 sees it from the ground, TERR-4) and, within the tolerance of SKY-1, the sun position. The case
 tests that these differences stay within the tolerance of LIGHT-3. Earlier values of the reference
-computation, within 1 min of these, were confirmed on a device. GEN-15 also requires the app itself
-to show these two periods in its headline.
+computation, within 1 min of these, were confirmed on a device.
 
 Tolerance (LIGHT-3): each boundary within ±5 min; a period or a gap shorter than 5 min may be
 missing on either side (README, kind `sun-periods`). The gap 14:51–15:11 (20 min) is longer than 5

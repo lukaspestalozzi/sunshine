@@ -1,181 +1,106 @@
-// :app, the delivered app (design D1, D2): its manifest, identity, version, backup rules and
-// launcher icon; the app's code is :applib. Its test source set holds the entry points of the
-// JVM run (src/test); the emulator run is :driver's. Trust-critical (QA-8): it decides which
-// tests run, with which forks, heap and properties.
-import com.android.build.api.variant.DeviceTestBuilder
-import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 
 plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.licensee)
+    id("com.android.application")
 }
+
+/** The page, built by `pnpm --dir app build`. */
+val page = rootDir.resolve("../app/dist")
+val contract = rootDir.resolve("../app/dist-contract")
+
+/** The version of all three platforms. */
+val appVersion = (JsonSlurper().parse(rootDir.resolve("../app/package.json")) as Map<*, *>)["version"] as String
 
 android {
     namespace = "com.sunshine.app"
-    compileSdk {
-        version = release(37) { minorApiLevel = 2 }
-    }
+    compileSdk = 37
     defaultConfig {
-        // ANDROID-1: the identity, Android 10 and newer, the version 0.<generation>.0 (D8 1).
         applicationId = "com.sunshine.app"
         minSdk = 29
         targetSdk = 37
-        // The emulator driver's update APK (change emulator-driver, L10): the agent build with the
-        // version code 101, built by `run.mjs apks` with -Psunshine.versionCode=101.
-        versionCode = (findProperty("sunshine.versionCode") as String?)?.toInt() ?: 100
-        versionName = "0.1.0"
+        versionName = appVersion
+        // Grows with every build on GitHub, so that each version installs over the last one.
+        versionCode = providers.environmentVariable("BUILD").orElse("1").get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "MAP_SERVER", "\"https://tile.opentopomap.org\"")
+        buildConfigField("String", "ELEVATION_SERVER", "\"https://tiles.mapterhorn.com\"")
+        buildConfigField("String", "SEARCH_SERVER", "\"https://photon.komoot.io\"")
+        manifestPlaceholders["cleartext"] = "false"
+    }
+    signingConfigs {
+        // The key is public like the repository. Before a public release another one takes its place (ANDROID-1).
+        create("test") {
+            storeFile = file("test-key.p12")
+            storePassword = "sunshine"
+            keyAlias = "sunshine"
+            keyPassword = "sunshine"
+        }
     }
     buildTypes {
-        // The one delivered build (ANDROID-1, DX-6): release, signed with the debug key, not
-        // minified, so that the harness can read the app's classes by name (design D1).
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("test")
         }
-        // The agent build (change emulator-driver): the delivered app with the agent, whose
-        // platform reaches the world in the driver's process. Never delivered; apk.mjs checks
-        // that the release APK holds none of it.
-        create("agent") {
+        // The same app for the tests: it asks the tests' own tile server and holds the pages of the tests.
+        create("checked") {
             initWith(getByName("release"))
-            matchingFallbacks += listOf("release")
+            isDebuggable = true
+            buildConfigField("String", "MAP_SERVER", "\"http://127.0.0.1:8123\"")
+            buildConfigField("String", "ELEVATION_SERVER", "\"http://127.0.0.1:8123\"")
+            buildConfigField("String", "SEARCH_SERVER", "\"http://127.0.0.1:8123\"")
+            manifestPlaceholders["cleartext"] = "true"
         }
     }
-    testBuildType = "release"
+    testBuildType = "checked"
+    // Every test gets a fresh process, as the app has after a normal start. When the app opens for a second time in one
+    // process, the web view now and then hides the page's controls from a screen reader (web views 124 and 149).
+    testOptions.execution = "ANDROIDX_TEST_ORCHESTRATOR"
+    buildFeatures {
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-    lint {
-        // The app's code is in :applib: lint it with the app.
-        checkDependencies = true
-        abortOnError = true
-        // `run.mjs build` runs lintRelease itself; the vital checks of assembleRelease would repeat it.
-        checkReleaseBuilds = false
-    }
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-        }
     }
 }
 
 androidComponents {
     beforeVariants(selector().withBuildType("debug")) { it.enable = false }
-    // No instrumented test APK: the emulator's runner is the driver in an APK of its own (:driver,
-    // change emulator-driver). The unit tests of the test build type stay.
-    beforeVariants { it.deviceTests[DeviceTestBuilder.ANDROID_TEST_TYPE]?.enable = false }
+    onVariants { variant ->
+        variant.sources.assets?.addStaticSourceDirectory(page.path)
+        if (variant.buildType == "checked") variant.sources.assets?.addStaticSourceDirectory(contract.path)
+    }
 }
 
-// --- Licences (design D1, D8 14) ----------------------------------------------------------------
-
-// The build fails on a library in the APK whose licence is not one of these. EPL (JUnit) is
-// allowed for tests only, and Licensee does not read the test classpaths.
-licensee {
-    allow("Apache-2.0")
-    allow("MIT")
-    allow("BSD-2-Clause")
-    allow("BSD-3-Clause")
-    // A licence allowed and not used today is no finding: later packages may add such a library.
-    unusedAction(app.cash.licensee.UnusedAction.IGNORE)
-}
-
-// Licensee's report of the libraries in the APK becomes the app's notices (package 22 shows
-// them): `run.mjs licences` writes applib/src/main/assets/licences.json, `run.mjs build` checks
-// that it is current.
-val licenseeReport = layout.buildDirectory.file("reports/licensee/androidRelease/artifacts.json")
-val licencesAsset = rootProject.layout.projectDirectory.file("applib/src/main/assets/licences.json")
-
-fun licencesJson(report: File): String {
-    @Suppress("UNCHECKED_CAST")
-    val artifacts = JsonSlurper().parse(report) as List<Map<String, Any?>>
-    val sorted = artifacts.sortedBy { "${it["groupId"]}:${it["artifactId"]}" }
-    return JsonOutput.prettyPrint(JsonOutput.toJson(sorted)) + "\n"
-}
-
-tasks.register("writeLicences") {
-    group = "licences"
-    description = "Writes applib/src/main/assets/licences.json from Licensee's report."
-    dependsOn("licenseeAndroidRelease")
-    inputs.file(licenseeReport)
-    outputs.file(licencesAsset)
+/** Every library in the app has its notice on the page `Sources and licences` (CFG-3, `app/licences.ts`). */
+val checkNotices = tasks.register("checkNotices") {
+    val known = (JsonSlurper().parse(rootDir.resolve("libraries.json")) as Map<*, *>).keys.map { it as String }
+    val groups = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }.map { app ->
+        val seen = mutableSetOf<ResolvedComponentResult>()
+        fun visit(component: ResolvedComponentResult) {
+            if (seen.add(component)) component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { visit(it.selected) }
+        }
+        visit(app)
+        seen.mapNotNull { (it.id as? ModuleComponentIdentifier)?.group }.toSet()
+    }
     doLast {
-        val target = licencesAsset.asFile
-        target.parentFile.mkdirs()
-        target.writeText(licencesJson(licenseeReport.get().asFile))
+        val missing = groups.get().filterNot { it in known || it.startsWith("androidx.") }
+        check(missing.isEmpty()) { "No notice for $missing in android/libraries.json" }
     }
 }
-
-tasks.register("checkLicences") {
-    group = "verification"
-    description = "Fails when applib/src/main/assets/licences.json differs from Licensee's report."
-    dependsOn("licenseeAndroidRelease")
-    inputs.file(licenseeReport)
-    inputs.file(licencesAsset).optional()
-    doLast {
-        val expected = licencesJson(licenseeReport.get().asFile)
-        val target = licencesAsset.asFile
-        if (!target.isFile || target.readText() != expected) {
-            throw GradleException(
-                "applib/src/main/assets/licences.json does not match the libraries in the APK: " +
-                    "run `node android/scripts/run.mjs licences` and commit the file."
-            )
-        }
-    }
-}
-
-// --- The suites (design D2, D6) ---------------------------------------------------------------------
-//
-// The Gradle property `sunshine.suite` chooses what :app's test task runs: `unit` (the default)
-// runs the unit tests of src/test and leaves the suites out; `cases`, `selftest`, `scenarios` and
-// `timing` run only the entry class sunshine.jvm.suites.<Suite>. Every Gradle property
-// `sunshine.<name>` (the selection of run.mjs: rule, name, capability, case, failed, shard,
-// complete, feature) reaches the test JVM as the system property of that name. A suite's result
-// is never taken from a cache: it runs every time (QA-3).
-val suiteClasses = mapOf("cases" to "Cases", "selftest" to "SelfTest", "scenarios" to "Scenarios", "timing" to "Timing")
-val suite: String = providers.gradleProperty("sunshine.suite").getOrElse("unit")
-if (suite != "unit" && suite !in suiteClasses) {
-    throw GradleException("sunshine.suite is unit, ${suiteClasses.keys.joinToString(", ")}; found \"$suite\"")
-}
-val sunshineProperties: Map<String, String> = providers.gradlePropertiesPrefixedBy("sunshine.").get()
-
-tasks.withType<Test>().configureEach {
-    if (suite == "unit") {
-        for (name in suiteClasses.values) {
-            exclude("sunshine/jvm/suites/$name.class", "sunshine/jvm/suites/$name\$*.class")
-        }
-    } else {
-        filter {
-            includeTestsMatching("sunshine.jvm.suites.${suiteClasses.getValue(suite)}")
-            isFailOnNoMatchingTests = true
-        }
-        for ((name, value) in sunshineProperties) systemProperty(name, value)
-        // The scenarios run in 3 JVMs by default (`--forks`), each replaced after 150 scenarios;
-        // the other suites in one (design D6.1, D6.2).
-        val defaultForks = if (suite == "scenarios") 3 else 1
-        maxParallelForks = (sunshineProperties["sunshine.forks"] ?: "$defaultForks").toInt()
-        if (suite == "scenarios") forkEvery = 150
-        outputs.upToDateWhen { false }
-        outputs.cacheIf { false }
-        testLogging {
-            events("failed")
-            showStandardStreams = true
-        }
-    }
-}
+tasks.named("preBuild") { dependsOn(checkNotices) }
 
 dependencies {
-    implementation(project(":applib"))
-
-    testImplementation(project(":harness"))
-    testImplementation(libs.robolectric)
-
-    "agentImplementation"(project(":agent"))
-}
-
-// The agent build runs the delivered app's libraries in the versions that the delivered APK has:
-// what the agent and the harness bring may not move them (`apk.mjs --delivered` checks it).
-configurations.configureEach {
-    if (name == "agentRuntimeClasspath") shouldResolveConsistentlyWith(configurations.getByName("releaseRuntimeClasspath"))
+    implementation("androidx.activity:activity:1.13.1")
+    implementation("androidx.concurrent:concurrent-futures:1.3.0")
+    implementation("androidx.webkit:webkit:1.18.0")
+    implementation("androidx.work:work-runtime:2.12.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    androidTestImplementation("androidx.test:core:1.7.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")
+    androidTestUtil("androidx.test:orchestrator:1.6.1")
 }

@@ -1,9 +1,0 @@
-{
-  "only": ["settings-button", "overlay-toggle", "sun-state", "about-licence"],
-  "elements": {
-    "settings-button": { "kind": "button", "description": "Settings" },
-    "overlay-toggle": { "kind": "switch", "on": false, "text": "Overlay" },
-    "sun-state": { "kind": "plain", "text": "Sun until 16:42" },
-    "about-licence": { "kind": "link", "text": "Licence" }
-  }
-}

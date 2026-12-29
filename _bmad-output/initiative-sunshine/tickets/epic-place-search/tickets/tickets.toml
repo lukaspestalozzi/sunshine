@@ -1,0 +1,35 @@
+# The stories of E05, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "A search finds the place"
+description = "A user taps the pill on Android, on iPhone or in the browser, types a few letters or coordinates, and taps a result. The map shows the place under the crosshair, with its sun and shade."
+verify = "On Q's phone, `lau` finds Lauterbrunnen, and a tap on it shows the village under the crosshair with sun and shade around it. Coordinates copied from map.geo.admin.ch are found, too."
+covers = ["E05-REQ-01", "E05-REQ-02", "E05-REQ-03", "E05-REQ-04", "E05-REQ-05", "E05-REQ-06", "E05-REQ-08", "E05-REQ-09", "E05-REQ-10", "E05-REQ-11", "E05-REQ-12", "E05-REQ-13", "E05-REQ-14", "E05-REQ-15", "E05-REQ-16", "E05-REQ-17", "E05-REQ-18", "E05-REQ-19", "E05-REQ-20", "E05-REQ-21", "E05-REQ-22", "E05-REQ-23", "E05-REQ-34", "E05-REQ-35", "E05-REQ-36", "E05-REQ-37", "E05-REQ-38", "E05-REQ-40"]
+okrs = ["OKR-1", "OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "spec/cases/README.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/3-zoomed-out-first-start-information-search.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/5-web.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/12-search.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-1 to AD-4, AD-8, AD-10, AD-11)"]
+after = ["2.2"]
+hitl = false
+risk = "medium"
+refine = true
+done_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Searches are remembered"
+description = "Sunshine keeps the places it has found on the device. The search opens with the last five, finds known places without a connection, and the settings say how long an answer is used again and clear everything."
+verify = "On Q's phone, the last places stand under `Recent` after a restart. In flight mode, a place found before is found by a few letters of its name."
+covers = ["E05-REQ-05", "E05-REQ-07", "E05-REQ-10", "E05-REQ-11", "E05-REQ-12", "E05-REQ-24", "E05-REQ-25", "E05-REQ-26", "E05-REQ-27", "E05-REQ-28", "E05-REQ-29", "E05-REQ-30", "E05-REQ-31", "E05-REQ-32", "E05-REQ-33", "E05-REQ-37", "E05-REQ-39"]
+okrs = ["OKR-1", "OKR-4"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "spec/cases/README.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/6-settings.png", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/12-search.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-1 to AD-4, AD-8, AD-10, AD-11)"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+done_checkpoint = true

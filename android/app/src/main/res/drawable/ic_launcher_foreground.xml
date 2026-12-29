@@ -1,20 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A sun (Sun with an Ink edge) behind a ridge (Shade), inside the adaptive icon's safe zone
-     (the circle of 66 dp in the middle of 108 dp). -->
+<!-- The icon without its sky. The visible 72 dp are the grid of 1024 units; rays, peaks and sun lie inside
+     the safe zone of 66 dp, the mountains go on to the edge of the layer. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="@color/sun"
-        android:pathData="M54,30m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0"
-        android:strokeWidth="2"
-        android:strokeColor="@color/ink" />
-    <path
-        android:fillColor="@color/shade"
-        android:pathData="M26,76L42,52L50,62L62,44L82,76Z"
-        android:strokeWidth="2"
-        android:strokeColor="@color/ink"
-        android:strokeLineJoin="round" />
+    android:viewportWidth="1536"
+    android:viewportHeight="1536">
+    <group
+        android:translateX="256"
+        android:translateY="256">
+        <path
+            android:fillColor="#5B8CC4"
+            android:pathData="M208.8 473 110.8 435.2A430 430 0 0 1 143 369.2L211 409.9Z" />
+        <path
+            android:fillColor="#5B8CC4"
+            android:pathData="M819.5 484.7 918.8 450.7A430 430 0 0 1 936.6 522L832.9 538.6A325 325 0 0 0 819.5 484.7Z" />
+        <path
+            android:fillColor="#FFC400"
+            android:pathData="M246.1 403.1 160.2 342.7A430 430 0 0 1 207.4 286.5L281.8 360.6A325 325 0 0 0 246.1 403.1Z" />
+        <path
+            android:fillColor="#FFC400"
+            android:pathData="M299.2 344.3 230.5 265A430 430 0 0 1 289.9 221.8L344.1 311.7A325 325 0 0 0 299.2 344.3Z" />
+        <path
+            android:fillColor="#FFC400"
+            android:pathData="M365 300.2 317.5 206.5A430 430 0 0 1 385.6 179L416.4 279.4A325 325 0 0 0 365 300.2Z" />
+        <path
+            android:fillColor="#FFC400"
+            android:pathData="M439.4 273.2 416 170.9A430 430 0 0 1 488.7 160.6L494.4 265.5A325 325 0 0 0 439.4 273.2Z" />
+        <path
+            android:fillColor="#FFC400"
+            android:pathData="M518.2 265.1 520.3 160.1A430 430 0 0 1 593.3 167.8L573.5 270.9A325 325 0 0 0 518.2 265.1Z" />
+        <path
+            android:fillColor="#FFC400"
+            android:pathData="M596.7 276.2 624 174.8A430 430 0 0 1 693 200L648.8 295.2A325 325 0 0 0 596.7 276.2Z" />
+        <path
+            android:fillColor="#FFC400"
+            android:pathData="M670.1 306 721.1 214.3A430 430 0 0 1 782 255.4L716.1 337.1A325 325 0 0 0 670.1 306Z" />
+        <path
+            android:fillColor="#FFC400"
+            android:pathData="M734.1 352.7 805.8 276A430 430 0 0 1 855 330.6L771.2 394A325 325 0 0 0 734.1 352.7Z" />
+        <path
+            android:fillColor="#FFC400"
+            android:pathData="M784.9 413.5 873 356.4A430 430 0 0 1 907.5 421.3L810.9 462.5A325 325 0 0 0 784.9 413.5Z" />
+        <path
+            android:fillColor="#FFC400"
+            android:pathData="M394 590A118 118 0 0 1 630 590A118 118 0 0 1 394 590Z" />
+        <path
+            android:fillColor="#274A75"
+            android:pathData="M589 829.6 690 770 712 660 766 600 774 546 812 482 852 530 884 528 960 620 1000 616 1090 720 1150 700 1330 880 1330 1330 761.1 1330Z" />
+        <path
+            android:fillColor="#315786"
+            android:pathData="M415.8 815.6 512 870 601 829.6 773.1 1330 238.9 1330Z" />
+        <path
+            android:fillColor="#3A6496"
+            android:pathData="M-300 800 -190 660 -130 690 -60 660 20 560 60 570 150 448 180 452 215 400 262 490 290 560 335 640 340 740 427.8 815.6 250.9 1330 -300 1330Z" />
+        <path
+            android:fillColor="#FFF0B8"
+            android:pathData="M578.9 772.9C611.5 754.5 639.1 725.8 660 700L700 640L752 592L770 540L812 482L776 548L784 606L724 668L736 726C682 802.3 620.4 878.6 559.2 906.7L572 880 554 858 584 826 560 800Z" />
+        <path
+            android:fillColor="#FFE78F"
+            android:pathData="M426.7 745.1C451.3 772 479.9 792 512 792C544.5 792 574.2 778.3 600 759.2L600 760 572 800 596 826 566 858 584 880 575.2 898.2C554.1 910.7 532.9 918 512 918C479.4 918 446.4 897.5 414.1 864.7L444 846 418 812 450 790Z" />
+        <path
+            android:fillColor="#FFDD66"
+            android:pathData="M215 400L262 470L276 520L330 570L372 668C392.1 701.9 418.5 742.1 450.2 767.4L462 790 430 812 456 846 424 866 429.4 879.2C385 839.9 341.6 775.3 302 706L314 640L248 560L256 490L215 400Z" />
+    </group>
 </vector>

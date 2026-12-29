@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ANDROID-1: the app's name. -->
-    <string name="app_name" translatable="false">Sunshine</string>
+    <string name="app_name">Sunshine</string>
+    <string name="web_view_too_old">Sunshine needs a newer version of Android System WebView.</string>
+    <!-- The download of an offline region (ANDROID-3, REG-5) -->
+    <string name="downloads">Offline downloads</string>
+    <string name="downloading">Downloading offline map</string>
+    <string name="percent">%d %%</string>
 </resources>

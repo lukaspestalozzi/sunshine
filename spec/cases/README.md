@@ -1,10 +1,9 @@
 # Cases
 
-The cases of QA-4: the calculations of section 2 of `spec/SPEC.md`, each checked against expected
-values within a tolerance. Each folder `spec/cases/<name>/` holds one case, `case.toml`, and its
-`NOTES.md`. Approved cases are written outside any generation, from the spec, and the product
-owner's merge approves them (QA-4). Once approved they are locked (QA-5): agents never change them
-(GEN-5).
+The calculations of section 2 of `spec/SPEC.md`, each checked against expected values within a
+tolerance. Each folder `spec/cases/<name>/` holds one case, `case.toml`, and its `NOTES.md`. The
+cases are written from the spec and approved by the product owner. Only the product owner approves a
+change to them.
 
 This README defines the case kinds: what a runner computes for each, the fields of `[input]`,
 `[expected]` and `[tolerance]`, and how each value is compared. Section 4 lists the cases.
@@ -18,10 +17,10 @@ horizons; they are informative and are no case.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `ref` | string | The case's own id, `"REF-<n>"`, e.g. `"REF-60"`. Cases that check one value in several ways or at several inputs share an id, and their folder names start with `ref-<n>`. The ids REF-23, REF-24 and REF-66 are not used. `""` for a case added by a generation (QA-4). |
+| `ref` | string | The case's own id, `"REF-<n>"`, e.g. `"REF-60"`. Cases that check one value in several ways or at several inputs share an id, and their folder names start with `ref-<n>`. The ids REF-23, REF-24 and REF-66 are not used. `""` for a case that has none. |
 | `description` | string | One line. |
 | `rules` | array of strings | The ids of the rules the case proves. |
-| `kind` | string | One of the kinds of section 3. A kind the runner does not know fails the case (QA-4). |
+| `kind` | string | One of the kinds of section 3. A kind the runner does not know fails the case. |
 | `dem` | array of strings | The tile sets of `spec/testdata/SETS.md` the case reads; `[]` when it reads none (2.4). |
 | `platforms` | array of strings, optional | Some of `"android"`, `"ios"`, `"web"`; omitted means all three. Every case here runs on all three platforms: no rule it proves is limited to some of them. |
 | `[input]` | table | The kind's input. |
@@ -29,7 +28,7 @@ horizons; they are informative and are no case.
 | `[tolerance]` | table | The tolerances. A field of `[expected]` without a tolerance here is compared exactly (2.7). The table may be empty. |
 
 TOML comments (`# …`) in a case are explanations and carry no data. `NOTES.md` names the case's
-oracle (QA-4) and says how the expected values follow from the input, which readings the case
+oracle and says how the expected values follow from the input, which readings the case
 writer took where the rules leave something open, and which wrong implementations the case catches.
 The runner does not read it.
 
@@ -78,9 +77,8 @@ list with one value per point, in the same order, and each tolerance applies to 
 
 - `zone` is an IANA time zone id. It is the device's time zone of CLOCK-1 for the whole
   computation: every time of the case, in the input and in the expected values, is a wall-clock
-  time of this zone, and the selected day (CLOCK-3) is built in it. QA-4 lets a case give the
-  device's time zone: the runner computes as the app does when the device (on the web, the browser)
-  is set to this zone, whatever the zone of the machine that runs the tests.
+  time of this zone, and the selected day (CLOCK-3) is built in it. The runner computes as the
+  app does when the device (on the web, the browser) is set to this zone, whatever the zone of the machine that runs the tests.
 - `date` is the selected date (CLOCK-3) as `YYYY-MM-DD`.
 - A time is a string `HH:MM` or `HH:MM:SS` (24-hour clock) on the case's `date` in `zone`, optionally
   followed by a space and the UTC offset in effect, written as INFO-4 writes offsets: `UTC`,
@@ -99,14 +97,14 @@ list with one value per point, in the same order, and each tolerance applies to 
   in `spec/testdata/manifest.csv` names one of these sets in its `sets` column, through the
   interface by which the app obtains a DEM tile: a row with status 200 is answered with the file
   `spec/testdata/mapterhorn/<z>/<x>/<y>.webp`, unchanged; a row with status 404 is answered with a
-  404. QA-4: "a recorded 404 is answered with 404, and reading a tile outside the case's set fails
-  it", also when the tile belongs to another set. No request reaches the network (QA-6). The
+  404. Reading a tile outside the case's set fails the case, also when the tile belongs to another
+  set. No request reaches the network. The
   decoding, the zoom fallback and every computation on the tiles are the app's own code.
 - A tile key is `z/x/y`, as in the request of SRC-1. With the global pixel coordinates of TERR-1 at
   DEM zoom z, the pixel whose centre lies at the whole coordinates (X, Y) is in the tile x = ⌊X /
   512⌋, y = ⌊Y / 512⌋, at column X − 512 · x and row Y − 512 · y, both counted from 0 at the tile's
   top left. Columns wrap around the 180° meridian: tile column 2^z is tile column 0.
-- "Each case starts with empty caches" (QA-4): no tile kept in memory or storage (REG-1) from an
+- Each case starts with empty caches: no tile kept in memory or storage (REG-1) from an
   earlier case or run is used. The checks on tiles (this section, and `shade5_tiles_only` of the
   kind `overlay`) count tile reads: every tile the computation reads, whether the runner serves it or
   a cache filled earlier in the same case does, not only the requests that would reach the network.
@@ -115,10 +113,10 @@ list with one value per point, in the same order, and each tolerance applies to 
 
 ### 2.5 Synthetic terrain
 
-A case on synthetic terrain has `dem = []` and a table `[input.terrain]`. QA-4: "Where a case gives
+A case on synthetic terrain has `dem = []` and a table `[input.terrain]`. Where a case gives
 synthetic terrain, a synthetic sun position or a synthetic horizon, the runner passes it to the
 app's own code in place of the ground heights that the tiles would give, the computed sun position
-or the computed horizon, and replaces nothing else." So the terrain replaces only the source of
+or the computed horizon, and replaces nothing else. So the terrain replaces only the source of
 ground heights: at every DEM zoom, the ground height at a position P is the one defined here
 instead of the bilinear interpolation of tiles (TERR-1), and no tile is read. Everything else is
 computed as the rules say, including the height bound H of TERR-5 at each observer's position.
@@ -150,8 +148,8 @@ sector and band is at least 100 m deep, more than one pixel of DEM zoom 10 at th
 
 A synthetic sun is an azimuth and an upper edge (SKY-2) given directly, instead of the sun position
 at an instant (SKY-1, SKY-2); in an overlay it is the one sun position that OVL-3 uses for all
-cells. The runner passes it to the app's state code in place of the computed sun position (QA-4,
-quoted in 2.5). A case writes it as `sun_azimuth_deg` (float, degrees) and `upper_edge_deg` (float,
+cells. The runner passes it to the app's state code in place of the computed sun position
+(2.5). A case writes it as `sun_azimuth_deg` (float, degrees) and `upper_edge_deg` (float,
 or a list of floats in the kind `point-state`, degrees). A case has either a synthetic sun or a
 date, time(s) and zone.
 
@@ -183,16 +181,16 @@ date, time(s) and zone.
 A case passes when every field of `[expected]` passes. It fails when any field fails, when its kind or
 a field of its input is unknown, when it is malformed (2.3), when it reads a tile outside its `dem`
 (2.4), or when it reaches the network. A failing case is reported with the computed value, the
-expected value and the tolerance of every field that failed (DX-5); a case is never skipped (QA-3).
+expected value and the tolerance of every field that failed; a case is never skipped.
 
 A result outside the tolerance means that the implementation disagrees with the case. The case is
-not changed (GEN-5, QA-5): the implementation is fixed, or, where the agent holds that the spec
-supports its result, the generation report names the conflict as QA-2 says, with the rule and the
-computed and the expected values, and the test stays red.
+not changed to make it pass: the implementation is fixed, or, where the spec seems to support the
+implementation's result, the product owner decides, given the rule and the computed and the expected
+values.
 
 ## 3 Kinds
 
-Each kind is computed by the code that the app uses, not by a copy (QA-4). "Computes" names the
+Each kind is computed by the code that the app uses, not by a copy. "Computes" names the
 rules whose result is compared.
 
 ### 3.1 `sun-position`
@@ -251,8 +249,8 @@ TERR-5, from the tiles of `dem`) or from a synthetic horizon. Cases: `ref-21`, `
 
 - Input: `lat`, `lon`, `date`, `zone`; and either `dem` with the position's tiles, or `horizon_deg`
   (float): a synthetic horizon, complete, with this angle at every one of the 1440 azimuths of
-  TERR-4 (`ref-21`), passed to the app's sun-period code in place of the computed horizon (QA-4,
-  quoted in 2.5; then `dem = []` and no terrain is read).
+  TERR-4 (`ref-21`), passed to the app's sun-period code in place of the computed horizon (2.5;
+  then `dem = []` and no terrain is read).
 - Expected (any of):
   - `periods` (array of `[start, end]` time pairs, 2.3): the periods in chronological order; `[]` for
     none. A period that ends at the end of the day ends at the next midnight. An unknown result

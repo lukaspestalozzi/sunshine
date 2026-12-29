@@ -1,8 +1,0 @@
-{
-  "20": { "model": true, "row": "STEPS 4.3 terrain: the elevation server's tiles, as 5 to 19 network: seam" },
-  "21": { "model": true, "row": "STEPS 4.3 terrain: the elevation server's tiles, as 5 to 19 network: seam" },
-  "22": { "model": true, "row": "STEPS 4.3 terrain: the pinned tiles, as 5 to 19 network: seam" },
-  "23": { "model": true, "row": "STEPS 4.6 item 5: the horizon through the hook's overrides" },
-  "24": { "model": true, "row": "STEPS 4.6 item 5: the horizon through the hook's overrides" },
-  "202": { "model": true, "row": "STEPS 4.6 item 7: the sun through the hook's overrides" }
-}

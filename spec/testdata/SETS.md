@@ -1,10 +1,10 @@
 # Tile sets and plausibility horizons
 
-The tile sets that the cases read (QA-4), with the rule by which a set is built, and the plausibility horizons, with their pass rule. Like every file in `spec/testdata/`, it is the product owner's and no agent changes it (GEN-5, QA-5).
+The tile sets that the cases read, with the rule by which a set is built, and the plausibility horizons, with their pass rule. Only the product owner approves a change to this file or to any other in `spec/testdata/`.
 
 ## 1 Tile sets
 
-Mapterhorn rebuilds its tiles from time to time, so a case on real terrain is reproducible only against pinned copies. All 1057 tiles of the sets below (their union, about 130 MiB) are pinned in git under `spec/testdata/`; no set is optional. A test reads the pinned copies and never the network (QA-6).
+Mapterhorn rebuilds its tiles from time to time, so a case on real terrain is reproducible only against pinned copies. All 1057 tiles of the sets below (their union, about 130 MiB) are pinned in git under `spec/testdata/`; no set is optional. A test reads the pinned copies and never the network.
 
 A set holds the tiles that a correct implementation may read for the cases that name it:
 
@@ -14,7 +14,7 @@ A set holds the tiles that a correct implementation may read for the cases that 
 
 The box of a distance D at a zoom: with D′ = D + 2 px of that zoom at the point's latitude, it reaches D′ / R north and south of the point in latitude and D′ / (R × cos φ′) east and west of it in longitude, both in radians, with φ′ the latitude of its poleward edge and R of EARTH-3. At DEM zoom n and latitude φ a pixel is 2π × R × cos φ / (2^n × 512) wide. The set holds every tile that the box touches. An overlay area's box extends the area's bounds in the same way, with the pixel taken at the area's centre.
 
-The whole box is pinned, so that the tests do not depend on where an implementation stops tracing a ray (TERR-4). The publisher's answer is recorded for every tile of a set, including 404 (no data); a test answers a recorded 404 with 404 (QA-4). No tile of the sets answered 404, and no case exercises TERR-2.
+The whole box is pinned, so that the tests do not depend on where an implementation stops tracing a ray (TERR-4). The publisher's answer is recorded for every tile of a set, including 404 (no data); a test answers a recorded 404 with 404. No tile of the sets answered 404, and no case exercises TERR-2.
 
 | Set | Kind | Used by |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ The tiles of each set, by the box rule. Ranges are inclusive, as x / y; the tile
 | T-LAU-O | Overlay, Lauterbrunnen: 46.5433–46.6436° N, 7.8748–7.9434° E | 8549–8554 / 5785–5793 (54) | – | 2136–2139 / 1445–1449 (20) | 1066–1071 / 721–725 (30) | 528–540 / 355–367 (169) | 273, about 37 MiB |
 
 
-Each tile that answered 200 lies in `mapterhorn/<z>/<x>/<y>.webp`, unchanged as served. `manifest.csv` has one row per tile of the union, with the columns `z`, `x`, `y`, `status` (200, or 404 with no file), `bytes` and `sha256` (of the file, empty for a 404) and `sets` (the sets that hold the tile, separated by spaces). A test serves tiles by the manifest. A tile with no row lies outside every set. Reading a tile outside the sets that a case names in `dem` fails the case (QA-4).
+Each tile that answered 200 lies in `mapterhorn/<z>/<x>/<y>.webp`, unchanged as served. `manifest.csv` has one row per tile of the union, with the columns `z`, `x`, `y`, `status` (200, or 404 with no file), `bytes` and `sha256` (of the file, empty for a 404) and `sets` (the sets that hold the tile, separated by spaces). A test serves tiles by the manifest. A tile with no row lies outside every set. Reading a tile outside the sets that a case names in `dem` fails the case.
 
 Unions (the smaller ones say what a run of fewer cases needs):
 
@@ -65,7 +65,7 @@ Unions (the smaller ones say what a run of fewer cases needs):
 
 Reference-computation horizons in degrees, every 10° of azimuth, for observers at the centres of the point sets named in the table. The computation used Mapterhorn zoom 13, 0.5° steps, an eye 1.7 m above the ground, k = 0.13, and rays to 40 km. Ground heights: Interlaken 568.1 m, Lauterbrunnen 785.6 m, Grindelwald 1048.6 m, Mürren 1634.1 m, Kleine Scheidegg 2061.3 m.
 
-The table is informative: a smoke test, not a gate and not an exact oracle. It is no case. A generation may run it and list the results in its report. The app's horizon at each azimuth of the table passes when:
+The table is informative: a smoke test, not a gate and not an exact oracle. It is no case. The app's horizon at each azimuth of the table passes when:
 
 - the reference value is 3° or more: the app's value is at most 1.0° under it, and at most 1.0° over it unless terrain within 100 m of the observer sets it;
 - the reference value is below 3°: the app's value is at most 1.0° under it (any higher value passes, as terrain beyond 40 km can raise low values).

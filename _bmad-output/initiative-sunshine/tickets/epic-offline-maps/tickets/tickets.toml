@@ -1,0 +1,35 @@
+# The stories of E07, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "An area works without a network"
+description = "A user taps `Download visible area` on the new page `Offline maps`, and the phone keeps everything that Sunshine needs in that area. The page lists the regions with their progress and size, and deletes them."
+verify = "On Q's phone in flight mode, a downloaded area shows the same map, heights, sun periods and overlay as at home."
+covers = ["E07-REQ-01", "E07-REQ-02", "E07-REQ-03", "E07-REQ-04", "E07-REQ-05", "E07-REQ-06", "E07-REQ-07", "E07-REQ-08", "E07-REQ-09", "E07-REQ-10", "E07-REQ-11", "E07-REQ-12", "E07-REQ-13", "E07-REQ-14", "E07-REQ-15", "E07-REQ-16", "E07-REQ-17", "E07-REQ-18", "E07-REQ-19", "E07-REQ-20", "E07-REQ-25", "E07-REQ-26", "E07-REQ-27", "E07-REQ-28", "E07-REQ-29", "E07-REQ-30", "E07-REQ-31", "E07-REQ-32", "E07-REQ-33", "E07-REQ-34"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/14-offline-maps.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-3 to AD-5, AD-10)"]
+after = ["4.2", "5.2", "6.2"]
+hitl = false
+risk = "high"
+refine = true
+done_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "The download goes on by itself"
+description = "A download goes on with the app in the background and the screen off, and after a lost network, low storage or a restart. Android shows a quiet notification; an iPhone goes on for as long as iOS allows."
+verify = "On Q's phone, a download that was started and left alone is complete after a while, with the screen off."
+covers = ["E07-REQ-17", "E07-REQ-19", "E07-REQ-20", "E07-REQ-21", "E07-REQ-22", "E07-REQ-23", "E07-REQ-24", "E07-REQ-28", "E07-REQ-31"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/14-offline-maps.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md (AD-3, AD-4)"]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+done_checkpoint = true

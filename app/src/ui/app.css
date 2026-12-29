@@ -1,0 +1,2310 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+html {
+  color: var(--ink);
+  background: var(--fog);
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+main {
+  --edge: var(--edge-phone);
+  --top-edge: max(var(--edge), var(--inset-top) + var(--spacing-2));
+  --bottom-edge: max(var(--edge), var(--inset-bottom) + var(--spacing-2));
+  --left-edge: calc(var(--inset-left) + var(--edge));
+  /* What a page takes from the map's width. */
+  --panel: 0px;
+  /* From the left edge of the window to the crosshair. */
+  --half: calc((100vw - var(--panel)) / 2);
+  /* From the left edge to 24 pt before the crosshair. */
+  --left-half: calc(var(--half) - var(--spacing-6) - var(--left-edge));
+  /* What ends above the panel ends so far above the lower edge of the window. */
+  --floor: calc(var(--ground) + var(--spacing-2));
+  /* From the crosshair to 8 pt beyond the altitude in one line. */
+  --altitude-reach: calc(19px + 1.25rem);
+  /* What the column of buttons takes at the right, with its distance to what stands beside it. */
+  --column: calc(var(--spacing-touch) + 12px);
+  /* The height of the switch for sun and shade, and the space between two buttons. */
+  --switch: 84px;
+  --apart: 10px;
+  position: absolute;
+  inset: 0;
+}
+
+main.wide {
+  --edge: var(--edge-web);
+}
+
+/* A card that finds no room above the panel covers it, for as long as it is open (VIEW-11). */
+main[data-card-room='false']:has(.card) {
+  --floor: var(--bottom-edge);
+}
+
+.wide[data-panel='true'] {
+  --panel: calc(400px + var(--inset-right));
+  background: var(--paper);
+}
+
+/* The map and what floats on it. */
+.screen {
+  position: absolute;
+  inset: 0 var(--panel) 0 0;
+  background: var(--fog);
+  /* Nothing on it comes before a page. */
+  isolation: isolate;
+}
+
+.wide[data-panel='true'] .screen {
+  --inset-right: 0px;
+}
+
+.map,
+.map-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.map {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+
+.map:active {
+  cursor: grabbing;
+}
+
+.map:focus-visible {
+  outline-offset: -3px;
+}
+
+.map canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.crosshair {
+  position: absolute;
+  top: var(--crosshair-top);
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.crosshair .halo {
+  stroke: var(--paper);
+  stroke-width: 5;
+}
+
+.crosshair .dot {
+  fill: var(--ink);
+  stroke: none;
+}
+
+/*
+ * What the container queries measure: the window less what its edges take from the room above the crosshair,
+ * which is 41 % of the height. A box of this size, because Firefox (162) doesn't ask the queries again when only
+ * the padding of a box changes.
+ */
+.room {
+  /* Above the panel, for a card that finds no other place. */
+  z-index: 1;
+  --taken: var(--top-edge);
+  --less-high: min(var(--window-height), calc(var(--taken) / 0.41));
+  position: absolute;
+  inset: 0 var(--inset-right) var(--less-high) var(--inset-left);
+  container: room / size;
+  pointer-events: none;
+}
+
+/* The notice takes a part of that room, too: as many lines as it needs on a phone, by the size of the text. */
+.room:has(.notice) {
+  --taken: calc(var(--top-edge) + max(20px + 2.5rem, 8rem - 68px));
+}
+
+/* The search pill, the attribution line and the notices (DESIGN.md, Layout), the altitude and the card. */
+.top {
+  position: absolute;
+  inset: var(--top-edge) var(--edge) calc(var(--bottom-edge) - var(--less-high));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+}
+
+.top > *,
+.head > * {
+  flex-shrink: 0;
+}
+
+.head {
+  /* The altitude comes first for a screen reader. */
+  order: -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+}
+
+.pill,
+.card,
+.top button {
+  pointer-events: auto;
+}
+
+.pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--spacing-touch);
+  max-width: 100%;
+  font: var(--row);
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+  /* Fully rounded as long as the text has one line. */
+  border-radius: calc(var(--spacing-touch) / 2);
+  box-shadow: var(--shadow);
+}
+
+.coordinates {
+  min-width: 0;
+  padding: 2px var(--spacing-6) 2px 0;
+  overflow-wrap: anywhere;
+}
+
+/* A tap anywhere on the pill opens the search, but not on the button of the settings. */
+.open-search {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: var(--spacing-touch);
+}
+
+.open-search::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.open-search:focus-visible {
+  outline: none;
+}
+
+.open-search:focus-visible::after {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: calc(var(--spacing-touch) / 2);
+}
+
+.pill .open-settings {
+  position: relative;
+}
+
+/* Large text breaks between the two coordinates, not inside one of them. */
+.coordinates span {
+  white-space: nowrap;
+}
+
+/* In the pill, the space before the button is a part of the button. */
+.pill:has(.open-settings) .coordinates {
+  padding-right: 0;
+}
+
+.open-settings {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: var(--spacing-touch);
+  border-radius: var(--rounded-full);
+}
+
+/*
+ * Large text on a narrow phone needs the space around it, and may have to break inside a coordinate, too. These boxes are
+ * only for here, because Android's screen reader gets the text of such boxes in pieces.
+ */
+@container (width < 12rem) {
+  .coordinates span {
+    display: inline-block;
+    white-space: normal;
+  }
+
+  .open-search {
+    width: 4px;
+  }
+
+  .open-search .icon {
+    display: none;
+  }
+
+  .pill .open-settings {
+    width: var(--spacing-touch);
+  }
+}
+
+/* On a phone on its side, large text needs a part of the space at its left for the longest coordinates in one line. */
+@container (width < 22rem) {
+  .side .open-search {
+    width: 12px;
+  }
+
+  .side .open-search .icon {
+    display: none;
+  }
+}
+
+/* As wide as the window, not as its longest line, because the largest widths are a part of it. */
+.head {
+  align-self: stretch;
+}
+
+/*
+ * The buttons in a column at the right, 10 pt apart (DESIGN.md, Layout). The pill ends beside them, except on an upright
+ * phone, where the column begins under it. What stands under the pill leaves the column free.
+ */
+.wide .pill,
+.information,
+.notices {
+  max-width: calc(100% - var(--column));
+}
+
+/* On a phone on its side, the two buttons stand beside each other. Large text needs that place for the pill. */
+@container (width >= 22rem) {
+  .side .pill {
+    max-width: calc(100% - var(--column) - var(--spacing-touch) - var(--apart));
+  }
+}
+
+.column {
+  position: relative;
+  align-self: stretch;
+  margin-bottom: calc(-1 * var(--spacing-2));
+}
+
+.wide .column,
+.side .column {
+  position: static;
+}
+
+.overlay-switch {
+  --sky: var(--fog);
+  --disc: var(--paper);
+  --far: var(--off-far);
+  --near: var(--off-near);
+  position: absolute;
+  top: 2px;
+  right: 0;
+  width: var(--spacing-touch);
+  height: var(--switch);
+  padding: 4px;
+  background: var(--paper);
+  border-radius: var(--rounded-full);
+  box-shadow: var(--shadow);
+}
+
+.side .overlay-switch {
+  top: 0;
+}
+
+.wide .overlay-switch {
+  top: calc(var(--spacing-touch) + var(--apart));
+}
+
+.overlay-switch[aria-checked='true'] {
+  --sky: var(--sun-tint);
+  --disc: var(--sun);
+  --far: var(--shade-far);
+  --near: var(--shade);
+}
+
+.overlay-switch[data-computing='true'] {
+  --disc: var(--fog);
+}
+
+.overlay-switch svg {
+  display: block;
+  width: 40px;
+  height: 76px;
+  background: var(--sky);
+  border-radius: var(--rounded-full);
+}
+
+.overlay-switch circle {
+  fill: var(--disc);
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+
+.overlay-switch[data-computing='true'] circle {
+  stroke-dasharray: 3 3;
+}
+
+/* Off, the sun has set. */
+.overlay-switch[aria-checked='false'] circle {
+  translate: 0 35px;
+}
+
+.overlay-switch .far {
+  fill: var(--far);
+}
+
+.overlay-switch .near {
+  fill: var(--near);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .overlay-switch :is(svg, circle, path) {
+    transition: 260ms;
+    transition-property: translate, fill, background-color;
+  }
+}
+
+.wide .open-settings {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--spacing-touch);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.open-location {
+  position: absolute;
+  top: calc(2px + var(--switch) + var(--apart));
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  background: var(--paper);
+  border-radius: var(--rounded-full);
+  box-shadow: var(--shadow);
+}
+
+.wide .open-location {
+  top: calc(var(--spacing-touch) + var(--switch) + 2 * var(--apart));
+}
+
+.side .open-location {
+  top: 0;
+  right: calc(var(--spacing-touch) + var(--apart));
+}
+
+/* Then it stands under the pill, which has one line there. */
+@container (width < 22rem) {
+  .side .open-location {
+    top: calc(max(var(--spacing-touch), 1lh + 4px) + var(--spacing-2));
+    font: var(--row);
+  }
+}
+
+.open-location[data-state='waiting'] .icon {
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .open-location[data-state='waiting'] .icon {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.icon {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: var(--ink);
+}
+
+.label {
+  padding: 1px 6px;
+  font: var(--attribution);
+  font-variant-numeric: tabular-nums;
+  background: rgb(255 255 255 / 82%);
+  border-radius: var(--rounded-sm);
+}
+
+button {
+  color: inherit;
+  text-align: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  /* A long press on a button doesn't select its text. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* It can be tapped on the height of a finger: above the line and, over the card's empty edge, below. */
+button.information {
+  position: relative;
+  z-index: 1;
+}
+
+.information::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0 0;
+  min-height: var(--spacing-touch);
+}
+
+/* On its side, the line ends at the left of the crosshair. */
+.side .information {
+  max-width: var(--left-half);
+}
+
+/* A live region is there before its text, so that a screen reader hears the text. */
+.notices:empty {
+  position: absolute;
+}
+
+.notices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  font: var(--secondary);
+  background: var(--paper);
+  border-radius: var(--rounded-lg);
+  box-shadow: var(--shadow);
+}
+
+.side .notices {
+  max-width: var(--left-half);
+}
+
+.notice .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.notice button {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+  padding-left: var(--spacing-2);
+  font: inherit;
+  font-weight: 600;
+}
+
+/* It can be tapped on the height of a finger. */
+.notice button::after {
+  content: '';
+  position: absolute;
+  inset: 50% -14px auto 0;
+  height: var(--spacing-touch);
+  translate: 0 -50%;
+}
+
+/*
+ * With large text on an upright phone, a notice has no room above the crosshair. It then ends at the left of it, as long as
+ * its lines have room above the panel (VIEW-11).
+ */
+@container (width >= 10rem) and (height >= 4rem) and (height < 10rem) {
+  main:not(.side) .notices {
+    max-width: var(--left-half);
+  }
+
+  @container (width < calc(240px + 17rem)) {
+    main:not(.side):has(.notice):not(:has(.card)) .altitude {
+      position: absolute;
+      top: calc(var(--crosshair-top) + 9px - var(--top-edge));
+    }
+  }
+}
+
+/* With the largest text, the line of sources is higher than the switch beside it, and what follows has the whole width. */
+@container (width < 9rem) {
+  main:not(.side) .notices {
+    max-width: 100%;
+  }
+}
+
+.altitude {
+  /* At the right of the crosshair, or as far to the left of that as very large text needs. */
+  margin-left: min(var(--half) + 15px - var(--left-edge), 100% - 5em);
+  padding: 1px 8px;
+  white-space: nowrap;
+  font: var(--small);
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+  border-radius: var(--rounded-md);
+  box-shadow: var(--shadow);
+}
+
+/* The edge around the scrolling lines stays empty, because the line of sources takes taps on its upper 13 pt. */
+.card {
+  display: flex;
+  flex-shrink: 1;
+  min-height: 0;
+  width: min(20rem, 100% - var(--column));
+  padding: 13px 14px;
+  font: var(--secondary);
+  /* Higher than the type's own lines, so that links have room for 24 pt each (LOOK-5). */
+  line-height: 1.6;
+  background: var(--paper);
+  border-radius: var(--rounded-lg);
+  box-shadow: var(--shadow);
+}
+
+.scrolls {
+  flex: 1;
+  min-width: 0;
+  /* Room for the focus ring of a link. */
+  padding: 3px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.hint {
+  flex-direction: column;
+  font: var(--body);
+  line-height: 1.5;
+}
+
+.card.hint p + p {
+  margin: 0;
+}
+
+.hint button {
+  flex: none;
+  align-self: end;
+  min-width: var(--spacing-touch);
+  min-height: var(--spacing-touch);
+  margin-bottom: -10px;
+  padding: 0 6px;
+  font: inherit;
+  font-weight: 600;
+}
+
+/* In a low window, the button stands beside the text. */
+.side .hint {
+  flex-direction: row;
+  width: min(360px, var(--left-half));
+}
+
+.side .hint button {
+  align-self: center;
+  margin: 0;
+}
+
+/*
+ * The altitude stands at the upper right of the crosshair, and the card under the line of sources. That takes
+ * a window high enough for two lines of the card above the altitude, or wide enough for the card at the left
+ * of the crosshair.
+ *
+ * Else the altitude is at the lower right of the crosshair with the card under it, and both give way downwards
+ * when very large text needs the room. On a phone on its side they have the right half.
+ */
+@container not ((height >= calc(165px + 22.5rem)) or (width >= calc(240px + 17rem))) {
+  /* There is room for one of them. The one of the location never hides the one before it. */
+  .notice + .notice:not(.of-location) {
+    display: none;
+  }
+
+  main:not(.side) .head {
+    min-height: calc(var(--crosshair-top) + 1px - var(--top-edge));
+  }
+
+  /* With room for the card above the crosshair, it stands there, and the altitude ends the column. */
+  main:not(.side)[data-card-room='true'] .top:has(.card) {
+    bottom: calc(100% - var(--crosshair-top) - 11px - 1.25rem);
+  }
+
+  main:not(.side)[data-card-room='true'] .top:has(.card) .head {
+    min-height: 0;
+  }
+
+  main:not(.side)[data-card-room='true'] .card {
+    order: -1;
+    margin-bottom: 25px;
+  }
+
+  main:not(.side)[data-card-room='true'] .altitude:has(~ .card) {
+    margin-top: auto;
+  }
+
+  .side .top:has(.debug):not(:has(.card)) {
+    bottom: calc(var(--floor) - var(--less-high));
+  }
+
+  .side .card ~ .debug-room {
+    display: none;
+  }
+
+  .side .altitude {
+    position: absolute;
+    top: calc(var(--crosshair-top) + 9px - var(--top-edge));
+  }
+
+  .side .card {
+    --card-top: calc(var(--crosshair-top) + var(--altitude-reach) - var(--top-edge));
+    position: absolute;
+    top: var(--card-top);
+    left: calc(var(--half) + 15px - var(--left-edge));
+    right: 0;
+    width: auto;
+    max-height: calc(100% - var(--card-top));
+  }
+}
+
+@container (height >= calc(165px + 22.5rem)) or (width >= calc(240px + 17rem)) {
+  .altitude {
+    position: absolute;
+    bottom: calc(100% - var(--crosshair-top) + 9px + var(--top-edge));
+  }
+}
+
+@container (height >= calc(165px + 22.5rem)) {
+  .top:has(.card) {
+    bottom: calc(100% - var(--crosshair-top) + var(--altitude-reach));
+  }
+
+  .card {
+    width: min(320px, 100% - var(--column));
+  }
+}
+
+@container (width >= calc(240px + 17rem)) {
+  .top:has(.card) {
+    bottom: calc(var(--floor) - var(--less-high));
+  }
+
+  .card {
+    width: min(20rem, var(--left-half));
+  }
+}
+
+/* In a window that is wide but low, the line and the notice end at the left of the altitude. */
+@container (width >= calc(240px + 17rem)) and (height < calc(165px + 22.5rem)) {
+  .information,
+  .notices {
+    max-width: var(--left-half);
+  }
+}
+
+@container (width < 9rem) {
+  main:not(.side) .card {
+    width: 100%;
+  }
+}
+
+.card p + p {
+  margin-top: var(--spacing-2);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--spacing-5);
+  margin-top: var(--spacing-2);
+}
+
+.card .legend p {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin: 0;
+}
+
+.swatch {
+  flex: none;
+  width: 26px;
+  height: 17px;
+  border: 1.2px solid var(--ink);
+  border-radius: 3px;
+}
+
+/* As on the map at the opacity that the settings begin with. */
+.shaded {
+  background: rgb(58 100 150 / 60%);
+}
+
+/* Unknown (LOOK-3) */
+.hatched {
+  background: repeating-linear-gradient(135deg, var(--hatch) 0 2.5px, var(--fog) 2.5px 8px);
+}
+
+.card a {
+  /* A link breaks only when it is longer than a line. */
+  display: inline-block;
+  max-width: 100%;
+  /* A little more than the line's 24 pt, which are the least for a finger (LOOK-5). */
+  margin: -1px 0;
+  padding: 1px 0;
+  overflow-wrap: anywhere;
+  color: var(--link);
+}
+
+/*
+ * The debug box is the first to give way (VIEW-11): its room is what the others leave, down to the altitude or, at the
+ * left of the crosshair, to the lower edge. A line that finds no room there wraps into a second column, which is cut
+ * away. Without room for one line, the box goes.
+ */
+.debug-room {
+  align-self: stretch;
+  margin-right: var(--column);
+  flex: 1 1 0;
+  /* The distance to what stands above belongs to the room, so that it takes nothing when there is none. */
+  margin-top: calc(-1 * var(--spacing-2));
+  container: debug / size;
+}
+
+.side .debug-room {
+  max-width: var(--left-half);
+}
+
+.debug {
+  /* As far as the room reaches down beside the crosshair. */
+  --beside: 0px;
+  display: flex;
+  flex-flow: column wrap;
+  column-gap: 24px;
+  width: calc(35ch + 24px);
+  max-width: 100%;
+  max-height: calc(100cqh - var(--spacing-2) - var(--beside));
+  margin-top: var(--spacing-2);
+  padding: 8px 12px;
+  overflow-x: clip;
+  font: var(--debug);
+  background: rgb(255 255 255 / 92%);
+  border-radius: var(--rounded-md);
+  box-shadow: var(--shadow);
+}
+
+/* A float, because Android's screen reader gets a line in pieces whose parts are boxes. For it, the space stays, too. */
+.debug > * {
+  display: flow-root;
+  width: 100%;
+  white-space: pre-wrap;
+}
+
+.debug span + span {
+  float: right;
+}
+
+.debug .under {
+  padding-left: 1ch;
+}
+
+.pause {
+  position: relative;
+  font: inherit;
+}
+
+.pause + p {
+  margin-top: 3px;
+}
+
+/* It can be tapped on the height of a finger, below the area where a tap opens the card. */
+.pause::after {
+  content: '';
+  position: absolute;
+  inset: 5px -12px auto;
+  height: var(--spacing-touch);
+}
+
+/* In a room that is narrower than the box, a line can take two rows. */
+@container debug (height < calc(24px + 1.0625rem)) or ((width < calc(24px + 11.5rem)) and (height < calc(24px + 2.125rem))) {
+  .debug {
+    display: none;
+  }
+}
+
+@container (height >= calc(165px + 22.5rem)) {
+  .top:has(.debug) {
+    bottom: calc(100% - var(--crosshair-top) + var(--altitude-reach));
+  }
+}
+
+@container (width >= calc(240px + 17rem)) {
+  .top:has(.debug) {
+    bottom: calc(var(--floor) - var(--less-high));
+  }
+
+  .debug-room {
+    max-width: var(--left-half);
+  }
+}
+
+/* Upright, the altitude ends the column at the lower right of the crosshair, and the box stands above both. */
+@container room (height >= 8rem) and (not ((height >= calc(165px + 22.5rem)) or (width >= calc(240px + 17rem)))) {
+  main:not(.side) .top:has(.debug):not(:has(.card)) {
+    bottom: calc(100% - var(--crosshair-top) - 11px - 1.25rem);
+  }
+
+  main:not(.side) .top:has(.debug):not(:has(.card)) .head {
+    min-height: 0;
+  }
+
+  main:not(.side) .debug-room {
+    order: -1;
+  }
+
+  main:not(.side) .card ~ .debug-room {
+    display: none;
+  }
+
+  main:not(.side) .debug {
+    --beside: 25px;
+  }
+
+  @container debug (height < calc(49px + 1.0625rem)) or ((width < calc(24px + 11.5rem)) and (height < calc(49px + 2.125rem))) {
+    main:not(.side) .debug {
+      display: none;
+    }
+  }
+}
+
+/* With large text on a narrow phone, a notice needs its whole width for its text. */
+@container (width < 13.5rem) {
+  .notice .icon {
+    display: none;
+  }
+
+  .notice:has(button) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+}
+
+/* Where the notice leaves no room, it scrolls (VIEW-11). */
+@container (height < 8rem) {
+  .head:has(.notice) {
+    max-height: 100%;
+  }
+
+  /* Upright, the altitude stands below, and with the card two lines of that. */
+  main:not(.side) .head:has(.notice) {
+    max-height: calc(100% - 10px - 1.5rem);
+  }
+
+  main:not(.side) .top:has(.card) .head:has(.notice) {
+    max-height: calc(100% - 44px - 4.5rem);
+  }
+
+  /* The largest text leaves the card one line, and the notice one of its own. */
+  @container (width < 9rem) {
+    main:not(.side) .top:has(.card) .head:has(.notice) {
+      max-height: calc(100% - 44px - 3rem);
+    }
+  }
+
+  main:not(.side) .debug-room,
+  .head:has(.notice) ~ .debug-room {
+    display: none;
+  }
+
+  /* The debug box takes nothing from the notice. */
+  .top:has(.notice):has(.debug):not(:has(.card)) {
+    bottom: calc(var(--bottom-edge) - var(--less-high));
+  }
+
+  .head .notices {
+    flex-shrink: 1;
+    min-height: 0;
+  }
+
+  /* As low as it can be with all of its text. */
+  .notice {
+    align-items: flex-start;
+    padding-block: 2px;
+    line-height: 1.15;
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+
+  .notice .icon {
+    display: none;
+  }
+}
+
+/* For assistive technology alone. As it stays a part of the line, a screen reader hears the line in one piece. */
+.unseen {
+  font-size: 0;
+}
+
+/* For assistive technology alone (VIEW-10, INFO-5), and a button is seen while focused. */
+.quiet:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.quiet:focus-visible {
+  min-height: var(--spacing-touch);
+  padding: 0 var(--spacing-6);
+  font: var(--row);
+  background: var(--paper);
+  border-radius: var(--rounded-full);
+}
+
+/* Over the hours, so that the panel doesn't move. */
+.panel > .quiet:focus-visible {
+  position: absolute;
+  top: 0;
+  left: calc(var(--side) + var(--inset-left));
+  z-index: 1;
+  pointer-events: auto;
+}
+
+/* A page fills the window. In the wide layout it is a panel beside the map (DESIGN.md, Pages). */
+.page {
+  position: absolute;
+  inset: 0;
+  padding: 0 calc(var(--spacing-5) + var(--inset-right)) calc(var(--spacing-5) + var(--inset-bottom))
+    calc(var(--spacing-5) + var(--inset-left));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  /* Nothing that gets the focus hides under the header or the phone's own bar. In a low window the header has one line. */
+  scroll-padding: min(var(--inset-top) + 4.5rem, 40%) 0 var(--inset-bottom);
+  font: var(--body);
+  background: var(--paper);
+  /* Visible at once, because a hidden page takes no focus. */
+  transition:
+    opacity 200ms,
+    translate 200ms ease-out;
+}
+
+.page[data-open='false'] {
+  visibility: hidden;
+  transition-property: visibility, opacity, translate;
+  opacity: 0;
+  translate: 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main .page {
+    transition: none;
+  }
+}
+
+.wide .page {
+  left: auto;
+  width: calc(400px + var(--inset-right));
+  padding-inline: var(--spacing-6) calc(var(--spacing-6) + var(--inset-right));
+  border-left: 1px solid var(--fog);
+}
+
+.page header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  padding-top: var(--inset-top);
+  background: var(--paper);
+}
+
+/* The arrow stands above the texts, and its area for the finger reaches into the edge. */
+.back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  margin-left: -12px;
+}
+
+.wide .page header {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  padding-top: calc(var(--inset-top) + 12px);
+}
+
+.wide .back {
+  margin: 0 -12px 0 0;
+}
+
+.page h1,
+dialog h2,
+.panel h2 {
+  font: var(--headline);
+}
+
+.page h2 {
+  padding: 18px 0 4px;
+  font: var(--secondary);
+  font-weight: 600;
+  color: var(--slate);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 7px 0;
+  font: var(--row);
+}
+
+.page .row {
+  justify-content: space-between;
+}
+
+.page .row + .row,
+.page details + details {
+  border-top: 1px solid var(--fog);
+}
+
+summary .icon {
+  rotate: 90deg;
+}
+
+[open] > summary .icon {
+  rotate: -90deg;
+}
+
+.row small {
+  display: block;
+  font: var(--secondary);
+  color: var(--slate);
+}
+
+/* The whole row is the button, and what it says stands beside it. */
+.action {
+  position: relative;
+}
+
+.action button {
+  font: inherit;
+}
+
+.action button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.action button:focus-visible {
+  outline: none;
+}
+
+.action button:focus-visible::after {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.slider {
+  flex-wrap: wrap;
+  gap: 0;
+  padding-bottom: 0;
+}
+
+.page .slider p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  width: 100%;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.slider p span + span {
+  color: var(--slate);
+}
+
+.bar {
+  position: relative;
+  width: 100%;
+  height: var(--spacing-touch);
+  margin-top: -8px;
+}
+
+.track {
+  position: absolute;
+  inset: calc(50% - 3px) 0 auto;
+  height: 6px;
+  background: linear-gradient(to right, var(--ink) calc(9px + var(--share) * (100% - 18px)), var(--fog) 0);
+  border: 1px solid var(--ink);
+  border-radius: var(--rounded-full);
+}
+
+/*
+ * The iPhone moves a slider only from its thumb. So the thumb is as large as a finger, with the knob drawn in its middle,
+ * and the slider is so much longer than its track that the knob still ends where the track ends.
+ */
+.bar input {
+  --knob: radial-gradient(circle, var(--ink) 9px, transparent 9.6px);
+  appearance: none;
+  position: absolute;
+  inset: 0 -15px;
+  width: calc(100% + 30px);
+  height: 100%;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+/* The ring stands around the knob, because the area for the finger reaches into the texts. */
+.bar input:focus-visible {
+  --knob: radial-gradient(circle, var(--ink) 9px, var(--paper) 9.6px 11px, var(--ink) 11.6px 14px, transparent 14.6px);
+  outline: none;
+}
+
+.bar input::-webkit-slider-runnable-track {
+  height: 100%;
+}
+
+/* The iPhone gives every thumb a shadow, which would show the square around the knob. */
+.bar input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  background: var(--knob);
+  box-shadow: none;
+}
+
+.bar input::-moz-range-track {
+  background: none;
+}
+
+.bar input::-moz-range-thumb {
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  background: var(--knob);
+  border: 0;
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border: 1.8px solid var(--ink);
+  border-radius: var(--rounded-full);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  background: var(--paper);
+  border: 1.8px solid var(--ink);
+  border-radius: var(--rounded-full);
+}
+
+[aria-checked='true'] .switch {
+  background: var(--sun);
+}
+
+[aria-checked='true'] .switch::after {
+  left: 24px;
+  background: var(--ink);
+}
+
+.page p {
+  padding: 3px 0;
+}
+
+.page a {
+  display: inline-block;
+  padding: 1px 0;
+  color: var(--link);
+}
+
+/* The page `Offline maps` (DESIGN.md, Components). */
+.primary {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 6px;
+  padding: 6px var(--spacing-4);
+  font: var(--row);
+  font-weight: 600;
+  text-align: center;
+  background: var(--sun);
+  border: 1.5px solid var(--ink);
+  border-radius: 26px;
+}
+
+.primary[aria-disabled='true'] {
+  color: var(--slate);
+  background: var(--fog);
+  border-color: transparent;
+  cursor: default;
+}
+
+.page .note {
+  padding: var(--spacing-2) 0 0;
+  font: var(--secondary);
+  color: var(--slate);
+}
+
+.page .none {
+  padding: 16px 0;
+  color: var(--slate);
+}
+
+.page ul {
+  padding: 0;
+  list-style: none;
+}
+
+.region {
+  display: flex;
+  align-items: center;
+  padding: 6px 0 8px;
+}
+
+.region + .region {
+  border-top: 1px solid var(--fog);
+}
+
+.region > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.region div button {
+  display: block;
+  width: 100%;
+  min-height: var(--spacing-touch);
+  font: var(--row);
+}
+
+.region small {
+  display: block;
+  font: var(--secondary);
+  font-variant-numeric: tabular-nums;
+  color: var(--slate);
+}
+
+.region > button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+}
+
+/* The bin stands above the end of the lines, and its area for the finger reaches into the edge. */
+.region > button:last-child {
+  margin-right: -12px;
+}
+
+.progress {
+  height: 6px;
+  margin-top: 2px;
+  overflow: hidden;
+  background: var(--fog);
+  border-radius: var(--rounded-full);
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.page .amount {
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding: 7px 0;
+}
+
+.amount span + span {
+  font-variant-numeric: tabular-nums;
+  color: var(--slate);
+}
+
+/* The search (DESIGN.md): its field looks like the pill and stands where the pill stood. */
+.search {
+  padding: 0 0 calc(var(--spacing-5) + max(var(--inset-bottom), var(--keyboard)));
+  scroll-padding-bottom: max(var(--inset-bottom), var(--keyboard));
+}
+
+.search header {
+  padding: var(--top-edge) calc(var(--edge) + var(--inset-right)) var(--spacing-2) var(--left-edge);
+}
+
+.query {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--spacing-touch);
+  padding: 0 2px;
+  font: var(--row);
+  background: var(--paper);
+  border-radius: calc(var(--spacing-touch) / 2);
+  box-shadow: var(--shadow);
+}
+
+.search .query button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  margin: 0;
+}
+
+.typed {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+
+.typed > * {
+  grid-area: 1 / 1;
+}
+
+.typed span {
+  padding: 2px 8px 2px 0;
+  color: var(--slate);
+}
+
+/* The cursor shows that it has the focus. */
+.typed input {
+  width: 100%;
+  height: 100%;
+  min-height: var(--spacing-touch);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  appearance: none;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.typed input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.found {
+  padding: 0 calc(var(--spacing-5) + var(--inset-right)) 0 calc(var(--spacing-5) + var(--inset-left));
+}
+
+.found h2 {
+  padding: 10px 0 2px;
+}
+
+.found p {
+  padding: 10px 0 4px;
+  font: var(--secondary);
+  color: var(--slate);
+}
+
+.found li + li {
+  border-top: 1px solid var(--fog);
+}
+
+/* With large text, the distance stands under the name. */
+.found .row {
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.found .row > span {
+  flex: 1 1 min(9em, 100%);
+}
+
+.found .row > small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.found > p {
+  padding: 10px 0 0;
+  font: var(--small);
+  border-top: 1px solid var(--fog);
+}
+
+.found a {
+  padding: 2px 0;
+}
+
+/* In the wide layout, the pill grows to a card over the map. */
+.wide .search {
+  inset: var(--top-edge) auto auto var(--left-edge);
+  width: min(400px, var(--left-half));
+  max-height: max(
+    min(var(--room), 100% - var(--top-edge) - var(--keyboard) - var(--spacing-2)),
+    var(--spacing-touch)
+  );
+  padding: 0;
+  scroll-padding-bottom: 0;
+  border: 0;
+  border-radius: calc(var(--spacing-touch) / 2);
+  box-shadow: var(--shadow);
+  clip-path: inset(-8px round 32px);
+  transition:
+    opacity 200ms,
+    clip-path 200ms ease-out;
+}
+
+.wide .search[data-open='false'] {
+  clip-path: inset(0 30% calc(100% - var(--spacing-touch)) 0 round calc(var(--spacing-touch) / 2));
+  transition-property: visibility, opacity, clip-path;
+  translate: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wide .search {
+    transition: none;
+  }
+}
+
+.wide .search header {
+  flex-direction: row;
+  min-height: 0;
+  padding: 0;
+}
+
+.wide .query {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.wide .found:has(p, li) {
+  padding-bottom: var(--spacing-2);
+  border-top: 1px solid var(--fog);
+}
+
+/* The choice behind a setting, and the website's date and time (DESIGN.md). */
+dialog {
+  width: min(400px, 100% - 2 * var(--spacing-6));
+  /* It stays above the keyboard. */
+  inset-block: 0 var(--keyboard);
+  max-height: calc(100% - var(--keyboard) - 2 * max(var(--spacing-6), var(--inset-top), var(--inset-bottom)));
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  color: inherit;
+  background: var(--paper);
+  border: 0;
+  border-radius: var(--rounded-lg);
+  box-shadow: var(--shadow);
+}
+
+dialog::backdrop {
+  background: rgb(20 32 43 / 40%);
+}
+
+dialog h2 {
+  padding-bottom: 8px;
+}
+
+.choice > div,
+.question > div {
+  padding: 22px 22px 10px;
+}
+
+/* A field for a name (DESIGN.md, Components). */
+.question input {
+  width: 100%;
+  min-height: 52px;
+  margin: 6px 0 10px;
+  padding: 0 12px;
+  font: var(--row);
+  color: inherit;
+  appearance: none;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--rounded-md);
+}
+
+.question .answers {
+  gap: 8px 16px;
+}
+
+.destructive {
+  color: var(--here);
+}
+
+.choice .row {
+  gap: 14px;
+}
+
+.ring {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1.8px solid var(--ink);
+  border-radius: var(--rounded-full);
+}
+
+[aria-checked='true'] .ring {
+  background: var(--sun);
+}
+
+[aria-checked='true'] .ring::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--ink);
+  border-radius: var(--rounded-full);
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.answers button {
+  min-width: var(--spacing-touch);
+  min-height: var(--spacing-touch);
+  padding: 0 6px;
+  font: var(--row);
+  font-weight: 600;
+}
+
+:disabled,
+:disabled .icon,
+.answers [aria-disabled='true'],
+.action [aria-disabled='true'] {
+  color: var(--hatch);
+  fill: var(--hatch);
+  cursor: default;
+}
+
+.date,
+.time-dialog {
+  max-width: calc(100% - 2 * var(--edge-phone));
+  font: var(--body);
+  font-variant-numeric: tabular-nums;
+}
+
+.date > div,
+.time-dialog > div {
+  padding: 18px 6px 8px;
+}
+
+.date h2,
+.time-dialog h2 {
+  padding: 0 var(--spacing-4);
+}
+
+.date .answers,
+.time-dialog .answers {
+  padding-inline: 10px;
+}
+
+.date .answers button,
+.time-dialog .answers button {
+  padding-inline: 10px;
+}
+
+/* A month has four to six weeks. The arrows keep their place. */
+.date {
+  width: max(366px, 14rem + 30px);
+  margin-top: max(var(--spacing-6), var(--inset-top), 50dvh - 15.5rem);
+}
+
+.date > div {
+  padding-inline: 15px;
+  container: date / inline-size;
+}
+
+.time-dialog {
+  width: fit-content;
+  min-width: 296px;
+}
+
+.months {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 4px;
+}
+
+/* Large text puts the arrows under the lists. */
+@container date (width < calc(176px + 8.5rem)) {
+  .months {
+    flex-wrap: wrap;
+    justify-content: space-around;
+  }
+
+  .months button {
+    order: 1;
+  }
+}
+
+.months button,
+.field button {
+  display: grid;
+  place-items: center;
+  min-width: var(--spacing-touch);
+  height: var(--spacing-touch);
+}
+
+.months button:first-child .icon,
+.field button:first-child .icon {
+  rotate: 180deg;
+}
+
+/* A list with a look of its own: the text and a chevron. */
+.list {
+  display: flex;
+  align-items: center;
+  position: relative;
+  max-width: 100%;
+}
+
+.list .icon {
+  position: absolute;
+  right: 6px;
+  rotate: 90deg;
+  pointer-events: none;
+}
+
+.list select {
+  max-width: 100%;
+  min-height: var(--spacing-touch);
+  padding: 0 32px 0 8px;
+  font: var(--row);
+  font-weight: 600;
+  color: inherit;
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: var(--rounded-sm);
+  cursor: pointer;
+}
+
+.date table {
+  table-layout: fixed;
+  width: 100%;
+  border-spacing: 0;
+}
+
+/* `We` in place of `Wed`. */
+@container date (width < 12.25rem) {
+  .date th span {
+    display: none;
+  }
+}
+
+.date th {
+  height: 28px;
+  padding: 0;
+  font: var(--small);
+  color: var(--slate);
+}
+
+.date td {
+  padding: 0;
+}
+
+.date td button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: max(var(--spacing-touch), 2rem);
+  font: inherit;
+}
+
+.date td span {
+  display: grid;
+  place-items: center;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  border: 1.8px solid transparent;
+  border-radius: var(--rounded-full);
+}
+
+.date [aria-pressed='true'] span {
+  font-weight: 600;
+  background: var(--sun);
+  border-color: var(--ink);
+}
+
+.date [aria-current]::after {
+  content: '';
+  position: absolute;
+  bottom: 9px;
+  left: calc(50% - 8px);
+  width: 16px;
+  height: 2px;
+  background: var(--ink);
+  border-radius: 1px;
+}
+
+.clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0;
+  padding: 0 38px;
+  font: 600 2rem / 1.2 var(--font);
+}
+
+.field {
+  display: grid;
+}
+
+.field button:first-child .icon {
+  rotate: -90deg;
+}
+
+.field button:last-child .icon {
+  rotate: 90deg;
+}
+
+.field input {
+  width: max(88px, 2.75rem);
+  height: max(64px, 2.75rem);
+  padding: 0;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: inherit;
+  background: var(--paper);
+  border: 1.8px solid var(--ink);
+  border-radius: var(--rounded-md);
+}
+
+.time-dialog p {
+  padding: 0 var(--spacing-4);
+  font: var(--secondary);
+  text-align: center;
+}
+
+/* The information panel (INFO-3, DESIGN.md). Its upper edge is the ridge, and the map above that can be used. */
+.panel {
+  /* Where the texts start, and their distance from the sides. */
+  --side: 20px;
+  position: absolute;
+  inset: auto 0 0;
+  /* Nothing in it comes before a card. */
+  isolation: isolate;
+  container: panel / inline-size;
+  pointer-events: none;
+}
+
+.wide .panel,
+.side .panel {
+  --side: 28px;
+}
+
+/* All of it moves the sun (INFO-5). */
+.picture {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: ew-resize;
+  /* For all in it: browsers pass over this rule on the paths themselves, and would take a finger's drag for themselves. */
+  touch-action: none;
+}
+
+.ridge {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.ridge path {
+  fill: none;
+}
+
+.ridge .land {
+  fill: var(--paper);
+  filter: drop-shadow(0 -1px 3px rgb(20 32 43 / 35%));
+  pointer-events: fill;
+}
+
+/* Not seen: the ridge, the path and all below them, and half a touch target around that. */
+.ridge .reach {
+  stroke-width: var(--spacing-touch);
+  stroke-linejoin: round;
+  pointer-events: all;
+}
+
+.fog {
+  fill: var(--fog);
+}
+
+.hatch {
+  fill: var(--hatch);
+}
+
+.ridge .unknown {
+  fill: url(#unknown);
+}
+
+.ridge .edge {
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  opacity: 0.6;
+}
+
+.ridge .edge[data-faded='true'] {
+  stroke: var(--hatch);
+  stroke-dasharray: 4 4;
+  opacity: 1;
+}
+
+.ridge .halo {
+  stroke: var(--paper);
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+
+.ridge .path {
+  stroke: var(--slate);
+  stroke-width: 1.5;
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+}
+
+.lit path {
+  stroke: var(--ink);
+  stroke-width: 6.5;
+  stroke-linecap: round;
+}
+
+.lit path + path {
+  stroke: var(--sun);
+  stroke-width: 4;
+}
+
+.ridge text {
+  font: var(--small);
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  fill: var(--slate);
+}
+
+/* The sun with its time, over the line of 0°, which is the upper edge of the panel's box. */
+.sun {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.sun > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.needle {
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--ink);
+}
+
+.time,
+.grip {
+  pointer-events: auto;
+}
+
+.sun > .time {
+  width: 3.75rem;
+  text-align: center;
+  font: var(--time-label);
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+  border-radius: var(--rounded-md);
+  box-shadow: var(--shadow);
+}
+
+.grip {
+  display: grid;
+  place-items: center;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  margin: calc(var(--spacing-touch) / -2);
+}
+
+/* What a keyboard and a screen reader get of the sun. The finger has the sun itself. */
+.grip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.grip:has(:focus-visible) .disc {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: var(--rounded-full);
+}
+
+.disc {
+  display: block;
+  overflow: visible;
+}
+
+.disc circle {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-dasharray: 3 3;
+}
+
+.disc [data-state='sun'] {
+  fill: var(--sun);
+  stroke-dasharray: none;
+}
+
+.disc [data-state='night'] {
+  fill: var(--night);
+  stroke-dasharray: none;
+}
+
+.disc [data-state='unknown'] {
+  fill: url(#unknown);
+}
+
+.disc [data-state='loading'] {
+  fill: var(--fog);
+}
+
+/* From the crosshair towards the sun (INFO-10). */
+.sun-line {
+  position: absolute;
+  top: var(--crosshair-top);
+  left: 50%;
+  pointer-events: none;
+}
+
+.sun-line > * {
+  position: absolute;
+  overflow: visible;
+}
+
+.sun-line > span {
+  margin: -9px;
+}
+
+.sun-line path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.sun-line .halo {
+  stroke: var(--paper);
+  stroke-width: 5;
+}
+
+.sun-line [data-state='shade'] {
+  stroke-dasharray: 5 5;
+}
+
+.sun-line [data-state='unknown'],
+.sun-line [data-state='loading'] {
+  stroke-dasharray: 1 6;
+}
+
+.body {
+  position: relative;
+  max-height: var(--body-limit);
+  padding: 0 calc(var(--side) + var(--inset-right)) max(15px, var(--inset-bottom)) calc(var(--side) + var(--inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+  pointer-events: auto;
+}
+
+.answer {
+  overflow-wrap: anywhere;
+}
+
+.answer h2 {
+  padding-right: 36px;
+}
+
+.answer p {
+  min-height: 1.25rem;
+  font: var(--secondary);
+  color: var(--slate);
+}
+
+/* A period breaks only when it is longer than a line. */
+.answer p span {
+  white-space: nowrap;
+}
+
+@container panel (width < 16rem) {
+  .answer p span {
+    display: inline-block;
+    white-space: normal;
+  }
+}
+
+.show-details {
+  position: absolute;
+  top: calc((1.625rem - var(--spacing-touch)) / 2);
+  right: calc(var(--side) + var(--inset-right) - 12px);
+  display: grid;
+  place-items: center;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+}
+
+.show-details .icon {
+  rotate: -90deg;
+}
+
+.show-details[aria-expanded='true'] .icon {
+  rotate: 90deg;
+}
+
+.when {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+  margin-top: 5px;
+  font: var(--body);
+  background: var(--paper);
+}
+
+/* Only where something scrolls, because it costs the browser a layer (INFO-3). */
+.body[data-row-stays='true'] .when {
+  position: sticky;
+  bottom: 0;
+  /* Nothing shows below the row. */
+  box-shadow: 0 max(15px, var(--inset-bottom)) var(--paper);
+}
+
+.when button {
+  font: inherit;
+  min-width: var(--spacing-touch);
+  min-height: var(--spacing-touch);
+}
+
+.when .now {
+  margin-left: auto;
+  text-align: right;
+  font-weight: 600;
+}
+
+.details {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 200ms ease-out,
+    visibility 200ms;
+}
+
+.details[data-open='true'] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .details {
+    transition: none;
+  }
+}
+
+.details > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.details dl {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 2), 1fr);
+  column-gap: 24px;
+}
+
+.details dl:first-child {
+  margin-top: 10px;
+}
+
+.details dl:last-child {
+  --columns: 1;
+}
+
+.details dl > div,
+.details p {
+  min-height: var(--detail, 38px);
+  padding: 4px 0;
+  font: var(--secondary);
+  border-top: 1px solid var(--fog);
+}
+
+.details dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 8px;
+}
+
+.details p {
+  display: flex;
+  align-items: center;
+}
+
+.details dt {
+  color: var(--slate);
+}
+
+.details dd {
+  margin-left: auto;
+}
+
+@container panel (width < 20rem) {
+  .details dl {
+    --columns: 1;
+  }
+}
+
+/* In a window that is wide, everything but the details shares one row, as long as it fits. */
+.wide .body,
+.side .body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: var(--spacing-4);
+}
+
+.wide .panel h2 {
+  font-size: 1.375rem;
+}
+
+.wide .answer,
+.side .answer {
+  flex: 1;
+}
+
+.wide .answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--spacing-4);
+  /* Its first line stands beside the buttons. */
+  padding-top: max(0px, (var(--spacing-touch) - 1.375rem * 1.3) / 2);
+}
+
+.wide .answer h2,
+.side .answer h2 {
+  padding: 0;
+}
+
+.wide .when,
+.side .when {
+  order: 1;
+  margin: 0 26px 0 auto;
+}
+
+.wide .body[data-row-stays='true'] .when,
+.side .body[data-row-stays='true'] .when {
+  top: 0;
+  z-index: 1;
+  box-shadow: none;
+  /* The details go under it on the whole width. */
+  border-image: linear-gradient(var(--paper), var(--paper)) 0 fill / 0 / 0 100vw;
+}
+
+/* What stands beside the row stays with it. */
+.body[data-row-stays='true'][data-row-beside='true'] .answer {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper);
+}
+
+/* Its area for the finger is wider than the text, and reaches into the gaps. */
+.wide .now,
+.side .now {
+  margin-left: -10px;
+  padding: 0 10px;
+}
+
+.wide .details,
+.side .details {
+  --columns: 4;
+  order: 2;
+  flex-basis: 100%;
+}
+
+.wide .show-details,
+.side .show-details {
+  top: 0;
+  z-index: 2;
+}
+
+.side .details {
+  --detail: 32px;
+}
+
+.side .details dl:last-child {
+  margin-bottom: 6px;
+}
