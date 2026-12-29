@@ -18,10 +18,10 @@ class OldWebViewTest {
     @Test
     fun saysThatTheWebViewIsTooOld() {
         Phone.report("WEB VIEW ${WebView.getCurrentWebViewPackage()?.versionName}")
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        ActivityScenario.launch(MainActivity::class.java).use {
             val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
             assertNotNull(device.wait(Until.findObject(By.text("Sunshine needs a newer version of Android System WebView.")), 20_000))
-            Phone(scenario).picture("web-view-too-old")
+            Phone().picture("web-view-too-old")
         }
     }
 }

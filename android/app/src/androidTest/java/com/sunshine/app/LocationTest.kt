@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -54,6 +55,8 @@ class LocationTest : PhoneTest() {
     @After
     fun giveBackTheService() {
         timer?.cancel()
+        // A button that still pulsed would keep a slow phone from closing the app.
+        switchLocation(false)
         manager.allProviders.filter { it == source || it == LocationManager.NETWORK_PROVIDER }.forEach { runCatching { manager.removeTestProvider(it) } }
         switchLocation(true)
         Phone.keepResults()
@@ -82,17 +85,20 @@ class LocationTest : PhoneTest() {
         manager.setTestProviderEnabled(source, true)
     }
 
-    private fun give(source: String, lat: Double, lon: Double, accuracyM: Float) =
-        manager.setTestProviderLocation(
-            source,
+    private fun give(source: String, lat: Double, lon: Double, accuracyM: Float) {
+        val location =
             Location(source).apply {
                 latitude = lat
                 longitude = lon
                 accuracy = accuracyM
                 time = System.currentTimeMillis()
                 elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-            },
-        )
+            }
+        // Android 10 makes its approximate position from this copy, which the network's own source puts there.
+        val copy = Bundle().apply { putParcelable("noGPSLocation", Location(location)) }
+        if (source == LocationManager.NETWORK_PROVIDER) location.extras = copy
+        manager.setTestProviderLocation(source, location)
+    }
 
     /** The user stands there from now on. */
     private fun standAt(lat: Double, lon: Double, accuracyM: Float = 5f) {
@@ -166,10 +172,10 @@ class LocationTest : PhoneTest() {
         assertTrue("The dot has moved with the map", hasRedDot("location-moved", 60.0))
     }
 
-    /** Whether the dot is so far to the right of the crosshair. */
+    /** Whether the dot is so far to the right of the crosshair, whose own point covers the middle of the dot. */
     private fun hasRedDot(picture: String, right: Double = 0.0): Boolean {
-        val (red, green, blue) =
-            phone.colourAt(phone.picture(picture), phone.box(".crosshair", "left") + 12 + right, phone.box(".crosshair", "top") + 12)
+        val (x, y) = phone.box(".crosshair", "left") + 12 + 4 to phone.box(".crosshair", "top") + 12
+        val (red, green, blue) = phone.colourAt(phone.picture(picture), x + right, y)
         return red > 150 && green < 90 && blue < 90
     }
 
@@ -243,6 +249,7 @@ class LocationTest : PhoneTest() {
         tapLocation()
         waitForNotice("Location access is off for Sunshine.Settings")
         assertEquals(listOf(false, "idle"), listOf(isAsked, state))
+        phone.rest()
         phone.picture("location-refused")
         phone.tapOn(".of-location button")
         waitUntil("the settings of the app", 10) { opened == listOf("android.settings.APPLICATION_DETAILS_SETTINGS package:$APP") }
@@ -261,11 +268,14 @@ class LocationTest : PhoneTest() {
     fun aSwitchedOffLocationIsSaid() {
         val opened = noteOpened()
         allowPrecise()
+        // Without a position, the button waits until the switch goes off. The simulated phone would have one of its own.
+        pretend(source)
         switchLocation(false)
         launchMap()
         tapLocation()
         waitForNotice("Location is switched off.Settings")
         assertEquals("idle", state)
+        phone.rest()
         phone.picture("location-off")
         phone.tapOn(".of-location button")
         waitUntil("the settings of the location", 10) { opened == listOf("android.settings.LOCATION_SOURCE_SETTINGS") }
@@ -273,8 +283,6 @@ class LocationTest : PhoneTest() {
         switchLocation(true)
         comeBack()
         assertEquals(listOf(null, "idle"), listOf(notice, state))
-        // Without a position, the button waits until the switch goes off.
-        pretend(source)
         tapLocation()
         waitForState("waiting")
         switchLocation(false)
@@ -299,10 +307,10 @@ class LocationTest : PhoneTest() {
         report("THE PHONE SAYS ${phone.coordinates}")
     }
 
-    /** What the app asks of the phone's service at the moment. */
+    /** What the app asks of the phone's service at the moment. Its name also stands beside the source that the test plays. */
     private fun questions(): List<String> {
         val lines = shell("dumpsys location").lines()
-        return lines.takeWhile { "vent Log" !in it && "istorical" !in it }.filter { APP in it && "10000000" !in it }
+        return lines.takeWhile { "vent Log" !in it && "istorical" !in it }.filter { APP in it && "10000000" !in it && "identity=" !in it }
     }
 
     /** E06-REQ-24, E06-REQ-21, E06-REQ-07 */

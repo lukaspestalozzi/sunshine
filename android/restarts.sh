@@ -157,7 +157,8 @@ sleep 2
 if has_recent; then fail 'the backup has recent entries'; fi
 echo 'Restored: the settings, and neither a place nor the last view'
 
-phone input keyevent KEYCODE_BACK
+# The phone's own Back would first take the keyboard away.
+tap Back
 await shows "$alps"
 for kind in COARSE FINE; do phone pm grant $app android.permission.ACCESS_${kind}_LOCATION; done
 tap 'My location'

@@ -12,10 +12,12 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
-import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import java.io.File
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.math.asinh
@@ -25,28 +27,42 @@ import org.json.JSONObject
 import org.json.JSONTokener
 
 /** The app on the simulated phone, as a user and as the page see it. All lengths are in pt. */
-class Phone(private val scenario: ActivityScenario<MainActivity>) {
+class Phone {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val automation = instrumentation.uiAutomation
 
     val density: Float
         get() = instrumentation.targetContext.resources.displayMetrics.density
 
+    /**
+     * Does something with the app's screen when the app has nothing else to do, at the latest after 2 s.
+     * `ActivityScenario.onActivity` waits without a limit, and a slow phone never comes to rest while the location button pulses.
+     */
+    private fun onScreen(what: (MainActivity) -> Unit) {
+        val rest = CountDownLatch(1)
+        instrumentation.waitForIdle(rest::countDown)
+        rest.await(2, TimeUnit.SECONDS)
+        instrumentation.runOnMainSync {
+            val screens = ActivityLifecycleMonitorRegistry.getInstance()
+            what(LIVING.flatMap(screens::getActivitiesInStage).filterIsInstance<MainActivity>().first())
+        }
+    }
+
     /** The value of a JavaScript expression in the page, or null. A page that is just being replaced never answers. */
     fun page(expression: String): Any? {
         val value = CompletableFuture<String>()
-        scenario.onActivity { it.web!!.evaluateJavascript(expression, value::complete) }
+        onScreen { it.web!!.evaluateJavascript(expression, value::complete) }
         val json = try { value.get(10, TimeUnit.SECONDS) } catch (_: TimeoutException) { return null }
         return JSONTokener(json).nextValue().takeIf { it != JSONObject.NULL }
     }
 
-    fun load(address: String) = scenario.onActivity { it.web!!.loadUrl(address) }
+    fun load(address: String) = onScreen { it.web!!.loadUrl(address) }
 
     /** The height of the system's status bar. The simulated phone with Android 17 has none. */
     val statusBar: Double
         get() {
             var top = 0
-            scenario.onActivity {
+            onScreen {
                 top = ViewCompat.getRootWindowInsets(it.window.decorView)!!.getInsets(WindowInsetsCompat.Type.statusBars()).top
             }
             return top / density.toDouble()
@@ -341,6 +357,8 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
     fun hears(text: Regex) = find(screen) { text.matches(it.text ?: "") } != null
 
     companion object {
+        private val LIVING = listOf(Stage.RESUMED, Stage.PAUSED, Stage.STARTED, Stage.STOPPED, Stage.CREATED)
+
         private val results: String?
             get() = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
 
@@ -358,12 +376,16 @@ class Phone(private val scenario: ActivityScenario<MainActivity>) {
          */
         fun makeResults() {
             shell("mkdir -p ${results ?: return}")
+            // The next lines go to the end of those before.
+            shell("cp $KEPT/report.txt $results")
         }
 
         fun keepResults() {
-            shell("mkdir -p /data/local/tmp/results")
-            shell("cp -r ${results ?: return}/. /data/local/tmp/results")
+            shell("mkdir -p $KEPT")
+            shell("cp -r ${results ?: return}/. $KEPT")
         }
+
+        private const val KEPT = "/data/local/tmp/results"
 
         /** What a command says that runs with the rights of `adb shell`. */
         fun shell(command: String): String {

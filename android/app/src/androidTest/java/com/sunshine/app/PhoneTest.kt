@@ -78,7 +78,7 @@ abstract class PhoneTest {
 
     protected fun launch(view: String = ALPS) {
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        phone = Phone(scenario)
+        phone = Phone()
         waitUntil("the view $view") { phone.coordinates == view }
         assertTrue("The phone is upright", phone.width < phone.height)
     }
