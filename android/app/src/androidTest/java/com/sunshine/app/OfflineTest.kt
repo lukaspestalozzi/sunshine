@@ -131,8 +131,12 @@ class OfflineTest : PhoneTest() {
     fun theTilesAreInAFolderThatNoBackupTakes() {
         launchMap()
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
-        val large = context.dataDir.walk().filter { it.isFile && it.length() > 100_000 && "app_webview" !in it.path && "cache" !in it.path }.toList()
-        assertTrue(large.isNotEmpty())
-        assertEquals(emptyList<String>(), large.map { it.path }.filterNot { it.startsWith(context.noBackupFilesDir.path) })
+        val files = { context.dataDir.walk().filter { it.isFile && "app_webview" !in it.path && "cache" !in it.path }.toList() }
+        val large = { files().filter { it.length() > 100_000 } }
+        // The phone writes a tile after its request has ended, and a file is this large only with several tiles in it.
+        val end = System.nanoTime() + 10_000_000_000
+        while (large().isEmpty() && System.nanoTime() < end) Thread.sleep(100)
+        assertTrue("A large file among ${files().map { "${it.path}: ${it.length()}" }}", large().isNotEmpty())
+        assertEquals(emptyList<String>(), large().map { it.path }.filterNot { it.startsWith(context.noBackupFilesDir.path) })
     }
 }
