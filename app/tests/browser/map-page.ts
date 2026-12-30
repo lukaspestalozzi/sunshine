@@ -425,7 +425,8 @@ export class MapPage {
   /** Waits for the answer to a text that was just typed. */
   async searchFor(text: string): Promise<void> {
     await this.field.fill(text);
-    await expect(this.searchPage.getByRole('status')).toHaveText('');
+    // The notice is gone, and the status only tells a screen reader how many there are.
+    await expect(this.searchPage.getByRole('status')).toHaveText(/^\d+ places? found$/);
     await expect(this.entries.first()).toBeVisible();
   }
 

@@ -5,7 +5,8 @@
 #   phone.sh restart                         restarts the running phone and waits for it
 #   phone.sh take-web-view <file>            copies the phone's web view into a file
 #   phone.sh give-web-view <file>            gives the phone this web view
-#   phone.sh picture <apk> <file>            starts the app as it is delivered, with the real map, and takes a picture
+#   phone.sh picture <apk> <file>            starts the app as it is delivered, with the real map, takes a picture,
+#                                            and fails when the app has ended or doesn't show the map screen
 #   phone.sh stop
 set -euo pipefail
 
@@ -106,6 +107,15 @@ case $1 in
     "$adb" shell am start -W -n com.sunshine.app/.MainActivity
     sleep 15
     "$adb" exec-out screencap -p > "$3"
+    # A picture alone can't fail. The app must still run, and its page must show a control of the map screen.
+    "$adb" shell pidof com.sunshine.app > /dev/null || fail "the delivered app has ended"
+    for _ in 1 2 3 4 5 6; do
+      "$adb" shell uiautomator dump /sdcard/delivered.xml > /dev/null 2>&1 || true
+      seen=$("$adb" shell cat /sdcard/delivered.xml 2> /dev/null || true)
+      if [[ $seen == *'Map information'* ]]; then exit 0; fi
+      sleep 5
+    done
+    fail "the delivered app doesn't show the map screen"
     ;;
   stop)
     "$adb" emu kill

@@ -80,7 +80,7 @@ test('E05-REQ-07, E05-REQ-10, E05-REQ-11: offline, the saved places show for one
   await sunshine.field.fill('lauterbrunnen');
   await expect.poll(() => titles(sunshine)).toEqual(['Lauterbrunnen']);
   await sunshine.page.context().setOffline(false);
-  await expect(status(sunshine)).toHaveText('');
+  await expect(status(sunshine)).toHaveText('1 place found');
   await expect.poll(() => sunshine.searches.length).toBe(2);
 });
 
