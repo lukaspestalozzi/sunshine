@@ -21,7 +21,6 @@ import java.util.Timer
 import kotlin.concurrent.fixedRateTimer
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -303,7 +302,9 @@ class LocationTest : PhoneTest() {
         launch()
         tapLocation()
         waitUntil("a position", 90) { state == "ready" }
-        assertNotEquals(ALPS, phone.coordinates)
+        // A position that came before the tap makes the button ready at once, while the map has yet to go there.
+        waitUntil("the map to go there", 10) { phone.coordinates != ALPS }
+        phone.rest()
         report("THE PHONE SAYS ${phone.coordinates}")
     }
 
