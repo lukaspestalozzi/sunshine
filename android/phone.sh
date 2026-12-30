@@ -69,8 +69,14 @@ case $1 in
     package="system-images;$2;x86_64"
     name=${2//;/-}
     log=${RUNNER_TEMP:-/tmp}/phone-$name.log
+    # Unpacking the download fails now and then ("Error reading Zip content", two jobs of one round in December 2026),
+    # so it gets three tries of 5 minutes, each without what the try before left in the SDK manager's folder for its work.
+    fetch() {
+      rm -rf "$sdk/.temp"
+      { yes || true; } 2> /dev/null | timeout 300 "$sdk/cmdline-tools/latest/bin/sdkmanager" --install emulator "$package" > /dev/null
+    }
     if ! [ -x "$sdk/emulator/emulator" ] || ! [ -d "$sdk/${package//;//}" ]; then
-      { yes || true; } 2> /dev/null | "$sdk/cmdline-tools/latest/bin/sdkmanager" --install emulator "$package" > /dev/null
+      fetch || fetch || fetch
     fi
     mkdir -p "$ANDROID_AVD_HOME"
     echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name "$name" --package "$package" --device pixel_5 > /dev/null
