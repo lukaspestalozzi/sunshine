@@ -36,6 +36,8 @@ class DownloadNotice(private val context: Context) {
     /** Shows how far the download is in the notification that is there. */
     fun show(percent: Int) = manager.notify(ID, of(percent))
 
+    fun remove() = manager.cancel(ID)
+
     companion object {
         const val ID = 1
         private const val CHANNEL = "downloads"
