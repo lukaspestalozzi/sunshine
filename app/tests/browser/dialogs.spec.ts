@@ -92,6 +92,30 @@ for (const [name, open, change] of [
   });
 }
 
+test('E03-REQ-28: a drag that begins in the dialog and ends beside it doesn’t close it', async ({ sunshine }) => {
+  await sunshine.openAt(NOON);
+  await sunshine.time.click();
+  const hour = field(sunshine, 'Hour');
+  await hour.fill('9');
+  // As when the mouse selects the text of a field and is let go beside the dialog.
+  const { x, y, width, height } = await boxOf(hour);
+  const { page } = sunshine;
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(4, 400, { steps: 5 });
+  await page.mouse.up();
+  await expect(dialog(sunshine, 'Time')).toBeVisible();
+  await expect(hour).toHaveValue('9');
+  // And one that begins beside it and ends in it.
+  await page.mouse.move(4, 400);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2, y + height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(dialog(sunshine, 'Time')).toBeVisible();
+  await page.mouse.click(4, 400);
+  await expect(dialog(sunshine, 'Time')).toHaveCount(0);
+});
+
 test('E03-REQ-26: the months, their first weekday, and the first and the last one', async ({ sunshine }) => {
   await sunshine.openAt(NOON);
   await sunshine.date.click();
@@ -236,6 +260,19 @@ test('E03-REQ-27, E03-REQ-29: `OK` waits for a time that a clock can show', asyn
     await part.press('Enter');
     await expect(dialog(sunshine, 'Time')).toBeVisible();
   }
+  // Nothing moves when the line about the clock comes and goes, at the usual and at large text.
+  for (const percent of [100, 200]) {
+    await sunshine.page.evaluate((size) => document.documentElement.style.setProperty('font-size', size), `${percent}%`);
+    await hour.fill('12');
+    await field(sunshine, 'Minute').fill('03');
+    const line = sunshine.page.getByRole('dialog').getByRole('status');
+    await expect(line).toBeEmpty();
+    const filled = await Promise.all([boxOf(hour), boxOf(button(sunshine, 'OK'))]);
+    await hour.fill('');
+    await expect(line).toHaveText('From 00:00 to 23:59');
+    expect(await Promise.all([boxOf(hour), boxOf(button(sunshine, 'OK'))])).toEqual(filled);
+  }
+  await sunshine.page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
   // Typing goes on no further than two digits.
   await hour.fill('');
   await hour.pressSequentially('123');
@@ -300,6 +337,21 @@ test('E03-REQ-29: in a phone app, the phone’s own pickers ask, and the page ta
   await expect(sunshine.date).toHaveText('Mon 22 Jun 2026');
   await expect(sunshine.time).toHaveText('15:30');
   await expect(sunshine.page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('E03-REQ-37: where the arrows of the months find no room beside the lists, both stand below them', async ({ sunshine }) => {
+  await sunshine.page.setViewportSize({ width: 320, height: 568 });
+  await sunshine.openAt(NOON);
+  await sunshine.date.click();
+  const tops = async (...names: string[]) => {
+    const boxes = await Promise.all(names.map((name) => boxOf(sunshine.page.getByRole('dialog').getByLabel(name, { exact: true }))));
+    return boxes.map(({ y, height }) => Math.round(y + height / 2));
+  };
+  const [month, year] = await tops('Month', 'Year');
+  const [previous, next] = await tops('Previous month', 'Next month');
+  expect(year).toBe(month);
+  expect(next).toBe(previous);
+  expect(previous).toBeGreaterThan(month as number);
 });
 
 for (const [width, height, percent] of [

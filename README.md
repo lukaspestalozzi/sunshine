@@ -15,8 +15,9 @@ Drag the sun to change the time, or pick any day from 2000 to 2100. Mountains up
 
 You can search for a place or let the app go to where you are. The phone apps keep the tiles they have
 fetched and can download an area, so that they work there without a network. The settings offer three
-formats for the coordinates, among them the Swiss grid. Two switches under `Debug` show how smoothly the
-map moves, how long the calculations take and where the height tiles come from.
+formats for the coordinates, among them the Swiss grid. Four switches under `Debug` show how smoothly the
+map moves, how long the calculations take, where the height tiles come from, how far the overlay of the
+day is, and how well the overlay agrees with the calculation for single points.
 
 The website is at <https://lukaspestalozzi.github.io/sunshine/>. The Android app is a trial version: the key
 that signs it is public in this repository. The iPhone app runs only in Apple's simulator so far.
@@ -53,9 +54,17 @@ SDK; `android/phone.sh` starts a simulated phone:
 android/gradlew -p android :app:assembleRelease
 android/phone.sh start "android-37.2;aosp_atd"
 node app/tests/tile-server.ts &
-android/gradlew -p android :app:connectedCheckedAndroidTest
+android/gradlew -p android :app:connectedCheckedAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.notClass=com.sunshine.app.OldWebViewTest,com.sunshine.app.LocationTest,com.sunshine.app.NoticeTest
+android/gradlew -p android :app:connectedCheckedAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.sunshine.app.LocationTest,com.sunshine.app.NoticeTest \
+  -Pandroid.testInstrumentationRunnerArguments.clearPackageData=true
 android/restarts.sh android/app/build/outputs/apk/checked/app-checked.apk
 ```
+
+`LocationTest` and `NoticeTest` need a phone that forgets the app before each test. `OldWebViewTest` passes
+only on a phone whose web view is too old for the app, such as Android 11 as it was delivered; `build.yml`
+has the phones and the groups of tests that run for a pull request.
 
 For the iPhone you need Xcode 26 and XcodeGen, which writes the Xcode project from `ios/project.yml`.
 `.github/workflows/build.yml` runs all tests for every pull request and for every push to `main`. When those

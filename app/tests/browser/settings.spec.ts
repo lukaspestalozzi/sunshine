@@ -85,7 +85,10 @@ const fakeWakeLock = (refuses: string) => `
       locks.asked++;
       if (${refuses} || type !== 'screen') throw new DOMException('The battery is low', 'NotAllowedError');
       locks.held++;
-      return { release: async () => { locks.held--; } };
+      const lock = new EventTarget();
+      const end = () => { locks.held--; lock.dispatchEvent(new Event('release')); };
+      window.endLock = end;
+      return Object.assign(lock, { release: async () => end() });
     },
   } });
   let visibility = 'visible';
@@ -123,6 +126,18 @@ test('E02-REQ-12, SITE-1: the screen stays on only while the setting is on and t
   await keep.click();
   await sunshine.page.reload();
   await expect.poll(() => locks(sunshine)).toEqual({ held: 1, asked: 1 });
+});
+
+test('E02-REQ-12, SITE-1: when the browser ends the lock by itself, the next tap asks for it again', async ({ sunshine }) => {
+  await sunshine.remember({ settings: { keepScreenOn: true } });
+  await sunshine.page.addInitScript(fakeWakeLock('false'));
+  await sunshine.openMap();
+  await expect.poll(() => locks(sunshine)).toEqual({ held: 1, asked: 1 });
+  // As when the battery runs low. The page stays visible.
+  await sunshine.page.evaluate('endLock()');
+  expect(await locks(sunshine)).toEqual({ held: 0, asked: 1 });
+  await sunshine.tap(300, 600);
+  await expect.poll(() => locks(sunshine)).toEqual({ held: 1, asked: 2 });
 });
 
 test('E02-REQ-12, SITE-1: when the browser refuses to keep the screen on, all else works', async ({ sunshine }) => {

@@ -1688,7 +1688,19 @@ dialog h2 {
   }
 
   .months button {
+    order: 2;
+  }
+}
+
+/*
+ * Both arrows, even where one would still find room beside the lists: below what the four need side by side, which is
+ * 96 pt for the arrows, 82 pt around the texts of the lists and 8 rem for the texts, the line ends after the lists.
+ */
+@container date (width < calc(178px + 8rem)) {
+  .months::after {
+    content: '';
     order: 1;
+    width: 100%;
   }
 }
 
@@ -1829,9 +1841,18 @@ dialog h2 {
 }
 
 .time-dialog p {
+  display: grid;
   padding: 0 var(--spacing-4);
   font: var(--secondary);
   text-align: center;
+}
+
+.time-dialog p span {
+  grid-area: 1 / 1;
+}
+
+.time-dialog p [aria-hidden] {
+  visibility: hidden;
 }
 
 /* The information panel (INFO-3, DESIGN.md). Its upper edge is the ridge, and the map above that can be used. */

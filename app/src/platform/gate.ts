@@ -110,7 +110,8 @@ export class Gate {
       const now = performance.now();
       const wait = Math.max(this.pausedUntil, this.freeFrom()) - now;
       if (wait > 0) {
-        this.timer = setTimeout(() => this.pump(), wait);
+        // A longer wait than a timer can hold would fire at once.
+        this.timer = setTimeout(() => this.pump(), Math.min(wait, 2 ** 31 - 1));
         return;
       }
       this.waiting.delete(waiting);

@@ -1,4 +1,5 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals';
+import { knownZone } from '../core/time';
 import { Gate, LIMITS, textOf } from './gate';
 import { browserLocator } from './geolocation';
 import { windowKeyboard } from './keyboard';
@@ -47,7 +48,7 @@ export function website(): Port {
 
 /** The browser's time zone, read again whenever the page is seen again (CLOCK-1). */
 function browserZone(): ReadonlySignal<string> {
-  const read = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const read = () => knownZone(new Intl.DateTimeFormat().resolvedOptions().timeZone);
   const zone = signal(read());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') zone.value = read();
@@ -100,17 +101,29 @@ function historyTrail(): Trail {
 
 /**
  * The browser ends the lock whenever the page is hidden, or for reasons of its own. It is asked again when the page is
- * seen again. It may also refuse the lock, and Safari does so until the first tap or key. Then the next one asks again.
+ * seen again. It may also refuse the lock, and Safari does so until the first tap or key. In both cases the next tap or key
+ * asks again.
  */
 function screenLock(wakeLock: WakeLock): (isOn: boolean) => void {
   let isWanted = false;
   let lock: Promise<WakeLockSentinel | undefined> | undefined;
   const update = () => {
     if (isWanted && document.visibilityState === 'visible') {
-      lock ??= wakeLock.request('screen').catch(() => {
-        lock = undefined;
-        return undefined;
-      });
+      if (lock) return;
+      const asked = wakeLock.request('screen').then(
+        (held) => {
+          // When the browser ends it by itself, the next tap or key asks again.
+          held.addEventListener('release', () => {
+            if (lock === asked) lock = undefined;
+          });
+          return held;
+        },
+        () => {
+          lock = undefined;
+          return undefined;
+        },
+      );
+      lock = asked;
     } else {
       lock?.then((held) => held?.release());
       lock = undefined;

@@ -32,7 +32,11 @@ export function TimeDialog({ day, back }: { day: Day; back: () => void }) {
           <span>:</span>
           <Field name={texts.minute} text={minute} count={60} />
         </div>
-        <p role="status">{time === null && texts.wholeClock}</p>
+        {/* The line has its room from the start, so that nothing moves when it comes. */}
+        <p>
+          <span aria-hidden="true">{texts.wholeClock}</span>
+          <span role="status">{time === null && texts.wholeClock}</span>
+        </p>
         <div class="answers">
           <button type="button" onClick={back}>
             {texts.cancel}
