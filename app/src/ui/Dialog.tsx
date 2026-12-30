@@ -16,6 +16,19 @@ interface DialogProps {
  */
 export const UNSENT = 'search';
 
+/**
+ * In a low window the answers of a dialog stay in view, and the rest scrolls under them. A control that takes the focus there
+ * comes out from under them: Safari leaves it where it is, and Firefox moves it too little with large text. Under a mouse
+ * button nothing may move, as in `showInFull`.
+ */
+function showAboveAnswers({ target, relatedTarget, currentTarget }: FocusEvent): void {
+  const [control, dialog] = [target as HTMLElement, currentTarget as HTMLElement];
+  const answers = dialog.querySelector('.answers');
+  if (!relatedTarget || !control.matches(':focus-visible') || !answers || answers.contains(control)) return;
+  const hidden = control.getBoundingClientRect().bottom - answers.getBoundingClientRect().top;
+  if (hidden > 0) dialog.scrollBy(0, hidden);
+}
+
 /** A dialog over everything else. Escape and a tap beside it lead back. */
 export function Dialog({ title, class: name, keyboard = 0, back, children }: DialogProps) {
   const id = useId();
@@ -42,6 +55,7 @@ export function Dialog({ title, class: name, keyboard = 0, back, children }: Dia
       style={{ '--keyboard': `${keyboard}px` }}
       // Escape and Chrome's own way back close a dialog by themselves.
       onClose={back}
+      onFocusIn={showAboveAnswers}
       onPointerDown={({ target }) => {
         beside.current = { down: target === dialog.current, up: false };
       }}

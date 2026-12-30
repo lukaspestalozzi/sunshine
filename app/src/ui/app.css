@@ -1554,8 +1554,6 @@ dialog {
   margin: auto;
   padding: 0;
   overflow-y: auto;
-  /* What takes the focus comes out from under the answers. */
-  scroll-padding-bottom: calc(var(--spacing-touch) + 12px);
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
   color: inherit;

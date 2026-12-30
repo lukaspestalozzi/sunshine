@@ -463,13 +463,18 @@ for (const [width, height, percent] of [
       const ok = button(sunshine, 'OK');
       const last = await boxOf(ok);
       expect([last.y >= box.y, last.bottom <= box.bottom]).toEqual([true, true]);
-      const covered = await dialog(sunshine, name).evaluate((all) => {
-        const lowest = [...all.querySelectorAll<HTMLElement>('tbody button, .clock button')].at(-1) as HTMLElement;
-        lowest.focus();
-        const answers = all.querySelector('.answers') as HTMLElement;
-        return Math.round(lowest.getBoundingClientRect().bottom - answers.getBoundingClientRect().top);
-      });
-      expect(covered).toBeLessThanOrEqual(0);
+      const covered = () =>
+        dialog(sunshine, name).evaluate((all) => {
+          const [focused, answers] = [document.activeElement as HTMLElement, all.querySelector('.answers') as HTMLElement];
+          // After the last control, the focus leaves the page for the browser's own, and comes back to the dialog as a whole.
+          if (focused === all || !all.contains(focused) || answers.contains(focused)) return 0;
+          return Math.round(focused.getBoundingClientRect().bottom - answers.getBoundingClientRect().top);
+        });
+      // Down the weeks of the month, and through all that the dialog has.
+      for (const key of [...(name === 'Date' ? ['ArrowDown', 'ArrowDown'] : []), ...Array<string>(8).fill('Tab')]) {
+        await sunshine.page.keyboard.press(key);
+        expect(await covered()).toBeLessThanOrEqual(0);
+      }
       await ok.click();
       await expect(dialog(sunshine, name)).toHaveCount(0);
     }
