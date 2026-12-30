@@ -88,21 +88,23 @@ export class ElevationRequests {
       signal.throwIfAborted();
       const request = this.open.get(key) ?? { tile, readers: new Set(), controller: null };
       this.open.set(key, request);
-      const reader: Reader = { need: typeof need === 'string' ? () => need : need, resolve, reject };
+      const drop = () => {
+        reject(signal.reason);
+        request.readers.delete(reader);
+        if (request.readers.size > 0 || this.open.get(key) !== request) return;
+        this.open.delete(key);
+        request.controller?.abort();
+        // After the other requests of the same signal are dropped, too.
+        queueMicrotask(() => this.sendNext());
+      };
+      /** With the tile, the signal lets go of the reader: one signal may ask for thousands of tiles before it ends. */
+      const answer = (tile: ElevationAnswer) => {
+        signal.removeEventListener('abort', drop);
+        resolve(tile);
+      };
+      const reader: Reader = { need: typeof need === 'string' ? () => need : need, resolve: answer, reject };
       request.readers.add(reader);
-      signal.addEventListener(
-        'abort',
-        () => {
-          reject(signal.reason);
-          request.readers.delete(reader);
-          if (request.readers.size > 0 || this.open.get(key) !== request) return;
-          this.open.delete(key);
-          request.controller?.abort();
-          // After the other requests of the same signal are dropped, too.
-          queueMicrotask(() => this.sendNext());
-        },
-        { once: true },
-      );
+      signal.addEventListener('abort', drop, { once: true });
       this.sendNext();
     });
   }

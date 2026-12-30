@@ -316,6 +316,19 @@ final class TileStoreTests: XCTestCase {
         XCTAssertEqual(bytes, 2400)
     }
 
+    /// REG-7: every column is found, also those of a region that the list has lost.
+    func testTheColumnsOfTheStoreComeOneAfterTheOther() async {
+        let store = store(10_000)
+        let none = await store.column(after: nil)
+        XCTAssertNil(none)
+        let tiles = [(6, 33, 22), (11, 1, 5), (11, 1, 2047), (11, 2, 0), (12, 0, 1)].map { TileId(z: $0, x: $1, y: $2) }
+        for id in tiles.reversed() { await store.keep(id, tile(10)) }
+        var columns: [TileRange] = []
+        while let next = await store.column(after: columns.last) { columns.append(next) }
+        XCTAssertEqual(columns.map { [$0.z, $0.west, $0.east] }, [[6, 33, 33], [11, 1, 1], [11, 2, 2], [12, 0, 0]])
+        for id in tiles { XCTAssertEqual(columns.count { $0.contains(id) }, 1) }
+    }
+
     /// E07-REQ-27
     func testClearingLeavesTheRegionsAsTheyAre() async {
         let store = store(10_000_000)

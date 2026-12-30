@@ -13,6 +13,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Connection
 import okhttp3.Dispatcher
+import okhttp3.Dns
 import okhttp3.EventListener
 import okhttp3.Headers
 import okhttp3.OkHttpClient
@@ -33,13 +34,16 @@ class Limits(val inProgress: Int, val timeoutSeconds: Long, val mustBeComplete: 
  * `app/src/platform/gate.ts`, and the iPhone has it in `Gate.swift`.
  *
  * All its state belongs to one thread of its own, and so does what stands on it, such as a store.
+ *
+ * @param dns looks for a server's address
  */
-class Gate(private val userAgent: String, private val limits: Limits) {
+class Gate(private val userAgent: String, private val limits: Limits, dns: Dns = Dns.SYSTEM) {
     inner class Request internal constructor() {
         internal lateinit var answered: (Answer?) -> Unit
         internal lateinit var call: Call
         internal var what: Any? = null
         internal var watch: ScheduledFuture<*>? = null
+        internal var isAnswered = false
         @Volatile internal var heardAt = 0L
         @Volatile internal var isConnected = false
 
@@ -95,8 +99,15 @@ class Gate(private val userAgent: String, private val limits: Limits) {
 
     private val client =
         OkHttpClient.Builder()
-            // More than the gate lets through, so that the gate alone sets the limit.
-            .dispatcher(Dispatcher().apply { maxRequestsPerHost = 2 * limits.inProgress })
+            // The gate alone sets the limit. The client also counts the requests that have failed here and still look for the
+            // server's address.
+            .dispatcher(
+                Dispatcher().apply {
+                    maxRequests = Int.MAX_VALUE
+                    maxRequestsPerHost = Int.MAX_VALUE
+                },
+            )
+            .dns(dns)
             // Only a backstop: the gate watches the time itself.
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -215,7 +226,10 @@ class Gate(private val userAgent: String, private val limits: Limits) {
         if (!limits.mustBeComplete) request.heardAt = System.nanoTime()
     }
 
+    /** Only the first answer counts: a request whose time is over still hears from its call later. */
     private fun answered(request: Request, answer: Answer?) {
+        if (request.isAnswered) return
+        request.isAnswered = true
         end(request)
         request.answered(answer)
     }
@@ -226,12 +240,19 @@ class Gate(private val userAgent: String, private val limits: Limits) {
         pump()
     }
 
-    /** Fails the request when its time is over, or when it gets no connection. */
+    /**
+     * Fails the request when its time is over, or when it gets no connection. It doesn't wait for the call to end, because
+     * nothing stops one that looks for the server's address.
+     */
     private fun watch(request: Request) {
         val limit = if (request.isConnected) limits.timeoutSeconds else CONNECT_SECONDS
         val left = request.heardAt + TimeUnit.SECONDS.toNanos(limit) - System.nanoTime()
-        if (left <= 0) request.call.cancel()
-        else request.watch = thread.schedule({ watch(request) }, left, TimeUnit.NANOSECONDS)
+        if (left > 0) {
+            request.watch = thread.schedule({ watch(request) }, left, TimeUnit.NANOSECONDS)
+            return
+        }
+        request.call.cancel()
+        answered(request, null)
     }
 
     /** NETW-9 */

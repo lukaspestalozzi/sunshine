@@ -60,7 +60,7 @@ export function OfflineMaps({ port: { trail, timeZone, keyboard }, keptTiles, re
             <li key={one.id} class="region">
               <div>
                 <button type="button" onClick={() => show(one.area)}>
-                  {one.name}
+                  <span id={`region-${one.id}`}>{one.name}</span>
                   <small>{texts.regionStates[one.state](one, dateOf(one, timeZone.value))}</small>
                 </button>
                 {one.state !== 'complete' && (
@@ -74,6 +74,8 @@ export function OfflineMaps({ port: { trail, timeZone, keyboard }, keptTiles, re
                   key={step}
                   type="button"
                   aria-label={texts[step]}
+                  // Their names are fixed (LOOK-5): this says which region.
+                  aria-describedby={`region-${one.id}`}
                   // The focus comes back to the one that was used.
                   data-opens={one.id === chosen.value ? step : undefined}
                   onClick={() => openDialog(step, one)}

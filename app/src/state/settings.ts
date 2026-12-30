@@ -1,4 +1,4 @@
-import { effect, type Signal, signal } from '@preact/signals';
+import { batch, effect, type Signal, signal } from '@preact/signals';
 import { COORDINATE_FORMATS, type CoordinateFormat } from '../core/coordinates';
 import type { KeptTiles, Port } from '../platform/port';
 import { recordIn } from './stored';
@@ -93,13 +93,22 @@ export function restoreSettings(kept: string | null): void {
   NAMES.forEach(restore);
 }
 
-/** Keeps the settings at every change. */
-export function keepSettings(port: Pick<Port, 'keepSettings'>): void {
+/**
+ * Keeps the settings at every change, and takes over what another tab of the website has kept. That is not kept again:
+ * a tab with another version of the website would write it differently, and the two would answer each other without end.
+ */
+export function keepSettings(port: Pick<Port, 'keepSettings' | 'followSettings'>): void {
   let before: string | undefined;
+  let isTakingOver = false;
   effect(() => {
     const now = JSON.stringify(Object.fromEntries(NAMES.map((name) => [name, settings[name].value])));
-    if (before !== undefined && now !== before) port.keepSettings(now);
+    if (before !== undefined && now !== before && !isTakingOver) port.keepSettings(now);
     before = now;
+  });
+  port.followSettings?.((kept) => {
+    isTakingOver = true;
+    batch(() => restoreSettings(kept));
+    isTakingOver = false;
   });
 }
 

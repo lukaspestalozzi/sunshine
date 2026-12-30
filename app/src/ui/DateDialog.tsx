@@ -17,6 +17,9 @@ const YEARS = Array.from({ length: LAST_DATE.year - FIRST_DATE.year + 1 }, (_, i
 type Month = Omit<CalendarDate, 'day'>;
 const isSameMonth = (a: Month, b: Month) => a.year === b.year && a.month === b.month;
 
+/** 31 days after its 1st it is the 1st again, or as much later as the month is shorter. */
+const daysIn = (month: Month) => 32 - addDays({ ...month, day: 1 }, 31).day;
+
 /** How many days each key moves by. */
 const DAYS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
@@ -24,14 +27,24 @@ const DAYS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1, A
 export function DateDialog({ day, today, back }: DateDialogProps) {
   const chosen = useSignal(day.date);
   const { year, month } = chosen.value;
-  /** The month that is shown can be another one than that of the chosen day. */
   const shown = useSignal<Month>({ year, month });
   const table = useRef<HTMLTableElement>(null);
   const isMoving = useRef(false);
 
+  /** Another month takes the chosen day along, or its last day where it is shorter, so that `OK` always has a day of it. */
+  const showMonth = (next: Month) => {
+    shown.value = next;
+    chosen.value = { ...next, day: Math.min(chosen.value.day, daysIn(next)) };
+  };
+  /** What an arrow has changed, for a screen reader. The lists say their value themselves. */
+  const said = useSignal('');
   const show = (months: number) => {
     const count = shown.value.year * 12 + shown.value.month - 1 + months;
-    shown.value = { year: Math.floor(count / 12), month: (count % 12) + 1 };
+    const next = { year: Math.floor(count / 12), month: (count % 12) + 1 };
+    // At the first and the last month the arrow stays, so that it keeps the focus, and does nothing.
+    if (next.year < FIRST_DATE.year || next.year > LAST_DATE.year) return;
+    showMonth(next);
+    said.value = `${MONTHS[next.month - 1]} ${next.year}`;
   };
   const moveBy = (event: KeyboardEvent) => {
     const days = DAYS[event.key];
@@ -51,22 +64,19 @@ export function DateDialog({ day, today, back }: DateDialogProps) {
   });
 
   const first: CalendarDate = { ...shown.value, day: 1 };
-  // 31 days later it is the 1st again, or as much later as the month is shorter.
-  const count = 32 - addDays(first, 31).day;
+  const count = daysIn(shown.value);
   const cells: (CalendarDate | null)[] = Array.from({ length: weekdayOf(first) }, () => null);
   for (let one = 1; one <= count; one++) cells.push({ ...first, day: one });
   const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, week) =>
     WEEKDAYS.map((name, i) => ({ name, date: cells[week * 7 + i] ?? null })),
   );
-  // Tab reaches one day: the chosen one or, in another month, the first.
-  const reached = cells.find((date) => date && isSameDate(date, chosen.value)) ?? first;
   return (
     <Dialog title={texts.date} class="date" back={back}>
       <div class="months">
         <button
           type="button"
           aria-label={texts.previousMonth}
-          disabled={isSameMonth(shown.value, FIRST_DATE)}
+          aria-disabled={isSameMonth(shown.value, FIRST_DATE)}
           onClick={() => show(-1)}
         >
           <Icon name="chevron_right" />
@@ -75,9 +85,7 @@ export function DateDialog({ day, today, back }: DateDialogProps) {
           <select
             aria-label={texts.month}
             value={shown.value.month}
-            onChange={({ currentTarget }) => {
-              shown.value = { ...shown.value, month: Number(currentTarget.value) };
-            }}
+            onChange={({ currentTarget }) => showMonth({ ...shown.value, month: Number(currentTarget.value) })}
           >
             {MONTHS.map((name, i) => (
               <option key={name} value={i + 1}>
@@ -91,9 +99,7 @@ export function DateDialog({ day, today, back }: DateDialogProps) {
           <select
             aria-label={texts.year}
             value={shown.value.year}
-            onChange={({ currentTarget }) => {
-              shown.value = { ...shown.value, year: Number(currentTarget.value) };
-            }}
+            onChange={({ currentTarget }) => showMonth({ ...shown.value, year: Number(currentTarget.value) })}
           >
             {YEARS.map((one) => (
               <option key={one} value={one}>
@@ -106,12 +112,15 @@ export function DateDialog({ day, today, back }: DateDialogProps) {
         <button
           type="button"
           aria-label={texts.nextMonth}
-          disabled={isSameMonth(shown.value, LAST_DATE)}
+          aria-disabled={isSameMonth(shown.value, LAST_DATE)}
           onClick={() => show(1)}
         >
           <Icon name="chevron_right" />
         </button>
       </div>
+      <p class="quiet" role="status">
+        {said}
+      </p>
       <table ref={table} onKeyDown={moveBy}>
         <thead>
           <tr>
@@ -135,7 +144,8 @@ export function DateDialog({ day, today, back }: DateDialogProps) {
                       aria-label={`${name} ${date.day} ${MONTHS[date.month - 1]} ${date.year}`}
                       aria-pressed={isSameDate(date, chosen.value)}
                       aria-current={isSameDate(date, today) ? 'date' : undefined}
-                      tabIndex={date.day === reached.day ? 0 : -1}
+                      // Tab reaches one day: the chosen one.
+                      tabIndex={isSameDate(date, chosen.value) ? 0 : -1}
                       autofocus={isSameDate(date, day.date)}
                       onClick={() => {
                         chosen.value = date;

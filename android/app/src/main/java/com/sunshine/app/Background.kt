@@ -121,6 +121,9 @@ class Background(private val context: Context, private val regions: Regions) {
             main.removeCallbacks(giveUp)
             regions.listeners -= look
             if (running === this) running = null
+            // Up to Android 13 the phone takes its notification away before it says so here. A step of the download in
+            // between has shown it again, as one that the phone leaves alone. While the job runs, the phone refuses this.
+            if (isShown) notice.remove()
         }
     }
 

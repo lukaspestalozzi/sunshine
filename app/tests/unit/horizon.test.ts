@@ -196,6 +196,23 @@ describe('E03-REQ-16, TERR-5: tiles that are missing', () => {
     expect(tiles.bytes).toBeLessThanOrEqual(128 * 2 ** 20);
   }, 20_000);
 
+  test('the 240 tiles that a horizon reads in flat country stay in the store, in 128 MiB, as exact as a centimetre', () => {
+    const tiles = horizonTiles();
+    tiles.begin();
+    const all = Array.from({ length: 240 }, (_, x) => ({ z: 12, x, y: 1 }));
+    // From the sea to 4000 m in one tile, which no tile of zoom 12 has.
+    const steep = Float32Array.from({ length: 512 * 512 }, (_, i) => (4000 * i) / (512 * 512 - 1));
+    for (const tile of all) tiles.give(tile, tile.x === 7 ? steep : plain(100 + tile.x));
+    const kept = all.map((tile) => tiles.heights(tile));
+    expect(kept.filter((one) => typeof one === 'string')).toEqual([]);
+    expect(tiles.bytes).toBeLessThanOrEqual(128 * 2 ** 20);
+    const { values, base, step } = kept[7] as Exclude<(typeof kept)[number], string>;
+    const errors = Array.from(steep, (height, i) => Math.abs(base + step * (values[i] as number) - height));
+    expect(Math.max(...errors.filter((_, i) => i % 97 === 0))).toBeLessThan(0.05);
+    const flat = kept[9] as Exclude<(typeof kept)[number], string>;
+    expect(flat.base + flat.step * (flat.values[1000] as number)).toBe(109);
+  });
+
   test('a coarser tile that failed in place of one that is not published is asked for again, too', async () => {
     const tiles = horizonTiles();
     const answers = (atZoom12: TileContent) => ({ z }: { z: number }) => (z > 12 ? 'not published' : z === 12 ? atZoom12 : plain(500));

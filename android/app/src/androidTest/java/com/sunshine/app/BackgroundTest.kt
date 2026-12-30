@@ -142,6 +142,31 @@ class BackgroundTest : PhoneTest() {
         comeBackInFront()
     }
 
+    /**
+     * E07-REQ-22: up to Android 13 the phone takes the notification away before the job hears of its end. A step of the
+     * download in between shows it again, and then only the job itself can take it away.
+     */
+    @Test
+    fun aNotificationThatCameBackAfterThePhoneTookItAwayGoesWithTheJob() {
+        // The app asks the phone for a job only in front. Here the test is the phone.
+        leave()
+        download(1, images = 150)
+        waitUntil("the download to begin", 10) { regions.isUnfinished }
+        lateinit var job: Background.Run
+        onMain {
+            val show = { run: Background.Run, first: Notification ->
+                notices.notify(DownloadNotice.ID, first)
+                run.isShown = true
+            }
+            job = Sunshine.of(context).background.Run(show) {}
+        }
+        val taken = waitForNotice().percent
+        notices.cancel(DownloadNotice.ID)
+        waitUntil("the next step of the download", 30) { notice?.let { it.percent != taken } == true }
+        onMain { job.close() }
+        waitUntil("the notification to go", 10) { notice == null }
+    }
+
     /** E07-REQ-20, E07-REQ-22: for a server that fails for long, the phone isn't kept awake. */
     @Test
     fun whileTheServerFailsForLongThereIsNoNotification() {

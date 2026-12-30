@@ -98,6 +98,22 @@ class OverlayTest : PhoneTest() {
         assertEquals(false, isOn)
     }
 
+    /** A phone that is short of memory would otherwise end the page again and again. */
+    @Test
+    fun theOverlayIsOffAfterThePageHasEndedThreeTimesInAMinute() {
+        keepSettings("overlay" to true, "coordinates" to "Swiss grid LV95")
+        launch(LV95)
+        for (expected in listOf(true, true, false)) {
+            phone.page("window.before = 'the same page'")
+            scenario.onActivity { WebViewCompat.getWebViewRenderProcess(it.web!!)!!.terminate() }
+            waitUntil("a new page") { phone.page("window.before === undefined && document.querySelector('.overlay-switch') !== null") == true }
+            assertEquals(expected, isOn)
+        }
+        scenario.close()
+        launch(LV95)
+        assertEquals(false, isOn)
+    }
+
     /** E04-REQ-16, E04-REQ-17 */
     @Test
     fun inFlightModeAMissingTileIsHatchedUntilTheNetworkIsBack() {

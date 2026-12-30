@@ -236,6 +236,15 @@ test('E03-REQ-36, VIEW-12: the hint of the first start stays until `Got it`', as
   expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(48);
   await button.click();
   await expect(hint(sunshine)).toHaveCount(0);
+  // The focus goes to the line above it, not to nowhere. A tap leaves no ring there, the keyboard does.
+  await expect(sunshine.information).toBeFocused();
+  expect(await sunshine.information.evaluate((line) => line.matches(':focus-visible'))).toBe(false);
+  await sunshine.page.evaluate(() => localStorage.removeItem('sunshine2:settings'));
+  await sunshine.page.reload();
+  await button.focus();
+  await sunshine.page.keyboard.press('Enter');
+  await expect(sunshine.information).toBeFocused();
+  expect(await sunshine.information.evaluate((line) => line.matches(':focus-visible'))).toBe(true);
   await sunshine.page.reload();
   await sunshine.sunIsThere();
   await expect(hint(sunshine)).toHaveCount(0);

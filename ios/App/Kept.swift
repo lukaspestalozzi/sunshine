@@ -36,6 +36,14 @@ enum Kept: String, CaseIterable {
     /// How much each server's tiles may take, 512 MiB at first (CFG-1).
     static var tilesLimitBytes: Int64 { (tilesLimit.text.flatMap { Int64($0) } ?? 512) << 20 }
 
+    /// Switches the overlay off in the page's settings (`app/src/state/settings.ts`). In settings that can't be read, it is off.
+    static func switchOverlayOff() {
+        let kept = Data((settings.text ?? "").utf8)
+        guard var values = try? JSONSerialization.jsonObject(with: kept) as? [String: Any] else { return }
+        values["overlay"] = false
+        settings.text = String(decoding: try! JSONSerialization.data(withJSONObject: values), as: UTF8.self)
+    }
+
     /// The text as JavaScript. A text in JSON is one there, too.
     var script: String {
         text.map { String(decoding: try! JSONEncoder().encode($0), as: UTF8.self) } ?? "null"

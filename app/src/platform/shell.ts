@@ -1,5 +1,5 @@
 import { batch, computed, type ReadonlySignal, signal } from '@preact/signals';
-import { isoDate } from '../core/time';
+import { isoDate, knownZone } from '../core/time';
 import { textOf } from './gate';
 import { windowKeyboard } from './keyboard';
 import type { Access, Fix, KeptContent, KeptTiles, Locator, Pickers, Port, Shelves, Start, TileAnswer, Trail } from './port';
@@ -186,22 +186,13 @@ export function followShellNetwork(): ReadonlySignal<boolean> {
 
 /** The phone's time zone, as the shell says it. */
 export function followShellTimeZone(): ReadonlySignal<string> {
-  const zone = signal(knownZone(window.sunshineTimeZone as string));
+  // The phone may know a zone that is newer than its web view. Then the web view's own choice has to do.
+  const read = () => knownZone(window.sunshineTimeZone as string, new Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const zone = signal(read());
   window.addEventListener('sunshinetimezone', () => {
-    zone.value = knownZone(window.sunshineTimeZone as string);
+    zone.value = read();
   });
   return zone;
-}
-
-/** The phone may know a zone that is newer than its web view. Then the web view's own choice has to do. */
-function knownZone(name: string): string {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: name });
-    return name;
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error;
-    return new Intl.DateTimeFormat().resolvedOptions().timeZone;
-  }
 }
 
 /** Sends a text to the shell. */

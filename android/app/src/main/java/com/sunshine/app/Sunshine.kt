@@ -53,6 +53,9 @@ class Sunshine private constructor(context: Context) {
     /** The one way to Photon. */
     val photon = Photon(Gate(USER_AGENT, Photon.LIMITS), BuildConfig.SEARCH_SERVER)
 
+    /** Beyond the screen, which opens anew each time. */
+    val pageEnds = PageEnds()
+
     val shelves = Shelves(folder.resolve("searches/searches.db"))
 
     /** Keeps at most so many MiB for each server, also at the next start, before the page can say it again (CFG-1). */

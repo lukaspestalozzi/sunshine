@@ -58,6 +58,20 @@ describe('INFO-7: every row of the headline, on both sides of its boundary', () 
     }
   });
 
+  test('from sunrise to sunset it is not night: the rows of the shade hold while the sun’s upper edge is at or below 0°', () => {
+    const [{ start, end }] = up as [{ start: number; end: number }];
+    const [first] = periods(BEHIND_A_PEAK) as string[];
+    for (const instant of [start + 60_000, end - 60_000]) expect(upperEdge(sunAt(instant, PLACE).elevation)).toBeLessThanOrEqual(0);
+    expect(headline(start + 60_000, BEHIND_A_PEAK)).toBe(`shade ${first?.split('–')[0]}`);
+    expect(headline(end - 60_000, BEHIND_A_PEAK)).toBe('shade until sunset');
+    for (const instant of [start + 60_000, end - 60_000]) {
+      expect(headline(instant, flatHorizon(30))).toBe('shade all day');
+      expect(headline(instant, 'no horizon')).toBe('unknown');
+    }
+    expect(headline(start - 60_000, BEHIND_A_PEAK)).toBe('night until 08:10');
+    expect(headline(end + 60_000, BEHIND_A_PEAK)).toBe('night');
+  });
+
   test('unknown, and not computed yet', () => {
     expect(headline(clock(12), 'no horizon')).toBe('unknown');
     expect(headline(clock(12), flatHorizon(5, 50))).toBe('unknown');

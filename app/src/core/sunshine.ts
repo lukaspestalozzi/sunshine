@@ -65,7 +65,11 @@ export type Headline =
   | { readonly says: 'sun' | 'shade' | 'night until'; readonly until: number }
   | { readonly says: 'shade until sunset' | 'shade all day' | 'night' | 'unknown' | 'loading' };
 
-/** The rows of INFO-7. `up` are the day's times above the horizon. */
+/**
+ * The rows of INFO-7. `up` are the day's times above the horizon. For a few minutes after sunrise and before sunset the
+ * sun's upper edge is still at or below 0° (SKY-2): the state is night, but the headline says shade, as the details name
+ * the sunrise that has passed.
+ */
 export function headlineAt(
   instant: number,
   state: SkyState,
@@ -73,7 +77,7 @@ export function headlineAt(
   up: readonly Interval[],
 ): Headline {
   if (state === 'loading') return { says: 'loading' };
-  if (state === 'night') {
+  if (state === 'night' && !up.some(({ start, end }) => start <= instant && instant < end)) {
     const until = up.find(({ start }) => start > instant)?.start;
     return until === undefined ? { says: 'night' } : { says: 'night until', until };
   }

@@ -452,6 +452,8 @@ test('E07-REQ-31: the page looks as DESIGN.md says', async ({ sunshine, browserN
   for (const name of ['Rename region', 'Delete region']) {
     const { width, height } = await boxOf(one.getByRole('button', { name, exact: true }));
     expect([name, width, height]).toEqual([name, 48, 48]);
+    // A screen reader hears which region the button is about.
+    await expect(one.getByRole('button', { name, exact: true })).toHaveAccessibleDescription('Adelboden');
   }
   await one.getByRole('button', { name: 'Delete region', exact: true }).click();
   await expect(inDialog(sunshine, 'Delete')).toHaveCSS('color', colour('here'));

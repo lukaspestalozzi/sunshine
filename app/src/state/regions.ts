@@ -4,8 +4,9 @@ import type { Extent } from '../core/map';
 import { costOf, freeName, isWithin, LONGEST_NAME, seenExtent, sizeOf, tilesOf } from '../core/region';
 import { OVERLAY_MIN_ZOOM } from '../core/overlay';
 import type { KeptRegion, KeptTiles, Trail } from '../platform/port';
-import { type Place, plain } from './places';
+import { numbersIn, type Place, plain } from './places';
 import { settings } from './settings';
+import { recordIn } from './stored';
 import { visibleArea } from './view';
 
 export const isNameless = (typed: string) => plain(typed) === '';
@@ -111,9 +112,22 @@ export class Regions {
   }
 }
 
-/** The regions with their names. Of those that are called by the same coordinates, the later ones get a number. */
+/** What was kept with a region, or nothing when the text holds something else (STATE-4). */
+function keptWith(text: string): Kept | null {
+  const { name, area } = recordIn(text);
+  const extent = numbersIn(area, 4) as Extent | undefined;
+  return extent && (name === null || typeof name === 'string') ? { name, area: extent } : null;
+}
+
+/**
+ * The regions with their names. Of those that are called by the same coordinates, the later ones get a number. One whose
+ * text can't be read is left out: the list must not fail for it.
+ */
 function named(regions: readonly KeptRegion[]): Region[] {
-  const all = regions.map((region) => ({ ...region, ...(JSON.parse(region.text) as Kept) }));
+  const all = regions.flatMap((region) => {
+    const kept = keptWith(region.text);
+    return kept ? { ...region, ...kept } : [];
+  });
   const taken = all.flatMap(({ name }) => name ?? []);
   return all.map(({ id, state, completedAt, bytes, done, all: tiles, name: own, area }) => {
     const name = own ?? freeName(centreOf(area), taken);

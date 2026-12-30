@@ -271,6 +271,25 @@ class TileStoreTest {
         assertEquals(2400L, store.bytes)
     }
 
+    /** E07-REQ-26: what a region has left behind that is no longer in the list counts for the limit like all others. */
+    @Test
+    fun theTilesOfALostRegionAreReleased() {
+        val (lost, known) = region(1, 1..250) to region(2, 201..260)
+        TileStore(file, 1000).let { store ->
+            store.need(listOf(lost, known))
+            for (x in 1..260) store.keep(TileId(11, x, 1), tile(10))
+        }
+        val store = TileStore(file, 1000)
+        store.keep(TileId(11, 300, 1), tile(10))
+        store.need(listOf(known))
+        assertEquals(listOf(Step.MORE, Step.MORE, Step.DONE), List(3) { store.releaseStrays() })
+        assertEquals((201..260).toList(), (1..260).filter { store.find(TileId(11, it, 1))!!.isOfRegion })
+        assertEquals(2610L, store.bytes)
+        while (store.shrink() == Step.MORE) {}
+        assertEquals("100 browsed ones and the region", 1600L, store.bytes)
+        assertEquals(mapOf(2L to 60), store.counts)
+    }
+
     /** E07-REQ-27 */
     @Test
     fun clearingLeavesTheRegionsAsTheyAre() {

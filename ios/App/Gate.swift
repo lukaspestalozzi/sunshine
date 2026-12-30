@@ -44,6 +44,10 @@ final class Gate: NSObject {
         fileprivate var task: URLSessionDataTask?
         fileprivate var data = Data()
         fileprivate var watch: Task<Void, Never>?
+        /// Whether the app was in the background while it was in progress.
+        fileprivate var wasInBackground = false
+        /// Whether it is sent for the second time.
+        fileprivate var isRepeat = false
 
         init(at gate: Gate, isOfDownload: Bool = false) {
             self.gate = gate
@@ -76,6 +80,7 @@ final class Gate: NSObject {
             isDropped = true
             answered = nil
             gate.waiting.removeAll { $0 === self }
+            gate.cutOff.removeAll { $0 === self }
             gate.downloads.removeAll { $0 === self }
             if let task {
                 task.cancel()
@@ -87,6 +92,9 @@ final class Gate: NSObject {
     private let userAgent: String
     private let limits: Limits
     private var waiting: [Request] = []
+    /// Those that failed in the background. They wait for the return of the app.
+    private var cutOff: [Request] = []
+    private var isInFront = true
     private var inProgress: [Int: Request] = [:]
     /// Those of a download, from their begin on. They have limits of their own, so that nothing else waits for them.
     private var downloads: [Request] = []
@@ -155,6 +163,21 @@ final class Gate: NSObject {
         downloadsHeldUntil = .now + pause
     }
 
+    /// iOS ends the connections of an app that it suspends. What needed them is sent once more when the app is back, whether the
+    /// app hears of their end before its return or after it.
+    func comeToFront() {
+        isInFront = true
+        waiting += cutOff
+        cutOff = []
+        pump()
+    }
+
+    /// The requests of a download aren't sent again by the gate: the download asks for what it still needs (`Loader`).
+    func goToBackground() {
+        isInFront = false
+        for request in inProgress.values where !request.isOfDownload { request.wasInBackground = true }
+    }
+
     private func pump() {
         wakeUp?.cancel()
         while !waiting.isEmpty, inProgress.values.count(where: { !$0.isOfDownload }) < limits.inProgress {
@@ -172,6 +195,7 @@ final class Gate: NSObject {
     private func start(_ request: Request) {
         let task = session.dataTask(with: request.message)
         request.task = task
+        request.wasInBackground = !isInFront && !request.isOfDownload
         inProgress[task.taskIdentifier] = request
         watch(request)
         task.resume()
@@ -214,9 +238,22 @@ final class Gate: NSObject {
 
     private func completed(_ id: Int, _ response: HTTPURLResponse?, failed: Bool) {
         guard let request = end(id) else { return }
+        let answer = response.flatMap { failed && $0.statusCode == 200 ? nil : Answer(response: $0, body: request.data) }
+        if answer == nil, request.wasInBackground, !request.isRepeat { return sendAgain(request) }
         let answered = request.answered
         request.answered = nil
-        answered?(response.flatMap { failed && $0.statusCode == 200 ? nil : Answer(response: $0, body: request.data) })
+        answered?(answer)
+    }
+
+    private func sendAgain(_ request: Request) {
+        request.isRepeat = true
+        request.data = Data()
+        if isInFront {
+            waiting.append(request)
+            pump()
+        } else {
+            cutOff.append(request)
+        }
     }
 
     /// NETW-9

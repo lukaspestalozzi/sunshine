@@ -53,6 +53,28 @@ const moveTo = (position: { lat: number; lon: number }, zoom = 12) => {
 const rest = () => new Promise((resolve) => setTimeout(resolve, 120));
 
 describe('E03-REQ-18, INV-4: the requests for elevation tiles', () => {
+  test('a tile that has come leaves nothing at the signal of who asked: one signal can ask for thousands', async () => {
+    const controller = new AbortController();
+    let listening = 0;
+    const { addEventListener, removeEventListener } = controller.signal;
+    controller.signal.addEventListener = function (this: AbortSignal, ...all: Parameters<AbortSignal['addEventListener']>) {
+      listening++;
+      addEventListener.apply(this, all);
+    } as AbortSignal['addEventListener'];
+    controller.signal.removeEventListener = function (this: AbortSignal, ...all: Parameters<AbortSignal['removeEventListener']>) {
+      listening--;
+      removeEventListener.apply(this, all);
+    } as AbortSignal['removeEventListener'];
+    const [first, second, third] = [read(1, 'horizon', controller), read(1, 'day', controller), read(2, 'horizon', controller)];
+    expect(listening).toBe(3);
+    await sent[0]?.answer(content());
+    expect([await settled(first), await settled(second)]).toEqual(['network 10', 'memory 10']);
+    expect(listening).toBe(1);
+    // The one that still waits is dropped as before.
+    controller.abort();
+    expect(await settled(third)).toBe('dropped');
+  });
+
   test('NETW-4: never more than five at a time, the height first', async () => {
     const waiting = Array.from({ length: 8 }, (_, x) => read(x));
     const height = read(99, 'height');

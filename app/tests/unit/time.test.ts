@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
-  addDays, changesOffset, clockMinutes, dateText, type Day, dayAt, dayOf, durationText, hoursOf, instantOf, nearestStep, neighbourStep,
-  offsetIn, offsetText, stepCount, timeText, weekdayOf,
+  addDays, changesOffset, clockMinutes, dateText, type Day, dayAt, dayOf, durationText, hoursOf, instantOf, knownZone, nearestStep,
+  neighbourStep, offsetIn, offsetText, stepCount, timeText, weekdayOf,
 } from '../../src/core/time';
 
 const HOUR = 3_600_000;
@@ -121,6 +121,16 @@ describe('E03-REQ-30, CLOCK-2: a wall-clock time and its instant', () => {
   });
 });
 
+describe('CLOCK-1: a time zone that the clocks here know', () => {
+  test('the first name that is known, and UTC when none is', () => {
+    expect(knownZone(ZURICH, 'Asia/Tokyo')).toBe(ZURICH);
+    // What a browser says when the system has no zone.
+    expect(knownZone('Etc/Unknown', 'Asia/Tokyo')).toBe('Asia/Tokyo');
+    expect(knownZone('Etc/Unknown', 'Etc/Unknown')).toBe('UTC');
+    expect(hours(dayOf(at(2025, 12, 21), knownZone('Etc/Unknown')))).toBe(24);
+  });
+});
+
 describe('INFO-5, CLOCK-4: the steps of a day', () => {
   test.each([[at(2025, 12, 21), 288], [at(2026, 3, 29), 276], [at(2026, 10, 25), 300]])('%o has %i', (date, count) => {
     const day = dayOf(date, ZURICH);
@@ -137,6 +147,14 @@ describe('INFO-5, CLOCK-4: the steps of a day', () => {
     expect(timeText(day, neighbourStep(day, between, STEP, 'later'))).toBe('12:05');
     expect(timeText(day, neighbourStep(day, between, STEP, 'earlier'))).toBe('12:00');
     expect(timeText(day, nearestStep(day, between, STEP))).toBe('12:05');
+  });
+
+  test('after the last step, later stays where it is', () => {
+    const day = dayOf(at(2025, 12, 21), ZURICH);
+    const late = day.end - 2 * 60_000;
+    expect(timeText(day, late)).toBe('23:58');
+    expect(neighbourStep(day, late, STEP, 'later')).toBe(late);
+    expect(timeText(day, neighbourStep(day, late, STEP, 'earlier'))).toBe('23:55');
   });
 
   test('over a clock change the steps follow the real time', () => {

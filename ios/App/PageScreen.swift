@@ -9,6 +9,8 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
     let address: PageAddress
     let internet: Internet
     let locator: Locator
+    /// The tests begin with none.
+    var ends = PageEnds()
     /// A launch begins anew with the last view, a return restores everything (VIEW-4, VIEW-5).
     private var isLaunch = true
 
@@ -154,17 +156,30 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
         tell("sunshinetimezone")
         locator.isInFront = true
         Task { await locator.look() }
+        address.services.gates.forEach { $0.comeToFront() }
         address.services.background.comeToFront()
     }
 
     func goAway() {
         locator.isInFront = false
+        address.services.gates.forEach { $0.goToBackground() }
         address.services.background.goToBackground()
     }
 
-    /// The page alone has ended, which is no launch (AD-11).
+    /// The page alone has ended, which is no launch (AD-11). The overlay needs the most memory, so a page that ends again and
+    /// again goes on without it.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        if ends.areTooMany(with: .now) { Kept.switchOverlayOff() }
         open(isLaunch: false)
+    }
+
+    /// Nothing but the page opens in here (VIEW-2). A new tab has no frame yet, and `createWebViewWith` is asked for it next.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard action.targetFrame != nil, let url = action.request.url, let scheme = url.scheme else { return .allow }
+        // The tests' empty page is `about:blank`.
+        if [PageAddress.scheme, "about"].contains(scheme) { return .allow }
+        if action.navigationType == .linkActivated, ["http", "https"].contains(scheme) { openLink(url) }
+        return .cancel
     }
 
     /// The page's links ask for a new tab. None opens in the app, which stays as it was (VIEW-2).

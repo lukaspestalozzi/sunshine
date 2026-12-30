@@ -128,5 +128,11 @@ describe('FIND-5, E05-REQ-07: places that are known', () => {
     for (const text of ['', '{', '{}', '{"id":"N1","title":"A","detail":""}', '{"id":"N1","title":1,"detail":"","lat":1,"lon":2}']) {
       expect(keptPlace(text)).toBeNull();
     }
+    // An extent that isn't one is left away: the place is still found.
+    const { extent: _, ...bare } = { ...place, extent: undefined };
+    for (const extent of ['wide', [1, 2, 3], [1, 2, 3, null], { west: 1 }]) {
+      expect(keptPlace(JSON.stringify({ ...bare, extent }))).toEqual(bare);
+    }
+    expect(keptPlace(JSON.stringify({ ...bare, extent: [7, 47, 8, 46] }))).toEqual({ ...bare, extent: [7, 47, 8, 46] });
   });
 });

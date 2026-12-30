@@ -478,7 +478,8 @@ test('E03-REQ-21, E03-REQ-22: the debug box says how long the horizon took and w
   expect(all).toBeGreaterThan(tiles);
   expect(tiles).toBeGreaterThan(0);
   expect(await sunshine.debugValue('Sun periods')).toMatch(/^\d+ ms$/);
-  expect(await sunshine.debugValue('memory used')).toMatch(/^[45]\d MiB$/);
+  // The heights of a horizon take half a MiB for each tile, in 16 bits.
+  expect(await sunshine.debugValue('memory used')).toMatch(/^[23]\d MiB$/);
 
   // A place nearby finds its tiles in the memory.
   await sunshine.fingers([(t) => [200 + 24 * t, 300]], 3);

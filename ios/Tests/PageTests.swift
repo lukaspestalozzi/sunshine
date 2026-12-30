@@ -19,6 +19,7 @@ final class PageTests: XCTestCase {
         showing address: URL = PageAddress.page, rule: TileServer.Rule? = nil, kept: [Kept: String] = [:]
     ) async throws -> PageScreen {
         let screen = try await emptyScreen()
+        screen.ends = PageEnds()
         screen.address.services = Services(
             in: .temporaryDirectory.appending(path: UUID().uuidString), internet: screen.internet, scheduler: scheduler)
         for one in Kept.allCases { one.text = kept[one] }
@@ -178,6 +179,33 @@ final class PageTests: XCTestCase {
         XCTAssertEqual(screen.webView.url, PageAddress.page)
         let card = try await screen.webView.evaluateJavaScript("document.querySelector('.card') !== null") as? Bool
         XCTAssertEqual(card, true)
+    }
+
+    /// VIEW-2, NETW-1: whatever sends the web view elsewhere, the page stays.
+    func testNothingButThePageOpensInTheApp() async throws {
+        let screen = try await screen()
+        var opened: [String] = []
+        let open = screen.openLink
+        screen.openLink = { opened.append($0.absoluteString) }
+        defer { screen.openLink = open }
+        try await run("window.before = 'the same page'", on: screen)
+        try await run("location.href = 'http://127.0.0.1:8123/11/1/1.png'", on: screen)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(opened, [], "Nobody has touched a link")
+        let click = """
+            const link = document.createElement('a');
+            link.href = 'http://127.0.0.1:8123/11/2/1.png';
+            document.body.append(link);
+            link.click();
+            """
+        try await run(click, on: screen)
+        try await eventually("the link") { opened == ["http://127.0.0.1:8123/11/2/1.png"] }
+        try await Task.sleep(for: .seconds(1))
+        let page = try await run("return window.before", on: screen) as? String
+        XCTAssertEqual(page, "the same page")
+        XCTAssertEqual(screen.webView.url, PageAddress.page)
+        let asked = try await TileServer.log().map(\.path)
+        XCTAssertFalse(asked.contains { ["/11/1/1.png", "/11/2/1.png"].contains($0) })
     }
 
     /// E01-REQ-01, E01-REQ-13, E01-REQ-35
@@ -396,6 +424,38 @@ final class PageTests: XCTestCase {
         XCTAssertFalse(afterLaunch)
     }
 
+    /// AD-11: a page that iOS ends again and again goes on without the overlay, also after the next start.
+    func testTheThirdEndOfThePageWithinAMinuteSwitchesTheOverlayOff() async throws {
+        let view = "46.8182° N, 8.2275° E"
+        let screen = try await screen(kept: [.settings: known(#""overlay":true"#)])
+        for expected in ["true", "true", "false"] {
+            try await run("window.before = 'the last page'", on: screen)
+            screen.webView.perform(NSSelectorFromString("_killWebContentProcess"))
+            try await eventually("the view after the end of the page") { try await newCoordinates(screen) == view }
+            try await eventually("the switch") { try await overlaySwitch(screen) == expected }
+        }
+        try await reopen(screen, isLaunch: true, at: view)
+        try await eventually("the switch after a start") { try await overlaySwitch(screen) == "false" }
+    }
+
+    private func overlaySwitch(_ screen: PageScreen) async throws -> String? {
+        try await run("return document.querySelector('.overlay-switch')?.ariaChecked", on: screen) as? String
+    }
+
+    /// E01-REQ-18: what fails in the background is no failure for the page, and comes after the return without a touch.
+    func testTheHeightComesAfterAReturn() async throws {
+        let screen = try await screen(rule: .init(path: "webp$", delay: -1))
+        try await eventually("the first request") { try await !TileServer.elevationLog().isEmpty }
+        screen.goAway()
+        try await TileServer.setRule(.init())
+        try await eventually("its end") { try await TileServer.elevationLog()[0].end != nil }
+        try await Task.sleep(for: .seconds(1))
+        let meanwhile = try await altitude(screen)
+        XCTAssertNotEqual(meanwhile, "Altitude unknown")
+        screen.comeBack()
+        try await eventually("the height") { try await altitude(screen) == "Altitude 1446 m" }
+    }
+
     private func tap(_ selector: String, on screen: PageScreen) async throws {
         try await run("document.querySelector('\(selector)').click()", on: screen)
         // The page tells the shell where back leads, and whether the screen stays on.
@@ -488,7 +548,9 @@ final class PageTests: XCTestCase {
         try await type("oe", on: screen)
         try await eventually("the saved place") { try await titles(screen).first == "Oeschinensee" }
         let offline = try await status(screen)
-        XCTAssertEqual(offline, "Offline · showing saved places")
+        // The count is for a screen reader alone.
+        let count = try await titles(screen).count
+        XCTAssertEqual(offline, "Offline · showing saved places" + (count == 1 ? "1 place found" : "\(count) places found"))
         let sent = try await TileServer.searchLog()
         XCTAssertEqual(sent, [])
         screen.internet.set(true)

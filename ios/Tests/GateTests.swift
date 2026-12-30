@@ -193,6 +193,50 @@ final class GateTests: XCTestCase {
         return ContinuousClock.now - start
     }
 
+    /// NETW-6: iOS ends the connections of an app that it suspends. A test can't suspend its app, so a silent server ends them.
+    func testARequestThatFailsInTheBackgroundIsSentAgainAfterTheReturn() async throws {
+        try await TileServer.setRule(.init(delay: -1))
+        var answers: [Int: TileAnswer] = [:]
+        func get(_ x: Int) -> Gate.Request { tiles.get(TileId(z: 11, x: x, y: 1)) { answers[x] = $0 } }
+        _ = get(1)
+        let dropped = get(2)
+        try await eventually("two requests") { try await TileServer.log().count == 2 }
+        tiles.gate.goToBackground()
+        _ = get(3)
+        try await eventually("the third request") { try await TileServer.log().count == 3 }
+        try await TileServer.setRule(.init())
+        try await eventually("their end") { try await TileServer.log().allSatisfy { $0.end != nil } }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(answers.count, 0)
+        let meanwhile = try await TileServer.log().count
+        XCTAssertEqual(meanwhile, 3, "Nothing is sent again in the background")
+        dropped.drop()
+        tiles.gate.comeToFront()
+        try await eventually("two answers") { answers.count == 2 }
+        for x in [1, 3] { assertFrom(.network, try XCTUnwrap(answers[x])) }
+        let paths = try await TileServer.log().map(\.path)
+        XCTAssertEqual(paths.sorted(), [1, 1, 2, 3, 3].map { "/11/\($0)/1.png" })
+    }
+
+    /// NETW-6: iOS may say only after the return that a request has failed. The second one has its whole time, and is the last.
+    func testARequestOfTheBackgroundThatFailsAfterTheReturnIsSentAgainOnce() async throws {
+        try await TileServer.setRule(.init(delay: -1))
+        var answer: TileAnswer?
+        _ = tiles.get(tile) { answer = $0 }
+        try await eventually("the request") { try await TileServer.log().count == 1 }
+        tiles.gate.goToBackground()
+        tiles.gate.comeToFront()
+        try await eventually("the second request") { try await TileServer.log().count == 2 }
+        XCTAssertNil(answer)
+        try await eventually("the failure") { answer != nil }
+        assertUnavailable(answer!)
+        try await Task.sleep(for: .seconds(1))
+        let log = try await TileServer.log()
+        XCTAssertEqual(log.count, 2)
+        let last = try XCTUnwrap(log.last)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(last.end) - last.start, 9500)
+    }
+
     /// REG-1, NETW-5
     func testAFreshTileIsUsedWithoutARequest() async throws {
         let first = data(await ask())

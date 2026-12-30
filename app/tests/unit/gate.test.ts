@@ -300,6 +300,22 @@ describe('NETW-9', () => {
     expect(calls.length).toBe(2);
   });
 
+  test('a pause longer than a timer can wait', async () => {
+    const gate = new Gate(LIMITS.map);
+    const first = gate.get('first', never);
+    // 34 days. A timer of more than 2³¹ ms fires at once.
+    calls[0]?.answer(new Response('x', { status: 503, headers: { 'Retry-After': '3000000' } }));
+    await first;
+    void gate.get('second', never);
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(timers.mock.calls.length).toBeLessThan(3);
+    await vi.advanceTimersByTimeAsync(3_000_000_000 - 10_001);
+    expect(calls.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(2);
+    expect(calls.length).toBe(2);
+  });
+
   test('a date in Retry-After', async () => {
     vi.setSystemTime(new Date('2026-12-26T10:00:00Z'));
     const gate = new Gate(LIMITS.map);

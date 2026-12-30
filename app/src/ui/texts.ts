@@ -7,6 +7,9 @@ export interface LinkText {
   readonly to: string;
 }
 
+/** A line of text with links. The parts in a list of their own stay on one line, as a bracket and what it holds. */
+export type LineText = readonly (string | LinkText | readonly (string | LinkText)[])[];
+
 const halfUp = (value: number) => Math.floor(value + 0.5);
 const mebibytes = (value: number) => `${Math.round(value)} MiB`;
 
@@ -86,6 +89,8 @@ export const texts = {
   searchOffline: 'Offline · showing saved places',
   searchUnavailable: 'Search unavailable · showing saved places',
   nothingFound: 'No places found',
+  /** For a screen reader, which would not hear the list come. */
+  placesFound: (count: number) => (count === 1 ? '1 place found' : `${count} places found`),
   recent: 'Recent',
   typedCoordinates: 'coordinates',
   typedText: 'search',
@@ -203,21 +208,20 @@ export const texts = {
 export const licence: LinkText = { text: 'Licence: Apache-2.0', to: 'https://www.apache.org/licenses/LICENSE-2.0' };
 
 /** SRC-2, for the map's information card and for the page with the sources. */
-export const mapSources: readonly (string | LinkText)[] = [
+export const mapSources: LineText = [
   'Map data: © ',
   { text: 'OpenStreetMap', to: 'https://www.openstreetmap.org/copyright' },
   ' contributors, SRTM | Map style: © ',
   { text: 'OpenTopoMap', to: 'https://opentopomap.org' },
-  ' (',
-  { text: 'CC-BY-SA', to: 'https://creativecommons.org/licenses/by-sa/3.0/' },
-  ')',
+  ' ',
+  ['(', { text: 'CC-BY-SA', to: 'https://creativecommons.org/licenses/by-sa/3.0/' }, ')'],
 ];
-export const elevationSources: readonly (string | LinkText)[] = [
+export const elevationSources: LineText = [
   'Elevation: © ',
   { text: 'Mapterhorn', to: 'https://mapterhorn.com/attribution/' },
   ' and its sources',
 ];
-export const searchSources: readonly (string | LinkText)[] = [
+export const searchSources: LineText = [
   'Search: ',
   { text: 'Photon', to: 'https://photon.komoot.io' },
   ' by komoot, © ',

@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.ViewGroup
@@ -303,8 +304,15 @@ class MainActivity : ComponentActivity() {
             locator.give("stop")
         }
 
-        /** Android ends the page's process when it needs the memory. Then the page starts anew. */
+        /**
+         * Android ends the page's process when it needs the memory. Then the page starts anew, and without the overlay when
+         * that happens again and again.
+         */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            if (sunshine.pageEnds.areTooMany(SystemClock.elapsedRealtime())) {
+                val kept = sunshine.settings.getString("settings", null)
+                if (kept != null) sunshine.settings.edit { putString("settings", PageEnds.withoutOverlay(kept)) }
+            }
             recreate()
             return true
         }

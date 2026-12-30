@@ -10,9 +10,11 @@ on:
 permissions:
   contents: read
 
+# A newer commit of a pull request ends the run of the one before. On `main` a run goes to its end, so that
+# a merge never ends a publishing that is under way; the next one waits.
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
   run:
@@ -173,7 +175,7 @@ jobs:
       - name: End the app in every way and start it again
         if: matrix.part.restarts
         run: android/restarts.sh android/app/build/outputs/apk/checked/app-checked.apk
-      - name: Take a picture of the app as it is delivered
+      - name: Start the app as it is delivered and take a picture
         if: matrix.phone.name == 'Android 17' && matrix.part.restarts
         run: android/phone.sh picture app-release.apk "$RUNNER_TEMP/delivered.png"
       - name: Say what the tests saw

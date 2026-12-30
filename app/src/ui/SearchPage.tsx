@@ -35,9 +35,11 @@ export function SearchPage({ port: { trail, keyboard }, search }: { port: Port; 
       trail.back();
     } else field.current?.focus();
   };
-  /** The key of the keyboard that searches. The phone's keyboard then makes room for the list. */
+  /** The key of the keyboard that searches. Coordinates are found already: it leads there. The phone's keyboard then makes room for the list. */
   const askNow = (event: Event) => {
     event.preventDefault();
+    const [only] = entries;
+    if (only && 'coordinates' in only) return choose(only);
     search.askNow();
     if (keyboard.peek() > 0) field.current?.blur();
   };
@@ -85,6 +87,7 @@ export function SearchPage({ port: { trail, keyboard }, search }: { port: Port; 
         <div role="status">
           {state && <p>{NOTICES[state]}</p>}
           {search.isNothingFound.value && <p>{texts.nothingFound}</p>}
+          {!isRecent && state !== 'running' && entries.length > 0 && <span class="quiet">{texts.placesFound(entries.length)}</span>}
         </div>
         {isRecent && entries.length > 0 && <h2>{texts.recent}</h2>}
         <ul>

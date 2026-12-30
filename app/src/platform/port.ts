@@ -158,6 +158,8 @@ export interface Port {
   readonly settings: string | null;
   /** Keeps the settings, which go into the phone's backup (AD-10). */
   keepSettings(settings: string): void;
+  /** Calls `take` with what another tab of the website has kept. A phone app is alone. */
+  followSettings?(take: (settings: string | null) => void): void;
 
   readonly trail: Trail;
 

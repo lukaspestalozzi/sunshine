@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.25, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brought the screens in line with the design that Q approved on 25 December 2026. Draft 0.18 makes the button for sun and shade a switch, as Q decided on 26 December 2026. Draft 0.19 gives the sources and licences their own page and adds the longest pause and the tiles of the altitude to the debug box, as Q approved on 27 December 2026. Draft 0.20 fades the last ridge as soon as the map moves, takes the length of the sun line from the design, makes the information panel as wide as the map beside an open page, and measures the longest pause only while its switch is on, as Q approved on the same day. Draft 0.21 lets the overlay read coarser heights near its cells below map zoom 12, and asks for 97.5 % right cells there, as Q approved on 28 December 2026. Draft 0.22 asks the place search for the local names, shows a large place at map zoom 12 at least, and leaves the county out of a result, as Q approved on the same day. Draft 0.23 lets the map go to the user's position by itself once it is known, corrects a rough one, zooms in where sun and shade couldn't show, and keeps the last view out of the phone's backup, as Q approved on 29 December 2026. Draft 0.24 gives offline regions names that can be changed and lets a tap show them on the map, stores their map images up to tile zoom 16, says what a download costs in storage and time, shows their tiles at once however old they are, and lets Android run a download as a job that the user has started, as Q approved on the same day. Draft 0.25 gives every touch from the sun's path down to the hours to the time, and makes the sun line shorter the higher the sun stands, as Q asked on the same day.
+Draft 0.26, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brought the screens in line with the design that Q approved on 25 December 2026. Draft 0.18 makes the button for sun and shade a switch, as Q decided on 26 December 2026. Draft 0.19 gives the sources and licences their own page and adds the longest pause and the tiles of the altitude to the debug box, as Q approved on 27 December 2026. Draft 0.20 fades the last ridge as soon as the map moves, takes the length of the sun line from the design, makes the information panel as wide as the map beside an open page, and measures the longest pause only while its switch is on, as Q approved on the same day. Draft 0.21 lets the overlay read coarser heights near its cells below map zoom 12, and asks for 97.5 % right cells there, as Q approved on 28 December 2026. Draft 0.22 asks the place search for the local names, shows a large place at map zoom 12 at least, and leaves the county out of a result, as Q approved on the same day. Draft 0.23 lets the map go to the user's position by itself once it is known, corrects a rough one, zooms in where sun and shade couldn't show, and keeps the last view out of the phone's backup, as Q approved on 29 December 2026. Draft 0.24 gives offline regions names that can be changed and lets a tap show them on the map, stores their map images up to tile zoom 16, says what a download costs in storage and time, shows their tiles at once however old they are, and lets Android run a download as a job that the user has started, as Q approved on the same day. Draft 0.25 gives every touch from the sun's path down to the hours to the time, and makes the sun line shorter the higher the sun stands, as Q asked on the same day. Draft 0.26 lets the headline say shade, not night, from sunrise to sunset, as Q decided on 30 December 2026.
 
 ## 0 About this spec
 
@@ -203,15 +203,15 @@ The sun stands on its path at the selected time, with the time as a label `HH:mm
 | State at the crosshair | Headline |
 | --- | --- |
 | sun | `In the sun until <HH:mm>` |
-| shade, upper edge above 0°, more sun later that day | `In shade until <HH:mm>` |
-| shade, upper edge above 0°, no more sun that day | `In shade until sunset` |
-| shade, upper edge above 0°, on a day without sun | `In shade all day` |
-| shade, upper edge at or below 0°, before sunrise | `Night until <HH:mm>`, the sunrise |
-| shade, upper edge at or below 0°, otherwise | `Night` |
+| shade, sun above the horizon (SKY-3), more sun later that day | `In shade until <HH:mm>` |
+| shade, sun above the horizon, no more sun that day | `In shade until sunset` |
+| shade, sun above the horizon, on a day without sun | `In shade all day` |
+| sun below the horizon, before a sunrise of that day | `Night until <HH:mm>`, the sunrise |
+| sun below the horizon, otherwise | `Night` |
 | unknown | `Sun times unknown` |
 | not computed yet | `Sun …` |
 
-It wraps and is never cut off. A time carries its UTC offset when that differs from the selected time's.
+The rows of the shade also hold in the few minutes after sunrise and before sunset in which the sun's upper edge is still at or below 0° (SKY-2). It wraps and is never cut off. A time carries its UTC offset when that differs from the selected time's.
 
 **INFO-8 Sun periods.** Below the headline stand the day's sun periods at the crosshair: `Sun 10:09–14:51, 15:11–15:52`, or `No sun on this day`. The line stays the same while only the time changes. It is empty while the location changes and while computing, and says `The height data for this place is missing.` when the periods are unknown. A period that runs to the end of the day ends at `00:00`. A time carries its UTC offset when that differs from the selected time's. The line updates at rest, on a change of date, and when the network returns after an unknown or incomplete result. It wraps, never inside a period, and is never cut off.
 

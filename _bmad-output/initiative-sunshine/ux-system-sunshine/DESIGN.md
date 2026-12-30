@@ -14,6 +14,7 @@ colors:
   off-far: '#C0CAD4'
   off-near: '#98A5B2'
   hatch: '#66717D'
+  disabled: '#626D79'
   here: '#D42A20'
   stale: '#8A949E'
   link: '#1D4A7A'
@@ -72,6 +73,7 @@ The map is the product, and everything else stays light. White surfaces, thin li
 - `{colors.shade-far}`, `{colors.off-far}` and `{colors.off-near}` are for the ridges in the switch only.
 - `{colors.night}` fills the sun at night. `{colors.fog}` fills it while computing, and fills map tiles that are missing.
 - The hatching for unknown is `{colors.hatch}` on `{colors.fog}`: stripes 2.5 pt wide, 8 pt apart, at 45°. On the map it lies on the terrain and has the opacity of the shade.
+- `{colors.disabled}` is for the label or icon of a control that can't be used now. It stands 5.3:1 against `{colors.paper}`; `{colors.hatch}` is a little too light for text.
 - `{colors.here}` is for the user's own position and for destructive actions, `{colors.stale}` for an old position. Each fills the circle of the accuracy at 8 % and draws its edge at 60 %.
 - The map keeps its own colours. This is Q's choice for now, not for good.
 

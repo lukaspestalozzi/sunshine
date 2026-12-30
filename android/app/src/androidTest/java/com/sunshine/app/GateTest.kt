@@ -12,7 +12,9 @@ import java.util.Optional
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
+import okhttp3.Dns
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -78,6 +80,35 @@ class GateTest {
             assertTrue("$waited", waited in 9_900..14_000)
             waiting.forEach(Socket::close)
         }
+    }
+
+    /** NETW-6: nothing stops a phone that looks for the server's address, but the requests behind it don't wait for that. */
+    @Test
+    fun aRequestWhoseServerIsNotFoundFailsAfter10SecondsAndMakesRoom() {
+        val (lookups, end) = AtomicInteger() to CountDownLatch(1)
+        val dns = Dns {
+            if (lookups.incrementAndGet() <= 3) end.await(60, TimeUnit.SECONDS)
+            listOf(InetAddress.getByName("127.0.0.1"))
+        }
+        val photon = Photon(Gate("Tests", Photon.LIMITS, dns), BuildConfig.SEARCH_SERVER.replace("127.0.0.1", "photon.test"))
+        val start = SystemClock.elapsedRealtime()
+        val answers = List(4) { CompletableFuture<Pair<Boolean, Long>>() }
+        val count = AtomicInteger()
+        // One at a time: the last one is sent when the three before it have failed.
+        for ((i, answer) in answers.withIndex()) {
+            photon.get(question("$i")) {
+                count.incrementAndGet()
+                answer.complete((it != null) to SystemClock.elapsedRealtime() - start)
+            }
+        }
+        val (arrived, waited) = answers.map { it.get(60, TimeUnit.SECONDS) }.unzip()
+        assertEquals(listOf(false, false, false, true), arrived)
+        assertTrue("$waited", (listOf(0L) + waited.take(3)).zipWithNext().all { (one, next) -> next - one in 9_900..14_000 })
+        assertTrue("$waited", waited[3] - waited[2] < 4000)
+        // What the first three say now comes too late.
+        end.countDown()
+        Thread.sleep(1000)
+        assertEquals(4, count.get())
     }
 
     /** NETW-4: the map's 20 and the elevation's 5 at the same time. */

@@ -36,6 +36,22 @@ function offsetAt(instant: number, zone: string): number {
   return Date.UTC(year, month - 1, day, hour, minute) - Math.floor(instant / MINUTE_MS) * MINUTE_MS;
 }
 
+/**
+ * The first of some names that is a time zone here, and UTC when none is. A phone may know a zone that is newer than its
+ * web view, and a browser says `Etc/Unknown` on a system without a zone (CLOCK-1).
+ */
+export function knownZone(...names: string[]): string {
+  for (const name of names) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: name });
+      return name;
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
+  }
+  return 'UTC';
+}
+
 const utcOf = ({ year, month, day }: CalendarDate) => Date.UTC(year, month - 1, day);
 
 /** The date that lies `days` after another one. */
@@ -113,11 +129,12 @@ export function nearestStep(day: Interval, instant: number, stepMs: number): num
   return day.start + Math.min(stepCount(day, stepMs) - 1, Math.max(0, step)) * stepMs;
 }
 
-/** The step before or after an instant. The day ends at its first and at its last one. */
+/** The step before or after an instant. The day ends at its first and at its last one, and a time after the last one stays. */
 export function neighbourStep(day: Interval, instant: number, stepMs: number, direction: 'earlier' | 'later'): number {
   const steps = (instant - day.start) / stepMs;
   const step = direction === 'later' ? Math.floor(steps) + 1 : Math.ceil(steps) - 1;
-  return day.start + Math.min(stepCount(day, stepMs) - 1, Math.max(0, step)) * stepMs;
+  const neighbour = day.start + Math.min(stepCount(day, stepMs) - 1, Math.max(0, step)) * stepMs;
+  return direction === 'later' ? Math.max(instant, neighbour) : neighbour;
 }
 
 const two = (value: number) => String(value).padStart(2, '0');

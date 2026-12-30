@@ -205,6 +205,21 @@ actor TileStore {
         } ?? false
     }
 
+    /// The next column after this one, or the first one, with everything that is stored of it. Nothing after the last one, or on a
+    /// failure.
+    func column(after column: TileRange?) -> TileRange? {
+        attempt { database in
+            var next: TileRange?
+            let place = [column?.z ?? -1, column?.west ?? -1].map { Database.Value.number(Int64($0)) }
+            try database.run("SELECT z, x FROM tile WHERE (z, x) > (?, ?) ORDER BY z, x LIMIT 1", place) { row in
+                let (z, x) = (Int(row.number(0)), Int(row.number(1)))
+                next = TileRange(z: z, west: x, north: 0, east: x, south: (1 << z) - 1)
+                return false
+            }
+            return next
+        } ?? nil
+    }
+
     /// What was done until now also outlasts a loss of the phone's power, and a file with less in it gets smaller.
     func settle() {
         attempt { try $0.run("PRAGMA wal_checkpoint(TRUNCATE)") }
