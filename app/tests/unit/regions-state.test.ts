@@ -65,6 +65,17 @@ beforeEach(() => {
   look(HERE);
 });
 
+test('STATE-4: a region whose kept text can’t be read is left out, and the others stay', () => {
+  const regions = start();
+  open();
+  regions.add();
+  const [good] = kept.regions as [KeptRegion];
+  const broken = ['no JSON', '{}', '{"name":"A","area":[1,2]}', '{"name":"A","area":[1,2,3,"4"]}', '{"name":7,"area":[8,47,9,46]}'];
+  kept = { ...kept, regions: [...broken.map((text, i) => ({ ...good, id: i + 1, text })), good] };
+  change();
+  expect(regions.list.value.map(({ id }) => id)).toEqual([good.id]);
+});
+
 describe('REG-3: the visible area', () => {
   test('is offered with its name, its size and what it costs', () => {
     recent.value = [place('Lauterbrunnen', LAUTERBRUNNEN)];

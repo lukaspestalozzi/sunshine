@@ -58,7 +58,7 @@ function placeOf(feature: unknown): Place | null {
 }
 
 /** So many numbers, or nothing when something else is there. */
-const numbersIn = (value: unknown, count: number): readonly number[] | undefined =>
+export const numbersIn = (value: unknown, count: number): readonly number[] | undefined =>
   Array.isArray(value) && value.length >= count && value.every(Number.isFinite) ? value.slice(0, count) : undefined;
 
 /** A place as it was kept, or nothing when it isn't one any more (STATE-4). */
@@ -66,9 +66,12 @@ export function keptPlace(text: string): Place | null {
   return asPlace(recordIn(text));
 }
 
-export function asPlace(place: Stored): Place | null {
+/** An extent that isn't one is left away, and the place stays. */
+export function asPlace({ extent: kept, ...place }: Stored): Place | null {
   const hasTexts = ['id', 'title', 'detail'].every((name) => typeof place[name] === 'string');
-  return hasTexts && numbersIn([place.lat, place.lon], 2) ? (place as unknown as Place) : null;
+  if (!hasTexts || !numbersIn([place.lat, place.lon], 2)) return null;
+  const extent = numbersIn(kept, 4);
+  return { ...place, ...(extent && { extent }) } as unknown as Place;
 }
 
 /** A text for comparing: without accents, and in lower case. */

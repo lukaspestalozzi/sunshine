@@ -73,8 +73,10 @@ export function keepState(port: Pick<Port, 'keep' | 'trail'>): void {
 
 const isWithin = (value: unknown, min: number, max: number) => typeof value === 'number' && value >= min && value <= max;
 
+const hasNumbers = (value: unknown, ...names: string[]) => isRecord(value) && names.every((name) => typeof value[name] === 'number');
+
 const isMapView = (value: unknown): value is MapView =>
-  isCamera(value) && isRecord(value) && ['width', 'height'].every((name) => typeof value[name] === 'number') && isRecord(value.crosshair);
+  isCamera(value) && isRecord(value) && hasNumbers(value, 'width', 'height') && hasNumbers(value.crosshair, 'x', 'y');
 
 function isCamera(value: unknown): value is Camera {
   return (

@@ -152,7 +152,10 @@ describe('E07-REQ-32, VIEW-4: the area of the page `Offline maps`', () => {
     expect(isAdded.value).toBe(false);
   });
 
-  test.each([null, 7, {}, EIGER, { ...area, width: '411' }, { ...area, crosshair: null }])('STATE-4: %j is none', (wrong) => {
+  test.each([
+    null, 7, {}, EIGER, { ...area, width: '411' }, { ...area, crosshair: null }, { ...area, crosshair: {} }, { ...area, crosshair: { x: '205', y: 365 } },
+    { ...area, height: null },
+  ])('STATE-4: %j is none', (wrong) => {
     start({ isLaunch: false, kept: JSON.stringify({ view: EIGER, trail, area: wrong, isAdded: 'yes' }) });
     expect(visibleArea.value).toBeNull();
     expect(isAdded.value).toBe(false);
