@@ -68,6 +68,7 @@ final class Loader {
     private var marked: Set<Int> = []
     private var releasing: Set<Int> = []
     private var released: Set<Int> = []
+    private var hasReleasedLost = false
     private var trouble: Trouble?
     private var failures = 0
 
@@ -111,6 +112,10 @@ final class Loader {
             }
             for region in plan.regions where marked.insert(region.id).inserted { mark(region) }
             for region in plan.deleted where releasing.insert(region.id).inserted { release(region) }
+            if !hasReleasedLost {
+                hasReleasedLost = true
+                releaseLost()
+            }
             await tell()
             gate.download()
         }
@@ -292,6 +297,21 @@ final class Loader {
             // First this: once the region has left the list, nobody would release them again.
             await store.settle()
             released.insert(region.id)
+            await store.shrink()
+            report()
+        }
+    }
+
+    /// On a full phone, the list can have lost a region whose tiles are stored. Nobody could delete it, so each start looks for
+    /// tiles that no region on the list needs, and releases them like those of a deleted one.
+    private func releaseLost() {
+        Task {
+            var last: TileRange?
+            while let column = await store.column(after: last) {
+                // It is tried again when the app starts next.
+                if await !store.release(column) { return }
+                last = column
+            }
             await store.shrink()
             report()
         }

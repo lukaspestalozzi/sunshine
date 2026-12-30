@@ -351,6 +351,39 @@ final class LoaderTests: XCTestCase {
         XCTAssertEqual(asked, 20 - done)
     }
 
+    /// REG-7: a full phone may not have taken the last list. What a region on it needs stays, and the rest is like all others.
+    func testTheTilesOfARegionThatTheListHasLostGoAtTheNextStart() async throws {
+        let list = folder.appending(path: "regions/regions.json")
+        add(1, range(12, 3...5))
+        let before = try Data(contentsOf: list)
+        add(2, range(12, 1...4), range(13, 1...2, of: .elevation))
+        try await waitFor("complete", "complete")
+        isOnline = false
+        try await Task.sleep(for: .milliseconds(500))
+        try before.write(to: list)
+        start(limitBytes: 0)
+        try await eventually("the end of the lost region") {
+            let map = await there(id(12, 1), id(12, 2))
+            let heights = await there(id(13, 1), id(13, 2), of: .elevation)
+            return map + heights == [false, false, false, false]
+        }
+        let needed = await there(id(12, 3), id(12, 4), id(12, 5))
+        XCTAssertEqual(needed, [true, true, true])
+        try await TileServer.reset()
+        isOnline = true
+        regions.look()
+        try await waitFor("complete")
+        let asked = try await TileServer.everything().count
+        XCTAssertEqual(asked, 0)
+    }
+
+    private func there(_ ids: TileId..., of server: Server = .map) async -> [Bool] {
+        let store = TileStore(folder.appending(path: "\(server.rawValue).db"), limitBytes: 1 << 30)
+        var there: [Bool] = []
+        for id in ids { there.append(await store.has(id)) }
+        return there
+    }
+
     /// E07-REQ-28: when the phone loses the stored tiles, a complete region is one no longer.
     func testARegionWhoseTilesAreLostIsLoadedAgain() async throws {
         add(1, range(12, 1...4))

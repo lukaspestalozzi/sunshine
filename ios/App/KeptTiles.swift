@@ -18,7 +18,7 @@ final class KeptTiles {
     /// NETW-5: how long a tile is fresh when the server says nothing.
     private static let defaultFresh: TimeInterval = 7 * 24 * 60 * 60
 
-    private let gate: Gate
+    let gate: Gate
     private let server: Server
     private let store: TileStore
     private let isOnline: () -> Bool

@@ -10,7 +10,7 @@ final class Photon {
         private static let address = "https://photon.komoot.io"
     #endif
 
-    private let gate: Gate
+    let gate: Gate
 
     init(userAgent: String) {
         // NETW-4, NETW-6

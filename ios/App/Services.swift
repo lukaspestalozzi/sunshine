@@ -10,6 +10,8 @@ struct Services {
     let storage = Storage()
     let background: Background
 
+    var gates: [Gate] { tiles.values.map(\.gate) + [photon.gate] }
+
     /// How the app introduces itself (NETW-2).
     private static var userAgent: String {
         let bundle = Bundle.main
