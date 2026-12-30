@@ -1623,6 +1623,8 @@ dialog h2 {
 
 :disabled,
 :disabled .icon,
+.months [aria-disabled='true'],
+.months [aria-disabled='true'] .icon,
 .answers [aria-disabled='true'],
 .action [aria-disabled='true'] {
   color: var(--hatch);

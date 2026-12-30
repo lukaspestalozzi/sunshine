@@ -33,9 +33,7 @@ test('E03-REQ-26, E03-REQ-31: from December to June and back, at the same wall-c
   await expect(dialog(sunshine, 'Date')).toBeVisible();
   await expect(chosen(sunshine)).toHaveAccessibleName('Sun 21 December 2025');
   await list(sunshine, 'Month').selectOption('June');
-  // Another month chooses no other day.
-  await expect(chosen(sunshine)).toHaveCount(0);
-  await button(sunshine, 'Sat 21 June 2025').click();
+  // Another month takes the chosen day along.
   await expect(chosen(sunshine)).toHaveAccessibleName('Sat 21 June 2025');
   await expect(sunshine.date).toHaveText('Sun 21 Dec');
   await button(sunshine, 'OK').click();
@@ -169,6 +167,67 @@ test('E03-REQ-26: the months, their first weekday, and the first and the last on
   await expect(sunshine.time).toHaveText('12:03');
 });
 
+test('E03-REQ-26: another month or year keeps the day of the month, or the month’s last one, and `OK` takes it', async ({ sunshine }) => {
+  await sunshine.openAt(NOON);
+  await sunshine.date.click();
+  await button(sunshine, 'Wed 31 December 2025').click();
+  await button(sunshine, 'Next month').click();
+  await expect(chosen(sunshine)).toHaveAccessibleName('Sat 31 January 2026');
+  await button(sunshine, 'Next month').click();
+  await expect(chosen(sunshine)).toHaveAccessibleName('Sat 28 February 2026');
+  await list(sunshine, 'Year').selectOption('2028');
+  await expect(chosen(sunshine)).toHaveAccessibleName('Mon 28 February 2028');
+  await button(sunshine, 'Previous month').click();
+  await expect(chosen(sunshine)).toHaveAccessibleName('Fri 28 January 2028');
+  // Tab reaches the chosen day.
+  await expect(chosen(sunshine)).toHaveAttribute('tabindex', '0');
+  await button(sunshine, 'OK').click();
+  await expect(sunshine.date).toHaveText('Fri 28 Jan 2028');
+  await expect(sunshine.time).toHaveText('12:03');
+  // `Cancel` leaves the day as it was.
+  await sunshine.date.click();
+  await list(sunshine, 'Month').selectOption('July');
+  await button(sunshine, 'Cancel').click();
+  await expect(sunshine.date).toHaveText('Fri 28 Jan 2028');
+});
+
+test('INV-6, LOOK-5: the arrows of the dialogs say what they changed, and the first and last month keep the focus', async ({ sunshine }) => {
+  await sunshine.openAt(NOON);
+  await sunshine.date.click();
+  const said = sunshine.page.getByRole('dialog').locator('.quiet[role=status]');
+  await expect(said).toBeEmpty();
+  await button(sunshine, 'Next month').click();
+  await expect(said).toHaveText('January 2026');
+  await button(sunshine, 'Previous month').click();
+  await expect(said).toHaveText('December 2025');
+  // The lists say their value themselves.
+  await list(sunshine, 'Year').selectOption('2000');
+  await list(sunshine, 'Month').selectOption('February');
+  await expect(said).toHaveText('December 2025');
+  const previous = button(sunshine, 'Previous month');
+  await previous.focus();
+  await sunshine.page.keyboard.press('Enter');
+  await expect(said).toHaveText('January 2000');
+  await expect(previous).toBeDisabled();
+  await expect(previous).toBeFocused();
+  await sunshine.page.keyboard.press('Enter');
+  await expect(list(sunshine, 'Month').locator('option:checked')).toHaveText('January');
+  await expect(list(sunshine, 'Year')).toHaveValue('2000');
+  await button(sunshine, 'Cancel').click();
+
+  await sunshine.time.click();
+  await expect(said).toBeEmpty();
+  await button(sunshine, 'Hour up').click();
+  await expect(said).toHaveText('13:03');
+  await button(sunshine, 'Minute down').click();
+  await expect(said).toHaveText('13:02');
+  await field(sunshine, 'Minute').press('ArrowUp');
+  await expect(said).toHaveText('13:03');
+  // Typing says nothing more than the keyboard itself.
+  await field(sunshine, 'Hour').fill('7');
+  await expect(said).toHaveText('13:03');
+});
+
 test('E03-REQ-26, INV-6: the date by the keyboard', async ({ sunshine }) => {
   await sunshine.openAt(NOON);
   const { keyboard } = sunshine.page;
@@ -247,7 +306,7 @@ test('E03-REQ-27, E03-REQ-29: `OK` waits for a time that a clock can show', asyn
   await sunshine.openAt(NOON);
   await sunshine.time.click();
   const [hour, minute] = [field(sunshine, 'Hour'), field(sunshine, 'Minute')];
-  const says = dialog(sunshine, 'Time').getByRole('status');
+  const says = dialog(sunshine, 'Time').locator('p [role=status]');
   for (const [part, wrong] of [[hour, ''], [hour, '24'], [hour, '99'], [hour, '-1'], [hour, '1a'], [minute, ''], [minute, '60'], [minute, '99']] as const) {
     await hour.fill('12');
     await minute.fill('00');
@@ -265,7 +324,7 @@ test('E03-REQ-27, E03-REQ-29: `OK` waits for a time that a clock can show', asyn
     await sunshine.page.evaluate((size) => document.documentElement.style.setProperty('font-size', size), `${percent}%`);
     await hour.fill('12');
     await field(sunshine, 'Minute').fill('03');
-    const line = sunshine.page.getByRole('dialog').getByRole('status');
+    const line = sunshine.page.getByRole('dialog').locator('p [role=status]');
     await expect(line).toBeEmpty();
     const filled = await Promise.all([boxOf(hour), boxOf(button(sunshine, 'OK'))]);
     await hour.fill('');

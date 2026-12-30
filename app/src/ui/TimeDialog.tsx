@@ -16,6 +16,11 @@ export function TimeDialog({ day, back }: { day: Day; back: () => void }) {
   const minutes = clockMinutes(day, selectedTime.peek());
   const hour = useSignal(two(Math.floor(minutes / 60)));
   const minute = useSignal(two(minutes % 60));
+  /** What an arrow has changed, for a screen reader. */
+  const said = useSignal('');
+  const say = () => {
+    said.value = `${hour.value}:${minute.value}`;
+  };
   const [hours, rest] = [valueOf(hour.value, 24), valueOf(minute.value, 60)];
   const time = hours === null || rest === null ? null : hours * 60 + rest;
   const confirm = (event: Event) => {
@@ -28,10 +33,13 @@ export function TimeDialog({ day, back }: { day: Day; back: () => void }) {
     <Dialog title={texts.time} class="time-dialog" back={back}>
       <form onSubmit={confirm} noValidate>
         <div class="clock">
-          <Field name={texts.hour} text={hour} count={24} />
+          <Field name={texts.hour} text={hour} count={24} say={say} />
           <span>:</span>
-          <Field name={texts.minute} text={minute} count={60} />
+          <Field name={texts.minute} text={minute} count={60} say={say} />
         </div>
+        <span class="quiet" role="status">
+          {said}
+        </span>
         {/* The line has its room from the start, so that nothing moves when it comes. */}
         <p>
           <span aria-hidden="true">{texts.wholeClock}</span>
@@ -50,12 +58,21 @@ export function TimeDialog({ day, back }: { day: Day; back: () => void }) {
   );
 }
 
+interface FieldProps {
+  readonly name: string;
+  readonly text: Signal<string>;
+  readonly count: number;
+  /** Called after an arrow has changed the number. */
+  readonly say: () => void;
+}
+
 /** A number of the clock, to type or to change by one. After the last one comes the first. */
-function Field({ name, text, count }: { name: string; text: Signal<string>; count: number }) {
+function Field({ name, text, count, say }: FieldProps) {
   const id = useId();
   const value = valueOf(text.value, count);
   const change = (by: number) => {
     text.value = two(((value ?? 0) + by + count) % count);
+    say();
   };
   const press = (event: KeyboardEvent) => {
     const by = { ArrowUp: 1, ArrowDown: -1 }[event.key];
