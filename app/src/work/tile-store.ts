@@ -1,3 +1,4 @@
+import { inSixteenBits } from '../core/relief';
 import {
   type DemTile, type Heights, type HeightsNow, heightsFromCoarser, SEA_ZOOM, TILE_PX, type TileHeights, TileTerrain,
 } from '../core/terrain';
@@ -119,7 +120,9 @@ export class TileStore<Kept extends TileHeights> {
 const keyOf = ({ z, x, y }: DemTile) => `${z}/${x}/${y}`;
 
 /**
- * The tiles of the worker for horizons, 1 MiB each: 128 of them, so that a place nearby needs none anew. A horizon reads up
- * to about 50 in the Alps, 100 around Bern and 120 in the Jura.
+ * The tiles of the worker for horizons, half a MiB each: 256 of them, so that a place nearby needs none anew. A horizon reads
+ * about 50 in the Alps, 100 around Bern and 120 in the Jura, but 150 in Warsaw and over 200 in Helsinki: where the land is
+ * flat, nothing near hides what is far. With fewer than a horizon reads, every small move of the map decodes most of them
+ * again, which took 2 to 3 s there instead of half a second (measured on 30 December 2026, four times slower than a laptop).
  */
-export const horizonTiles = () => new TileStore((heights) => ({ values: heights, base: 0, step: 1 }), 128);
+export const horizonTiles = () => new TileStore(inSixteenBits, 256);

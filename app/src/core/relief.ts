@@ -21,7 +21,11 @@ const LARGEST = 65_535;
 /** A Float32 rounds. A peak must not come out below its own terrain. */
 const ROUNDING_M = 0.001;
 
-export function reliefOf(heights: Heights): Relief {
+/**
+ * The heights of a tile in 16 bits, half of what they take as they come: between the lowest and the highest one there are
+ * 65 535 steps, 7 cm each if it reached from the sea to the top of Mont Blanc.
+ */
+export function inSixteenBits(heights: Heights): TileHeights {
   let lowest = Infinity;
   let highest = -Infinity;
   let hasGaps = false;
@@ -32,10 +36,16 @@ export function reliefOf(heights: Heights): Relief {
     if (height !== height) hasGaps = true;
   }
   // 16 bits have no `NaN`. Tiles with gaps are rare: they come from coarser ones that are missing in part (TERR-2).
-  const base = hasGaps ? 0 : lowest;
-  const step = hasGaps ? 1 : (highest - lowest) / LARGEST || 1;
-  const values = hasGaps ? heights : new Uint16Array(heights.length);
-  if (!hasGaps) for (let i = 0; i < heights.length; i++) values[i] = ((heights[i] as number) - base) / step + 0.5;
+  if (hasGaps) return { values: heights, base: 0, step: 1 };
+  const base = lowest;
+  const step = (highest - lowest) / LARGEST || 1;
+  const values = new Uint16Array(heights.length);
+  for (let i = 0; i < heights.length; i++) values[i] = ((heights[i] as number) - base) / step + 0.5;
+  return { values, base, step };
+}
+
+export function reliefOf(heights: Heights): Relief {
+  const { values, base, step } = inSixteenBits(heights);
 
   const small = new Float32Array(SMALL_BLOCKS ** 2);
   for (let block = 0; block < small.length; block++) {
