@@ -1,4 +1,5 @@
 import type { MapPage } from './map-page.ts';
+import { colour, styles } from './design.ts';
 import { expect, test } from './test.ts';
 import { boxOf } from './windows.ts';
 
@@ -411,6 +412,23 @@ test('E03-REQ-37: where the arrows of the months find no room beside the lists, 
   expect(year).toBe(month);
   expect(next).toBe(previous);
   expect(previous).toBeGreaterThan(month as number);
+});
+
+test('LOOK-5: a label that can’t be used stands 5:1 against the paper, in the colour of DESIGN.md', async ({ sunshine }) => {
+  await sunshine.openAt(NOON);
+  await sunshine.time.click();
+  await field(sunshine, 'Hour').fill('');
+  await expect(button(sunshine, 'OK')).toBeDisabled();
+  const { color } = await styles(button(sunshine, 'OK'), ['color']);
+  expect(color).toBe(colour('disabled'));
+  const light = (rgb: string) => {
+    const [r, g, b] = (rgb.match(/\d+/g) ?? []).map((part) => {
+      const share = Number(part) / 255;
+      return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  expect((light(colour('paper')) + 0.05) / (light(color as string) + 0.05)).toBeGreaterThanOrEqual(5);
 });
 
 for (const [width, height, percent] of [

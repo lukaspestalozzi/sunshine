@@ -1656,8 +1656,8 @@ dialog h2 {
 .months [aria-disabled='true'] .icon,
 .answers [aria-disabled='true'],
 .action [aria-disabled='true'] {
-  color: var(--hatch);
-  fill: var(--hatch);
+  color: var(--disabled);
+  fill: var(--disabled);
   cursor: default;
 }
 
