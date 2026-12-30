@@ -170,6 +170,54 @@ test('E01-REQ-21, VIEW-13: a tap on the upper edge of a link opens the link, als
   await expect(sunshine.card).toBeVisible();
 });
 
+test('VIEW-11, VIEW-13: a card that scrolls shows a shadow at the edge behind which more lies', async ({ sunshine }) => {
+  await sunshine.page.setViewportSize({ width: 320, height: 568 });
+  await sunshine.openMap();
+  await sunshine.information.click();
+  const scrolls = sunshine.card.locator('.scrolls');
+  const { x, y, bottom } = await boxOf(scrolls);
+  // Beside the text, a pt from each edge.
+  const edges = async () => [await sunshine.colourAt(x + 2, y + 1), await sunshine.colourAt(x + 2, bottom - 1)];
+  const paper = [255, 255, 255];
+  const [top, low] = await edges();
+  expect(top).toEqual(paper);
+  expect(low).not.toEqual(paper);
+  await scrolls.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  const [topAtEnd, lowAtEnd] = await edges();
+  expect(topAtEnd).not.toEqual(paper);
+  expect(lowAtEnd).toEqual(paper);
+  // With room for all of it there is none.
+  await sunshine.page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => scrolls.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+  const all = await boxOf(scrolls);
+  expect([await sunshine.colourAt(all.x + 2, all.y + 1), await sunshine.colourAt(all.x + 2, all.bottom - 1)]).toEqual([paper, paper]);
+});
+
+test('SRC-2: no line of the card ends with `(` or begins with `)`', async ({ sunshine }) => {
+  await sunshine.openMap();
+  await sunshine.information.click();
+  const apart = await sunshine.card.evaluate((card) => {
+    const link = [...card.querySelectorAll('a')].find((a) => a.textContent === 'CC-BY-SA') as HTMLElement;
+    const middleOf = (node: Node | null, at: number) => {
+      const range = document.createRange();
+      range.setStart(node as Node, at);
+      range.setEnd(node as Node, at + 1);
+      const { top, bottom } = range.getBoundingClientRect();
+      return (top + bottom) / 2;
+    };
+    const widths: number[] = [];
+    for (let width = 150; width <= 340; width += 2) {
+      card.style.width = `${width}px`;
+      const { top, bottom } = link.getBoundingClientRect();
+      const before = link.previousSibling as Text;
+      const [open, close] = [middleOf(before, before.length - 1), middleOf(link.nextSibling, 0)];
+      if (open < top || open > bottom || close < top || close > bottom) widths.push(width);
+    }
+    return widths;
+  });
+  expect(apart).toEqual([]);
+});
+
 test('E01-REQ-34: the altitude and the card look as DESIGN.md says', async ({ sunshine }) => {
   await sunshine.openMap();
   await expect(sunshine.altitude).toHaveText(/ m$/);

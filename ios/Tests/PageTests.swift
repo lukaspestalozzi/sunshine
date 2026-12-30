@@ -488,7 +488,9 @@ final class PageTests: XCTestCase {
         try await type("oe", on: screen)
         try await eventually("the saved place") { try await titles(screen).first == "Oeschinensee" }
         let offline = try await status(screen)
-        XCTAssertEqual(offline, "Offline · showing saved places")
+        // The count is for a screen reader alone.
+        let count = try await titles(screen).count
+        XCTAssertEqual(offline, "Offline · showing saved places" + (count == 1 ? "1 place found" : "\(count) places found"))
         let sent = try await TileServer.searchLog()
         XCTAssertEqual(sent, [])
         screen.internet.set(true)

@@ -441,11 +441,17 @@ for (const [width, height, percent] of [
       expect(found).toEqual({ small: [], cut: [], isWider: false, width: expect.any(Number) });
       // DESIGN.md
       if (percent === 100) expect(found.width).toBe(name === 'Date' ? 366 : 296);
-      // What doesn't fit scrolls.
+      // What doesn't fit scrolls under `Cancel` and `OK`, which stay in view. What takes the focus comes out from under them.
       const ok = button(sunshine, 'OK');
-      await ok.scrollIntoViewIfNeeded();
       const last = await boxOf(ok);
-      expect(last.bottom).toBeLessThanOrEqual(height);
+      expect([last.y >= box.y, last.bottom <= box.bottom]).toEqual([true, true]);
+      const covered = await dialog(sunshine, name).evaluate((all) => {
+        const lowest = [...all.querySelectorAll<HTMLElement>('tbody button, .clock button')].at(-1) as HTMLElement;
+        lowest.focus();
+        const answers = all.querySelector('.answers') as HTMLElement;
+        return Math.round(lowest.getBoundingClientRect().bottom - answers.getBoundingClientRect().top);
+      });
+      expect(covered).toBeLessThanOrEqual(0);
       await ok.click();
       await expect(dialog(sunshine, name)).toHaveCount(0);
     }

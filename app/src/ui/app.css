@@ -604,6 +604,15 @@ button.information {
   padding: 3px 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /*
+   * A shadow at an edge behind which more lies: the text often ends between two lines there, and nothing else would say
+   * so. The first two pictures move with the contents and cover the shadows at its ends.
+   */
+  background:
+    linear-gradient(var(--paper) 40%, transparent) top / 100% 16px no-repeat local,
+    linear-gradient(transparent, var(--paper) 60%) bottom / 100% 16px no-repeat local,
+    linear-gradient(rgb(20 32 43 / 18%), transparent) top / 100% 6px no-repeat scroll,
+    linear-gradient(transparent, rgb(20 32 43 / 18%)) bottom / 100% 6px no-repeat scroll;
 }
 
 .hint {
@@ -773,6 +782,15 @@ button.information {
 /* Unknown (LOOK-3) */
 .hatched {
   background: repeating-linear-gradient(135deg, var(--hatch) 0 2.5px, var(--fog) 2.5px 8px);
+}
+
+/* No line ends with `(` or begins with `)`: a browser breaks a line before and after a link that is a block. */
+.together {
+  white-space: nowrap;
+}
+
+.together a {
+  white-space: normal;
 }
 
 .card a {
@@ -1536,6 +1554,8 @@ dialog {
   margin: auto;
   padding: 0;
   overflow-y: auto;
+  /* What takes the focus comes out from under the answers. */
+  scroll-padding-bottom: calc(var(--spacing-touch) + 12px);
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
   color: inherit;
@@ -1555,7 +1575,7 @@ dialog h2 {
 
 .choice > div,
 .question > div {
-  padding: 22px 22px 10px;
+  padding: 22px 22px 0;
 }
 
 /* A field for a name (DESIGN.md, Components). */
@@ -1574,6 +1594,11 @@ dialog h2 {
 
 .question .answers {
   gap: 8px 16px;
+}
+
+.choice .answers,
+.question .answers {
+  padding-bottom: 10px;
 }
 
 .destructive {
@@ -1606,11 +1631,15 @@ dialog h2 {
   border-radius: var(--rounded-full);
 }
 
+/* In a low window the rest of a dialog scrolls under its answers, which stay in view. */
 .answers {
+  position: sticky;
+  bottom: 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+  background: var(--paper);
 }
 
 .answers button {
@@ -1641,7 +1670,7 @@ dialog h2 {
 
 .date > div,
 .time-dialog > div {
-  padding: 18px 6px 8px;
+  padding: 18px 6px 0;
 }
 
 .date h2,
@@ -1651,7 +1680,7 @@ dialog h2 {
 
 .date .answers,
 .time-dialog .answers {
-  padding-inline: 10px;
+  padding: 0 10px 8px;
 }
 
 .date .answers button,

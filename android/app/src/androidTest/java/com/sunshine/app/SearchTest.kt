@@ -188,7 +188,9 @@ class SearchTest : PhoneTest() {
             TileServer.reset()
             type("oe")
             waitUntil("the saved place", 10) { titles.firstOrNull() == "Oeschinensee" }
-            assertEquals("Offline · showing saved places", status)
+            // The count is for a screen reader alone.
+            val found = if (titles.size == 1) "1 place found" else "${titles.size} places found"
+            assertEquals("Offline · showing saved places$found", status)
             phone.picture("search-offline")
             phone.tapOn(".search .clear")
             type("davos")

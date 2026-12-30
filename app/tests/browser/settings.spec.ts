@@ -1,5 +1,5 @@
 import { COORDINATE_FORMATS, type CoordinateFormat, formatPosition } from '../../src/core/coordinates.ts';
-import type { MapPage } from './map-page.ts';
+import { MapPage } from './map-page.ts';
 import { ALONE, expect, test } from './test.ts';
 
 const ALPS = '46.8182° N, 8.2275° E';
@@ -28,6 +28,31 @@ test('E02-REQ-08, E02-REQ-09: a tap on a value changes the setting and the map a
   await expect(sunshine.switch('Keep screen on')).toBeChecked();
   await sunshine.switch('Keep screen on').click();
   await expect(sunshine.switch('Keep screen on')).not.toBeChecked();
+});
+
+test('STATE-4, SITE-1: two tabs of the website take over each other’s settings, and neither writes over the other', async ({ sunshine }) => {
+  await sunshine.openMap();
+  await sunshine.settings.click();
+  const other = new MapPage(await sunshine.page.context().newPage());
+  await other.openMap();
+  await other.settings.click();
+  await other.choose('Coordinates', 'Swiss grid LV95');
+  await expect(sunshine.entry('Coordinates')).toHaveText('CoordinatesSwiss grid LV95');
+  await sunshine.choose('Start at', 'Alps overview');
+  await expect(other.entry('Start at')).toHaveText('Start atAlps overview');
+  expect(await kept(sunshine, 'settings')).toMatchObject({ coordinates: 'Swiss grid LV95', startAt: 'Alps overview' });
+
+  // A tab with another version of the website keeps what it knows: nothing goes back and forth.
+  await other.page.evaluate(() => {
+    const settings = JSON.parse(localStorage.getItem('sunshine2:settings') as string);
+    localStorage.setItem('sunshine2:settings', JSON.stringify({ ...settings, coordinates: 'Decimal', later: 'unknown' }));
+  });
+  await expect(sunshine.entry('Coordinates')).toHaveText('CoordinatesDecimal');
+  await sunshine.page.waitForTimeout(300);
+  expect(await kept(sunshine, 'settings')).toMatchObject({ coordinates: 'Decimal', later: 'unknown' });
+  // The settings cleared elsewhere are the first ones.
+  await other.page.evaluate(() => localStorage.removeItem('sunshine2:settings'));
+  await expect(sunshine.entry('Start at')).toHaveText('Start atLast view');
 });
 
 for (const format of COORDINATE_FORMATS) {

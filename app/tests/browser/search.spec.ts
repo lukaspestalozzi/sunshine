@@ -233,7 +233,10 @@ test('E05-REQ-10, E05-REQ-11, E05-REQ-12, E05-REQ-36: the page says what goes on
   sunshine.answerSearch = () => ({});
   await sunshine.page.context().setOffline(false);
   await expect(sunshine.found('Lauterbrunnen')).toBeVisible();
-  await expect(status(sunshine)).toHaveText('');
+  // For a screen reader alone, which would not hear the list come.
+  const count = await sunshine.entries.count();
+  await expect(status(sunshine)).toHaveText(count === 1 ? '1 place found' : `${count} places found`);
+  await expect(status(sunshine).locator('.quiet')).toHaveCount(1);
   expect(sunshine.searches.length).toBe(3);
 
   await sunshine.field.fill('xyzxyz');
@@ -328,6 +331,13 @@ test('E05-REQ-19, E05-REQ-21: typed coordinates are one entry, without a request
   await sunshine.entries.getByRole('button').click();
   await expect(sunshine.front).toHaveCount(0);
   await expect(sunshine.coordinates).toHaveText('46.5939° N, 7.9078° E');
+  // The key that searches leads there, too: there is nothing else to choose.
+  await openSearch(sunshine);
+  await sunshine.field.fill('46.4985, 7.7268');
+  await expect(sunshine.entries).toHaveCount(1);
+  await sunshine.field.press('Enter');
+  await expect(sunshine.front).toHaveCount(0);
+  await expect(sunshine.coordinates).toHaveText('46.4985° N, 7.7268° E');
   expect(sunshine.searches).toEqual([]);
 });
 

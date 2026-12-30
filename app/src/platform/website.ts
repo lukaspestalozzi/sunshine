@@ -34,6 +34,12 @@ export function website(): Port {
     keep: (state) => write(STATE, state),
     settings: read(SETTINGS),
     keepSettings: (settings) => write(SETTINGS, settings),
+    followSettings: (take) => {
+      window.addEventListener('storage', ({ key, newValue }) => {
+        // Without a key, the whole storage was cleared.
+        if (key === SETTINGS || key === null) take(newValue);
+      });
+    },
     trail: historyTrail(),
     keyboard: windowKeyboard(),
     locator: browserLocator(),
