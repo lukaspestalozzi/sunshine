@@ -305,6 +305,28 @@ class LoaderTest {
         assertEquals(22, asked.size)
     }
 
+    /** E07-REQ-26: the list couldn't be written when the second region was added, and the app has ended. */
+    @Test
+    fun theTilesOfARegionThatTheListHasLostAreReleasedAtTheStart() {
+        add(1, listOf(TileRange(12, 1, 1, 2, 1)))
+        waitFor(listOf("complete"))
+        val list = folder.resolve("regions/regions.json")
+        val before = list.readBytes()
+        add(2, listOf(TileRange(12, 2, 1, 4, 1)))
+        waitFor(listOf("complete", "complete"))
+        // The first app is still there, but it does nothing any more.
+        Thread.sleep(500)
+        list.writeBytes(before)
+        start(limit = 0)
+        fun kept() =
+            SQLiteDatabase.openDatabase(folder.resolve("png.db").path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
+                database.rawQuery("SELECT x FROM tile ORDER BY x", null).use { buildList { while (it.moveToNext()) add(it.getInt(0)) } }
+            }
+        Phone.waitUntil("the first region alone") { kept() == listOf(1, 2) }
+        assertEquals(listOf("complete"), states())
+        assertEquals(4, asked.size)
+    }
+
     /** E07-REQ-28: when the phone loses the stored tiles, a complete region is one no longer. */
     @Test
     fun aRegionWhoseTilesAreLostIsLoadedAgain() {

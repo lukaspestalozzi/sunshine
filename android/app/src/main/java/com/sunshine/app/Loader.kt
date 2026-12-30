@@ -68,6 +68,7 @@ class Loader(
     private val released = mutableSetOf<Long>()
     private var trouble: Trouble? = null
     private var failures = 0
+    private var hasFollowed = false
 
     /** The region that is loaded now, and where the search for its missing tiles is. */
     private var region: RegionTiles? = null
@@ -95,6 +96,8 @@ class Loader(
                 recover()
                 search()
             }
+            if (!hasFollowed) releaseStrays()
+            hasFollowed = true
             for (one in plan.regions) if (marked.add(one.id)) mark(one.id, one.allColumns())
             for (one in plan.deleted) if (releasing.add(one.id)) release(one.id, one.allColumns())
             report()
@@ -251,6 +254,15 @@ class Loader(
             if (!store.release(columns.next())) return
         }
         gate.execute { release(id, columns) }
+    }
+
+    /** Once at each start, in steps. A failure is tried again at the next one. */
+    private fun releaseStrays() {
+        when (store.releaseStrays()) {
+            Step.MORE -> gate.execute(::releaseStrays)
+            Step.DONE -> shrink()
+            Step.FAILED -> {}
+        }
     }
 
     private companion object {

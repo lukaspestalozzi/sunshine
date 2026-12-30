@@ -62,6 +62,8 @@ class TileStore(file: File, limitBytes: Long, private val opened: () -> Unit = {
     private var regionBytes = 0L
     /** Counts the uses, so that the tile with the lowest number is the least recently used one. */
     private var uses = FIRST_USE
+    /** The last use of the marked tile up to which [releaseStrays] has come. */
+    private var checkedUse = OF_REGION - 1
 
     /** The bytes of all tiles, once the file is open. */
     val bytes
@@ -174,6 +176,23 @@ class TileStore(file: File, limitBytes: Long, private val opened: () -> Unit = {
             book(released, isOfRegion = false)
             true
         } ?: false
+
+    /**
+     * Releases some of the tiles that are marked although no region needs them: the list of regions couldn't be written, and
+     * the next start didn't know the region any more.
+     */
+    fun releaseStrays(): Step =
+        database.attempt { database ->
+            val marked =
+                database.rawQuery("SELECT used, z, x, y FROM tile WHERE used > ? ORDER BY used LIMIT $MOST_AT_ONCE", arrayOf("$checkedUse")).use {
+                    buildList { while (it.moveToNext()) add(it.getLong(0) to TileId(it.getInt(1), it.getInt(2), it.getInt(3))) }
+                }
+            for ((use, id) in marked) {
+                if (regions.none { id in it } && !release(TileRange(id.z, id.x, id.y, id.x, id.y))) return@attempt Step.FAILED
+                checkedUse = use
+            }
+            if (marked.size < MOST_AT_ONCE) Step.DONE else Step.MORE
+        } ?: Step.FAILED
 
     /** What was done until now also outlasts a loss of the phone's power, and a file with less in it gets smaller. */
     fun settle() {
