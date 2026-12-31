@@ -84,14 +84,18 @@ test('E02-REQ-27, LOOK-5: the whole row clears, and it looks like the others', a
   await sunshine.settings.click();
   const row = sunshine.front.locator('.action', { hasText: 'Clear browsed tiles' });
   await row.scrollIntoViewIfNeeded();
-  const { height, width, whole } = await row.evaluate((element) => {
+  // Both widths in one look. The page may still slide in, and the width that Playwright works out from the corners of
+  // a row on its way is off by a millionth of a point in WebKit.
+  const other = await sunshine.entry('Browsed tiles limit').elementHandle();
+  const { height, width, otherWidth, whole } = await row.evaluate((element, other) => {
     const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
     const button = element.querySelector('button');
     const corners = [left + 1, right - 1].flatMap((x) => [top + 2, bottom - 1].map((y) => document.elementFromPoint(x, y)));
-    return { width, height, whole: corners.every((corner) => corner === button) };
-  });
+    const otherWidth = other!.getBoundingClientRect().width;
+    return { width, height, otherWidth, whole: corners.every((corner) => corner === button) };
+  }, other);
   expect({ height, whole }).toEqual({ height: 56, whole: true });
-  expect(width).toBe((await sunshine.entry('Browsed tiles limit').boundingBox())?.width);
+  expect(width).toBe(otherWidth);
   await row.click({ position: { x: width - 5, y: 50 } });
   await expect(row.getByRole('status')).toHaveText('Browsed tiles cleared');
   await sunshine.page.keyboard.press('Shift+Tab');
