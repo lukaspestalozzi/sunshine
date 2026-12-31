@@ -1,0 +1,18 @@
+# The stories of E11, in build order. A draft until Q approves the plan.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Sunshine in the dark"
+description = "A user chooses a dark appearance, or lets it follow the phone, and every screen and the map turn dark."
+verify = "On Q's phone every screen is dark, the map doesn't dazzle, and sun and shade can be told apart as easily as in the light appearance."
+covers = ["E11-REQ-01", "E11-REQ-02", "E11-REQ-03", "E11-REQ-04", "E11-REQ-05", "E11-REQ-06", "E11-REQ-07", "E11-REQ-08", "E11-REQ-09", "E11-REQ-10", "E11-REQ-11", "E11-REQ-12", "E11-REQ-13"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-3", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/18-dark.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+after = ["4.2", "7.2", "8.1", "9.2", "10.2"]
+hitl = false
+risk = "medium"
+refine = true
+done_checkpoint = true

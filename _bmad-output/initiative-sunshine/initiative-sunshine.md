@@ -38,6 +38,10 @@ The [plan](prd-sunshine/prd-sunshine.md#okrs) holds OKR-1 to OKR-4. Q alone judg
 | CAP-5 | Find a place by name or coordinates | E05 | OKR-1, OKR-4 |
 | CAP-6 | See and centre on one's own position | E06 | OKR-2, OKR-4 |
 | CAP-7 | Use an area without a connection (apps) | E07 | OKR-4 |
+| CAP-8 | Read the slope at a point, and how directly the sun hits it | E08 | OKR-1, OKR-4 |
+| CAP-9 | Plan on the Swiss winter map with ski routes and steep slopes | E09 | OKR-1, OKR-4 |
+| CAP-10 | Save places and compare their sun | E10 | OKR-1, OKR-4 |
+| CAP-11 | Use Sunshine in the dark | E11 | OKR-4 |
 
 ## Invariants
 
@@ -45,7 +49,7 @@ INV-1 to INV-8 of the [plan](prd-sunshine/prd-sunshine.md#invariants), approved 
 
 ## Done when
 
-- Q has tried each of the seven epics on Android and in the browser, and has decided after each one to go on (OKR-4).
+- Q has tried each of the eleven epics on Android and in the browser, and has decided after each one to go on (OKR-4).
 - Every approved case passes on all three platforms (INV-2).
 - A person with an iPhone has tried the iPhone app.
 

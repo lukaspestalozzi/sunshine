@@ -1,0 +1,35 @@
+# The stories of E10, in build order. A draft until Q approves the plan.
+
+[[entry]]
+id = 1
+type = "story"
+title = "I save places and find them again"
+description = "A user saves the place under the crosshair with a name, sees it on the map, and goes back to it from the search."
+verify = "On Q's phone, three saved places are there after a restart, and a tap on each brings its exact position under the crosshair."
+covers = ["E10-REQ-01", "E10-REQ-02", "E10-REQ-03", "E10-REQ-04", "E10-REQ-05", "E10-REQ-06", "E10-REQ-07", "E10-REQ-08", "E10-REQ-09", "E10-REQ-10", "E10-REQ-11", "E10-REQ-12", "E10-REQ-13", "E10-REQ-21", "E10-REQ-22", "E10-REQ-23"]
+okrs = ["OKR-1", "OKR-4"]
+invariants = ["INV-1", "INV-3", "INV-5", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/17-my-places.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+after = ["3.3", "5.2", "9.2"]
+hitl = false
+risk = "medium"
+refine = true
+done_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "I compare the sun of my places"
+description = "The list shows the sun periods of every saved place for the selected day, the earliest sun first."
+verify = "On Q's phone, the list and the panel give the same sun periods for three places, and another day shows them in flight mode, too."
+covers = ["E10-REQ-14", "E10-REQ-15", "E10-REQ-16", "E10-REQ-17", "E10-REQ-18", "E10-REQ-19", "E10-REQ-20", "E10-REQ-21", "E10-REQ-23"]
+okrs = ["OKR-1", "OKR-4"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-5", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/17-my-places.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+done_checkpoint = true

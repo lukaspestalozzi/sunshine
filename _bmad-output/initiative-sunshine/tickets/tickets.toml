@@ -61,3 +61,39 @@ description = "A user downloads an area on Android or iPhone and uses Sunshine t
 covers = ["CAP-7"]
 okrs = ["OKR-4"]
 after = [{ epic = 4, needs = "the terrain that the overlay reads" }, { epic = 5, needs = "the recent entries, which give a region its name" }, { epic = 6, needs = "the waiting of the location button, which a tap on a region ends" }]
+
+[[epic]]
+id = 8
+slug = "epic-slope"
+title = "Slope at the crosshair"
+description = "A user reads how steep the ground at the crosshair is, which way it faces, and at what angle the sun meets it."
+covers = ["CAP-8"]
+okrs = ["OKR-1", "OKR-4"]
+after = [{ epic = 3, needs = "the height at the crosshair, the sun and the details" }]
+
+[[epic]]
+id = 9
+slug = "epic-swiss-winter-map"
+title = "Swiss winter map"
+description = "A user switches to swisstopo's winter map and lays ski routes and slopes over 30° over either map."
+covers = ["CAP-9"]
+okrs = ["OKR-1", "OKR-4"]
+after = [{ epic = 4, needs = "the overlay that lies between the layers" }, { epic = 6, needs = "the column of buttons and the notices" }, { epic = 7, needs = "the storage of the tiles and the regions" }]
+
+[[epic]]
+id = 10
+slug = "epic-my-places"
+title = "My places"
+description = "A user saves places under a name and sees the sun periods of all of them for the chosen day."
+covers = ["CAP-10"]
+okrs = ["OKR-1", "OKR-4"]
+after = [{ epic = 3, needs = "the horizon and the sun periods" }, { epic = 5, needs = "the search page and its storage" }, { epic = 9, needs = "the order of the map's layers and the widened port" }]
+
+[[epic]]
+id = 11
+slug = "epic-dark-appearance"
+title = "Dark appearance"
+description = "A user looks at every screen and the map in the dark without being dazzled."
+covers = ["CAP-11"]
+okrs = ["OKR-4"]
+after = [{ epic = 4, needs = "the colours of the overlay" }, { epic = 7, needs = "the last of the pages of the plan so far" }, { epic = 8, needs = "its new parts, to get their dark look once" }, { epic = 9, needs = "its new parts, to get their dark look once" }, { epic = 10, needs = "its new parts, to get their dark look once" }]

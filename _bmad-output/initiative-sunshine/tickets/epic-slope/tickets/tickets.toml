@@ -1,0 +1,18 @@
+# The stories of E08, in build order. A draft until Q approves the plan.
+
+[[entry]]
+id = 1
+type = "story"
+title = "The crosshair shows the slope"
+description = "A user moves the crosshair over a slope and reads how steep it is, which way it faces and how directly the sun hits it."
+verify = "On Q's phone, the slope at three places of Q's choice fits the slope layer of map.geo.admin.ch, and the angle of the sun changes while the sun is dragged."
+covers = ["E08-REQ-01", "E08-REQ-02", "E08-REQ-03", "E08-REQ-04", "E08-REQ-05", "E08-REQ-06", "E08-REQ-07", "E08-REQ-08", "E08-REQ-09", "E08-REQ-10", "E08-REQ-11", "E08-REQ-12", "E08-REQ-13", "E08-REQ-14"]
+okrs = ["OKR-1", "OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-6", "INV-7", "INV-8"]
+context = ["spec/SPEC.md", "_bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "_bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+references = ["design — _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md", "design — _bmad-output/initiative-sunshine/ux-system-sunshine/mockups/15-slope.png", "architecture — _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md"]
+after = ["3.3"]
+hitl = false
+risk = "low"
+refine = true
+done_checkpoint = true
