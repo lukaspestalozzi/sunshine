@@ -125,9 +125,17 @@ class BackgroundTest : PhoneTest() {
         Phone.disconnect()
         waitForStates("no network")
         waitUntil("the notification to go", 30) { notice == null }
-        val before = regionLog().size
+        // A request that began just before the loaders heard of the loss can still be on its way to the server.
+        var before = regionLog().size
+        waitUntil("the last request to arrive", 30) {
+            Thread.sleep(500)
+            val now = regionLog().size
+            (now == before).also { before = now }
+        }
         Thread.sleep(2000)
-        assertEquals(before, regionLog().size)
+        val after = regionLog()
+        val late = after.takeLast(after.size - before + 1).zipWithNext { one, next -> next.start - one.start }
+        assertEquals("Requests without a network, each so many ms after the one before: $late", before, after.size)
         Phone.connect()
         waitForStates("downloading")
         // Android 12 and 13 may refuse it, because the app isn't visible.
