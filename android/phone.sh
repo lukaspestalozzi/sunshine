@@ -78,8 +78,6 @@ case $1 in
     if ! [ -x "$sdk/emulator/emulator" ] || ! [ -d "$sdk/${package//;//}" ]; then
       fetch || fetch || fetch
     fi
-    mkdir -p "$ANDROID_AVD_HOME"
-    echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name "$name" --package "$package" --device pixel_5 > /dev/null
     acceleration=on
     if ! [ -w /dev/kvm ]; then
       [ -z "${CI:-}" ] || fail "no KVM"
@@ -87,10 +85,29 @@ case $1 in
       export ANDROID_I_WANT_MY_TCG=yes
       acceleration=off
     fi
-    # With GLAsyncSwap the phone hangs during its start now and then (found on GitHub in 2026).
-    nohup "$sdk/emulator/emulator" -avd "$name" -accel $acceleration -gpu swiftshader_indirect -feature -GLAsyncSwap \
-      -memory 3072 -cores 4 -no-window -no-audio -no-boot-anim -no-snapshot > "$log" 2>&1 < /dev/null &
-    simulator=$!
+    # A start takes a bit more than a minute on GitHub. Twice it stood still until the job's time was over, both times on
+    # Android 10, and the job left no log (December 2026). So a start gets 7 minutes, then says what the simulator
+    # wrote, and gets a second try with a new phone. Without KVM a start takes a quarter of an hour.
+    limit=$([ $acceleration = on ] && echo 420 || echo 1800)
+    mkdir -p "$ANDROID_AVD_HOME"
+    for _ in 1 2; do
+      echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name "$name" --package "$package" --device pixel_5 > /dev/null
+      # With GLAsyncSwap the phone hangs during its start now and then (found on GitHub in 2026).
+      nohup "$sdk/emulator/emulator" -avd "$name" -accel $acceleration -gpu swiftshader_indirect -feature -GLAsyncSwap \
+        -memory 3072 -cores 4 -no-window -no-audio -no-boot-anim -no-snapshot > "$log" 2>&1 < /dev/null &
+      simulator=$!
+      if simulator=$simulator log=$log timeout -k 10 "$limit" "$0" prepare; then exit 0; fi
+      echo "phone.sh: the phone's start failed or took more than $limit s" >&2
+      tail -n 40 "$log" >&2
+      kill "$simulator" 2> /dev/null && sleep 5
+      kill -9 "$simulator" 2> /dev/null || true
+      # A command that still waits for the phone ends with the server it talks to.
+      "$adb" kill-server || true
+    done
+    fail "the phone didn't start"
+    ;;
+  prepare)
+    # For `start` alone, which gives it a time limit: `simulator` and `log` come from there.
     prepare
     ;;
   restart)
