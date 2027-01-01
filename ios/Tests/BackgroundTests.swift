@@ -104,7 +104,14 @@ final class BackgroundTests: XCTestCase {
         try await eventually("some tiles") { try await requests() >= 3 }
         background.goToBackground()
         XCTAssertEqual(states, ["paused"])
-        let before = try await requests()
+        // A request that began just before the pause can still be on its way to the server.
+        var before = try await requests()
+        for _ in 0..<60 {
+            try await Task.sleep(for: .milliseconds(500))
+            let now = try await requests()
+            if now == before { break }
+            before = now
+        }
         try await Task.sleep(for: .seconds(2))
         let after = try await requests()
         XCTAssertEqual(after, before)

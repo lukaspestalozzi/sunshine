@@ -76,6 +76,9 @@ final class RegionUITests: PhoneTestCase {
         XCTAssertTrue(downloading.waitForExistence(timeout: 60))
         try await more(than: ended)
 
+        // The page comes back 58 pt too high and moves down when the iPhone tells it where its status bar ends. A tap in
+        // between goes to where the button was.
+        sleep(1)
         app.buttons["Delete region"].tap()
         XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 10))
         sleep(1)
