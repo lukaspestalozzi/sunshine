@@ -41,10 +41,14 @@ final class LoaderTests: XCTestCase {
                 store: TileStore(folder.appending(path: "\(server.rawValue).db"), limitBytes: limitBytes)
             ) { self.isOnline && !self.isLost }
         }
-        regions = Regions(folder.appending(path: "regions/regions.json"), tiles.mapValues(\.loader)) { self.isOnline } isStorageLow: {
+        regions = Regions(list, tiles.filter { $0.key != .winter }.mapValues(\.loader), winter: tiles[.winter]!.loader) {
+            self.isOnline
+        } isStorageLow: {
             self.isStorageLow
         }
     }
+
+    private var list: URL { folder.appending(path: "regions/regions.json") }
 
     private func range(_ z: Int, _ xs: ClosedRange<Int>, _ ys: ClosedRange<Int> = 1...1, of source: Server = .map) -> NewRange {
         NewRange(source: source, z: z, west: xs.lowerBound, north: ys.lowerBound, east: xs.upperBound, south: ys.upperBound)
@@ -141,6 +145,55 @@ final class LoaderTests: XCTestCase {
         XCTAssertLessThan(Date.now.timeIntervalSince1970 * 1000 - region.completedAt!, 60_000)
         XCTAssertEqual(region.bytes, content.bytes["map"]! + content.bytes["elevation"]!)
         XCTAssertGreaterThan(region.bytes!, 29 * 100)
+    }
+
+    /// E09-REQ-17, REG-4: a region holds no tile of the winter map and doesn't wait for its server.
+    func testARegionIsCompleteWithoutTheWinterMap() async throws {
+        _ = await get(id(12, 1), .winter)
+        try await eventually("its bytes") { content.bytes["winter"]! > 0 }
+        try await TileServer.setRule(.init(path: "jpeg$", status: 503, retryAfter: "60"))
+        guard case .unavailable = await get(id(12, 2), .winter) else { return XCTFail() }
+        add(1, range(12, 1...3), range(12, 1...2, of: .elevation))
+        try await waitFor("complete")
+        let region = shown[0]
+        XCTAssertEqual([region.done, region.all], [5, 5])
+        XCTAssertEqual(region.bytes, content.bytes["map"]! + content.bytes["elevation"]!)
+        let asked = paths(try await TileServer.winterLog())
+        XCTAssertEqual(asked, ["/12/1/1.jpeg", "/12/2/1.jpeg"])
+        // Another start knows the bytes before anybody asks for a tile.
+        let bytes = content.bytes["winter"]
+        start()
+        try await eventually("its bytes") { content.bytes["winter"] == bytes }
+        // The same place on the winter map is a browsed tile.
+        let isCleared = await tiles[.winter]!.clear()
+        XCTAssertTrue(isCleared)
+        try await eventually("no bytes") { content.bytes["winter"] == 0 }
+        XCTAssertEqual(states, ["complete"])
+    }
+
+    /// E09-REQ-17, KEEP-1: what 0.16 has kept, before there was a winter map.
+    func testTheRegionsOfAnEarlierVersionStay() async throws {
+        let old = """
+            [{"id":1,"text":"1","isDeleted":false,"completedAt":1798800000000,"bytes":10,"ranges":[
+              {"source":"map","z":12,"west":1,"north":1,"east":2,"south":1},
+              {"source":"elevation","z":12,"west":1,"north":1,"east":1,"south":1}]},
+            {"id":2,"text":"2","isDeleted":false,"bytes":0,"ranges":[{"source":"map","z":12,"west":3,"north":1,"east":4,"south":1}]}]
+            """
+        add(1, range(12, 1...2), range(12, 1...1, of: .elevation))
+        try await waitFor("complete")
+        isOnline = false
+        try await Task.sleep(for: .milliseconds(500))
+        try Data(old.utf8).write(to: list)
+        for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(at: folder.appending(path: "winter.db\(end)")) }
+        try await TileServer.reset()
+        isOnline = true
+        start()
+        XCTAssertEqual(states, ["complete", "downloading"], "At once")
+        try await waitFor("complete", "complete")
+        XCTAssertEqual(shown[0].completedAt, 1_798_800_000_000)
+        XCTAssertEqual(shown[0].bytes, 10)
+        let asked = paths(try await TileServer.everything())
+        XCTAssertEqual(asked.sorted(), ["/12/3/1.png", "/12/4/1.png"])
     }
 
     /// E07-REQ-09, NETW-3
@@ -353,7 +406,6 @@ final class LoaderTests: XCTestCase {
 
     /// REG-7: a full phone may not have taken the last list. What a region on it needs stays, and the rest is like all others.
     func testTheTilesOfARegionThatTheListHasLostGoAtTheNextStart() async throws {
-        let list = folder.appending(path: "regions/regions.json")
         add(1, range(12, 3...5))
         let before = try Data(contentsOf: list)
         add(2, range(12, 1...4), range(13, 1...2, of: .elevation))

@@ -4,6 +4,7 @@ import { answerTo } from '../photon-answers.ts';
 import type { TileRange } from '../../src/core/region.ts';
 import type { KeptContent } from '../../src/platform/port.ts';
 import { tilePicture } from '../tile-picture.ts';
+import { winterTile } from '../winter-tile.ts';
 
 export interface TileRequest {
   readonly z: number;
@@ -72,11 +73,12 @@ interface PhoneKept {
   readonly content?: Partial<KeptContent>;
 }
 
-const TILE_PATH = /^\/(\d+)\/(\d+)\/(\d+)\.(?:png|webp)$/;
+const TILE_PATH = /^\/(\d+)\/(\d+)\/(\d+)\.(?:png|jpeg|webp)$/;
 
-/** Sunshine in a browser, with our own answers in place of OpenTopoMap's and Mapterhorn's. */
+/** Sunshine in a browser, with our own answers in place of those of OpenTopoMap, swisstopo and Mapterhorn. */
 export class MapPage {
   readonly maps = new Server('image/png', tilePicture);
+  readonly winter = new Server('image/jpeg', winterTile);
   readonly elevation = new Server('image/webp', elevationTile);
   /** Photon's part. */
   readonly searches: SearchRequest[] = [];
@@ -94,10 +96,11 @@ export class MapPage {
   }
 
   async open(address = './'): Promise<void> {
-    const servers: Record<string, Server> = {
-      'https://tile.opentopomap.org': this.maps,
-      'https://tiles.mapterhorn.com': this.elevation,
-    };
+    const servers = [
+      ['https://tile.opentopomap.org', this.maps],
+      ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe-winter/default/current/3857', this.winter],
+      ['https://tiles.mapterhorn.com', this.elevation],
+    ] as const;
     const onItsWay = new Map<Request, { end?: number }>();
     // The page may drop a request.
     this.page.on('requestfailed', (request) => {
@@ -111,8 +114,8 @@ export class MapPage {
         onItsWay.set(route.request(), search);
         return this.search(search, route);
       }
-      const server = servers[url.origin];
-      const [z, x, y] = (TILE_PATH.exec(url.pathname) ?? []).slice(1).map(Number) as [number, number, number];
+      const [address, server] = servers.find(([start]) => url.href.startsWith(start)) ?? [];
+      const [z, x, y] = (TILE_PATH.exec(url.href.slice(address?.length)) ?? []).slice(1).map(Number) as [number, number, number];
       if (!server || y === undefined) {
         this.others.push(url.href);
         return route.abort();
@@ -192,7 +195,7 @@ export class MapPage {
       kept: state ? JSON.stringify(state) : null,
       settings: JSON.stringify({ hintDismissed: this.knowsHint, ...settings }),
     };
-    const sunshineRegions: KeptContent = { regions: [], bytes: { map: 0, elevation: 0 }, ...content };
+    const sunshineRegions: KeptContent = { regions: [], bytes: { map: 0, elevation: 0, winter: 0 }, ...content };
     await this.page.addInitScript(([sunshineStart, sunshineRegions]) => {
       const told: [string, string][] = [];
       const keep = (change: (regions: KeptContent['regions']) => KeptContent['regions']) =>
@@ -235,6 +238,7 @@ export class MapPage {
         sunshineWindow: { textScale: 1, isReadAloud: false },
         sunshineLocation: { access: 'missing', isOn: true },
         sunshineOnline: true,
+        sunshineSlowed: false,
         sunshineTimeZone: 'Europe/Zurich',
         sunshineStart,
         sunshineRegions,
@@ -252,13 +256,13 @@ export class MapPage {
     await this.page.route('**/stored/*/*/*/*', (route) => {
       const [source, ...numbers] = new URL(route.request().url()).pathname.split('/').slice(-4) as [string, ...string[]];
       const [z, x, y] = numbers.map(Number) as [number, number, number];
-      const { type, tile } = source === 'map' ? this.maps : this.elevation;
+      const { type, tile } = this.serverOf(source);
       if (!this.isStored(source, z, x, y)) return route.fulfill({ status: 503, body: '' });
       return route.fulfill({ contentType: type, headers: { 'Sunshine-From': 'storage' }, body: tile(z, x, y) });
     });
     await this.page.route('**/tiles/*/*/*/*', async (route) => {
       const [source, z, x, y] = new URL(route.request().url()).pathname.split('/').slice(-4) as [string, string, string, string];
-      const server = source === 'map' ? this.maps : this.elevation;
+      const server = this.serverOf(source);
       const request: TileRequest = { z: Number(z), x: Number(x), y: Number(y), start: Date.now(), headers: {} };
       server.requests.push(request);
       const { status = 200, headers } = server.answer(request.z, request.x, request.y);
@@ -272,6 +276,11 @@ export class MapPage {
         })
         .catch(() => undefined);
     });
+  }
+
+  /** The one of a source's name in a path of the shell. */
+  private serverOf(source: string): Server {
+    return { map: this.maps, winter: this.winter, elevation: this.elevation }[source] as Server;
   }
 
   /** The shell of a phone app says something that it has said before: it sets `window[name]` anew and sends its event. */
@@ -369,21 +378,23 @@ export class MapPage {
   async goOffline(): Promise<void> {
     await this.page.context().setOffline(true);
     this.maps.answer = () => ({ hangUp: true });
+    this.winter.answer = () => ({ hangUp: true });
     this.elevation.answer = () => ({ hangUp: true });
   }
 
   async goOnline(): Promise<void> {
     this.maps.answer = () => ({});
+    this.winter.answer = () => ({});
     this.elevation.answer = () => ({});
     await this.page.context().setOffline(false);
   }
 
-  /** Waits until every request for a tile has ended and no other has started for a moment. */
-  async tilesArrive(): Promise<void> {
+  /** Waits until every request for a tile of a map has ended and no other has started for a moment. */
+  async tilesArrive({ requests }: Pick<Server, 'requests'> = this.maps): Promise<void> {
     let before = 0;
     await expect(async () => {
-      const count = this.maps.requests.length;
-      const quiet = count > 0 && count === before && this.maps.requests.every(({ end }) => end);
+      const count = requests.length;
+      const quiet = count > 0 && count === before && requests.every(({ end }) => end);
       before = count;
       expect(quiet).toBe(true);
     }).toPass({ intervals: [200] });
@@ -463,6 +474,11 @@ export class MapPage {
   /** The button that goes to the user's position. */
   get location() {
     return this.page.getByRole('button', { name: 'My location', exact: true });
+  }
+
+  /** The button that opens the card with the maps. */
+  get layers() {
+    return this.page.getByRole('button', { name: 'Map layers', exact: true });
   }
 
   /** Waits until the button says what it does: `idle`, `waiting` or `ready`. */

@@ -5,11 +5,13 @@ import Foundation
 enum Server: String, CaseIterable, Codable {
     case map
     case elevation
+    case winter
 
     var type: String {
         switch self {
         case .map: "png"
         case .elevation: "webp"
+        case .winter: "jpeg"
         }
     }
 
@@ -17,8 +19,13 @@ enum Server: String, CaseIterable, Codable {
         switch self {
         case .map: Limits(inProgress: 20, timeout: .seconds(10))
         case .elevation: Limits(inProgress: 5, timeout: .seconds(20))
+        case .winter: Limits(inProgress: 20, timeout: .seconds(10), rate: Rate(count: 900, time: .seconds(60)))
         }
     }
+
+    /// How long a tile is fresh, where that is not for the server to say. Then the old one is shown at once and asked for again
+    /// afterwards (NETW-5).
+    var fresh: TimeInterval? { self == .winter ? KeptTiles.sevenDays : nil }
 
     /// Whether the server's answer is a whole picture. One that isn't readable is a failure (NETW-6), and is not kept.
     func isPicture(_ data: Data) -> Bool {
@@ -32,6 +39,9 @@ enum Server: String, CaseIterable, Codable {
             // The file says its length, less the first 8 bytes.
             let length = data.dropFirst(4).prefix(4).reversed().reduce(0) { $0 << 8 | Int($1) }
             return data.count >= length + 8
+        case .winter:
+            // From the first marker to the last one, with nothing behind it. A part of a file has no such end.
+            return data.starts(with: [0xFF, 0xD8, 0xFF]) && data.suffix(2).elementsEqual([0xFF, 0xD9])
         }
     }
 
@@ -47,6 +57,7 @@ enum Server: String, CaseIterable, Codable {
             switch self {
             case .map: "https://tile.opentopomap.org"
             case .elevation: "https://tiles.mapterhorn.com"
+            case .winter: "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe-winter/default/current/3857"
             }
         }
     #endif

@@ -2,13 +2,15 @@ import { createServer, type ServerResponse } from 'node:http';
 import { elevationTile } from './height-tile.ts';
 import { answerTo } from './photon-answers.ts';
 import { tilePicture } from './tile-picture.ts';
+import { winterTile } from './winter-tile.ts';
 
 /*
- * The tests' own server for both phone apps, in place of OpenTopoMap, Mapterhorn and Photon.
+ * The tests' own server for both phone apps, in place of OpenTopoMap, swisstopo, Mapterhorn and Photon.
  *
  *   node tests/tile-server.ts [port]
  *
  * GET /{z}/{x}/{y}.png   a map tile in its own colour, or what the rule in force says
+ * GET /{z}/{x}/{y}.jpeg  a tile of the Swiss winter map, in another colour, or what the rule in force says
  * GET /{z}/{x}/{y}.webp  an elevation tile, pinned or with one height, or what the rule in force says
  * GET /api/?q={text}…    the places that begin with a text, as Photon gives them, or what the rule in force says
  * PUT /rule              the rule for the requests whose path matches: see `Rule`
@@ -27,7 +29,7 @@ interface Rule {
   readonly retryAfter?: string;
   /** Milliseconds before the answer; -1 for never. */
   readonly delay?: number;
-  /** In place of `Cache-Control: max-age=604800`, which both real servers send. The answers to conditional requests follow them. */
+  /** In place of `Cache-Control: max-age=604800`, which OpenTopoMap and Mapterhorn send. The answers to conditional requests follow them. */
   readonly headers?: Record<string, string>;
   /** The content is the tile of this address, such as `/11/5/5.png`, or `no picture` or `half a picture`. For a search, it is this text. */
   readonly body?: string;
@@ -57,6 +59,7 @@ const contractRules: Rule[] = [
 
 const TYPES = {
   png: { name: 'image/png', tile: tilePicture },
+  jpeg: { name: 'image/jpeg', tile: winterTile },
   webp: { name: 'image/webp', tile: elevationTile },
 };
 
@@ -126,7 +129,7 @@ createServer(async (request, response) => {
 }).listen(port, () => console.log(`Tiles at http://localhost:${port}`));
 
 function numbersOf(path: string): [z: number, x: number, y: number] {
-  const numbers = /^\/(\d+)\/(\d+)\/(\d+)\.(png|webp)$/.exec(path);
+  const numbers = /^\/(\d+)\/(\d+)\/(\d+)\.(png|jpeg|webp)$/.exec(path);
   if (!numbers) throw new Error(`Not a tile: ${path}`);
   return numbers.slice(1, 4).map(Number) as [number, number, number];
 }

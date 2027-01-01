@@ -28,7 +28,9 @@ export interface LabelSpace {
   readonly room: Box;
   /** The lower end of what stands above the crosshair at the left. */
   readonly headBottom: number;
-  /** The switch and the location button. */
+  /** In a low window it reaches down to the label, which then stands lower. */
+  readonly pill: Box | undefined;
+  /** The switch and the round buttons under it. */
   readonly buttons: readonly Box[];
   /** A notice, and no card. */
   readonly hasNotice: boolean;
@@ -50,7 +52,7 @@ export interface LabelPlace {
  * Where the label at the crosshair stands, with room for its longest text, so that nothing moves with the text. The
  * thresholds are those of the container queries in app.css.
  */
-export function placeOfLabel({ shape, rem, crosshair, room, headBottom, buttons, hasNotice }: LabelSpace): LabelPlace {
+export function placeOfLabel({ shape, rem, crosshair, room, headBottom, pill, buttons, hasNotice }: LabelSpace): LabelPlace {
   const edge = shape === 'wide' ? 24 : 12;
   const width = room.right - room.left;
   const height = room.bottom - room.top;
@@ -60,8 +62,10 @@ export function placeOfLabel({ shape, rem, crosshair, room, headBottom, buttons,
   const isRightHalf = !isAbove && (shape === 'side' || isBesideNotice);
   const start = crosshair.x + BESIDE;
 
-  const at = (gap: number, { width, lines }: typeof ONE_LINE) => {
+  const at = (least: number, { width, lines }: typeof ONE_LINE) => {
     const box = { width: PADDING.width + width * rem, height: PADDING.height + lines * LINE * rem };
+    const isUnderPill = isAbove && pill !== undefined && pill.right + GAP > start;
+    const gap = isUnderPill ? Math.min(least, crosshair.y - box.height - pill.bottom - GAP) : least;
     const below = isRightHalf ? crosshair.y + gap : Math.max(crosshair.y + gap, headBottom + GAP);
     const top = isAbove ? crosshair.y - gap - box.height : below;
     const beside = buttons.filter((button) => button.top < top + box.height && button.bottom > top);

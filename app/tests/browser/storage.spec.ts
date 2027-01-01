@@ -16,19 +16,19 @@ test('E02-REQ-07, E02-REQ-08, E02-REQ-19, E02-REQ-29: a phone app hears the limi
   await sunshine.settings.click();
   await expect(sunshine.front.locator('h2')).toHaveText(['Display', 'Map', 'Calculation', 'Storage', 'Debug', 'About']);
   const entry = sunshine.entry('Browsed tiles limit');
-  await expect(entry).toHaveText('Browsed tiles limit256 MiB each for map and elevation');
+  await expect(entry).toHaveText('Browsed tiles limit256 MiB each for map, elevation and Swiss winter map');
 
   await entry.click();
   const dialog = sunshine.page.getByRole('dialog', { name: 'Browsed tiles limit' });
   await expect(dialog.getByRole('radio')).toHaveText(LIMITS);
   await expect(dialog.getByRole('radio', { checked: true })).toHaveText('256 MiB');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await expect(entry).toHaveText('Browsed tiles limit256 MiB each for map and elevation');
+  await expect(entry).toHaveText('Browsed tiles limit256 MiB each for map, elevation and Swiss winter map');
   expect(await sunshine.told('sunshineTilesLimit')).toEqual(['256']);
 
   await entry.click();
   await dialog.getByRole('radio', { name: '2048 MiB' }).click();
-  await expect(entry).toHaveText('Browsed tiles limit2048 MiB each for map and elevation');
+  await expect(entry).toHaveText('Browsed tiles limit2048 MiB each for map, elevation and Swiss winter map');
   expect(await sunshine.told('sunshineTilesLimit')).toEqual(['256', '2048']);
   const [settings] = (await sunshine.told('sunshineSettings')).slice(-1);
   expect(JSON.parse(settings as string)).toMatchObject({ browsedTilesLimit: '2048 MiB' });

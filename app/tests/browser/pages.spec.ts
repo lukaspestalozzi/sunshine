@@ -389,6 +389,12 @@ for (const [width, height, covered] of [
           return wrong;
         }, edges);
       const free = { top, side: width >= 840 && height >= 480 ? 0 : side, bottom };
+      await sunshine.layers.click();
+      const maps = sunshine.page.getByRole('dialog', { name: 'Map', exact: true });
+      await expect(maps).toBeInViewport({ ratio: 1 });
+      expect(await check(maps, free)).toEqual([]);
+      await sunshine.page.keyboard.press('Escape');
+      await expect(maps).toHaveCount(0);
       await sunshine.settings.click();
       await sunshine.rest();
       expect(await check(page(sunshine, 'Settings'), free)).toEqual([]);

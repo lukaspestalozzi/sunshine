@@ -53,6 +53,7 @@ export function OfflineMaps({ port: { trail, timeZone, keyboard }, keptTiles, re
           <span role="status">{!isOffered && texts.notOffered[offer]}</span>
           {isOffered && texts.cost(offer)}
         </p>
+        <p class="note">{texts.notInRegions}</p>
         <h2>{texts.regions}</h2>
         {list.length === 0 && <p class="none">{texts.noRegions}</p>}
         <ul>
@@ -92,6 +93,9 @@ export function OfflineMaps({ port: { trail, timeZone, keyboard }, keptTiles, re
         </p>
         <p class="row amount">
           <span>{texts.elevationTiles}</span> <span>{texts.mebibytes(bytes.elevation / 2 ** 20)}</span>
+        </p>
+        <p class="row amount">
+          <span>{texts.winterTiles}</span> <span>{texts.mebibytes(bytes.winter / 2 ** 20)}</span>
         </p>
       </Page>
       {region && steps.includes('renameRegion') && (

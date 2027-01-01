@@ -48,7 +48,7 @@ class SettingsTest : PhoneTest() {
         choose("startAt", "Start at", 3)
         assertEquals("Alps overview", value("startAt"))
         choose("browsedTilesLimit", "Browsed tiles limit", 1)
-        assertEquals("128 MiB each for map and elevation", value("browsedTilesLimit"))
+        assertEquals("128 MiB each for map, elevation and Swiss winter map", value("browsedTilesLimit"))
         phone.tapOn(".page [role=switch]")
         waitUntil("the switch", 10) { phone.page("document.querySelector('.page [role=switch]').ariaChecked") == "true" }
         phone.tapOn(".page:not([inert]) .back")
@@ -64,7 +64,7 @@ class SettingsTest : PhoneTest() {
         launch(LV95)
         assertEquals("Swiss grid LV95", value("coordinates"))
         assertEquals("Alps overview", value("startAt"))
-        assertEquals("128 MiB each for map and elevation", value("browsedTilesLimit"))
+        assertEquals("128 MiB each for map, elevation and Swiss winter map", value("browsedTilesLimit"))
         waitUntil("the screen stays on", 10) { keepsScreenOn() }
     }
 

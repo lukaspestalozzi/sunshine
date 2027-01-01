@@ -26,7 +26,7 @@ sealed interface TileAnswer {
  * @param open opens the store. It takes what to do each time the store's file is opened.
  */
 class KeptTiles(
-    private val gate: Gate,
+    val gate: Gate,
     private val server: Server,
     private val address: String,
     private val isOnline: () -> Boolean,
@@ -46,7 +46,7 @@ class KeptTiles(
             }
             if (kept != null && (System.currentTimeMillis() < kept.freshUntil || !isOnline())) {
                 answer(kept.answer(Origin.STORAGE))
-            } else if (kept != null && kept.isOfRegion) {
+            } else if (kept != null && (kept.isOfRegion || server.freshDays != null)) {
                 answer(kept.answer(Origin.STORAGE))
                 loader.renew(id)
             } else if (!loader.join(id, give)) {
@@ -113,6 +113,7 @@ class KeptTiles(
     /** NETW-5 */
     private fun freshUntil(headers: Headers): Long {
         val now = System.currentTimeMillis()
+        if (server.freshDays != null) return now + TimeUnit.DAYS.toMillis(server.freshDays)
         val maxAge = CacheControl.parse(headers).maxAgeSeconds
         if (maxAge >= 0) return now + TimeUnit.SECONDS.toMillis(maxAge - (headers["Age"]?.toLongOrNull() ?: 0))
         if (headers["Expires"] == null) return now + DEFAULT_FRESH_MS

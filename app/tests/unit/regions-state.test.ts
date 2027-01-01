@@ -16,7 +16,7 @@ const BERN = { lat: 46.948, lon: 7.4474 };
 const place = (title: string, position: { lat: number; lon: number }): Place => ({ id: title, title, detail: 'village', ...position });
 const HERE = phoneAt(LAUTERBRUNNEN, 12);
 
-let kept: { regions: readonly KeptRegion[]; bytes: { map: number; elevation: number } };
+let kept: { regions: readonly KeptRegion[]; bytes: { map: number; elevation: number; winter: number } };
 let change: () => void;
 let ranges: unknown;
 let steps: Signal<readonly string[]>;
@@ -56,7 +56,7 @@ const names = (regions: Regions) => regions.list.value.map(({ name }) => name);
 const first = (regions: Regions) => regions.list.value[0] as (typeof regions.list.value)[number];
 
 beforeEach(() => {
-  kept = { regions: [], bytes: { map: 0, elevation: 0 } };
+  kept = { regions: [], bytes: { map: 0, elevation: 0, winter: 0 } };
   recent = signal<readonly Place[]>([]);
   reads = 0;
   ranges = undefined;

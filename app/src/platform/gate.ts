@@ -3,7 +3,7 @@ import type { TileAnswer, TileSource } from './port';
 
 export interface Limits {
   readonly inProgress: number;
-  /** At most `count` requests start in any `ms`, counted from the page load. */
+  /** At most `count` requests start in any `ms`, counted from the page load. One that finds no network doesn't count. */
   readonly rates: readonly { readonly count: number; readonly ms: number }[];
   /** A request fails when no data has arrived for this long, or when its answer isn't complete by then (NETW-6). */
   readonly timeoutMs: number;
@@ -27,6 +27,12 @@ export const LIMITS: Record<TileSource | 'search', Limits> = {
       { count: 2000, ms: 3_600_000 },
     ],
     timeoutMs: 20_000,
+  },
+  // Its server allows 1200 requests a minute.
+  winter: {
+    inProgress: 20,
+    rates: [{ count: 900, ms: 60_000 }],
+    timeoutMs: 10_000,
   },
   search: {
     inProgress: 1,
@@ -116,7 +122,7 @@ export class Gate {
       }
       this.waiting.delete(waiting);
       this.starts.push(now);
-      waiting.answer(this.send(waiting));
+      waiting.answer(this.send(waiting, now));
     }
   }
 
@@ -145,7 +151,7 @@ export class Gate {
     if (left > 0) this.slowedTimer = setTimeout(() => this.watchRates(), left);
   }
 
-  private async send({ url, signal }: Waiting): Promise<TileAnswer> {
+  private async send({ url, signal }: Waiting, start: number): Promise<TileAnswer> {
     this.inProgress++;
     const silent = new AbortController();
     const listen = () => setTimeout(() => silent.abort(), this.limits.timeoutMs);
@@ -167,6 +173,8 @@ export class Gate {
       }
       return { kind: 'tile', from: 'network', data: await new Blob(parts).arrayBuffer() };
     } catch (error) {
+      // Else the repeats without a network would use up the limit for the time after its return.
+      if (error instanceof TypeError && navigator.onLine === false) this.starts.splice(this.starts.indexOf(start), 1);
       signal.throwIfAborted();
       // `fetch` reports every trouble on the way as a TypeError.
       if (error instanceof TypeError || silent.signal.aborted) return { kind: 'unavailable' };

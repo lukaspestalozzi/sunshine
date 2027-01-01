@@ -17,10 +17,17 @@ const mebibytes = (value: number) => `${Math.round(value)} MiB`;
 /** Every text of the app, in the words of the spec and the design. */
 export const texts = {
   map: 'Map',
-  attribution: '© OpenStreetMap, OpenTopoMap, Mapterhorn',
+  /** The line of sources: with OpenTopoMap, with the Swiss winter map, and with the one under the other (VIEW-13). */
+  attributions: {
+    openTopoMap: '© OpenStreetMap, OpenTopoMap, Mapterhorn',
+    winter: '© swisstopo, Mapterhorn',
+    both: '© swisstopo, OpenStreetMap, OpenTopoMap, Mapterhorn',
+  },
   mapInformation: 'Map information',
   sunAndShade: 'Sun and shade',
   myLocation: 'My location',
+  mapLayers: 'Map layers',
+  noWinterMap: 'No Swiss winter map here',
   locationStates: { idle: 'Position not known', waiting: 'Waiting for the position', ready: 'Position known' },
   locationNotices: {
     'access is off': 'Location access is off for Sunshine.',
@@ -142,6 +149,8 @@ export const texts = {
   delete: 'Delete',
   mapTiles: 'Map tiles',
   elevationTiles: 'Elevation tiles',
+  winterTiles: 'Swiss winter map',
+  notInRegions: 'Regions hold OpenTopoMap, not the Swiss winter map.',
   display: 'Display',
   coordinates: 'Coordinates',
   keepScreenOn: 'Keep screen on',
@@ -157,7 +166,7 @@ export const texts = {
   minutes: (minutes: number) => `${minutes} min`,
   storage: 'Storage',
   browsedTilesLimit: 'Browsed tiles limit',
-  forEach: (limit: string) => `${limit} each for map and elevation`,
+  forEach: (limit: string) => `${limit} each for map, elevation and Swiss winter map`,
   clearBrowsedTiles: 'Clear browsed tiles',
   cleared: 'Browsed tiles cleared',
   notCleared: 'Browsed tiles could not be cleared',
@@ -225,6 +234,7 @@ export const mapSources: LineText = [
   ' ',
   ['(', { text: 'CC-BY-SA', to: 'https://creativecommons.org/licenses/by-sa/3.0/' }, ')'],
 ];
+export const winterSources: LineText = ['Swiss winter map: © ', { text: 'swisstopo', to: 'https://www.swisstopo.admin.ch' }];
 export const elevationSources: LineText = [
   'Elevation: © ',
   { text: 'Mapterhorn', to: 'https://mapterhorn.com/attribution/' },

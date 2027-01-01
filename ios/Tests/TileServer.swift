@@ -35,6 +35,11 @@ enum TileServer {
         try await everything().filter { $0.path.hasSuffix(".webp") }
     }
 
+    /// The requests for tiles of the Swiss winter map.
+    static func winterLog() async throws -> [Entry] {
+        try await everything().filter { $0.path.hasSuffix(".jpeg") }
+    }
+
     /// The questions to Photon.
     static func searchLog() async throws -> [String] {
         try await everything().map(\.path).filter { $0.hasPrefix("/api/?") }.map { String($0.dropFirst(6)) }
@@ -45,12 +50,12 @@ enum TileServer {
         return try JSONDecoder().decode([Entry].self, from: data)
     }
 
-    /// Waits until every request for a map tile is answered and none has followed for a second, at most 60 s.
-    static func mapTilesArrive() async throws {
+    /// Waits until every request for a tile of the map in this log is answered and none has followed for a second, at most 60 s.
+    static func mapTilesArrive(in requests: () async throws -> [Entry] = TileServer.log) async throws {
         var before = 0
         for _ in 0..<60 {
             try await Task.sleep(for: .seconds(1))
-            let log = try await Self.log()
+            let log = try await requests()
             if !log.isEmpty, log.count == before, log.allSatisfy({ $0.end != nil }) { return }
             before = log.count
         }

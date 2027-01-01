@@ -6,6 +6,12 @@ struct Answer {
     let body: Data
 }
 
+/// At most so many requests begin in any time of this length.
+struct Rate {
+    let count: Int
+    let time: Duration
+}
+
 struct Limits {
     /// NETW-4
     let inProgress: Int
@@ -13,6 +19,8 @@ struct Limits {
     /// after its start.
     let timeout: Duration
     var mustBeComplete = false
+    /// NETW-4
+    var rate: Rate?
 }
 
 /// Sends every request to one server and keeps its limits (AD-4, NETW-1 to NETW-9). The website has the same gate in
@@ -25,6 +33,12 @@ final class Gate: NSObject {
     private static let connectionKept = Duration.seconds(30)
     /// NETW-9: the pause after a 429 without `Retry-After`.
     private static let defaultPause = Duration.seconds(5)
+    /// STATE-2
+    private static let slowed = Duration.seconds(2)
+    /// With these, the server has seen nothing of a request.
+    private static let withoutConnection: Set<URLError.Code> = [
+        .notConnectedToInternet, .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .dataNotAllowed, .internationalRoamingOff,
+    ]
     /// NETW-4: of a download.
     private static let downloadsInProgress = 2
     /// NETW-4: so far apart, at most 5 of them begin in any second.
@@ -41,6 +55,9 @@ final class Gate: NSObject {
         fileprivate var answered: ((Answer?) -> Void)?
         /// Whether nobody needs its answer any more.
         private(set) var isDropped = false
+        /// When it was asked for, and when it began.
+        fileprivate var askedAt = ContinuousClock.now
+        fileprivate var startedAt: ContinuousClock.Instant?
         fileprivate var task: URLSessionDataTask?
         fileprivate var data = Data()
         fileprivate var watch: Task<Void, Never>?
@@ -70,6 +87,7 @@ final class Gate: NSObject {
                 gate.start(self)
                 gate.download()
             } else {
+                askedAt = .now
                 gate.waiting.append(self)
                 gate.pump()
             }
@@ -86,6 +104,7 @@ final class Gate: NSObject {
                 task.cancel()
                 gate.end(task.taskIdentifier)
             }
+            gate.watchRate()
         }
     }
 
@@ -96,6 +115,15 @@ final class Gate: NSObject {
     private var cutOff: [Request] = []
     private var isInFront = true
     private var inProgress: [Int: Request] = [:]
+    /// When the last ones began, for the rate: at most as many as it allows at once.
+    private var starts: [ContinuousClock.Instant] = []
+    /// Since when the rate has held the waiting requests back. It lets single ones through in between.
+    private var heldSince: ContinuousClock.Instant?
+    private var slowedWakeUp: Task<Void, Never>?
+    /// Whether the rate has held a request back for 2 s that is still needed (STATE-2).
+    private(set) var isSlowed = false
+    /// Called at every change of that.
+    var slowedChanged: () -> Void = {}
     /// Those of a download, from their begin on. They have limits of their own, so that nothing else waits for them.
     private var downloads: [Request] = []
     /// When the last one of them began, and until when the download waits by itself.
@@ -179,17 +207,59 @@ final class Gate: NSObject {
     }
 
     private func pump() {
+        sendWaiting()
+        watchRate()
+    }
+
+    private func sendWaiting() {
         wakeUp?.cancel()
         while !waiting.isEmpty, inProgress.values.count(where: { !$0.isOfDownload }) < limits.inProgress {
-            if ContinuousClock.now < pausedUntil {
-                wakeUp = Task { [pausedUntil] in
-                    try? await Task.sleep(until: pausedUntil)
+            let next = max(pausedUntil, heldUntil ?? pausedUntil)
+            if ContinuousClock.now < next {
+                wakeUp = Task {
+                    try? await Task.sleep(until: next)
                     if !Task.isCancelled { pump() }
                 }
                 return
             }
-            start(waiting.removeFirst())
+            let request = waiting.removeFirst()
+            if let rate = limits.rate {
+                let now = ContinuousClock.now
+                request.startedAt = now
+                starts = starts.suffix(rate.count - 1) + [now]
+            }
+            start(request)
         }
+    }
+
+    private func watchRate() {
+        slowedWakeUp?.cancel()
+        let now = ContinuousClock.now
+        var isHeld = false
+        if let first = waiting.first, let heldUntil, heldUntil > now {
+            let since = heldSince ?? now
+            heldSince = since
+            // The first request has waited the longest.
+            let from = max(first.askedAt, since) + Self.slowed
+            isHeld = from <= now
+            if !isHeld {
+                slowedWakeUp = Task {
+                    try? await Task.sleep(until: from)
+                    if !Task.isCancelled { watchRate() }
+                }
+            }
+        } else {
+            heldSince = nil
+        }
+        if isHeld == isSlowed { return }
+        isSlowed = isHeld
+        slowedChanged()
+    }
+
+    /// Until when the rate allows no further request. Nothing as long as it isn't used up.
+    private var heldUntil: ContinuousClock.Instant? {
+        guard let rate = limits.rate, starts.count == rate.count else { return nil }
+        return starts[0] + rate.time
     }
 
     private func start(_ request: Request) {
@@ -236,9 +306,13 @@ final class Gate: NSObject {
         if !limits.mustBeComplete { watch(request) }
     }
 
-    private func completed(_ id: Int, _ response: HTTPURLResponse?, failed: Bool) {
+    private func completed(_ id: Int, _ response: HTTPURLResponse?, _ error: (any Error)?) {
+        if let code = (error as? URLError)?.code, Self.withoutConnection.contains(code) {
+            // Else the repeats without a network would use up the rate for the time after its return.
+            starts.removeAll { $0 == inProgress[id]?.startedAt }
+        }
         guard let request = end(id) else { return }
-        let answer = response.flatMap { failed && $0.statusCode == 200 ? nil : Answer(response: $0, body: request.data) }
+        let answer = response.flatMap { error != nil && $0.statusCode == 200 ? nil : Answer(response: $0, body: request.data) }
         if answer == nil, request.wasInBackground, !request.isRepeat { return sendAgain(request) }
         let answered = request.answered
         request.answered = nil
@@ -304,7 +378,7 @@ extension Gate: URLSessionDataDelegate {
 
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         MainActor.assumeIsolated {
-            completed(task.taskIdentifier, task.response as? HTTPURLResponse, failed: error != nil)
+            completed(task.taskIdentifier, task.response as? HTTPURLResponse, error)
         }
     }
 

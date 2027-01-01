@@ -9,6 +9,9 @@ const FIRST_WAIT_MS = 1000;
 /** Asks for an image of the map. */
 type Ask = (z: number, x: number, y: number, signal: AbortSignal) => Promise<TileAnswer>;
 
+/** Makes the picture that the map shows of a tile. */
+type Finish = (picture: ImageBitmap, z: number, x: number, y: number) => ImageBitmap;
+
 /** Beyond every timer of the map. */
 const NEVER = new Date(8.64e15);
 
@@ -18,6 +21,7 @@ const NEVER = new Date(8.64e15);
  */
 export class MapTiles {
   private readonly ask: Ask;
+  private readonly finish: Finish;
   /** How often each tile has failed since it last arrived, by its address. */
   private readonly failures = new Map<string, number>();
   /** The map's failed tiles, on the screen and off it. */
@@ -26,16 +30,19 @@ export class MapTiles {
   /** Drops the requests that are under way, because they may hang. */
   private startAgain = new AbortController();
 
-  constructor(ask: Ask) {
+  constructor(ask: Ask, finish: Finish = (picture) => picture) {
     this.ask = ask;
+    this.finish = finish;
   }
 
   /** The answers to the map's requests. */
   readonly answer: AddProtocolAction = async ({ url }, { signal }) => {
     const [z, x, y] = url.split('/').slice(-3).map(Number) as [number, number, number];
     const answer = await this.get(z, x, y, signal);
-    const picture =
-      answer.kind === 'tile' ? await createImageBitmap(new Blob([answer.data])).catch(() => null) : null;
+    const made =
+      answer.kind === 'tile' &&
+      createImageBitmap(new Blob([answer.data])).then((picture) => this.finish(picture, z, x, y));
+    const picture = made ? await made.catch(() => null) : null;
     const data = picture ?? (await empty());
     if (picture || answer.kind === 'not published') {
       this.failures.delete(url);

@@ -6,6 +6,9 @@ import { recordIn } from './stored';
 /** The views that `Start at` offers (VIEW-9). */
 export const START_VIEWS = ['Last view', 'My location', 'Alps overview'] as const;
 
+/** The maps to choose from (VIEW-14). */
+export const MAPS = ['OpenTopoMap', 'Swiss winter map'] as const;
+
 /** `Browsed tiles limit`, for each source (CFG-1). */
 export const TILES_LIMITS = ['128 MiB', '256 MiB', '512 MiB', '1024 MiB', '2048 MiB'] as const;
 
@@ -34,7 +37,8 @@ interface Values {
   tiles: boolean;
   dayState: boolean;
   agreementCheck: boolean;
-  /** Not in `Settings`: the switch `Sun and shade` (OVL-1), the panel's details (INFO-9) and the first-run hint (VIEW-12). */
+  /** Not in `Settings`: the map (VIEW-14), the switch `Sun and shade` (OVL-1), the panel's details (INFO-9) and the first-run hint (VIEW-12). */
+  map: (typeof MAPS)[number];
   overlay: boolean;
   detailsOpen: boolean;
   hintDismissed: boolean;
@@ -56,6 +60,7 @@ const CHOICES: { readonly [Name in keyof Values]: readonly Values[Name][] } = {
   tiles: SWITCH,
   dayState: SWITCH,
   agreementCheck: SWITCH,
+  map: MAPS,
   overlay: SWITCH,
   detailsOpen: SWITCH,
   hintDismissed: SWITCH,
@@ -74,6 +79,7 @@ const DEFAULTS: Readonly<Values> = {
   tiles: false,
   dayState: false,
   agreementCheck: false,
+  map: 'OpenTopoMap',
   overlay: false,
   detailsOpen: false,
   hintDismissed: false,

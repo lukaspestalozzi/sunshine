@@ -399,7 +399,8 @@ main[data-card-room='false']:has(.card) {
   box-shadow: var(--shadow);
 }
 
-.open-location {
+.open-location,
+.open-layers {
   position: absolute;
   top: calc(2px + var(--switch) + var(--apart));
   right: 0;
@@ -412,8 +413,20 @@ main[data-card-room='false']:has(.card) {
   box-shadow: var(--shadow);
 }
 
+.open-layers {
+  top: calc(2px + var(--switch) + var(--spacing-touch) + 2 * var(--apart));
+}
+
 .wide .open-location {
   top: calc(var(--spacing-touch) + var(--switch) + 2 * var(--apart));
+}
+
+.wide .open-layers {
+  top: calc(2 * var(--spacing-touch) + var(--switch) + 3 * var(--apart));
+}
+
+.side .open-layers {
+  top: calc(var(--switch) + var(--apart));
 }
 
 .side .open-location {
@@ -537,6 +550,18 @@ button.information {
   font-weight: 600;
 }
 
+.notice.of-map button {
+  flex: 0 1 auto;
+  text-align: right;
+}
+
+/* On the left half of a phone on its side, the button goes under the text where both have no room on one line. */
+@container (width >= 13.5rem) {
+  .side .notice.of-map {
+    flex-wrap: wrap;
+  }
+}
+
 /* It can be tapped on the height of a finger. */
 .notice button::after {
   content: '';
@@ -557,9 +582,12 @@ button.information {
 
 }
 
-/* With the largest text, the line of sources is higher than the switch beside it, and what follows has the whole width. */
+/*
+ * With the largest text, the line of sources is higher than the buttons beside it, and what follows has the whole width. The line
+ * of the Swiss winter map alone is shorter.
+ */
 @container (width < 9rem) {
-  main:not(.side) .notices {
+  main:not(.side):not([data-sources='winter']) .notices {
     max-width: 100%;
   }
 }
@@ -710,7 +738,11 @@ button.information {
   }
 
   .side .card {
-    --card-top: calc(var(--crosshair-top) + var(--label-end) + 8px - var(--top-edge));
+    /* Under the label and under the last button. */
+    --card-top: max(
+      calc(var(--crosshair-top) + var(--label-end) + 8px - var(--top-edge)),
+      calc(var(--switch) + var(--apart) + var(--spacing-touch) + var(--spacing-2))
+    );
     position: absolute;
     top: var(--card-top);
     left: calc(var(--half) + 15px - var(--left-edge));

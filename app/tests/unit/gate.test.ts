@@ -43,6 +43,7 @@ describe('NETW-4', () => {
   test.each([
     ['map', 20],
     ['elevation', 5],
+    ['winter', 20],
   ] as const)('%s: at most %i requests in progress; the next starts when one ends', async (source, limit) => {
     const gate = new Gate(LIMITS[source]);
     for (let i = 0; i < limit + 10; i++) void gate.get(`t${i}`, never);
@@ -77,6 +78,38 @@ describe('NETW-4', () => {
     expect(most(3_600_000)).toBe(inHour);
     expect(calls.length).toBe(2 * inHour);
   }, 40_000);
+
+  test('E09-REQ-14, winter: at most 900 starts in any minute, over three minutes of quick panning', async () => {
+    const gate = new Gate(LIMITS.winter);
+    let answered = 0;
+    for (let ms = 0; ms < 180_000; ms += 100) {
+      const controller = new AbortController();
+      for (let i = 0; i < 5; i++) gate.get(`t${ms}-${i}`, controller.signal).catch(() => undefined);
+      setTimeout(() => controller.abort(), 5000);
+      await vi.advanceTimersByTimeAsync(100);
+      for (; answered < calls.length; answered++) calls[answered]?.answer(tile());
+    }
+    expect(most(60_000)).toBe(900);
+    expect(calls.length).toBe(3 * 900);
+  });
+
+  test('NETW-4: a request that finds no network uses up nothing of the limit', async () => {
+    const online = globalThis.fetch;
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+    vi.stubGlobal('navigator', { onLine: false });
+    const gate = new Gate(LIMITS.winter);
+    for (let i = 0; i < 1000; i++) await gate.get(`t${i}`, never);
+    vi.stubGlobal('navigator', { onLine: true });
+    // With a network, a failure may come from the server.
+    await gate.get('failed', never);
+    vi.stubGlobal('fetch', online);
+    for (let i = 0; i < 900; i++) gate.get(`u${i}`, never).catch(() => undefined);
+    for (let answered = 0; answered < calls.length; answered++) {
+      calls[answered]?.answer(tile());
+      await settle();
+    }
+    expect(calls.length).toBe(899);
+  });
 
   test('E05-REQ-35, search: one request in progress, 1 start in any second, 10 in any 10 s and 120 in any hour', async () => {
     const gate = new Gate(LIMITS.search);
@@ -229,6 +262,7 @@ describe('NETW-6', () => {
   test.each([
     ['map', 10_000],
     ['elevation', 20_000],
+    ['winter', 10_000],
   ] as const)('%s: fails when nothing has arrived for %i ms, and not before', async (source, silence) => {
     const answer = new Gate(LIMITS[source]).get('t', never);
     let done = false;

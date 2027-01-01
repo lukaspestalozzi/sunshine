@@ -32,8 +32,8 @@ struct Services {
         photon = Photon(userAgent: Self.userAgent)
         shelves = Shelves(folder.appending(path: "searches/searches.db"))
         let regions = Regions(
-            folder.appending(path: "regions/regions.json"), tiles.mapValues(\.loader), isOnline: isOnline,
-            isStorageLow: { [storage] in storage.isLow })
+            folder.appending(path: "regions/regions.json"), tiles.filter { $0.key != .winter }.mapValues(\.loader),
+            winter: tiles[.winter]!.loader, isOnline: isOnline, isStorageLow: { [storage] in storage.isLow })
         self.regions = regions
         background = Background(regions, scheduler)
         storage.changed = { regions.look() }

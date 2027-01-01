@@ -34,15 +34,27 @@ class Sunshine private constructor(context: Context) {
 
     /** The one way to the tiles of each server (AD-4). */
     val tiles =
-        mapOf(Server.MAP to BuildConfig.MAP_SERVER, Server.ELEVATION to BuildConfig.ELEVATION_SERVER).mapValues { (server, address) ->
+        mapOf(
+            Server.MAP to BuildConfig.MAP_SERVER,
+            Server.ELEVATION to BuildConfig.ELEVATION_SERVER,
+            Server.WINTER to BuildConfig.WINTER_SERVER,
+        ).mapValues { (server, address) ->
             val limit = bytes(settings.getInt(TILES_LIMIT, DEFAULT_TILES_LIMIT))
             KeptTiles(Gate(USER_AGENT, server.limits), server, address, { internet.isThere }) { opened ->
                 TileStore(folder.resolve("tiles/${server.name.lowercase()}.db"), limit, opened)
             }
         }
 
+    /** The one gate whose rate can slow the map down (STATE-2). */
+    val winterGate = tiles.getValue(Server.WINTER).gate
+
     val regions =
-        Regions(folder.resolve("regions/regions.json"), tiles.mapValues { it.value.loader }, { internet.isThere }) { storage.isLow }
+        Regions(
+            folder.resolve("regions/regions.json"),
+            (tiles - Server.WINTER).mapValues { it.value.loader },
+            tiles.getValue(Server.WINTER).loader,
+            { internet.isThere },
+        ) { storage.isLow }
             .also {
                 internet.listeners += it::look
                 storage.listeners += it::look

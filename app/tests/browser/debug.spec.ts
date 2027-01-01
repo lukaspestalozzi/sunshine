@@ -136,8 +136,9 @@ const LEAST: Record<string, { readonly alone: readonly [number, number]; readonl
   '840 × 900 and 100 %': { alone: [10, 10], besideCard: [10, 10] },
   '840 × 900 and 200 %': { alone: [5, 3] },
   '390 × 480 and 100 %': { alone: [3, 0] },
-  '402 × 874 and 100 %': { alone: [8, 5] },
-  '375 × 667 and 100 %': { alone: [6, 3] },
+  // Here the label at the crosshair makes room for the third round button, and the box for the label.
+  '402 × 874 and 100 %': { alone: [8, 4] },
+  '375 × 667 and 100 %': { alone: [5, 3] },
 };
 
 for (const { width, height, covered, percent, isOnline } of WINDOWS.flatMap((window) =>
@@ -199,7 +200,7 @@ for (const { width, height, covered, percent, isOnline } of WINDOWS.flatMap((win
 test('E01-REQ-11, INV-6: the longest pause is a control that can be reached and seen', async ({ sunshine }) => {
   await sunshine.remember({ settings: { timings: true } });
   await sunshine.openMap();
-  for (let i = 0; i < 7; i++) await sunshine.page.keyboard.press('Tab');
+  for (let i = 0; i < 8; i++) await sunshine.page.keyboard.press('Tab');
   await expect(sunshine.pause).toBeFocused();
   expect((await styles(sunshine.pause, ['outline-style', 'outline-width']))).toEqual({ 'outline-style': 'solid', 'outline-width': '3px' });
   const reach = await sunshine.pause.evaluate((element) => {

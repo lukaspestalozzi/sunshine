@@ -10,6 +10,7 @@ export type Step =
   | 'reuseSearches'
   | 'date'
   | 'time'
+  | 'layers'
   | RegionStep;
 export type PageStep = 'search' | 'settings' | 'offlineMaps' | 'customResolution' | 'sources';
 const PAGES: readonly string[] = ['search', 'settings', 'offlineMaps', 'customResolution', 'sources'] satisfies PageStep[];
@@ -23,6 +24,7 @@ export const topPage = (steps: readonly string[]) => steps.findLast((step) => PA
 const FROM: Readonly<Record<Exclude<Step, RegionStep>, Step | 'map'>> = {
   date: 'map',
   time: 'map',
+  layers: 'map',
   search: 'map',
   settings: 'map',
   offlineMaps: 'settings',

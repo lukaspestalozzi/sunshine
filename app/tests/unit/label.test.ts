@@ -8,6 +8,7 @@ const PHONE: LabelSpace = {
   crosshair: { x: 195, y: 346 },
   room: { left: 0, right: 390, top: 0, bottom: 815 },
   headBottom: 87,
+  pill: { left: 12, right: 293, top: 12, bottom: 60 },
   buttons: [
     { left: 330, right: 378, top: 70, bottom: 154 },
     { left: 330, right: 378, top: 164, bottom: 212 },
@@ -21,6 +22,7 @@ const SIDE: LabelSpace = {
   crosshair: { x: 333.5, y: 112 },
   room: { left: 0, right: 667, top: 0, bottom: 346 },
   headBottom: 200,
+  pill: { left: 12, right: 419, top: 12, bottom: 77 },
   buttons: [
     { left: 607, right: 655, top: 12, bottom: 96 },
     { left: 549, right: 597, top: 85, bottom: 133 },
@@ -42,6 +44,12 @@ describe('E08-REQ-14, VIEW-11: the label at the crosshair', () => {
     expect(place({ ...PHONE, rem: 32, headBottom: 182, buttons: [] })).toEqual({ left: 110, gap: 13, isTwoLines: false, isAbove: false });
     // 16 + 3.5 · 50 = 191 pt end there, too.
     expect(place({ ...PHONE, rem: 50, headBottom: 260, buttons: [] })).toEqual({ left: 175, gap: 13, isTwoLines: true, isAbove: false });
+  });
+
+  test('stands lower under the search field in a low window, 8 pt from it', () => {
+    const low = { ...PHONE, crosshair: { x: 195, y: 95 }, buttons: [] };
+    expect(place(low).gap).toBe(5);
+    expect(place({ ...low, pill: { left: 12, right: 185, top: 12, bottom: 60 } }).gap).toBe(9);
   });
 
   test('gives way to the location button at its height', () => {

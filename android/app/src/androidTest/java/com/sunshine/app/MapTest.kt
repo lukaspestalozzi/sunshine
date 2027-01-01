@@ -8,7 +8,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.sunshine.app.Phone.Companion.report
 import com.sunshine.app.Phone.Companion.shell
 import com.sunshine.app.Phone.Companion.waitUntil
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.math.abs
+import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -220,8 +226,7 @@ class MapTest : PhoneTest() {
         val y = phone.freeMap
         while (System.currentTimeMillis() < end) phone.fingers({ 340 - 300 * it to y - 200 * it }, ms = 120)
         val log = TileServer.log()
-        val now = System.currentTimeMillis()
-        val together = log.maxOf { one -> log.count { it.start <= one.start && (it.end ?: now) > one.start } }
+        val together = TileServer.mostAtOnce(log)
         report("PANNING ${log.size} requests, at most $together at once")
         assertTrue("$together", together <= 20)
         assertTrue("${log.size}", log.size > 100)
@@ -315,6 +320,36 @@ class MapTest : PhoneTest() {
         // What was already on its way when the answer came doesn't count.
         val during = TileServer.log().filter { it.start > asked + 500 && it.start < asked + 4900 }
         assertEquals(emptyList<String>(), during.map { it.path })
+    }
+
+    /** STATE-2: what the gate says reaches the page. */
+    @Test
+    fun theAppSaysWhenItsLimitsSlowItDown() {
+        launchMap()
+        lateinit var gate: Gate
+        onMain { gate = Sunshine.of(InstrumentationRegistry.getInstrumentation().targetContext).winterGate }
+        val count = Server.WINTER.limits.rate!!.count
+        val answers = CountDownLatch(count)
+        // On the phone itself, so that the whole rate is used up long before its minute is over.
+        ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { server ->
+            thread {
+                repeat(count) {
+                    server.accept().use { socket ->
+                        val lines = socket.getInputStream().bufferedReader()
+                        while (!lines.readLine().isNullOrEmpty()) continue
+                        socket.getOutputStream().write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    }
+                }
+            }
+            val message = { Request.Builder().url("http://127.0.0.1:${server.localPort}/") }
+            repeat(count) { gate.ask { it.send(message()) { answers.countDown() } } }
+            assertTrue("${answers.count} left", answers.await(40, TimeUnit.SECONDS))
+            assertEquals(null, phone.text(".notice"))
+            val held = gate.ask { it.send(message()) {} }
+            waitUntil("the notice", 10) { phone.text(".notice") == "Loading slowed to spare the free map servers." }
+            held.drop()
+            waitUntil("its end", 5) { phone.text(".notice") == null }
+        }
     }
 
     /** AD-3 */

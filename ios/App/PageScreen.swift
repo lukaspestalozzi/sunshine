@@ -146,6 +146,7 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
             self?.address.services.background.look()
             self?.tell("sunshineregions")
         }
+        address.services.tiles[.winter]?.gate.slowedChanged = { [weak self] in self?.tell("sunshineslowed") }
         setStartScripts()
         webView.load(URLRequest(url: page))
     }
@@ -211,6 +212,7 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
         return """
             window.sunshineWindow = { textScale: \(size / 100), isReadAloud: \(UIAccessibility.isVoiceOverRunning) };
             window.sunshineOnline = \(internet.isThere);
+            window.sunshineSlowed = \(address.services.tiles[.winter]?.gate.isSlowed == true);
             window.sunshineTimeZone = '\(TimeZone.current.identifier)';
             window.sunshineRegions = \(address.services.regions.content);
             window.sunshineLocation = { access: '\(locator.access)', isOn: \(locator.isOn) };

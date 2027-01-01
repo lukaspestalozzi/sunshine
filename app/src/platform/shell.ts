@@ -80,6 +80,9 @@ import type { Access, Fix, KeptContent, KeptTiles, Locator, Pickers, Port, Shelv
  *
  * Network. Before the page runs, the shell sets `window.sunshineOnline`. At every change it sets it again
  * and sends the event `sunshineonline` to the window.
+ *
+ * Limits. Before the page runs, the shell sets `window.sunshineSlowed`: whether the limits for a server have held a request back
+ * for 2 s that is still needed. At every change it sets it again and sends the event `sunshineslowed` to the window.
  */
 
 export interface ShellWindow {
@@ -125,6 +128,7 @@ declare global {
     sunshineAsk?: ShellAsk;
     sunshineStart?: Start & Pick<Port, 'settings'>;
     sunshineOnline?: boolean;
+    sunshineSlowed?: boolean;
     sunshineTimeZone?: string;
     sunshineRegions?: KeptContent;
     sunshineLocation?: { readonly access: Exclude<Access, 'unknown'>; readonly isOn: boolean };
@@ -182,6 +186,15 @@ export function followShellNetwork(): ReadonlySignal<boolean> {
     isOnline.value = window.sunshineOnline as boolean;
   });
   return isOnline;
+}
+
+/** Whether the shell's own limits slow the page down (STATE-2). */
+export function followShellLimits(): ReadonlySignal<boolean> {
+  const isSlowed = signal(window.sunshineSlowed as boolean);
+  window.addEventListener('sunshineslowed', () => {
+    isSlowed.value = window.sunshineSlowed as boolean;
+  });
+  return isSlowed;
 }
 
 /** The phone's time zone, as the shell says it. */

@@ -103,12 +103,17 @@ final class Regions {
     private let isStorageLow: () -> Bool
     private var regions: [Region]
     private var loaded: [Server: Loaded] = [:]
+    private var winterBytes: Int64 = 0
     /// What the loaders do now, and what the list says besides the progress.
     private var work: Work?
     private var shown: [Shown]?
     private var isTelling = false
 
-    init(_ file: URL, _ loaders: [Server: Loader], isOnline: @escaping () -> Bool, isStorageLow: @escaping () -> Bool) {
+    /// `loaders` are those of the servers whose tiles a region holds (REG-4). The one of the Swiss winter map has nothing to load,
+    /// and no region waits for it. It only says what its tiles take.
+    init(
+        _ file: URL, _ loaders: [Server: Loader], winter: Loader, isOnline: @escaping () -> Bool, isStorageLow: @escaping () -> Bool
+    ) {
         self.file = file
         self.loaders = loaders
         self.isOnline = isOnline
@@ -122,6 +127,12 @@ final class Regions {
                 look()
             }
         }
+        winter.changed = { [self] in
+            winterBytes = $0.bytes
+            look()
+        }
+        // With this it opens its store and says what is in it.
+        winter.follow(Plan(regions: [], deleted: [], current: nil, mayLoad: false))
         look()
     }
 
@@ -248,11 +259,12 @@ final class Regions {
                 id: $0.id, text: $0.text, state: state($0), done: done($0), all: $0.count, completedAt: $0.completedAt,
                 bytes: $0.completedAt == nil ? nil : $0.bytes)
         }
-        let bytes = loaders.keys.map { ($0.rawValue, loaded[$0]?.bytes ?? 0) }
+        var bytes = Dictionary(uniqueKeysWithValues: loaders.keys.map { ($0.rawValue, loaded[$0]?.bytes ?? 0) })
+        bytes[Server.winter.rawValue] = winterBytes
         let encoder = JSONEncoder()
         // Otherwise the same content could give another text each time.
         encoder.outputFormatting = .sortedKeys
-        return String(decoding: try! encoder.encode(Content(regions: list, bytes: Dictionary(uniqueKeysWithValues: bytes))), as: UTF8.self)
+        return String(decoding: try! encoder.encode(Content(regions: list, bytes: bytes)), as: UTF8.self)
     }
 
     /// On a full phone, the list is the old one again at the next start.

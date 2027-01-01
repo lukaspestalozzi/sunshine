@@ -152,12 +152,15 @@ for (const { width, height, covered, percent, state, isOnline, isLongest } of [.
       return { lines: (sources.clientHeight - 6) / line, fits: sources.scrollWidth <= sources.clientWidth };
     });
     expect(readable.fits).toBe(true);
-    expect(readable.lines).toBeGreaterThanOrEqual(percent <= 200 ? 2 : 1);
+    // In the lowest window with large text, the label at the crosshair stands in two lines beside the round button, and the
+    // card has room for one.
+    const isLow = percent > 200 || (percent === 200 && height < 340);
+    expect(readable.lines).toBeGreaterThanOrEqual(isLow ? 1 : 2);
     const seen = async (part: Locator) => {
       await part.evaluate((element) => element.scrollIntoView({ block: 'nearest' }));
       const [box, sources] = [await boxOf(part), await boxOf(sunshine.sources)];
-      // Beyond 200 %, a card with room for one line shows the first one of a link that breaks.
-      const least = percent <= 200 ? box.height : Math.min(box.height, sources.height - 8);
+      // A card with room for one line shows the first one of a link that breaks.
+      const least = isLow ? Math.min(box.height, sources.height - 8) : box.height;
       expect(box.y).toBeGreaterThanOrEqual(sources.y - 1);
       expect(box.y + least).toBeLessThanOrEqual(sources.bottom + 1);
     };
@@ -309,7 +312,7 @@ test('E01-REQ-34, E08-REQ-14, INV-6: the card works with the keyboard, and a scr
     - switch "Sun and shade"
     - button "Map information" [expanded=false]
   `);
-  for (let i = 0; i < 6; i++) await sunshine.page.keyboard.press('Tab');
+  for (let i = 0; i < 7; i++) await sunshine.page.keyboard.press('Tab');
   await expect(sunshine.information).toBeFocused();
   await sunshine.page.keyboard.press('Enter');
   await expect(sunshine.page.locator('main')).toMatchAriaSnapshot(`

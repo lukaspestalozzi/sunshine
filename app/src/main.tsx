@@ -7,6 +7,7 @@ import { render } from 'preact';
 import { connect } from './platform/connect';
 import { followAltitude } from './state/altitude';
 import { keepState, restore } from './state/kept';
+import { followMaps } from './state/maps';
 import { MyLocation } from './state/my-location';
 import { followOverlay } from './state/overlay';
 import { ElevationRequests } from './state/requests';
@@ -55,6 +56,7 @@ render(
     overlay={overlay}
     search={search}
     location={location}
+    maps={followMaps(port)}
     regions={regions}
   />,
   document.body,

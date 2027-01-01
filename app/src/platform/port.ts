@@ -4,7 +4,7 @@ import type { TileRange } from '../core/region';
 import type { CalendarDate } from '../core/time';
 
 /** The servers of tiles (SRC-1). */
-export type TileSource = 'map' | 'elevation';
+export type TileSource = 'map' | 'elevation' | 'winter';
 
 /** What a gate gives for a request. It holds the answers to a search, too, as if they were tiles. */
 export type TileAnswer =
@@ -185,7 +185,7 @@ export interface Port {
 
   /** Whether there is working internet, as far as the platform knows (STATE-2). */
   readonly isOnline: ReadonlySignal<boolean>;
-  /** Whether the website's own limits have held a needed request back for 2 s (STATE-2). */
+  /** Whether the app's own limits have held a needed request back for 2 s (STATE-2). */
   readonly isSlowed: ReadonlySignal<boolean>;
 }
 
