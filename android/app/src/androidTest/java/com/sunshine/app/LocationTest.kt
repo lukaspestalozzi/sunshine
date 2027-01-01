@@ -76,12 +76,16 @@ class LocationTest : PhoneTest() {
         waitUntil("the location to be switched ${if (isOn) "on" else "off"}", 20) { manager.isLocationEnabled == isOn }
     }
 
+    /** Whether a test has taken the place of [source] already. */
+    private var pretends = false
+
     /** Takes the place of the phone's own source of positions. */
     private fun pretend(source: String) {
         runCatching { manager.removeTestProvider(source) }
         @Suppress("DEPRECATION")
         manager.addTestProvider(source, false, false, false, false, true, true, true, 1, 1)
         manager.setTestProviderEnabled(source, true)
+        if (source == this.source) pretends = true
     }
 
     private fun give(source: String, lat: Double, lon: Double, accuracyM: Float) {
@@ -101,7 +105,9 @@ class LocationTest : PhoneTest() {
 
     /** The user stands there from now on. */
     private fun standAt(lat: Double, lon: Double, accuracyM: Float = 5f) {
-        if (timer == null) pretend(source)
+        // Once is enough. To take the place again, the phone's own source comes back for a moment, and an app that listens
+        // by then gets the simulated phone's own place: the map once started in California (Android 10).
+        if (!pretends) pretend(source)
         timer?.cancel()
         timer = fixedRateTimer(period = 1000) { give(source, lat, lon, accuracyM) }
     }
