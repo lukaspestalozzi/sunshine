@@ -220,8 +220,7 @@ class MapTest : PhoneTest() {
         val y = phone.freeMap
         while (System.currentTimeMillis() < end) phone.fingers({ 340 - 300 * it to y - 200 * it }, ms = 120)
         val log = TileServer.log()
-        val now = System.currentTimeMillis()
-        val together = log.maxOf { one -> log.count { it.start <= one.start && (it.end ?: now) > one.start } }
+        val together = TileServer.mostAtOnce(log)
         report("PANNING ${log.size} requests, at most $together at once")
         assertTrue("$together", together <= 20)
         assertTrue("${log.size}", log.size > 100)

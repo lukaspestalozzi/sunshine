@@ -64,6 +64,22 @@ object TileServer {
 
     const val HELD_BACK_MS = 500L
 
+    /**
+     * The most requests that were in progress at the same time. When the app drops one, it sends the next at once, and the
+     * tunnel between the phone and this server (`adb reverse` in `phone.sh`) may tell of the new one first: in 60 rounds of
+     * quick panning on GitHub once, 1 ms before the other (January 2027). So the last [HEARD_LATE_MS] of a dropped request
+     * don't count.
+     */
+    fun mostAtOnce(log: List<Entry>): Int =
+        log.maxOf { one ->
+            log.count {
+                val end = it.end ?: Long.MAX_VALUE
+                it.start <= one.start && (if (it.status == null) end - HEARD_LATE_MS else end) > one.start
+            }
+        }
+
+    private const val HEARD_LATE_MS = 50L
+
     fun rule(vararg rule: Pair<String, Any>) {
         send("PUT", "rule", JSONObject(rule.toMap()).toString())
     }
