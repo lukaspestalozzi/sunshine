@@ -3,6 +3,7 @@ import { useRef } from 'preact/hooks';
 import type { Day } from '../core/time';
 import { selectedTime, selectNearest } from '../state/time';
 import type { Picture } from './picture';
+import { nameOf, note } from '../trial';
 
 /** A finger that moves farther than this drags. */
 const TAP_PT = 8;
@@ -33,7 +34,8 @@ export function useTimeDrag(day: ReadonlySignal<Day>, picture: Picture) {
   return {
     onPointerDown(event: PointerEvent) {
       // On a Mac, a click with Ctrl opens the browser's menu.
-      if (event.button !== 0 || event.ctrlKey || finger.current) return;
+      note(`down:${nameOf(event.target)}@${Math.round(event.clientX)},${Math.round(event.clientY)}`);
+      if (event.button !== 0 || event.ctrlKey || finger.current) return note('ignored');
       const { clientX: x, clientY: y, pointerId: id } = event;
       const all = event.currentTarget as Element;
       all.setPointerCapture(id);
@@ -42,6 +44,7 @@ export function useTimeDrag(day: ReadonlySignal<Day>, picture: Picture) {
       finger.current = { id, x, y, isOnSun, offset, before: selectedTime.peek(), moves: false };
     },
     onPointerMove(event: PointerEvent) {
+      note('move');
       const now = finger.current;
       if (!now || !isFinger(event)) return;
       if (!now.moves && Math.abs(event.clientX - now.x) < GRAB_PT) return;
@@ -49,12 +52,14 @@ export function useTimeDrag(day: ReadonlySignal<Day>, picture: Picture) {
       select(now, event.clientX);
     },
     onPointerUp(event: PointerEvent) {
+      note('up');
       const now = finger.current;
       if (!now || !isFinger(event)) return;
       finger.current = null;
       if (!now.moves && !now.isOnSun && Math.abs(event.clientY - now.y) <= TAP_PT) select(now, event.clientX);
     },
     onPointerCancel(event: PointerEvent) {
+      note('cancel');
       const now = finger.current;
       if (!now || !isFinger(event)) return;
       finger.current = null;
@@ -62,6 +67,7 @@ export function useTimeDrag(day: ReadonlySignal<Day>, picture: Picture) {
       selectedTime.value = now.before;
     },
     onLostPointerCapture(event: PointerEvent) {
+      note('lost');
       if (isFinger(event)) finger.current = null;
     },
   };
