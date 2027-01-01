@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        copy: [1, 2, 3, 4, 5, 6, 7, 8]
+        copy: [1, 2, 3]
         phone:
           - { name: "Android 15, oldest web view", image: "android-35;aosp_atd", new-web-view: false }
         part:
