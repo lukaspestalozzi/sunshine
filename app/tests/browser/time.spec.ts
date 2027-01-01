@@ -217,7 +217,7 @@ test('INFO-5: a finger whose end the phone never told does not keep the next one
   const { xAt } = await scaleOf(sunshine);
   const bottom = (await boxOf(sunshine.ridge)).bottom;
   await sunshine.page.evaluate(
-    ([y, ten, eleven, twelve]) => {
+    ([y, ten, eleven, one]) => {
       // Only a real finger can be held.
       Element.prototype.setPointerCapture = () => {};
       const element = document.elementFromPoint(ten, y) as Element;
@@ -227,12 +227,12 @@ test('INFO-5: a finger whose end the phone never told does not keep the next one
       send('pointerdown', 7, ten);
       send('pointermove', 7, eleven);
       send('pointerdown', 9, eleven);
-      send('pointermove', 9, twelve);
-      send('pointerup', 9, twelve);
+      send('pointermove', 9, one);
+      send('pointerup', 9, one);
     },
-    [bottom - 20, xAt(600), xAt(660), xAt(720)] as const,
+    [bottom - 20, xAt(600), xAt(660), xAt(780)] as const,
   );
-  await expect(sunshine.time).toHaveText('12:00');
+  await expect(sunshine.time).toHaveText('13:00');
 });
 
 test('INFO-5: a second finger beside the one that holds the sun is not for the time', async ({ sunshine, browserName }) => {
