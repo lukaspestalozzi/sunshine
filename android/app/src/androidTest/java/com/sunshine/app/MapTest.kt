@@ -187,7 +187,7 @@ class MapTest : PhoneTest() {
         }
         phone.rest()
         phone.picture("largest-text")
-        for (text in listOf(".pill", ".information", ".altitude")) {
+        for (text in listOf(".pill", ".information", ".crosshair-label")) {
             assertTrue(text, phone.box(text, "left") >= 0 && phone.box(text, "right") <= phone.width)
             val inside =
                 "{ const box = document.querySelector('$text').getBoundingClientRect(); const range = document.createRange(); " +
@@ -197,7 +197,7 @@ class MapTest : PhoneTest() {
             assertEquals(text, true, phone.page(inside))
         }
         assertTrue(phone.box(".information", "top") >= phone.box(".pill", "bottom"))
-        assertTrue(phone.box(".altitude", "top") >= phone.box(".information", "bottom"))
+        assertTrue(phone.box(".crosshair-label", "top") >= phone.box(".information", "bottom"))
 
         phone.tapOn(".information")
         waitUntil("the card") { phone.page("document.querySelector('.card') !== null") == true }
@@ -205,7 +205,7 @@ class MapTest : PhoneTest() {
         phone.picture("largest-text-card")
         assertTrue(phone.box(".card", "top") >= phone.box(".information", "bottom"))
         assertTrue(phone.box(".card", "right") <= phone.width && phone.box(".card", "bottom") <= phone.height)
-        val isApart = phone.box(".card", "bottom") <= phone.box(".altitude", "top") || phone.box(".card", "top") >= phone.box(".altitude", "bottom")
+        val isApart = phone.box(".card", "bottom") <= phone.box(".crosshair-label", "top") || phone.box(".card", "top") >= phone.box(".crosshair-label", "bottom")
         assertTrue("The card leaves the height free", isApart)
         // The last line comes into view when the card scrolls.
         phone.page("document.querySelector('.sources').scrollTo(0, 10000)")

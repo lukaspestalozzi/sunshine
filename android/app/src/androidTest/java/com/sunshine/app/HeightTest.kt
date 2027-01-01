@@ -21,14 +21,26 @@ class HeightTest : PhoneTest() {
         val results = resultsOf("cases.html")
         report("CASES ${results.values.groupingBy { it }.eachCount()}")
         assertEquals(emptyMap<String, String>(), results.filterValues { it != "pass" })
-        assertEquals(96, results.size)
+        assertEquals(98, results.size)
     }
 
     @Test
-    fun aScreenReaderHearsTheHeight() {
+    fun aScreenReaderHearsTheHeightAndTheSlope() {
         launch()
         phone.startScreenReader()
         waitUntil("the height") { phone.hears("Altitude 1446 m") }
+        // The tile of the first view is level.
+        waitUntil("the slope") { phone.hears("Slope 0°") }
+    }
+
+    /** E08-REQ-07: one `unknown` for both is enough for the eye. */
+    @Test
+    fun aScreenReaderHearsThatHeightAndSlopeAreUnknown() {
+        TileServer.rule("path" to "webp$", "status" to 500)
+        launch()
+        phone.startScreenReader()
+        waitUntil("the height") { phone.hears("Altitude unknown") }
+        waitUntil("the slope") { phone.hears("Slope unknown") }
     }
 
     /** E01-REQ-16, at the points of `ref-31` to `ref-33`. */
@@ -52,12 +64,13 @@ class HeightTest : PhoneTest() {
         }
     }
 
-    /** E01-REQ-19 */
+    /** E01-REQ-19, E08-REQ-04 */
     @Test
     fun aTileThatIsNotPublishedIsTheOpenSea() {
         TileServer.rule("path" to "webp$", "status" to 404)
         launch()
         waitUntil("the sea") { phone.altitude == "Altitude 0 m" }
+        assertEquals("Slope 0°", phone.text(".slope"))
     }
 
     /** E01-REQ-18, NETW-6, NETW-8 */

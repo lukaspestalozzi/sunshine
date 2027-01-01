@@ -1,6 +1,7 @@
 import { computed, signal } from '@preact/signals';
 import { settings } from '../state/settings';
 import { type BoxName, boxes } from './boxes';
+import { type LabelPlace, placeOfLabel } from './label';
 import { layout } from './layout';
 
 /** The sizes of DESIGN.md (Layout & Spacing), in pt. */
@@ -23,10 +24,10 @@ const GAP = 8;
  */
 export const panelSize = signal({ width: 0, body: 0, leastBody: 0, rem: 16 });
 
-// Single numbers, so that nothing is drawn again when another box changes, as the altitude does while the map moves.
+// Single numbers, so that nothing is drawn again when another box changes, as the label at the crosshair does while the map moves.
 const roomLeft = computed(() => boxes.value.get('room')?.left ?? 0);
 const roomRight = computed(() => boxes.value.get('room')?.right ?? panelSize.value.width);
-const altitudeBottom = computed(() => boxes.value.get('altitude')?.bottom);
+const labelBottom = computed(() => boxes.value.get('label')?.bottom);
 
 /** What of the width the picture can use: the phone's own edges are free (VIEW-10), in pt from the left. */
 export const safeWidth = computed(() => ({ left: roomLeft.value, right: roomRight.value }));
@@ -43,7 +44,7 @@ export const ground = computed(() => {
   const { perDegree, highest, hours } = SIZES[shape];
   const hoursHeight = hours + 1.25 * rem;
   const margin = shape === 'side' && settings.detailsOpen.value ? LEAST_MARGIN : MARGIN;
-  const free = Math.max(margin, altitudeBottom.value === undefined ? 0 : altitudeBottom.value - crosshairTop + GAP);
+  const free = Math.max(margin, labelBottom.value === undefined ? 0 : labelBottom.value - crosshairTop + GAP);
   const top = crosshairTop + free + labelHeight.value + 10;
   const zero = height - body - hoursHeight;
   const arc = Math.min(highest, Math.max(LEAST_HIGHEST, zero - top));
@@ -62,6 +63,27 @@ export const ground = computed(() => {
 });
 
 const HEAD: readonly BoxName[] = ['pill', 'information', 'notice'];
+const headBottom = computed(() => Math.max(...HEAD.map((name) => boxes.value.get(name)?.bottom ?? 0)));
+
+let lastPlace: LabelPlace = { isAbove: true, isBesideNotice: false, left: 0, gap: 0, height: 0, isTwoLines: false };
+/** The place of the label at the crosshair. It stays the same object until the place changes, so that nothing is drawn again. */
+export const labelPlace = computed(() => {
+  const all = boxes.value;
+  const room = all.get('room');
+  const crosshair = all.get('crosshair');
+  if (!room || !crosshair) return lastPlace;
+  const place = placeOfLabel({
+    shape: layout.value.shape,
+    rem: panelSize.value.rem,
+    crosshair: { x: (crosshair.left + crosshair.right) / 2, y: layout.value.crosshairTop },
+    room,
+    headBottom: headBottom.value,
+    buttons: [all.get('overlay'), all.get('location')].filter((one) => one !== undefined),
+    hasNotice: all.has('notice') && !all.has('card'),
+  });
+  if (JSON.stringify(place) !== JSON.stringify(lastPlace)) lastPlace = place;
+  return lastPlace;
+});
 
 /** The height for a card between what stands above it and the crosshair or the panel, in pt (VIEW-11). */
 const cardRoom = computed(() => {
@@ -70,13 +92,12 @@ const cardRoom = computed(() => {
   const all = boxes.value;
   const room = all.get('room');
   if (!room) return 0;
-  const above = Math.max(...HEAD.map((name) => all.get(name)?.bottom ?? 0));
   // The three places of the card in app.css.
   const isBeside = room.width >= 240 + 17 * rem;
-  const isAltitudeBelow = (altitudeBottom.value ?? 0) > crosshairTop;
+  const { isAbove, gap, height } = labelPlace.value;
   if (shape === 'side' && !isBeside) return 0;
-  const limit = isBeside ? ground.value.top - GAP : crosshairTop - (isAltitudeBelow ? 24 : 19 + 1.25 * rem);
-  return limit - above - GAP;
+  const limit = isBeside ? ground.value.top - GAP : isAbove ? crosshairTop - gap - height - GAP : crosshairTop - 24;
+  return limit - headBottom.value - GAP;
 });
 
 /** How high the search may get in the wide layout: the line of sources and the notices stand under it, above the panel (VIEW-13). */

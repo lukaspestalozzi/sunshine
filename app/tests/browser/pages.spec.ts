@@ -78,9 +78,16 @@ for (const [width, height] of [[840, 900], [1280, 800], [840, 480]] as const) {
     expect([crosshair.x + 12, crosshair.y + 12]).toEqual([map.width / 2, height * 0.4]);
     const button = await box(sunshine.settings);
     expect([button.x + button.width, button.y]).toEqual([map.width - 24, 24]);
-    const [pill, altitude] = [await box(sunshine.pill), await box(sunshine.altitude)];
+    const [pill, label] = [await box(sunshine.pill), await box(sunshine.label)];
     expect(pill.x + pill.width).toBeLessThan(button.x);
-    expect(altitude.x - map.width / 2).toBeCloseTo(15, 0);
+    if (height > 480) expect(label.x - map.width / 2).toBeCloseTo(15, 0);
+    else {
+      // The map is narrow and low: the label stands below the crosshair, beside the location button. So it begins further to the left, clear of the ring.
+      const location = await box(sunshine.location);
+      expect(label.x).toBeLessThan(map.width / 2 + 15);
+      expect(label.x + label.width).toBeLessThan(location.x);
+      expect(label.y - height * 0.4).toBeCloseTo(13, 0);
+    }
 
     // The place under the crosshair is the same, on the map, too.
     await expect(sunshine.coordinates).toHaveText(ALPS);

@@ -8,7 +8,7 @@ import { type Skyline, sunPeriods, sunshine, sunshineAt } from '../src/core/suns
 import { heightOfColour, spotAt, TILE_PX } from '../src/core/terrain';
 import { dayOf, stepCount } from '../src/core/time';
 import type { Tiles } from '../src/platform/port';
-import { ElevationTiles, elevationAt } from '../src/state/elevation';
+import { ElevationTiles, elevationAt, slopeAt } from '../src/state/elevation';
 import { HorizonFinder } from '../src/state/horizon';
 import { ElevationRequests, keyOf } from '../src/state/requests';
 import type { Result } from '../src/state/result';
@@ -200,6 +200,35 @@ export const kinds: Record<string, (one: Case) => Promise<Fields>> = {
     const fields = await overlayAt(view, instantOf(time, date, zone), requests, isChecked);
     return { ...fields, shade5_tiles_only: !isRead };
   },
+
+  'slope-map': async ({ input, port }) => {
+    const { tile, points_per_side: side } = only<{ tile: string; points_per_side: number }>(input, 'tile', 'points_per_side');
+    const [z, x, y] = tile.split('/').map(Number) as [number, number, number];
+    const tiles = new ElevationTiles(requestsTo(port), readHeights);
+    tiles.need([{ z, x, y }]);
+    await settled(() => tiles.heights({ z, x, y }));
+    const slopeOf = (row: number, column: number) => {
+      const [down, right] = [row, column].map((at) => (16 * at + 8.5) / (16 * side)) as [number, number];
+      const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + down)) / 2 ** z))) * 180) / Math.PI;
+      const lon = ((x + right) / 2 ** z) * 360 - 180;
+      return slopeAt({ lat, lon }, (one) => tiles.heights(one));
+    };
+    const rows: string[] = [];
+    for (let row = 0; row < side; row++) {
+      let digits = '';
+      for (let column = 0; column < side; column += 4) {
+        let digit = 0;
+        for (let point = 0; point < 4; point++) {
+          const slope = slopeOf(row, column + point);
+          if (slope.kind !== 'known') throw new Error(`The slope is ${slope.kind}`);
+          digit = 2 * digit + (slope.value.steepness >= 30 ? 1 : 0);
+        }
+        digits += digit.toString(16);
+      }
+      rows.push(digits);
+    }
+    return { over_30_deg: rows };
+  },
 };
 
 /** A list for each field, from a list of fields. */
@@ -288,6 +317,15 @@ interface ElevationInput {
 
 const readHeights = startReadingHeights();
 
+/** A value once it is no longer loading. */
+const settled = <T>(read: () => Result<T>) =>
+  new Promise<Result<T>>((resolve) => {
+    effect(() => {
+      const now = read();
+      if (now.kind !== 'loading') resolve(now);
+    });
+  });
+
 /** `pinned` answers with the case's pinned tiles; without it, the case brings its own data or none. */
 async function elevation(position: Position, source: ElevationInput, pinned: Tiles | null): Promise<Fields> {
   const { zoom, tile_size_px: tilePx, tile_heights_m: rows, samples } = source;
@@ -315,12 +353,7 @@ async function elevation(position: Position, source: ElevationInput, pinned: Til
     readHeights,
   );
   tiles.need(spot?.tiles ?? []);
-  const result = await new Promise<Result<number>>((resolve) => {
-    effect(() => {
-      const now = elevationAt(position, zoom, (tile) => tiles.heights(tile));
-      if (now.kind !== 'loading') resolve(now);
-    });
-  });
+  const result = await settled(() => elevationAt(position, zoom, (tile) => tiles.heights(tile)));
   return { ...fractions, ...fieldsOf(result), tiles: asked, sample_heights_m: samples && (await heightsIn(samples, sampled)) };
 }
 

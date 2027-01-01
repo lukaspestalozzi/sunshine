@@ -28,7 +28,7 @@ for (const [name, ref, from, to] of [
   });
 }
 
-test('E01-REQ-16: the height changes in the same frame as the coordinates', async ({ sunshine }) => {
+test('E01-REQ-16, E08-REQ-05: the height and the slope change in the same frame as the coordinates', async ({ sunshine }) => {
   await sunshine.openMap();
   await sunshine.goTo(46.55886, 7.96);
   await expect(sunshine.altitude).toHaveText(/ m$/);
@@ -45,8 +45,8 @@ test('E01-REQ-16: the height changes in the same frame as the coordinates', asyn
           send('pointermove', x);
           await new Promise(requestAnimationFrame);
           if (rest) await new Promise((resolve) => setTimeout(resolve, rest));
-          const [coordinates, altitude] = ['.coordinates', '.altitude'].map((name) => document.querySelector(name)?.textContent);
-          seen[coordinates as string] = altitude as string;
+          const [coordinates, altitude, slope] = ['.coordinates', '.altitude', '.slope'].map((name) => document.querySelector(name)?.textContent);
+          seen[coordinates as string] = `${altitude}, ${slope}`;
         }
         await new Promise((resolve) => setTimeout(resolve, 100));
         send('pointerup', xs.at(-1) as number);
@@ -56,6 +56,7 @@ test('E01-REQ-16: the height changes in the same frame as the coordinates', asyn
     );
   const moving = await read(20, 0, false);
   expect(new Set(Object.values(moving)).size).toBeGreaterThan(10);
+  expect(new Set(Object.values(moving).map((one) => one.split(', ')[1])).size).toBeGreaterThan(2);
   const resting = await read(20, 120, true);
   // The way back passes the same places; at its ends it starts and stops on the last one.
   const places = Object.keys(moving).filter((place) => place in resting);
@@ -143,10 +144,11 @@ test('E01-REQ-18, NETW-6: a server that never answers makes the height unknown a
   await expect(sunshine.altitude).toHaveText('Altitude unknown', { timeout: 4000 });
 });
 
-test('E01-REQ-19: a tile that is not published is the open sea', async ({ sunshine }) => {
+test('E01-REQ-19, E08-REQ-04: a tile that is not published is the open sea, and level', async ({ sunshine }) => {
   sunshine.elevation.answer = () => ({ status: 404 });
   await sunshine.openMap();
   await expect(sunshine.altitude).toHaveText('Altitude 0 m');
+  await expect(sunshine.slope).toHaveText('Slope 0°');
 });
 
 test('E01-REQ-20: four tiles where four tiles meet', async ({ sunshine }) => {

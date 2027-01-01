@@ -87,6 +87,9 @@ const regions: Own = (value, { computed, allowed }) => {
   });
 };
 
+/** The four points of a hexadecimal digit, the first in the highest bit (README 3.17). */
+const bitsOf = (digit: string) => [8, 4, 2, 1].map((bit) => (Number.parseInt(digit, 16) & bit) > 0);
+
 /** The fields that a kind compares in its own way (README 2.7). */
 const OWN: Readonly<Record<string, Own>> = {
   azimuth_deg: (value, { computed, allowed }) => {
@@ -105,6 +108,12 @@ const OWN: Readonly<Record<string, Own>> = {
   },
   periods,
   regions,
+  over_30_deg: (value, { computed, allowed }) => {
+    const bits = (rows: unknown) => (rows as string[]).flatMap((row) => [...row].flatMap((digit) => bitsOf(digit)));
+    const [actual, wanted] = [bits(computed.over_30_deg), bits(value)];
+    const differing = wanted.filter((bit, i) => bit !== actual[i]).length;
+    return actual.length === wanted.length && isWithin((100 * differing) / wanted.length, 0, allowed('differing_percent'));
+  },
   min_point_agreement_percent: (value, { computed }) => (computed.min_point_agreement_percent as number) >= (value as number),
   min_period_count: (value, { computed }) => (computed.min_period_count as number) >= (value as number),
 };

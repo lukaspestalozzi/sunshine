@@ -52,10 +52,16 @@ const shelf = (sunshine: MapPage, name: string) =>
     [DATABASE, name],
   );
 
+/** Restarts once the last entry is kept: a read waits for the writes before it, and a reload would break them off. */
+async function restart(sunshine: MapPage): Promise<void> {
+  for (const name of ['places', 'answers', 'recent']) await shelf(sunshine, name);
+  await sunshine.page.reload();
+}
+
 test('E05-REQ-07, E05-REQ-24, E05-REQ-30: after a restart, a place that was found is there with the first letters', async ({ sunshine }) => {
   await openNear(sunshine);
   await lookFor(sunshine, 'lau');
-  await sunshine.page.reload();
+  await restart(sunshine);
   sunshine.answerSearch = () => ({ hang: true });
   await openSearch(sunshine);
   await sunshine.field.fill('laut');
@@ -106,7 +112,7 @@ test('E05-REQ-25, INV-4: a saved answer is used again after a restart, as long a
   expect(sunshine.searches.length).toBe(1);
   for (const [day, count] of [['2027-01-26', 1], ['2027-01-28', 2]] as const) {
     await sunshine.page.clock.setSystemTime(new Date(`${day}T17:00:00Z`));
-    await sunshine.page.reload();
+    await restart(sunshine);
     await openSearch(sunshine);
     await sunshine.field.fill('lau');
     await sunshine.page.waitForTimeout(PAUSE);
@@ -144,7 +150,7 @@ test('E05-REQ-27, E05-REQ-28, E05-REQ-29: `Recent` shows the last places and tex
     await close();
     await expect(sunshine.front).toHaveCount(0);
   }
-  await sunshine.page.reload();
+  await restart(sunshine);
   await expect(sunshine.coordinates).toHaveText('46.4985° N, 7.7268° E');
   await openSearch(sunshine);
   await expect(heading).toHaveText('Recent');
@@ -204,7 +210,7 @@ test('E05-REQ-33: `Clear saved places` leaves nothing, after a restart as well',
   }
   // It keeps places again.
   await lookFor(sunshine, 'lau');
-  await sunshine.page.reload();
+  await restart(sunshine);
   await openSearch(sunshine);
   await expect(sunshine.found('lau')).toBeVisible();
 });
