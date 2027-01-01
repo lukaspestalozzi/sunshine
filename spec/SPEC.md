@@ -149,7 +149,7 @@ The hemisphere letter follows the rounded value; a value that rounds to 0 gets N
 
 **VIEW-4 Nothing is lost.** Rotating the device or resizing the window loses nothing the user chose or typed. Only the layout and the visible area adapt. (apps) When the system ends the app in the background, its return restores the screen, camera, time, overlay choice, the area of an open page and an open settings dialog; the search field is then empty and focused, unsaved custom values are lost, the location button is idle, and overlays may be computed again. Such a return is not a launch.
 
-**VIEW-5 Launch.** Every launch (web: every page load) opens the map screen at the `Start at` view (VIEW-9), at the current time, and with the overlay, the details and the first-run hint as stored (STATE-4).
+**VIEW-5 Launch.** Every launch (web: every page load) opens the map screen at the `Start at` view (VIEW-9), at the current time, and with the chosen map, the overlay, the details and the first-run hint as stored (STATE-4).
 
 ### 3.2 The map screen
 
@@ -169,7 +169,7 @@ The hemisphere letter follows the rounded value; a value that rounds to 0 gets N
 
 - the search pill, which shows the crosshair's coordinates in the `Coordinates` format, updated every frame and never cut off, with the Settings button in it or, on wide windows, in the column of buttons.
 - the attribution line (VIEW-13), always.
-- the notices, all in one place under the attribution line: the overlay's notice while `Sun & shade` is on, the offline notice (STATE-2), the notice of the winter map (VIEW-15), short notices such as those of the location button; web: the slowed notice.
+- the notices, all in one place under the attribution line: the overlay's notice while `Sun & shade` is on, the offline notice (STATE-2), the notice of the winter map (VIEW-15), short notices such as those of the location button, and the slowed notice (STATE-2).
 - a card in the same place: the first-run hint (VIEW-12) or the map information (VIEW-13).
 - the overlay switch (OVL-1), the location button (3.6) and the button `Map layers` (VIEW-14), always.
 - the altitude and the slope at the crosshair (INFO-1, INFO-12).
@@ -186,7 +186,7 @@ There are no zoom buttons, compass, scale bar or provider logo. Notices never bl
 
 **VIEW-14 Choice of the map.** The button `Map layers` opens a card named `Map` with the choice between `OpenTopoMap`, the default, and `Swiss winter map`, and with `Close`. A choice takes effect at once and leaves the card open. The place, the zoom, the time and the overlay stay as they are. Online and offline, the button works the same.
 
-**VIEW-15 Where the winter map ends.** The Swiss winter map covers Switzerland and a part of the land around it, which gets smaller the finer its tiles are. Where it has no picture at the tile zoom shown, the map is blank in the colour Fog, never white, and its server is not asked. While the crosshair lies there, the notice `No Swiss winter map here` shows with the action `OpenTopoMap`, which chooses that map. The tiles from zoom 17 on end at the border of Switzerland and Liechtenstein: beyond it, and up to 500 m before it, the tiles of zoom 16 show in their place, enlarged. (apps) While offline, the stored tiles of OpenTopoMap show wherever no tile of the winter map is stored.
+**VIEW-15 Where the winter map ends.** The Swiss winter map covers Switzerland and a part of the land around it, which gets smaller the finer its tiles are. Where it has no picture at the tile zoom shown, the map is blank in the colour Fog, never white, and its server is not asked. While the crosshair lies there, the notice `No Swiss winter map here` shows with the action `OpenTopoMap`, which chooses that map. The tiles from zoom 17 on end at the border of Switzerland and Liechtenstein: beyond it, and up to 600 m before it, the tiles of zoom 16 show in their place, enlarged. (apps) While offline, the stored tiles of OpenTopoMap show wherever no tile of the winter map is stored.
 
 ### 3.3 The selected location
 
@@ -354,7 +354,7 @@ The debug box never scrolls and never covers the crosshair.
 
 **STATE-1 Loading, unknown, empty, error.** Loading shows in place: `…` in the headline, the altitude and the slope; the faded ridge and the dotted path (INFO-6); the computing notice; the previous overlay until the new one is ready; a dotted sun line; `Searching…`; a download's status. Unknown shows as `unknown`, hatching or a dotted sun line (PRIN-2). An empty list or an absent value is said in words. An error appears as text next to what it concerns, never as an error dialog.
 
-**STATE-2 Offline notice.** Offline means no working internet (web: what the browser reports). While offline, the map screen shows `You are offline. Map tiles may be missing.`, which is not styled as an error and blocks nothing. Within 5 s of the network's return the notice disappears and the visible tiles that failed are requested again, without user action, within the limits of section 5. Web: `Loading slowed to spare the free map servers.` shows while the website's own request limits (NETW-4) have held a needed request back for 2 s or more; the offline notice wins over it.
+**STATE-2 Offline notice.** Offline means no working internet (web: what the browser reports). While offline, the map screen shows `You are offline. Map tiles may be missing.`, which is not styled as an error and blocks nothing. Within 5 s of the network's return the notice disappears and the visible tiles that failed are requested again, without user action, within the limits of section 5. `Loading slowed to spare the free map servers.` shows while the app's own limits for the number of requests in a time (NETW-4) have held a needed request back for 2 s or more; the offline notice wins over it. In the apps, this can happen with the Swiss winter map only.
 
 **STATE-3 What a launch resets.** The selected time (now), the location button (POS-1) and the information card (closed) start fresh at every launch.
 
@@ -450,13 +450,13 @@ On a device whose map view is within ±15 % of 340 000 pt², the budgets of work
 
 What these servers allow, as far as they publish it:
 
-- swisstopo allows free use, also of a commercial kind, with its source named. Its server allows 1200 requests a minute as fair use, and counts a web app with 20,000 users a day as such. Offline systems are to use its download service, which holds no single tiles, so regions hold no tile of it (REG-4). Checked on 1 January 2027 in the [terms of use](https://www.geo.admin.ch/de/allgemeine-nutzungsbedingungen-bgdi), section 2.3.
+- swisstopo allows free use, also of a commercial kind, with its source named. Its server allows 1200 requests a minute as fair use, and counts a web app with 20,000 users a day as such. Offline systems are to use its download service, which holds no single tiles, so regions hold no tile of it (REG-4). The apps keep only tiles that the user has looked at, as a browser does, and show them offline, too. swisstopo's guide to this server expects applications that keep tiles. Checked on 1 January 2027 in the [terms of use](https://www.geo.admin.ch/de/allgemeine-nutzungsbedingungen-bgdi), section 2.3.
 - Outside its area, swisstopo's server answers with a white picture, and far outside with an error (VIEW-15).
 - The other three publish no rate limit. Photon's terms ask for fair use and throttle heavy users; it gives no availability guarantee, and its answers sometimes take 5 to 10 s. Mapterhorn publishes no usage policy for its tiles; its maintainers are asked before a public release.
 - All four allow requests from any web origin (CORS), which the website depends on. OpenTopoMap's cross-origin preflight allows only standard headers.
 - Mapterhorn answers 404 where no data is published; at zoom 12 and coarser that is the open sea, which counts as 0 m (TERR-2).
 
-**SRC-2 Attribution.** The map screen's information card shows exactly these lines, each for as long as its source is shown, followed by its legend (VIEW-13):
+**SRC-2 Attribution.** The map screen's information card shows exactly these lines, each for as long as its source is shown, the chosen map first, followed by its legend (VIEW-13):
 
 - `Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)`, where `OpenStreetMap` links to <https://www.openstreetmap.org/copyright>, `OpenTopoMap` to <https://opentopomap.org> and `CC-BY-SA` to <https://creativecommons.org/licenses/by-sa/3.0/>;
 - `Swiss winter map: © swisstopo`, where `swisstopo` links to <https://www.swisstopo.admin.ch>;
@@ -482,7 +482,7 @@ Search results end with `Search: Photon by komoot, © OpenStreetMap contributors
 | Region downloads and the renewal of old tiles (apps, NETW-5) | 2 in progress and 5 started in any second, on top of the above; map and elevation requests for browsing never wait for them |
 | Photon | 1 in progress (FIND-2) |
 
-Web: in addition, each browser tab starts at most these requests to the other servers, counted from the page load, whether the server or the browser's cache answers them:
+Web: these limits hold for each browser tab, counted from the page load. In addition, each tab starts at most these requests to the other servers, whether the server or the browser's cache answers them:
 
 | Server | In any 10 s | In any 60 min |
 | --- | --- | --- |
@@ -490,7 +490,7 @@ Web: in addition, each browser tab starts at most these requests to the other se
 | `tiles.mapterhorn.com` | 400 | 2000 |
 | `photon.komoot.io` | 10, and 1 in any second | 120 |
 
-A request over a limit waits until it may be sent; it has not failed, and a result that waits for it is not unknown. A waiting request that is no longer needed is dropped unsent.
+A request over a limit waits until it may be sent; it has not failed, and a result that waits for it is not unknown. A waiting request that is no longer needed is dropped unsent. A request that failed because there is no network is not counted as started.
 
 **NETW-5 Caching.** (apps) A stored tile, or a stored 404, is fresh for its `Cache-Control: max-age`, else until its `Expires`, else for 7 days. For max-age, its age is the answer's `Age` header plus the time since it was received (RFC 9111). An expired tile needed while online is revalidated with a conditional request (`If-None-Match` with its ETag, else `If-Modified-Since` with its `Last-Modified`); one without either is fetched again. A `304` makes the stored tile fresh again; a `200` replaces it. Region downloads do not revalidate tiles already stored. An expired tile of a region is shown at once and revalidated afterwards; a new one counts from the next time that the tile is needed. A tile of the Swiss winter map is fresh for 7 days, whatever its server says, and when it has expired it is shown and revalidated as one of a region. swisstopo renews the map about once a year, but its server allows an hour only, which is often over when the answer arrives. Web: tiles live only in the browser's HTTP cache; the website never bypasses it, for example with cache-busting parameters.
 
