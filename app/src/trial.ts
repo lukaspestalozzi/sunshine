@@ -2,7 +2,7 @@
 // Its styles stand at the end of app.css: the page takes no styles from a script.
 // The page itself gets no listener from this file, unless a variant asks for one: the drag's own code calls `note`, and
 // "Now" calls `next`.
-const VARIANTS = ['L0', 'L0', 'L0', 'all', 'L0', 'pointer', 'touch', 'reach', 'picture', 'L0', 'L0', 'L0', 'L0'];
+const VARIANTS = [...Array(11).fill('L0'), ...Array(4).fill('pointer'), ...Array(4).fill('L0'), ...Array(4).fill('watch'), 'L0'];
 const POINTER = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'];
 const TOUCH = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
 const out = document.createElement('p');
@@ -12,6 +12,7 @@ let step = 0;
 let events: string[] = [];
 let added: [EventTarget, string][] = [];
 const nothing = () => {};
+const watch = (event: Event) => note(`w-${event.type}:${nameOf(event.target)}#${(event as PointerEvent).pointerId ?? ''}`);
 const show = () => {
   out.textContent = `TRIAL ${step} ${VARIANTS[step] ?? 'end'} ${events.join(' ')}`;
 };
@@ -39,7 +40,10 @@ function listen(target: EventTarget | null, types: string[]): void {
 export function next(): void {
   step++;
   events = [];
-  for (const [target, type] of added) target.removeEventListener(type, nothing, { capture: true });
+  for (const [target, type] of added) {
+    target.removeEventListener(type, nothing, { capture: true });
+    target.removeEventListener(type, watch, { capture: true });
+  }
   added = [];
   const variant = VARIANTS[step];
   if (variant === 'all') listen(window, [...POINTER, ...TOUCH]);
@@ -47,6 +51,12 @@ export function next(): void {
   if (variant === 'touch') listen(window, TOUCH);
   if (variant === 'reach') listen(document.querySelector('.ridge .reach'), ['touchstart']);
   if (variant === 'picture') listen(document.querySelector('.picture'), ['touchstart']);
+  if (variant === 'watch') {
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend', 'touchcancel']) {
+      window.addEventListener(type, watch, { capture: true, passive: true });
+      added.push([window, type]);
+    }
+  }
   show();
 }
 show();

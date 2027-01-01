@@ -34,10 +34,14 @@ export function useTimeDrag(day: ReadonlySignal<Day>, picture: Picture) {
   return {
     onPointerDown(event: PointerEvent) {
       // On a Mac, a click with Ctrl opens the browser's menu.
-      note(`down:${nameOf(event.target)}@${Math.round(event.clientX)},${Math.round(event.clientY)}`);
-      if (event.button !== 0 || event.ctrlKey || finger.current) return note('ignored');
+      note(`down:${nameOf(event.target)}@${Math.round(event.clientX)},${Math.round(event.clientY)}#${event.pointerId}${event.isPrimary ? 'P' : 'S'}`);
+      if (event.button !== 0 || event.ctrlKey) return note('ignored');
       const { clientX: x, clientY: y, pointerId: id } = event;
       const all = event.currentTarget as Element;
+      if (finger.current) {
+        note(`stale#${finger.current.id}cap${all.hasPointerCapture(finger.current.id) ? 1 : 0}`);
+        finger.current = null;
+      }
       all.setPointerCapture(id);
       const isOnSun = (event.target as Element).closest('.sun') !== null;
       const offset = isOnSun ? x - picture.sun.peek().x : all.getBoundingClientRect().left;
@@ -52,14 +56,14 @@ export function useTimeDrag(day: ReadonlySignal<Day>, picture: Picture) {
       select(now, event.clientX);
     },
     onPointerUp(event: PointerEvent) {
-      note('up');
+      note(`up#${event.pointerId}`);
       const now = finger.current;
       if (!now || !isFinger(event)) return;
       finger.current = null;
       if (!now.moves && !now.isOnSun && Math.abs(event.clientY - now.y) <= TAP_PT) select(now, event.clientX);
     },
     onPointerCancel(event: PointerEvent) {
-      note('cancel');
+      note(`cancel#${event.pointerId}`);
       const now = finger.current;
       if (!now || !isFinger(event)) return;
       finger.current = null;
@@ -67,7 +71,7 @@ export function useTimeDrag(day: ReadonlySignal<Day>, picture: Picture) {
       selectedTime.value = now.before;
     },
     onLostPointerCapture(event: PointerEvent) {
-      note('lost');
+      note(`lost#${event.pointerId}`);
       if (isFinger(event)) finger.current = null;
     },
   };

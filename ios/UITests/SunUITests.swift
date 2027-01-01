@@ -113,34 +113,30 @@ final class SunUITests: PhoneTestCase {
         let isLeft = sun.frame.midX < app.frame.midX
         let trace = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'TRIAL'")).firstMatch
         XCTAssertTrue(trace.waitForExistence(timeout: 10))
-        let before = selected
-        // As the test that failed.
-        drag(from: start, to: start.withOffset(CGVector(dx: isLeft ? 120 : -120, dy: -150)))
-        print("TRIAL first", before[1], selected[1], trace.label)
         let beside = start.withOffset(CGVector(dx: isLeft ? 100 : -100, dy: 0))
+        let far = CGVector(dx: isLeft ? 120 : -120, dy: -150)
         let up = CGVector(dx: isLeft ? 80 : -80, dy: -150)
-        for step in 1...10 {
+        // As the test that failed, five times: the sun far away, "Now", then from beside the sun.
+        for round in 1...5 {
+            app.buttons["Now"].tap()
+            sleep(1)
+            var now = selected[1]
+            drag(from: start, to: start.withOffset(far))
+            print("TRIAL", round, "sun", now, selected[1], trace.label)
+            app.buttons["Now"].tap()
+            sleep(1)
+            now = selected[1]
+            drag(from: beside, to: beside.withOffset(up))
+            print("TRIAL", round, "beside", now, selected[1], trace.label)
+        }
+        // Steps 11 to 14 with pointer listeners on the window, 15 to 18 without, 19 to 22 with listeners that say what ends.
+        for step in 11...22 {
             app.buttons["Now"].tap()
             sleep(1)
             let now = selected[1]
-            let frame = sun.frame
             drag(from: beside, to: beside.withOffset(up))
-            print("TRIAL", step, frame.midX, frame.midY, now, selected[1], trace.label)
+            print("TRIAL", step, "beside", now, selected[1], trace.label)
         }
-        // With a time that a drag selected.
-        app.buttons["Now"].tap()
-        sleep(1)
-        drag(from: start, to: start.withOffset(CGVector(dx: isLeft ? 20 : -20, dy: 0)))
-        let moved = selected[1]
-        drag(from: beside, to: beside.withOffset(up))
-        print("TRIAL selected", moved, selected[1], trace.label)
-        // From the ridge.
-        app.buttons["Now"].tap()
-        sleep(1)
-        let low = beside.withOffset(CGVector(dx: 0, dy: 30))
-        let now = selected[1]
-        drag(from: low, to: low.withOffset(up))
-        print("TRIAL land", now, selected[1], trace.label)
     }
 
     /// E03-REQ-13, E03-REQ-24: the finger leaves the panel and keeps the sun, and the map stays.
