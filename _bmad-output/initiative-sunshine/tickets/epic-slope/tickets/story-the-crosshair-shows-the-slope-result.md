@@ -1,7 +1,7 @@
 ---
 title: "The crosshair shows the slope"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "53cfeda28a3bee332271c73e4a26c948070e02b6"
