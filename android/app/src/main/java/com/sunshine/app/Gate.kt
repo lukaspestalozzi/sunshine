@@ -23,11 +23,14 @@ import okio.Buffer
 /** What a server has said. Only an answer with the [status] 200 has its [body]. */
 class Answer(val status: Int, val headers: Headers, val body: ByteArray)
 
+/** At most so many requests begin in any time of this length. */
+class Rate(val count: Int, val seconds: Long)
+
 /**
- * At most this many requests in progress (NETW-4). One fails when nothing has arrived for so long, or, where its answer
- * must be complete by then, so long after its start (NETW-6).
+ * At most this many requests in progress, and where there is a [rate], no more than it allows (NETW-4). One fails when
+ * nothing has arrived for so long, or, where its answer must be complete by then, so long after its start (NETW-6).
  */
-class Limits(val inProgress: Int, val timeoutSeconds: Long, val mustBeComplete: Boolean = false)
+class Limits(val inProgress: Int, val timeoutSeconds: Long, val mustBeComplete: Boolean = false, val rate: Rate? = null)
 
 /**
  * Sends every request to one server and keeps its limits (AD-4, NETW-1 to NETW-9). The website has the same gate in
@@ -87,6 +90,8 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
     private val thread = Executors.newSingleThreadScheduledExecutor()
     private val waiting = ArrayDeque<Request>()
     private val inProgress = mutableSetOf<Request>()
+    /** When the last ones began, for the rate: at most as many as it allows at once. */
+    private val starts = ArrayDeque<Long>()
     /** Those of a download that are in progress. They have limits of their own, so that nothing else waits for them. */
     private val downloads = mutableSetOf<Request>()
     /** When the last one of them began, and until when the download waits by itself. */
@@ -179,15 +184,27 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
     private fun pump() {
         wakeUp?.cancel(false)
         while (waiting.isNotEmpty() && inProgress.size < limits.inProgress) {
-            val pause = pausedUntil - SystemClock.elapsedRealtimeNanos()
+            val now = SystemClock.elapsedRealtimeNanos()
+            val pause = maxOf(pausedUntil, freeFrom()) - now
             if (pause > 0) {
                 wakeUp = thread.schedule(::pump, pause, TimeUnit.NANOSECONDS)
                 return
+            }
+            if (limits.rate != null) {
+                if (starts.size == limits.rate.count) starts.removeFirst()
+                starts.addLast(now)
             }
             val next = waiting.removeFirst()
             inProgress += next
             start(next)
         }
+    }
+
+    /** When the rate allows the next request. */
+    private fun freeFrom(): Long {
+        val rate = limits.rate
+        if (rate == null || starts.size < rate.count) return 0
+        return starts.first() + TimeUnit.SECONDS.toNanos(rate.seconds)
     }
 
     private fun start(request: Request) {

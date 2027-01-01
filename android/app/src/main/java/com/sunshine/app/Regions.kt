@@ -18,10 +18,15 @@ import org.json.JSONObject
  * complete follows from the tiles that they find stored.
  *
  * All its state belongs to one thread of its own.
+ *
+ * @param loaders those of the servers whose tiles a region holds (REG-4)
+ * @param winter the one of the Swiss winter map. It has nothing to load, and no region waits for it. It only says what its
+ *   tiles take.
  */
 class Regions(
     file: File,
     private val loaders: Map<Server, Loader>,
+    winter: Loader,
     private val isOnline: () -> Boolean,
     private val isStorageLow: () -> Boolean,
 ) {
@@ -67,6 +72,7 @@ class Regions(
     private val file = AtomicFile(file)
     private val regions = read().toMutableList()
     private val loaded = mutableMapOf<Server, Loaded>()
+    private var winterBytes = 0L
     /** What the loaders do now, and what the list says besides the progress. */
     private var plan: List<Any?> = emptyList()
     private var states: List<Any?> = emptyList()
@@ -83,6 +89,14 @@ class Regions(
                 }
             }
         }
+        winter.changed = {
+            thread.execute {
+                winterBytes = it.bytes
+                look()
+            }
+        }
+        // With this it opens its store and says what is in it.
+        winter.follow(Plan(emptyList(), emptyList(), current = null, mayLoad = false))
         look()
     }
 
@@ -209,6 +223,7 @@ class Regions(
             }
         val bytes = JSONObject()
         for (server in loaders.keys) bytes.put(server.name.lowercase(), loaded[server]?.bytes ?: 0)
+        bytes.put("winter", winterBytes)
         return JSONObject().put("regions", JSONArray(list)).put("bytes", bytes).toString()
     }
 

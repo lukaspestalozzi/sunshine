@@ -24,11 +24,14 @@ object TileServer {
             get() = path.split('/')[2].toInt()
     }
 
-    /** The requests for map tiles. */
+    /** The requests for tiles of OpenTopoMap. */
     fun log() = everything().filter { it.path.endsWith(".png") }
 
     /** The requests for elevation tiles. */
     fun elevationLog() = everything().filter { it.path.endsWith(".webp") }
+
+    /** The requests for tiles of the Swiss winter map. */
+    fun winterLog() = everything().filter { it.path.endsWith(".jpeg") }
 
     /** The questions to Photon. */
     fun searchLog() = everything().filter { it.path.startsWith("/api/") }.map { it.path.substringAfter('?') }

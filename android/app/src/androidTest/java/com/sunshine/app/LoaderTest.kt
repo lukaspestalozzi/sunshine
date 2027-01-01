@@ -20,6 +20,7 @@ class LoaderTest {
     private val all = InstrumentationRegistry.getInstrumentation().targetContext.noBackupFilesDir.resolve("tests")
     /** One of its own, because the regions of the last test may still write into theirs. */
     private val folder = all.resolve("${System.nanoTime()}")
+    private val list = folder.resolve("regions/regions.json")
     @Volatile private var isOnline = true
     @Volatile private var isStorageLow = false
     /** The network is gone, but too short for the phone to say so. */
@@ -42,7 +43,8 @@ class LoaderTest {
                     TileStore(folder.resolve("${server.type}.db"), limit, opened)
                 }
             }
-        regions = Regions(folder.resolve("regions/regions.json"), tiles.mapValues { it.value.loader }, { isOnline }) { isStorageLow }
+        val loaders = tiles.mapValues { it.value.loader }
+        regions = Regions(list, loaders - Server.WINTER, loaders.getValue(Server.WINTER), { isOnline }) { isStorageLow }
     }
 
     private fun add(id: Long, map: List<TileRange>, heights: List<TileRange> = emptyList()) =
@@ -66,8 +68,11 @@ class LoaderTest {
 
     private fun CompletableFuture<TileAnswer>.origin() = (get(30, TimeUnit.SECONDS) as TileAnswer.Tile).origin
 
-    private fun clearBrowsed(): Boolean =
-        CompletableFuture<Boolean>().also { tiles.getValue(Server.MAP).clear(it::complete) }.get(30, TimeUnit.SECONDS)
+    private fun clearBrowsed(server: Server = Server.MAP): Boolean =
+        CompletableFuture<Boolean>().also { tiles.getValue(server).clear(it::complete) }.get(30, TimeUnit.SECONDS)
+
+    /** What the stored tiles of a server take, as the page hears it. */
+    private fun bytes(server: String) = org.json.JSONObject(regions.content).getJSONObject("bytes").getLong(server)
 
     private val asked
         get() = TileServer.everything().map { it.path }
@@ -102,9 +107,56 @@ class LoaderTest {
         }
         val region = org.json.JSONObject(regions.content).getJSONArray("regions").getJSONObject(0)
         assertTrue(System.currentTimeMillis() - region.getLong("completedAt") < 60_000)
-        val bytes = org.json.JSONObject(regions.content).getJSONObject("bytes")
-        assertEquals(region.getLong("bytes"), bytes.getLong("map") + bytes.getLong("elevation"))
+        assertEquals(region.getLong("bytes"), bytes("map") + bytes("elevation"))
         assertTrue(region.getLong("bytes") > 29 * 100)
+    }
+
+    /** E09-REQ-17, REG-4: a region holds no tile of the winter map and doesn't wait for its server. */
+    @Test
+    fun aRegionIsCompleteWithoutTheWinterMap() {
+        val kept = get(TileId(12, 1, 1), Server.WINTER).get(30, TimeUnit.SECONDS) as TileAnswer.Tile
+        TileServer.rule("status" to 503, "retryAfter" to "60")
+        assertEquals(TileAnswer.Unavailable, get(TileId(12, 2, 1), Server.WINTER).get(30, TimeUnit.SECONDS))
+        TileServer.rule()
+        add(1, listOf(TileRange(12, 1, 1, 3, 1)), heights = listOf(TileRange(12, 1, 1, 2, 1)))
+        waitFor(listOf("complete"))
+        assertEquals(Shown(1, "complete", 5, 5), shown().single())
+        val region = org.json.JSONObject(regions.content).getJSONArray("regions").getJSONObject(0)
+        assertEquals(region.getLong("bytes"), bytes("map") + bytes("elevation"))
+        assertEquals(listOf("/12/1/1.jpeg", "/12/2/1.jpeg"), TileServer.winterLog().map { it.path })
+        // Another start knows the bytes before anybody asks for a tile.
+        start()
+        Phone.waitUntil("its bytes") { bytes("winter") == kept.data.size.toLong() }
+        // The same place on the winter map is a browsed tile.
+        assertTrue(clearBrowsed(Server.WINTER))
+        Phone.waitUntil("no bytes") { bytes("winter") == 0L }
+        assertEquals(listOf("complete"), states())
+    }
+
+    /** E09-REQ-17, KEEP-1: what 0.16 has kept, before there was a winter map. */
+    @Test
+    fun theRegionsOfAnEarlierVersionStay() {
+        add(1, listOf(TileRange(12, 1, 1, 2, 1)), heights = listOf(TileRange(12, 1, 1, 1, 1)))
+        waitFor(listOf("complete"))
+        // The first app is still there, but it does nothing any more.
+        isOnline = false
+        Thread.sleep(500)
+        list.writeText(
+            """
+            [{"id":1,"text":"1","ranges":[{"source":"map","z":12,"west":1,"north":1,"east":2,"south":1},
+            {"source":"elevation","z":12,"west":1,"north":1,"east":1,"south":1}],"isDeleted":false,"completedAt":1798800000000,"bytes":10},
+            {"id":2,"text":"2","ranges":[{"source":"map","z":12,"west":3,"north":1,"east":4,"south":1}],"isDeleted":false,"bytes":0}]
+            """,
+        )
+        SQLiteDatabase.deleteDatabase(folder.resolve("jpeg.db"))
+        TileServer.reset()
+        isOnline = true
+        start()
+        assertEquals("At once", listOf("complete", "downloading"), states())
+        waitFor(listOf("complete", "complete"))
+        val first = org.json.JSONObject(regions.content).getJSONArray("regions").getJSONObject(0)
+        assertEquals(1_798_800_000_000 to 10L, first.getLong("completedAt") to first.getLong("bytes"))
+        assertEquals(listOf("/12/3/1.png", "/12/4/1.png"), asked.sorted())
     }
 
     /** E07-REQ-09, NETW-3 */
@@ -310,7 +362,6 @@ class LoaderTest {
     fun theTilesOfARegionThatTheListHasLostAreReleasedAtTheStart() {
         add(1, listOf(TileRange(12, 1, 1, 2, 1)))
         waitFor(listOf("complete"))
-        val list = folder.resolve("regions/regions.json")
         val before = list.readBytes()
         add(2, listOf(TileRange(12, 2, 1, 4, 1)))
         waitFor(listOf("complete", "complete"))
