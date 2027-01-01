@@ -230,7 +230,7 @@ final class MapUITests: PhoneTestCase {
         launch()
         try await TileServer.mapTilesArrive()
         sleep(1)
-        let before = colours()
+        let (start, before) = (coordinates, colours())
         try await TileServer.reset()
         control("Map layers").tap()
         XCTAssertTrue(control("Swiss winter map").waitForExistence(timeout: 10))
@@ -250,6 +250,7 @@ final class MapUITests: PhoneTestCase {
         for _ in 0..<20 where zip(colours(), before).contains(where: ==) { sleep(1) }
         sleep(1)
         let (view, map) = (coordinates, colours())
+        XCTAssertEqual(view, start)
         XCTAssertFalse(zip(map, before).contains(where: ==), "\(map) in place of \(before)")
         add(picture("winter-map"))
         leaveAndEnd()
@@ -262,6 +263,33 @@ final class MapUITests: PhoneTestCase {
         add(picture("winter-map-offline"))
         let requests = try await TileServer.log() + TileServer.winterLog()
         XCTAssertEqual(requests.map(\.path), [])
+    }
+
+    /// E09-REQ-18, REG-4, VIEW-15
+    func testOfflineOpenTopoMapShowsWhereNoTileOfTheWinterMapIsStored() async throws {
+        launch()
+        try await TileServer.mapTilesArrive()
+        sleep(1)
+        let map = colours()
+        leaveAndEnd()
+        // The tests' server can still be reached, and plays the missing network.
+        try await TileServer.reset()
+        try await TileServer.setRule(.init(path: "jpeg$", status: 500))
+        app.launchArguments.append("--offline")
+        app.launch()
+        XCTAssertTrue(control("Map layers").waitForExistence(timeout: 60))
+        control("Map layers").tap()
+        XCTAssertTrue(control("Swiss winter map").waitForExistence(timeout: 10))
+        control("Swiss winter map").tap()
+        control("Close").tap()
+        XCTAssertTrue(control("Swiss winter map").waitForNonExistence(timeout: 10))
+        // From here on, the page shows the winter map.
+        try await TileServer.mapTilesArrive(in: TileServer.winterLog)
+        for _ in 0..<20 where colours() != map { sleep(1) }
+        XCTAssertEqual(colours(), map)
+        add(picture("winter-map-missing"))
+        let requests = try await TileServer.log().map(\.path)
+        XCTAssertEqual(requests, [])
     }
 
     /// E01-REQ-29, APPLE-3

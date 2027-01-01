@@ -15,7 +15,7 @@ enum TileAnswer {
 /// Gives the tiles of a server: from its store where it may, else through the server's gate (REG-1, NETW-5).
 @MainActor
 final class KeptTiles {
-    /// NETW-5: how long a tile is fresh when the server says nothing.
+    /// NETW-5: how long a tile is fresh when the server says nothing, and one of the winter map in any case.
     nonisolated static let sevenDays: TimeInterval = 7 * 24 * 60 * 60
 
     let gate: Gate

@@ -123,6 +123,7 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
             self?.address.services.regions.look()
             self?.tell("sunshineonline")
         }
+        address.services.tiles[.winter]?.gate.slowedChanged = { [weak self] in self?.tell("sunshineslowed") }
         locator.changed = { [weak self] in self?.tell("sunshinelocation") }
         locator.asked = { [weak self] in self?.answer("sunshinelocationasked", "'\($0)'") }
         locator.found = { [weak self] in self?.answer("sunshineposition", $0) }
@@ -211,6 +212,7 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
         return """
             window.sunshineWindow = { textScale: \(size / 100), isReadAloud: \(UIAccessibility.isVoiceOverRunning) };
             window.sunshineOnline = \(internet.isThere);
+            window.sunshineSlowed = \(address.services.tiles[.winter]?.gate.isSlowed == true);
             window.sunshineTimeZone = '\(TimeZone.current.identifier)';
             window.sunshineRegions = \(address.services.regions.content);
             window.sunshineLocation = { access: '\(locator.access)', isOn: \(locator.isOn) };

@@ -32,8 +32,8 @@ struct Loaded {
     let bytes: Int64
 }
 
-/// Loads a server's part of the regions, one region at a time and beside everything else (REG-5), and renews old tiles of
-/// regions that were shown (NETW-5). Android has the same in `Loader.kt`.
+/// Loads a server's part of the regions, one region at a time and beside everything else (REG-5), and renews old tiles
+/// that were shown, of regions and of the winter map (NETW-5). Android has the same in `Loader.kt`.
 ///
 /// It goes through the columns of a region and asks for the tiles that aren't stored, until it finds every one of them. It
 /// lives as long as the app, like the gate and the store.

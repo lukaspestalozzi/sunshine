@@ -90,25 +90,75 @@ final class GateTests: XCTestCase {
     /// NETW-4: at most 4 in any 2 s, whenever they are asked for. One that is dropped while it waits is never sent.
     func testTheRateHoldsInAnyTimeOfItsLength() async throws {
         let gate = Gate(userAgent: "Tests", limits: Limits(inProgress: 20, timeout: .seconds(10), rate: Rate(count: 4, time: .seconds(2))))
-        var answers = 0
+        let start = ContinuousClock.now
+        var answers: [Int: Duration] = [:]
         func send(_ x: Int) -> Gate.Request {
             let request = Gate.Request(at: gate)
-            request.send(URLRequest(url: Server.winter.address(of: TileId(z: 12, x: x, y: 1)))) { _ in answers += 1 }
+            request.send(URLRequest(url: Server.winter.address(of: TileId(z: 12, x: x, y: 1)))) { _ in answers[x] = .now - start }
             return request
         }
         _ = send(1)
         // A time that began with the first one would be over while the next three are still counted.
         try await Task.sleep(for: .seconds(1))
+        let later = ContinuousClock.now - start
         let requests = (2...10).map(send)
-        try await eventually("the first four") { answers >= 4 }
-        requests[7].drop()
-        try await eventually("the others") { answers >= 9 }
+        try await eventually("the first four") { answers.count >= 4 }
+        requests[3].drop()
+        try await eventually("the others") { answers.count >= 9 }
         let log = try await TileServer.winterLog()
-        XCTAssertEqual(log.map(\.path).sorted(), [1, 10, 2, 3, 4, 5, 6, 7, 8].map { "/12/\($0)/1.jpeg" })
-        // A slow Mac can hold any request back on its way.
-        let waits = zip(log, log.dropFirst(4)).map { $1.start - $0.start }
-        XCTAssertTrue(waits.allSatisfy { $0 >= 1500 }, "\(waits)")
-        XCTAssertEqual(log.last?.path, "/12/10/1.jpeg")
+        XCTAssertEqual(log.map(\.path).sorted(), [1, 10, 2, 3, 4, 6, 7, 8, 9].map { "/12/\($0)/1.jpeg" })
+        // The phone's own clock: none can have begun after its answer.
+        let waited = answers.sorted { $0.key < $1.key }.map(\.value)
+        let two = Duration.seconds(2)
+        let earliest = [.zero, later, later, later, two, later + two, later + two, later + two, two * 2]
+        XCTAssertTrue(zip(waited, earliest).allSatisfy { $0 >= $1 }, "\(waited)")
+    }
+
+    /// E09-REQ-14: what swisstopo allows is 1200 a minute, and renewals come on top.
+    func testTheWinterMapHasALimitForEachMinute() async {
+        let limits = Server.winter.limits
+        XCTAssertEqual([limits.inProgress, limits.rate?.count], [20, 900])
+        XCTAssertEqual(limits.rate?.time, .seconds(60))
+    }
+
+    /// NETW-4: without a network, the repeats use up nothing of the rate.
+    func testARequestWithoutAConnectionDoesNotCountForTheRate() async throws {
+        let gate = Gate(userAgent: "Tests", limits: Limits(inProgress: 20, timeout: .seconds(10), rate: Rate(count: 2, time: .seconds(60))))
+        for _ in 0..<5 {
+            let failure = await withCheckedContinuation { done in
+                // Nothing listens there.
+                Gate.Request(at: gate).send(URLRequest(url: URL(string: "http://127.0.0.1:1/")!)) { done.resume(returning: $0 == nil) }
+            }
+            XCTAssertTrue(failure)
+        }
+        let start = ContinuousClock.now
+        for x in 1...2 {
+            let said = await answer(to: Gate.Request(at: gate), for: x)
+            XCTAssertEqual(said?.response.statusCode, 200)
+        }
+        XCTAssertLessThan(.now - start, .seconds(20))
+    }
+
+    /// STATE-2: the gate says when its rate has held a request back for 2 s, and when it does no more.
+    func testTheGateSaysWhenItsRateSlowsTheMapDown() async throws {
+        let gate = Gate(userAgent: "Tests", limits: Limits(inProgress: 20, timeout: .seconds(10), rate: Rate(count: 1, time: .seconds(5))))
+        let start = ContinuousClock.now
+        var told: [(isSlowed: Bool, at: Duration)] = []
+        gate.slowedChanged = { told.append((gate.isSlowed, .now - start)) }
+        let requests = (1...3).map { x in
+            let request = Gate.Request(at: gate)
+            if x < 3 { request.send(URLRequest(url: Server.winter.address(of: TileId(z: 12, x: x, y: 1)))) { _ in } }
+            return request
+        }
+        try await eventually("the end of the wait") { told.count == 2 }
+        XCTAssertEqual(told.map(\.isSlowed), [true, false])
+        XCTAssertTrue(told[0].at >= .seconds(2) && told[0].at < .seconds(5), "\(told)")
+        XCTAssertGreaterThanOrEqual(told[1].at, .seconds(5))
+        // One that nobody needs any more isn't held back.
+        requests[2].send(URLRequest(url: Server.winter.address(of: TileId(z: 12, x: 3, y: 1)))) { _ in }
+        try await eventually("the next wait") { told.count == 3 }
+        requests[2].drop()
+        XCTAssertEqual(told.map(\.isSlowed), [true, false, true, false])
     }
 
     /// NETW-4, NETW-9: the longer of both waits counts.

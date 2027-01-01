@@ -160,6 +160,10 @@ final class LoaderTests: XCTestCase {
         XCTAssertEqual(region.bytes, content.bytes["map"]! + content.bytes["elevation"]!)
         let asked = paths(try await TileServer.winterLog())
         XCTAssertEqual(asked, ["/12/1/1.jpeg", "/12/2/1.jpeg"])
+        // Another start knows the bytes before anybody asks for a tile.
+        let bytes = content.bytes["winter"]
+        start()
+        try await eventually("its bytes") { content.bytes["winter"] == bytes }
         // The same place on the winter map is a browsed tile.
         let isCleared = await tiles[.winter]!.clear()
         XCTAssertTrue(isCleared)
