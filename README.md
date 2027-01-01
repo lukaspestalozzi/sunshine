@@ -93,6 +93,7 @@ generated from later drafts of it (commit `912b21e`). This version was built ane
 
 - Map: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, SRTM | Map style:
   © [OpenTopoMap](https://opentopomap.org) (CC-BY-SA).
+- Swiss winter map: © [swisstopo](https://www.swisstopo.admin.ch).
 - Elevation: © [Mapterhorn and its sources](https://mapterhorn.com/attribution/).
 - Search: [Photon](https://photon.komoot.io/) by komoot, on © OpenStreetMap contributors' data.
 - Icons: Material Symbols (Apache License 2.0).

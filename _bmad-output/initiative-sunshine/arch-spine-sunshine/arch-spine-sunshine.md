@@ -1,10 +1,10 @@
 ---
 title: "Architecture of Sunshine"
 template: arch-spine
-version: 1.4.0
+version: 1.5.0
 status: final
 created: "2026-12-25"
-updated: "2026-12-29"
+updated: "2027-01-01"
 sources:
   - spec/SPEC.md
   - _bmad-output/initiative-sunshine/prd-sunshine/prd-sunshine.md
@@ -28,7 +28,7 @@ sources:
 
 ## Context and inherited invariants
 
-This document fixes what the seven epics must agree on, and leaves the rest to them. It builds on Q's decision for [one web app in a small native shell](../tech-evaluation-stack/tech-evaluation-stack.md#decision).
+This document fixes what the epics must agree on, and leaves the rest to them. It builds on Q's decision for [one web app in a small native shell](../tech-evaluation-stack/tech-evaluation-stack.md#decision).
 
 The eight [invariants of the plan](../prd-sunshine/prd-sunshine.md#invariants) (INV-1 to INV-8) apply. These shape the architecture most:
 
@@ -94,10 +94,10 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 
 ### AD-4 — One gate for every request
 
-- **Binds:** E01, E03, E04, E05, E07
+- **Binds:** E01, E03, E04, E05, E07, E09
 - **Prevents:** two features that each keep the limits and break them together (INV-4), and a request that leaks the position (INV-5).
 - **Rule:** Each platform has one gate that sends every request and applies NETW-1 to NETW-9. On the website the gate is part of `platform`, one per tab. In the apps it is native and also owns the tile storage. MapLibre gets its tiles from the gate too. The gate answers a tile request with the tile and where it came from (the network or the storage), "not published" or "unavailable", and nothing else. It answers a search with the text that Photon sent, or with "unavailable".
-- **Rule:** A content security policy enforces the gate. It allows the website the three servers of SRC-1 and allows the page in the apps no server at all.
+- **Rule:** A content security policy enforces the gate. It allows the website the four servers of SRC-1 and allows the page in the apps no server at all.
 - **Why native in the apps:** a download goes on after the system has stopped the page.
 - **Rule:** In the apps, the tiles of each server are in one SQLite database, outside every backup, and REG-7 limits its size. Every change to it is a single statement, so a failure on the way (damage, a full phone) leaves a storage that works. A tile that a region uses carries a mark there and never makes room for others.
 - **Rule:** The list of the regions is a file of its own beside these databases, outside every backup too. It holds each region's name, area, day and ranges of tiles. Whether a region is complete follows from the tiles that are stored, so that a damaged storage leads to a new download and never to a wrong "complete".
@@ -164,6 +164,15 @@ An arrow means "uses". Nothing points back: `core` knows nothing of the browser,
 - **Rule:** The port says what access there is, asks for it, and gives positions as the platform reports them: latitude, longitude, accuracy and age. `state` alone decides which one counts, how long it is fresh, and when the map moves.
 - **Rule:** The page asks for positions only while the map is visible, and a shell gives none while its app isn't in front, whatever the page has asked for. No part writes a position to a log, and only the snapshot (AD-10) holds one, as the last view.
 - **Rule:** The dot is a layer of the map, as the overlay is (AD-12), so that both move in the same frame.
+
+### AD-14 — The page knows where the winter map ends
+
+- **Binds:** E09
+- **Prevents:** white areas that look like a map without anything on it (INV-1), and requests for pictures that the server doesn't have (INV-4).
+- **Why:** swisstopo's server answers with a white picture beyond its map, and no list says where that begins. White can't be told from a map either, because fields and lakes are white on it, too.
+- **Rule:** `app/src/core/winter-area.ts` holds the outline of the map for each group of tile zooms, as measured on the server, and the tiles that lie wholly inside the border. `core` answers from it alone: what a tile shows, and whether there is a picture of a place. The page asks for no tile beyond the outline and cuts those on it, so that Fog shows there.
+- **Rule:** From the bottom up, the map draws: the stored images of OpenTopoMap, OpenTopoMap, the winter map, its finer images inside the border, sun and shade, the position. Of both maps, only the chosen one is visible and loads. The stored images show under the winter map only while an app is offline.
+- **Rule:** The shells know the winter map as a third server with limits of its own, a third database, and no part in the regions.
 
 ## Consistency conventions
 
@@ -232,7 +241,7 @@ Q decided the first two on 26 December 2026.
 
 The fixed test key is public, like the repository. Anyone could sign an app with it, so it is replaced before a public release (ANDROID-1).
 
-**Cost.** Nothing: GitHub is free for public repositories, and the three servers are free.
+**Cost.** Nothing: GitHub is free for public repositories, and the four servers are free.
 
 **Measuring the OKRs.** The speed of an answer and of the shade is measured in the app and shown in the debug box (CFG-4). Nothing leaves the device (PRIVACY-1).
 
@@ -256,6 +265,8 @@ The fixed test key is public, like the repository. Anyone could sign an app with
 | E05 Place search | `core`, `state`, `ui`, both shells for the gate, the database and the keyboard | AD-3, AD-4, AD-5, AD-10, AD-11 |
 | E06 My location | `core`, `state`, `ui`, both shells for the position and the snapshot | AD-3, AD-9, AD-10, AD-11, AD-13 |
 | E07 Offline maps | both shells, `core` for the ranges of tiles and the names, `state` and `ui` for the page | AD-3, AD-4, AD-5, AD-10, AD-11 |
+| E08 Slope | `core`, `state`, `ui` | AD-5, AD-8, AD-9 |
+| E09 Swiss winter map | `core` for the outline, `state` and `ui`, both shells for the third server | AD-3, AD-4, AD-5, AD-12, AD-14 |
 
 ## Explicitly deferred decisions
 
