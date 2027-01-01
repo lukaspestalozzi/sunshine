@@ -455,6 +455,19 @@ Cases: `ref-80`.
 - Expected: `distances_m` (array of floats), one per entry of `to`.
 - Tolerance: `distances_m` in metres.
 
+### 3.17 `slope-map`
+
+Computes the slope of TERR-6 at the points of a grid over one zoom-12 tile. Cases: `ref-84`, `ref-85`.
+
+- Input: `tile` (string): the key of the tile (2.4); `points_per_side` (integer): n. With X and Y the
+  tile's numbers, point (i, j), both counted from 0 at the north-west, lies at the fractions
+  X + (16i + 8.5) / (16n) from the west and Y + (16j + 8.5) / (16n) from the north of the map's 2^12 ×
+  2^12 tiles. That is the centre of a pixel of the map it is compared with.
+- Expected: `over_30_deg` (array of strings): one string per row of points, from north to south. Each
+  hexadecimal digit holds four points from west to east, the first in the highest bit: 1 where the
+  ground is 30° steep or steeper.
+- Tolerance: `differing_percent`: at most this share of all points, in percent, may differ.
+
 ## 4 Cases
 
 | Case | `ref` | Kind | `dem` | Description |
@@ -555,3 +568,5 @@ Cases: `ref-80`.
 | `ref-81` | REF-81 | `sun-periods` | T-VIG | Viganella has sun on 15 October, before its sunless season |
 | `ref-82` | REF-82 | `sun-periods` | T-VIG | Viganella has sun on 23 February, after its sunless season |
 | `ref-83` | REF-83 | `point-state` | – | Night wins also where the horizon is incomplete: shade, not unknown, with the upper edge at or below 0° |
+| `ref-84` | REF-84 | `slope-map` | T-SLO | Slopes over 30° around Lauterbrunnen agree with swisstopo's map |
+| `ref-85` | REF-85 | `slope-map` | T-SLO | Slopes over 30° around Davos agree with swisstopo's map |

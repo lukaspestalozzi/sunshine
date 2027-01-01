@@ -16,7 +16,7 @@ interface DebugBoxProps {
   readonly port: Port;
   readonly sun: Sun;
   readonly overlay: Overlay;
-  /** The tiles of the altitude. */
+  /** The tiles of the altitude and the slope. */
   readonly tiles: Pick<ElevationTiles, 'counts' | 'usedMiB'>;
 }
 

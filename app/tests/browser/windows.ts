@@ -27,6 +27,8 @@ export const WINDOWS: readonly {
   { width: 1280, height: 800, covered: [0, 0, 0], percents: [100, 200] },
   { width: 840, height: 900, covered: [0, 0, 0], percents: [100, 200] },
   { width: 390, height: 480, covered: [0, 0, 0], percents: [100, 200] },
+  // The location button stands at the height of the label.
+  { width: 375, height: 560, covered: [0, 0, 0], percents: [100] },
   { width: 640, height: 360, covered: [0, 0, 0], percents: [100, 200] },
   { width: 640, height: 320, covered: [0, 0, 0], percents: [100, 200] },
   { width: 1024, height: 500, covered: [0, 0, 0], percents: [200] },
@@ -38,10 +40,12 @@ export const WINDOWS: readonly {
   { width: 375, height: 667, covered: [20, 0, 0], percents: [100, 194, 312] },
 ];
 
-/** Gives the open page the covered edges and a size of the text. */
+/** Gives the open page the covered edges, a size of the text, and the longest text at the crosshair. */
 export async function dress(sunshine: MapPage, [top, side, bottom]: Covered, percent: number): Promise<void> {
   await sunshine.page.evaluate((style) => {
     for (const [name, value] of Object.entries(style)) document.documentElement.style.setProperty(name, value);
+    const slope = document.querySelector('.slope')?.lastChild;
+    if (slope) slope.nodeValue = 'unknown';
   }, {
     'font-size': `${percent}%`,
     '--inset-top': `${top}px`,

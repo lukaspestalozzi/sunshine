@@ -30,7 +30,7 @@ class InformationTest : PhoneTest() {
         )
         phone.rest()
         phone.picture("card")
-        assertTrue(phone.box(".card", "bottom") < phone.box(".altitude", "top"))
+        assertTrue(phone.box(".card", "bottom") < phone.box(".crosshair-label", "top"))
 
         phone.tap(phone.box(".card", "right") - 10, phone.box(".card", "bottom") - 10)
         phone.rest()

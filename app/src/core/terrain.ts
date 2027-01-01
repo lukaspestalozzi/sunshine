@@ -54,13 +54,16 @@ export function heightsOf(rgba: Uint8ClampedArray, width: number, height: number
   return heights;
 }
 
-/** The place of `position` in the pixels of DEM zoom `z`. Past the limits of the map there is none (EARTH-2). */
-export function spotAt(position: Position, z: number, tilePx = TILE_PX): Spot | null {
+/**
+ * The place of `position` in the pixels of DEM zoom `z`, or the one that lies so many pixels to the east and south of it.
+ * Past the limits of the map there is none (EARTH-2).
+ */
+export function spotAt(position: Position, z: number, tilePx = TILE_PX, toEast = 0, toSouth = 0): Spot | null {
   if (Math.abs(position.lat) > MAX_LATITUDE) return null;
   const tilesAcross = 2 ** z;
   const pixels = tilePx * tilesAcross;
-  const x = ((position.lon + 180) / 360) * pixels - 0.5;
-  const y = ((1 - northing(position.lat) / Math.PI) / 2) * pixels - 0.5;
+  const x = ((position.lon + 180) / 360) * pixels - 0.5 + toEast;
+  const y = ((1 - northing(position.lat) / Math.PI) / 2) * pixels - 0.5 + toSouth;
   const west = Math.floor(x);
   const north = Math.floor(y);
   const fractionEast = x - west;

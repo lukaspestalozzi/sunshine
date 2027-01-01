@@ -1,6 +1,7 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals';
 import type { Position } from '../core/map';
-import { type DemTile, type Heights, heightAt, spotAt, TILE_PX } from '../core/terrain';
+import { type Slope, slopeFrom, slopeSpotsAt } from '../core/slope';
+import { type DemTile, type Heights, heightAt, type Spot, spotAt, TILE_PX } from '../core/terrain';
 import type { ReadHeights } from '../work/heights';
 import { countOne, type ElevationRequests, keyOf, NO_TILES, type TileCounts } from './requests';
 import { LOADING, type Result, UNAVAILABLE } from './result';
@@ -10,6 +11,7 @@ const KEPT_TILES = 16;
 /** A tile is asked for once it has been needed for this long, so that a quick pan asks for nothing. */
 const NEEDED_MS = 100;
 
+const BEYOND_THE_MAP = { kind: 'unknown', reason: 'beyond the map' } as const;
 const OPEN_SEA: Result<Heights> = { kind: 'known', value: new Float32Array(TILE_PX * TILE_PX) };
 
 /** The elevation tiles in memory, and the requests for those that are needed (INFO-1, NETW-3). */
@@ -126,7 +128,25 @@ export function elevationAt(
   tilePx = TILE_PX,
 ): Result<number> {
   const spot = spotAt(position, z, tilePx);
-  if (!spot) return { kind: 'unknown', reason: 'beyond the map' };
+  return spot ? elevationOf(spot, heightsOf, tilePx) : BEYOND_THE_MAP;
+}
+
+/** The slope of the ground at a position (TERR-6). */
+export function slopeAt(position: Position, heightsOf: (tile: DemTile) => Result<ArrayLike<number>>): Result<Slope> {
+  const spots = slopeSpotsAt(position);
+  if (!spots) return BEYOND_THE_MAP;
+  const heights: number[] = [];
+  let loading = false;
+  for (const spot of spots) {
+    const height = elevationOf(spot, heightsOf, TILE_PX);
+    if (height.kind === 'unknown') return height;
+    if (height.kind === 'known') heights.push(height.value);
+    else loading = true;
+  }
+  return loading ? LOADING : { kind: 'known', value: slopeFrom(heights, position.lat) };
+}
+
+function elevationOf(spot: Spot, heightsOf: (tile: DemTile) => Result<ArrayLike<number>>, tilePx: number): Result<number> {
   const heights = new Map<DemTile, ArrayLike<number>>();
   let loading = false;
   for (const tile of spot.tiles) {

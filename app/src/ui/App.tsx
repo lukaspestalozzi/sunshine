@@ -2,7 +2,7 @@ import { type ReadonlySignal, useComputed, useSignalEffect } from '@preact/signa
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { formatPosition } from '../core/coordinates';
 import type { Port, Trail } from '../platform/port';
-import type { ElevationTiles } from '../state/elevation';
+import type { GroundHere } from '../state/altitude';
 import type { MyLocation } from '../state/my-location';
 import type { Overlay } from '../state/overlay';
 import type { Regions } from '../state/regions';
@@ -13,9 +13,10 @@ import type { Sun } from '../state/sun';
 import { topPage } from '../state/trail';
 import { camera, informationOpen } from '../state/view';
 import { box, boxes, measureBoxes } from './boxes';
+import { CrosshairLabel } from './CrosshairLabel';
 import { CustomResolution } from './CustomResolution';
 import { DebugBox } from './DebugBox';
-import { ground, hasCardRoom, hasHintRoom } from './ground';
+import { ground, hasCardRoom, hasHintRoom, labelPlace } from './ground';
 import { Hint } from './Hint';
 import { Icon } from './Icon';
 import { LocationButton } from './LocationButton';
@@ -37,26 +38,21 @@ import { texts } from './texts';
 
 interface AppProps {
   readonly port: Port;
-  readonly altitude: ReadonlySignal<Result<number>>;
+  readonly groundHere: GroundHere;
   readonly sun: Sun;
+  readonly sunOnSlope: ReadonlySignal<Result<number | null>>;
   readonly overlay: Overlay;
   readonly search: Search;
   readonly location: MyLocation;
   /** Only where the platform keeps tiles. */
   readonly regions: Regions | undefined;
-  /** The tiles of the altitude. */
-  readonly tiles: Pick<ElevationTiles, 'counts' | 'usedMiB'>;
 }
 
-export function App({ port, altitude, sun, overlay, search, location, regions, tiles }: AppProps) {
+export function App({ port, groundHere, sun, sunOnSlope, overlay, search, location, regions }: AppProps) {
   const { trail, keepScreenOn, keptTiles } = port;
   const coordinates = useComputed(() => formatPosition(camera.value, settings.coordinates.value).split(/(?<=,) /));
   const first = useComputed(() => coordinates.value[0]);
   const second = useComputed(() => coordinates.value[1]);
-  const height = useComputed(() => {
-    const result = altitude.value;
-    return result.kind === 'known' ? texts.metres(result.value) : texts[result.kind];
-  });
   const grownHeight = useComputed(() => boxes.value.get('search')?.height ?? 0);
   const picture = useMemo(() => drawPicture(sun), [sun]);
   const toggleInformation = () => {
@@ -69,7 +65,7 @@ export function App({ port, altitude, sun, overlay, search, location, regions, t
   const isPillGrown = isWide && page === 'search';
   const window = useRef<HTMLElement>(null);
   useLayoutEffect(() => followSize(window.current as HTMLElement), []);
-  useLayoutEffect(measureBoxes, [layout.value]);
+  useLayoutEffect(measureBoxes, [layout.value, labelPlace.value]);
   const isOpen = useMemo(() => isMapOpen(trail), [trail]);
   useSignalEffect(() => keepScreenOn?.(settings.keepScreenOn.value && isOpen.value));
   useWaysBack(trail);
@@ -102,23 +98,22 @@ export function App({ port, altitude, sun, overlay, search, location, regions, t
       style={{
         '--window-height': `${windowHeight}px`,
         '--crosshair-top': `${crosshairTop}px`,
+        '--label-gap': `${labelPlace.value.gap}px`,
+        '--label-height': `${labelPlace.value.height}px`,
         '--ground': `${windowHeight - ground.value.top}px`,
       }}
     >
       <div class="screen" inert={page !== undefined && !isWide}>
         <MapView port={port} overlay={overlay} location={location} />
         <SunLine sun={sun} picture={picture} />
-        <svg class="crosshair" viewBox="-12 -12 24 24" aria-hidden="true">
+        <svg class="crosshair" ref={box('crosshair')} viewBox="-12 -12 24 24" aria-hidden="true">
           <circle class="halo" r="9" />
           <circle r="9" />
           <circle class="dot" r="2" />
         </svg>
         <div class="room" ref={box('room')}>
           <div class="top">
-            <p class="altitude" ref={box('altitude')} {...oneText}>
-              <span class="unseen">{texts.altitude} </span>
-              {height}
-            </p>
+            <CrosshairLabel ground={groundHere} />
             <div class="head">
               <div
                 class="pill"
@@ -155,7 +150,7 @@ export function App({ port, altitude, sun, overlay, search, location, regions, t
             ) : (
               !settings.hintDismissed.value && hasHintRoom.value && <Hint />
             )}
-            <DebugBox port={port} sun={sun} overlay={overlay} tiles={tiles} />
+            <DebugBox port={port} sun={sun} overlay={overlay} tiles={groundHere.tiles} />
             <button type="button" class="quiet" onClick={() => zoomBy(1)}>
               {texts.zoomIn}
             </button>
@@ -164,7 +159,7 @@ export function App({ port, altitude, sun, overlay, search, location, regions, t
             </button>
           </div>
         </div>
-        <Panel port={port} sun={sun} picture={picture} />
+        <Panel port={port} sun={sun} slope={groundHere.slope} sunOnSlope={sunOnSlope} picture={picture} />
       </div>
       <SearchPage port={port} search={search} />
       <Settings port={port} search={search} location={location} regions={regions} />

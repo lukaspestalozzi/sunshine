@@ -25,6 +25,9 @@ test('E03-REQ-34, INFO-9: the details at Interlaken on 21 December 2025 at noon'
   await expect(details(sunshine).getByText('Day length')).toBeVisible();
   // 10:09 to 14:51 and 15:11 to 15:52; the sun of `ref-1` and the times of `ref-9`.
   expect(await values(sunshine)).toEqual({
+    Slope: '0°',
+    // On level ground, the sun stands as high above the ground as above the horizon.
+    'Sun on slope': '20°',
     'Sun in total': expect.stringMatching(/^5 h 2[234] min$/),
     'Day length': expect.stringMatching(/^8 h 3[345] min$/),
     'Sun height': expect.stringMatching(/^19\.[78]°$/),
@@ -42,7 +45,7 @@ test('E03-REQ-34, INFO-9: the details at Interlaken on 21 December 2025 at noon'
 test('E03-REQ-34: a day without sunrise, and one without sunset', async ({ sunshine }) => {
   sunshine.elevation.answer = () => ({ status: 404 });
   await sunshine.openAt(NOON, { lat: 69.65, lon: 18.96, zoom: 12, settings: { detailsOpen: true } });
-  expect(await values(sunshine)).toMatchObject({ 'Sun in total': '0 h 0 min', 'Day length': '0 h 0 min', Sunrise: 'none this day', Sunset: 'none this day' });
+  expect(await values(sunshine)).toMatchObject({ Slope: '0°', 'Sun on slope': 'none', 'Sun in total': '0 h 0 min', 'Day length': '0 h 0 min', Sunrise: 'none this day', Sunset: 'none this day' });
   await expect(details(sunshine)).toContainText('Sun below the horizon all day');
   await expect(sunshine.headline).toHaveText(/^Night/);
   await expect(sunshine.periods).toHaveText('No sun on this day');
@@ -61,7 +64,7 @@ test('E03-REQ-34: a day without sunrise, and one without sunset', async ({ sunsh
   await expect(sunshine.periods).toHaveText('Sun 00:00–00:00');
 });
 
-test('E03-REQ-34: a time of the other clock says its offset, and without heights only the total is unknown', async ({ sunshine }) => {
+test('E03-REQ-34: a time of the other clock says its offset, and without heights only the slope and the total are unknown', async ({ sunshine }) => {
   await sunshine.openAt('2026-03-29T01:00:00+01:00', { settings: { detailsOpen: true } });
   expect((await values(sunshine)).Sunrise).toMatch(/^07:\d\d UTC\+2$/);
   await sunshine.page.clock.setFixedTime(new Date('2026-03-29T12:00:00+02:00'));
@@ -71,7 +74,7 @@ test('E03-REQ-34: a time of the other clock says its offset, and without heights
   sunshine.elevation.answer = () => ({ status: 500 });
   await sunshine.page.reload();
   await expect(sunshine.periods).toHaveText('The height data for this place is missing.');
-  expect(await values(sunshine)).toEqual({ ...before, 'Sun in total': 'unknown' });
+  expect(await values(sunshine)).toEqual({ ...before, Slope: 'unknown', 'Sun on slope': 'unknown', 'Sun in total': 'unknown' });
 });
 
 test('E03-REQ-35: the details stay as they were left, from start to start', async ({ sunshine }) => {
@@ -257,13 +260,13 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
     await sunshine.openAt(NOON);
     const [top, side] = covered;
     await dress(sunshine, covered, percent);
-    const { page, coordinates, information, notice, settings, altitude } = sunshine;
+    const { page, coordinates, information, notice, settings, label } = sunshine;
     for (const isOnline of [true, false]) {
       if (!isOnline) await sunshine.goOffline();
       await expect(notice).toHaveCount(isOnline ? 0 : 1);
       await sunshine.rest();
       if ((await hint(sunshine).count()) === 0) {
-        expect(percent === 100 && height > 480 && isOnline).toBe(false);
+        expect(percent === 100 && height > 560 && isOnline).toBe(false);
         continue;
       }
       const box = await boxOf(hint(sunshine));
@@ -271,7 +274,7 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
       expect([box.x >= side, box.y >= top, box.right <= width - side]).toEqual([true, true, true]);
       expect([button.y >= box.y, button.bottom <= box.bottom, button.x >= box.x, button.right <= box.right]).toEqual([true, true, true, true]);
       expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(48);
-      const others = { coordinates, information, settings, altitude, crosshair: page.locator('.crosshair'), sun: page.locator('.sun .time'), body: page.locator('.body'), ...(!isOnline && { notice }) };
+      const others = { coordinates, information, settings, label, crosshair: page.locator('.crosshair'), sun: page.locator('.sun .time'), body: page.locator('.body'), ...(!isOnline && { notice }) };
       const covers: string[] = [];
       for (const [name, part] of Object.entries(others)) if (overlap(box, await boxOf(part))) covers.push(name);
       expect(covers).toEqual([]);

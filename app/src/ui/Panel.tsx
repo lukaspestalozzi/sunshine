@@ -1,5 +1,6 @@
-import { useComputed, useSignal } from '@preact/signals';
+import { type ReadonlySignal, useComputed, useSignal } from '@preact/signals';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import type { Slope } from '../core/slope';
 import type { Headline } from '../core/sunshine';
 import {
   changesOffset,
@@ -15,6 +16,7 @@ import {
 } from '../core/time';
 import type { Port } from '../platform/port';
 import { stepMs } from '../state/resolution';
+import type { Result } from '../state/result';
 import { settings } from '../state/settings';
 import type { Sun } from '../state/sun';
 import {
@@ -45,11 +47,13 @@ const DETAIL_PT = 14;
 interface PanelProps {
   readonly port: Port;
   readonly sun: Sun;
+  readonly slope: ReadonlySignal<Result<Slope>>;
+  readonly sunOnSlope: ReadonlySignal<Result<number | null>>;
   readonly picture: Picture;
 }
 
 /** The information panel (INFO-3). Its upper edge is the ridge. */
-export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
+export function Panel({ port: { trail, pickers }, sun, slope, sunOnSlope, picture }: PanelProps) {
   const { day, headline, periods } = sun;
   const body = useRef<HTMLDivElement>(null);
   const answer = useRef<HTMLDivElement>(null);
@@ -141,7 +145,7 @@ export function Panel({ port: { trail, pickers }, sun, picture }: PanelProps) {
           >
             <Icon name="chevron_right" />
           </button>
-          <Details sun={sun} />
+          <Details sun={sun} slope={slope} sunOnSlope={sunOnSlope} />
           <div class="when" ref={when}>
             <button type="button" data-opens="date" onClick={pickDate}>
               {date}

@@ -89,10 +89,17 @@ const STATES = [
   { state: ', offline and with the longest coordinates,', isOnline: false, isLongest: true },
 ];
 
-for (const { width, height, covered, percent, state, isOnline, isLongest } of WINDOWS.flatMap((window) =>
+/** Here the label at the crosshair has little width: beside a notice, or below the crosshair on a phone on its side. */
+const NARROW: typeof WINDOWS = [
+  { width: 320, height: 568, covered: [0, 0, 0], percents: [160] },
+  { width: 667, height: 375, covered: [0, 0, 0], percents: [275, 312] },
+];
+
+for (const { width, height, covered, percent, state, isOnline, isLongest } of [...WINDOWS, ...NARROW].flatMap((window) =>
   window.percents.flatMap((percent) => STATES.map((state) => ({ ...window, percent, ...state }))),
-  // With the iPhone's largest text, degrees, minutes and seconds leave no room for everything else.
-).filter(({ percent, isLongest }) => !(percent === 312 && isLongest))) {
+  // With the iPhone's largest text, degrees, minutes and seconds leave no room for everything else, and neither do they in
+  // the windows that are here for the label alone.
+).filter(({ width, percent, isLongest }) => !(isLongest && (percent === 312 || NARROW.some((window) => window.width === width))))) {
   test(`E01-REQ-21, E01-REQ-22, E02-REQ-10, VIEW-11: the card at ${width} × ${height} and ${percent} %${state} covers nothing and can be read`, async ({ sunshine }) => {
     await sunshine.page.setViewportSize({ width, height });
     if (isLongest) {
@@ -111,9 +118,9 @@ for (const { width, height, covered, percent, state, isOnline, isLongest } of WI
     await expect(sunshine.notice).toHaveCount(isOnline ? 0 : 1);
     const crosshair = await boxOf(sunshine.page.locator('.crosshair'));
     const free = async () => {
-      const { altitude, coordinates, settings, information, notice, card } = sunshine;
+      const { label, coordinates, settings, information, notice, card } = sunshine;
       const boxes: [string, Box][] = [];
-      for (const [name, part] of Object.entries({ altitude, coordinates, settings, information, notice, card })) {
+      for (const [name, part] of Object.entries({ label, coordinates, settings, information, notice, card })) {
         if (await part.isVisible()) boxes.push([name, await boxOf(part)]);
       }
       const wrong: unknown[] = [];
@@ -126,10 +133,11 @@ for (const { width, height, covered, percent, state, isOnline, isLongest } of WI
         const mayCover = percent > 200 || (name === 'notice' && height < 22 * 16 * (percent / 100));
         if (!mayCover && overlap(box, crosshair)) wrong.push([name, box, 'crosshair', crosshair]);
       }
-      for (const text of [coordinates, altitude]) {
+      for (const text of [coordinates, label]) {
         const isCut = await text.evaluate((element) => element.scrollHeight > element.clientHeight + 1);
         if (isCut) wrong.push([await text.innerText(), 'is cut']);
       }
+      expect(await label.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
       expect(wrong).toEqual([]);
       return boxes.length;
     };
@@ -218,7 +226,7 @@ test('SRC-2: no line of the card ends with `(` or begins with `)`', async ({ sun
   expect(apart).toEqual([]);
 });
 
-test('E01-REQ-34: the altitude and the card look as DESIGN.md says', async ({ sunshine }) => {
+test('E01-REQ-34, E08-REQ-13: the label at the crosshair and the card look as DESIGN.md says', async ({ sunshine }) => {
   await sunshine.openMap();
   await expect(sunshine.altitude).toHaveText(/ m$/);
   await sunshine.information.click();
@@ -229,7 +237,7 @@ test('E01-REQ-34: the altitude and the card look as DESIGN.md says', async ({ su
     'background-color': colour('paper'),
     'box-shadow': 'rgba(20, 32, 43, 0.28) 0px 1px 4px 0px',
   };
-  expect(await styles(sunshine.altitude, [...looks, 'line-height', 'font-variant-numeric'])).toEqual({
+  expect(await styles(sunshine.label, [...looks, 'line-height', 'font-variant-numeric'])).toEqual({
     ...surface,
     'font-size': size('small', 'fontSize'),
     'font-weight': size('small', 'fontWeight'),
@@ -251,9 +259,9 @@ test('E01-REQ-34: the altitude and the card look as DESIGN.md says', async ({ su
   // At the upper right of the ring, without touching it.
   const crosshair = await boxOf(sunshine.page.locator('.crosshair'));
   const [centreX, centreY] = [crosshair.x + 12, crosshair.y + 12];
-  const altitude = await boxOf(sunshine.altitude);
-  expect(altitude.x - centreX).toBeCloseTo(15, 0);
-  expect(centreY - altitude.bottom).toBeCloseTo(9, 0);
+  const label = await boxOf(sunshine.label);
+  expect(label.x - centreX).toBeCloseTo(15, 0);
+  expect(centreY - label.bottom).toBeCloseTo(9, 0);
   const [line, card] = [await boxOf(sunshine.information), await boxOf(sunshine.card)];
   expect([card.x, card.y - line.bottom]).toEqual([line.x, 8]);
 });
@@ -286,12 +294,13 @@ test('E01-REQ-34, LOOK-5: the line can be tapped on 48 × 48 pt and a link on 24
   }
 });
 
-test('E01-REQ-34, INV-6: the card works with the keyboard, and a screen reader hears it and the altitude', async ({ sunshine }) => {
+test('E01-REQ-34, E08-REQ-14, INV-6: the card works with the keyboard, and a screen reader hears it, the altitude and the slope', async ({ sunshine }) => {
   await sunshine.openMap();
   await expect(sunshine.altitude).toHaveText('Altitude 1446 m');
   await expect(sunshine.page.locator('main')).toMatchAriaSnapshot(`
     - application "Map"
     - paragraph: Altitude 1446 m
+    - paragraph: Slope 0°
     - button "Search places"
     - paragraph: 46.8182° N, 8.2275° E
     - button "Settings"

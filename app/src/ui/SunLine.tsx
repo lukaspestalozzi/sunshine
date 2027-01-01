@@ -36,7 +36,7 @@ export function SunLine({ sun, picture }: { sun: Pick<Sun, 'now' | 'state'>; pic
     const middle = panelSize.value.width / 2;
     const { x: sunX, y: sunY, labelTop, labelLeft } = picture.sun.value;
     const controls = [
-      ...[...boxes.value].filter(([name]) => name !== 'room' && name !== 'altitude').map(([, box]) => box),
+      ...[...boxes.value].filter(([name]) => !['room', 'crosshair', 'label'].includes(name)).map(([, box]) => box),
       {
         left: labelLeft,
         right: labelLeft + labelWidth.value,

@@ -73,7 +73,7 @@ final class PageTests: XCTestCase {
     func testTheApprovedCases() async throws {
         let results = try await results(of: "cases.html")
         print("CASES", results.count, "run,", results.values.filter { $0 == "pass" }.count, "pass")
-        XCTAssertEqual(results.count, 96)
+        XCTAssertEqual(results.count, 98)
         for (name, result) in results { XCTAssertEqual(result, "pass", name) }
     }
 
@@ -137,10 +137,12 @@ final class PageTests: XCTestCase {
         try await Task.sleep(for: .seconds(1))
     }
 
-    /// E01-REQ-19
+    /// E01-REQ-19, E08-REQ-04
     func testATileThatIsNotPublishedIsTheOpenSea() async throws {
         let screen = try await screen(rule: .init(path: "webp$", status: 404))
         try await eventually("the sea") { try await altitude(screen) == "Altitude 0 m" }
+        let slope = try await screen.webView.evaluateJavaScript("document.querySelector('.slope').textContent") as? String
+        XCTAssertEqual(slope, "Slope 0°")
     }
 
     /// E01-REQ-18, NETW-8
