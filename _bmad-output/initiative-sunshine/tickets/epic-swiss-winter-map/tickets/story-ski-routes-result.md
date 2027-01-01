@@ -40,8 +40,9 @@ Paths of tests: B = `app/tests/browser/ski-routes.spec.ts`, W = `app/tests/brows
 
 Level high: four reviewers (Opus), each with one angle: control flow, removed behaviour and callers, tests, and the contract with the spec. After the fixes, a fifth one looked at the final change for gaps. All findings were checked before they were fixed.
 
-- **The app:** no defect that a user would notice.
+- **The app:** the reviewers found no defect that a user would notice.
 - **The tests:** one point of the iPhone's test lay on the ski route of the tests; the test for pauses showed neither sun and shade nor a tile of the routes; nothing tested that the website puts both kinds of swisstopo behind one gate; the phones had no case with missing routes; the tests' picture maker was slow enough to disturb other tests. All fixed. The fifth reviewer found two tests whose result depended on the time of day, because the line to the sun went over the map or the night left nothing to compute. They now have a fixed time.
+- **GitHub's first round:** in WebKit, the stripes of the hatching were far too bright, on the iPhone and in Safari. WebKit gives WebGL the full colour of what is half clear when the picture comes from `transferToImageBitmap`. `createImageBitmap` of the same canvas is right in every engine. Fixed, and measured in WebKit: the stripes have the colour that DESIGN.md gives them.
 - **Accepted:** the winter map and the ski routes share the wait after a failed renewal, because they share the server. When the server fails for one kind only, tiles of the other kind that are older than 7 days are renewed later. They show meanwhile.
 
 ## Rulings

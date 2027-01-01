@@ -22,6 +22,6 @@ export const winterTiles = (port: Pick<Port, 'tile'>) =>
       context.clip();
       context.drawImage(picture, 0, 0);
       picture.close();
-      return canvas.transferToImageBitmap();
+      return canvas;
     },
   );

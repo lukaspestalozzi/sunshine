@@ -41,12 +41,12 @@ export const routeTiles = (port: Pick<Port, 'tile'>) =>
       context.clip();
       context.drawImage(picture, 0, 0);
       picture.close();
-      return canvas.transferToImageBitmap();
+      return canvas;
     },
     () => {
       const { canvas, context } = blank();
       hatch(context);
-      return canvas.transferToImageBitmap();
+      return canvas;
     },
   );
 

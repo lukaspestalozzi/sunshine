@@ -9,8 +9,9 @@ const FIRST_WAIT_MS = 1000;
 /** Asks for an image of the map. */
 type Ask = (z: number, x: number, y: number, signal: AbortSignal) => Promise<TileAnswer>;
 
+type Picture = ImageBitmap | OffscreenCanvas;
 /** Makes the picture that the map shows of a tile. */
-type Finish = (picture: ImageBitmap, z: number, x: number, y: number) => ImageBitmap;
+type Finish = (picture: ImageBitmap, z: number, x: number, y: number) => Picture;
 
 /** Beyond every timer of the map. */
 const NEVER = new Date(8.64e15);
@@ -22,7 +23,7 @@ const NEVER = new Date(8.64e15);
 export class MapTiles {
   private readonly ask: Ask;
   private readonly finish: Finish;
-  private readonly none: () => ImageBitmap | Promise<ImageBitmap>;
+  private readonly none: () => Picture | Promise<Picture>;
   /** How often each tile has failed since it last arrived, by its address. */
   private readonly failures = new Map<string, number>();
   /** The map's failed tiles, on the screen and off it. */
@@ -43,9 +44,9 @@ export class MapTiles {
     const answer = await this.get(z, x, y, signal);
     const made =
       answer.kind === 'tile' &&
-      createImageBitmap(new Blob([answer.data])).then((picture) => this.finish(picture, z, x, y));
+      createImageBitmap(new Blob([answer.data])).then((picture) => imageOf(this.finish(picture, z, x, y)));
     const picture = made ? await made.catch(() => null) : null;
-    const data = picture ?? (await this.none());
+    const data = picture ?? (await imageOf(await this.none()));
     if (picture || answer.kind === 'not published') {
       this.failures.delete(url);
       // Without a time of its own, a tile that expired before would go on expiring without end.
@@ -113,6 +114,12 @@ export class MapTiles {
     map.refreshTiles(source, [...this.failed].map((tile) => tile.tileID.canonical));
   }
 }
+
+/**
+ * What a canvas shows, for the map. Its own `transferToImageBitmap` won't do: Safari hands that picture to WebGL with the full
+ * colour where it is half clear, which then looks far too bright.
+ */
+const imageOf = (picture: Picture) => (picture instanceof ImageBitmap ? picture : createImageBitmap(picture));
 
 function empty(): Promise<ImageBitmap> {
   return createImageBitmap(new ImageData(1, 1));
