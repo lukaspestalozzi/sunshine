@@ -6,6 +6,7 @@ import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -47,6 +48,9 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
         internal var what: Any? = null
         internal var watch: ScheduledFuture<*>? = null
         internal var isAnswered = false
+        /** When it was asked for, and when it began. */
+        internal var askedAt = 0L
+        internal var startedAt = 0L
         @Volatile internal var heardAt = 0L
         @Volatile internal var isConnected = false
 
@@ -63,6 +67,7 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
          */
         fun send(message: okhttp3.Request.Builder, what: Any? = null, answered: (Answer?) -> Unit) {
             prepare(message, what, answered)
+            askedAt = SystemClock.elapsedRealtimeNanos()
             waiting.addLast(this)
             pump()
         }
@@ -78,7 +83,8 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
             isDropped = true
             execute {
                 val isDownload = this in downloads
-                if (waiting.remove(this) || this !in inProgress && !isDownload) return@execute
+                if (waiting.remove(this)) watchRate()
+                if (this !in inProgress && !isDownload) return@execute
                 // First this, since the end of one lets the next one begin.
                 call.cancel()
                 end(this)
@@ -92,6 +98,9 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
     private val inProgress = mutableSetOf<Request>()
     /** When the last ones began, for the rate: at most as many as it allows at once. */
     private val starts = ArrayDeque<Long>()
+    /** Since when the rate has held the waiting requests back. It lets single ones through in between. */
+    private var heldSince: Long? = null
+    private var slowedWakeUp: ScheduledFuture<*>? = null
     /** Those of a download that are in progress. They have limits of their own, so that nothing else waits for them. */
     private val downloads = mutableSetOf<Request>()
     /** When the last one of them began, and until when the download waits by itself. */
@@ -135,6 +144,14 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
                 else response.newBuilder().removeHeader("Retry-After").build()
             }
             .build()
+
+    /** Whether the rate has held a request back for 2 s that is still needed (STATE-2). */
+    @Volatile
+    var isSlowed = false
+        private set
+
+    /** Called at every change of [isSlowed], on the gate's thread. */
+    val slowedListeners = CopyOnWriteArraySet<() -> Unit>()
 
     /** Begins a request on the gate's thread, unless it is dropped by then. [begin] sends it, or finds that there is no need to. */
     fun ask(begin: (Request) -> Unit): Request {
@@ -182,6 +199,11 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
     }
 
     private fun pump() {
+        sendWaiting()
+        watchRate()
+    }
+
+    private fun sendWaiting() {
         wakeUp?.cancel(false)
         while (waiting.isNotEmpty() && inProgress.size < limits.inProgress) {
             val now = SystemClock.elapsedRealtimeNanos()
@@ -195,6 +217,7 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
                 starts.addLast(now)
             }
             val next = waiting.removeFirst()
+            next.startedAt = now
             inProgress += next
             start(next)
         }
@@ -205,6 +228,24 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
         val rate = limits.rate
         if (rate == null || starts.size < rate.count) return 0
         return starts.first() + TimeUnit.SECONDS.toNanos(rate.seconds)
+    }
+
+    private fun watchRate() {
+        slowedWakeUp?.cancel(false)
+        val now = SystemClock.elapsedRealtimeNanos()
+        val first = waiting.firstOrNull()
+        var left = Long.MAX_VALUE
+        if (first == null || freeFrom() <= now) heldSince = null
+        else {
+            val since = heldSince ?: now
+            heldSince = since
+            // The first request has waited the longest.
+            left = maxOf(first.askedAt, since) + SLOWED_NANOS - now
+            if (left > 0) slowedWakeUp = thread.schedule(::watchRate, left, TimeUnit.NANOSECONDS)
+        }
+        if (isSlowed == left <= 0) return
+        isSlowed = left <= 0
+        slowedListeners.forEach { it() }
     }
 
     private fun start(request: Request) {
@@ -253,6 +294,9 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
 
     private fun end(request: Request) {
         if (!inProgress.remove(request) && !downloads.remove(request)) return
+        // Without a connection, the server has seen nothing of it. Else the repeats without a network would use up the rate for the
+        // time after its return.
+        if (!request.isConnected) starts.remove(request.startedAt)
         request.watch?.cancel(false)
         pump()
     }
@@ -295,6 +339,9 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
     private companion object {
         /** NETW-6: a request fails when it has no connection after this long. */
         const val CONNECT_SECONDS = 10L
+
+        /** STATE-2 */
+        val SLOWED_NANOS = TimeUnit.SECONDS.toNanos(2)
 
         /** NETW-4: of a download. */
         const val DOWNLOADS_IN_PROGRESS = 2

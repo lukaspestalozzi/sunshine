@@ -122,6 +122,42 @@ class OfflineTest : PhoneTest() {
         assertEquals(emptyList<String>(), TileServer.everything().map { it.path })
     }
 
+    /** Chooses a map on the card `Map`. */
+    private fun choose(map: String) {
+        phone.pick("Map layers")
+        waitUntil("the card", 10) { phone.text("dialog h2") == "Map" }
+        phone.pick(map)
+        waitUntil("the choice", 10) { phone.isChecked(map) == true }
+        phone.pick("Close")
+        waitUntil("the map alone", 10) { phone.text("dialog h2") == null }
+    }
+
+    /** E09-REQ-18, REG-4, VIEW-15 */
+    @Test
+    fun offlineOpenTopoMapShowsWhereNoTileOfTheWinterMapIsStored() {
+        launchMap()
+        phone.startScreenReader()
+        waitUntil("the map", 10) { colour() == alps }
+        sunIsThere()
+        tilesArrive()
+        Phone.disconnect()
+        waitUntil("the notice", 5) { notice == "You are offline. Map tiles may be missing." }
+        // The tests' server can still be reached, and plays the missing network.
+        TileServer.reset()
+        TileServer.rule("status" to 500)
+        choose("Swiss winter map")
+        assertEquals("© swisstopo, OpenStreetMap, OpenTopoMap, Mapterhorn", phone.text(".information"))
+        tilesArrive()
+        waitUntil("the other map", 10) { colour() == alps }
+        phone.picture("winter-map-missing")
+        assertEquals(emptyList<String>(), TileServer.log().map { it.path })
+        // With the network, the winter map is there.
+        TileServer.rule()
+        Phone.connect()
+        waitUntil("the winter map", 20) { colour() !in listOf(alps, fog) }
+        assertEquals("© swisstopo, Mapterhorn", phone.text(".information"))
+    }
+
     /**
      * The shell's answer to a path (`app/src/platform/shell.ts`): its number, and the first bytes of the content. The page
      * counts its questions from 1 and never comes to this one.

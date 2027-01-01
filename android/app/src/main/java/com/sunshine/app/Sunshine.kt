@@ -45,6 +45,9 @@ class Sunshine private constructor(context: Context) {
             }
         }
 
+    /** The one gate whose rate can slow the map down (STATE-2). */
+    val winterGate = tiles.getValue(Server.WINTER).gate
+
     val regions =
         Regions(
             folder.resolve("regions/regions.json"),

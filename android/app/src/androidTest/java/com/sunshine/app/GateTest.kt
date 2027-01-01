@@ -11,6 +11,7 @@ import java.net.SocketTimeoutException
 import java.util.Optional
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
@@ -155,6 +156,47 @@ class GateTest {
         assertTrue("$waited", waited.zip(earliest).all { (one, least) -> one >= least })
         assertTrue("$waited", waited.last() < 8000)
         assertEquals(((1..10) - 5).toSet(), TileServer.winterLog().map { it.column }.toSet())
+    }
+
+    /** E09-REQ-14: what swisstopo allows is 1200 a minute, and renewals come on top. */
+    @Test
+    fun theWinterMapHasALimitForEachMinute() {
+        val limits = Server.WINTER.limits
+        assertEquals(listOf(20L, 900L, 60L), listOf(limits.inProgress.toLong(), limits.rate!!.count.toLong(), limits.rate.seconds))
+    }
+
+    /** NETW-4: without a network, the repeats use up nothing of the rate. */
+    @Test
+    fun aRequestWithoutAConnectionDoesNotCountForTheRate() {
+        val gate = Gate("Tests", Limits(inProgress = 20, timeoutSeconds = 10, rate = Rate(count = 2, seconds = 60)))
+        repeat(5) {
+            val failure = CompletableFuture<Answer?>()
+            // Nothing listens there.
+            gate.ask { request -> request.send(okhttp3.Request.Builder().url("http://127.0.0.1:1/"), answered = failure::complete) }
+            assertEquals(null, failure.get(20, TimeUnit.SECONDS))
+        }
+        val answers = (1..2).map { gate.send(it, 0).second }
+        assertEquals(listOf(200, 200), answers.map { it.get(10, TimeUnit.SECONDS).first })
+    }
+
+    /** STATE-2: the gate says when its rate has held a request back for 2 s, and when it does no more. */
+    @Test
+    fun theGateSaysWhenItsRateSlowsTheMapDown() {
+        val gate = Gate("Tests", Limits(inProgress = 20, timeoutSeconds = 10, rate = Rate(count = 1, seconds = 5)))
+        val start = SystemClock.elapsedRealtime()
+        val told = LinkedBlockingQueue<Pair<Boolean, Long>>()
+        gate.slowedListeners += { told += gate.isSlowed to SystemClock.elapsedRealtime() - start }
+        gate.send(1, start)
+        gate.send(2, start)
+        val (isSlowed, at) = told.poll(10, TimeUnit.SECONDS)!!
+        assertTrue("$at", isSlowed && at in 2000 until 5000)
+        val (isStillSlowed, end) = told.poll(10, TimeUnit.SECONDS)!!
+        assertTrue("$end", !isStillSlowed && end >= 5000)
+        // One that nobody needs any more isn't held back.
+        val (third, _) = gate.send(3, start)
+        assertEquals(true, told.poll(10, TimeUnit.SECONDS)!!.first)
+        third.drop()
+        assertEquals(false, told.poll(1, TimeUnit.SECONDS)!!.first)
     }
 
     /** NETW-4, NETW-9: the longer of both waits counts. */

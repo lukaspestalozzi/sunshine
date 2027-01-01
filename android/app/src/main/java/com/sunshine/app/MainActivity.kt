@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private var keyboard = 0
     private var startScript: ScriptHandler? = null
     private val tellInternet = { runOnUiThread { web?.let { tell(it, "sunshineonline") } } }
+    private val tellSlowed = { runOnUiThread { web?.let { tell(it, "sunshineslowed") } } }
     private val tellRegions = {
         runOnUiThread {
             sunshine.background.look()
@@ -104,6 +105,7 @@ class MainActivity : ComponentActivity() {
         pickers.close()
         web?.let {
             sunshine.internet.listeners -= tellInternet
+            sunshine.winterGate.slowedListeners -= tellSlowed
             reader.removeTouchExplorationStateChangeListener(tellReader)
             asking.dropAll()
             // Android wants it out of the window first.
@@ -192,6 +194,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         sunshine.internet.listeners += tellInternet
+        sunshine.winterGate.slowedListeners += tellSlowed
         reader.addTouchExplorationStateChangeListener(tellReader)
         setContentView(web)
         // At the outermost view: when the first Android 15 opens the screen anew in a running app, its frame inside takes
@@ -211,9 +214,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Tells the page how the app started, whether there is internet, the time zone, what covers the window, how large text is,
-     * whether a screen reader is on, what the app knows of the location and which regions there are
-     * (`app/src/platform/shell.ts`), and then sends it the event.
+     * Tells the page how the app started, whether there is internet, whether the app's limits slow it down, the time zone, what
+     * covers the window, how large text is, whether a screen reader is on, what the app knows of the location and which regions
+     * there are (`app/src/platform/shell.ts`), and then sends it the event.
      */
     @SuppressLint("RequiresFeature")
     private fun tell(web: WebView, event: String) {
@@ -225,6 +228,7 @@ class MainActivity : ComponentActivity() {
                 "insets: { top: $top, right: $right, bottom: $bottom, left: $left }, keyboard: ${keyboard / density}, " +
                 "isReadAloud: ${reader.isTouchExplorationEnabled} }; " +
                 "window.sunshineOnline = ${sunshine.internet.isThere}; " +
+                "window.sunshineSlowed = ${sunshine.winterGate.isSlowed}; " +
                 "window.sunshineTimeZone = ${JSONObject.quote(TimeZone.getDefault().id)}; " +
                 "window.sunshineLocation = { access: '${locator.access}', isOn: ${locator.isOn} }; " +
                 "window.sunshineRegions = ${sunshine.regions.content}; " +

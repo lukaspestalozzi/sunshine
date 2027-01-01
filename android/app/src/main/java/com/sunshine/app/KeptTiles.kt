@@ -26,7 +26,7 @@ sealed interface TileAnswer {
  * @param open opens the store. It takes what to do each time the store's file is opened.
  */
 class KeptTiles(
-    private val gate: Gate,
+    val gate: Gate,
     private val server: Server,
     private val address: String,
     private val isOnline: () -> Boolean,
