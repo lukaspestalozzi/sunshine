@@ -131,13 +131,14 @@ final class MapUITests: PhoneTestCase {
         for part in [altitude, slope] { XCTAssertFalse(app.links["OpenStreetMap"].frame.intersects(part.frame)) }
         // The card scrolls to its last line.
         let last = app.links["Mapterhorn"]
-        for _ in 0..<4 {
-            let middle = app.links["OpenStreetMap"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            guard !last.isHittable else { break }
-            drag(from: middle, to: middle.withOffset(CGVector(dx: 0, dy: -150)))
+        for _ in 0..<6 where !last.isHittable {
+            // In the card, which stands at the lower edge. A link that has left it would hand the drag to the map.
+            let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+            drag(from: low, to: low.withOffset(CGVector(dx: 0, dy: -150)))
         }
         add(picture("largest-text-card-end"))
         XCTAssertTrue(last.isHittable, "\(last.frame)")
+        XCTAssertTrue(app.staticTexts["46.8182° N, 8.2275° E"].exists, "The map has moved")
     }
 
     /// What VoiceOver hears of the height, as one piece.
