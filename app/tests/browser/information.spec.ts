@@ -118,6 +118,8 @@ for (const { width, height, covered, percent, state, isOnline, isLongest } of [.
     await expect(sunshine.notice).toHaveCount(isOnline ? 0 : 1);
     const crosshair = await boxOf(sunshine.page.locator('.crosshair'));
     const free = async () => {
+      // The label finds its place when the page is drawn.
+      await sunshine.frames(2);
       const { label, coordinates, settings, information, notice, card } = sunshine;
       const boxes: [string, Box][] = [];
       for (const [name, part] of Object.entries({ label, coordinates, settings, information, notice, card })) {

@@ -155,6 +155,8 @@ for (const { width, height, covered, percent, isOnline } of WINDOWS.flatMap((win
     await expect(sunshine.notice).toHaveCount(isOnline ? 0 : 1);
     const { label, coordinates, settings, information, notice, card } = sunshine;
     const others = async () => {
+      // The label finds its place when the page is drawn.
+      await sunshine.frames(2);
       const boxes: Record<string, Awaited<ReturnType<typeof boxOf>>> = {};
       for (const [name, part] of Object.entries({ label, coordinates, settings, information, notice, card })) {
         if (await part.isVisible()) boxes[name] = await boxOf(part);
