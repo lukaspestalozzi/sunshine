@@ -5,6 +5,7 @@ import type { MyLocation, NoticeKind } from '../state/my-location';
 import type { Overlay } from '../state/overlay';
 import { MAPS, settings } from '../state/settings';
 import { box } from './boxes';
+import { handFocusOn } from './focus';
 import { Icon } from './Icon';
 import { texts } from './texts';
 
@@ -19,7 +20,8 @@ interface NoticeProps {
 const WAYS: Partial<Record<NoticeKind, 'app' | 'location'>> = { 'access is off': 'app', 'switched off': 'location' };
 
 const [OPEN_TOPO_MAP] = MAPS;
-const chooseOpenTopoMap = () => {
+const chooseOpenTopoMap = ({ currentTarget }: { currentTarget: HTMLElement }) => {
+  handFocusOn(currentTarget);
   settings.map.value = OPEN_TOPO_MAP;
 };
 
@@ -42,10 +44,11 @@ export function Notice({ port, overlay, location, maps }: NoticeProps) {
       {/* A screen reader says it again at each tap. */}
       {ofLocation && <OfLocation key={ofLocation} port={port} kind={ofLocation.kind} close={() => location.closeNotice()} />}
       {isOutside && (
-        <p class="notice">
+        <p class="notice of-map">
           {texts.noWinterMap}
+          {/* With very large text, the name breaks between its words. */}
           <button type="button" onClick={chooseOpenTopoMap}>
-            {OPEN_TOPO_MAP}
+            {OPEN_TOPO_MAP.split(/(?=[A-Z])/).flatMap((word) => [word, <wbr key={word} />])}
           </button>
         </p>
       )}

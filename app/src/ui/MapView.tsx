@@ -1,4 +1,4 @@
-import { computed, effect, type ReadonlySignal } from '@preact/signals';
+import { computed, effect, type ReadonlySignal, signal } from '@preact/signals';
 import { addProtocol, Map as MapLibre, type RasterTileSource, setMaxParallelImageRequests, setWorkerCount, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -114,24 +114,30 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port, { sho
     attributionControl: false,
     trackResize: false,
     // The winter map has four times as many tiles in a window. Without a limit, those off the screen would fill the memory.
-    maxTileCacheSize: 300,
+    maxTileCacheSize: 400,
     // `core` keeps the camera within its limits. The crosshair may reach the edge of the world.
     transformConstrain: (center, zoom) => ({ center, zoom }),
   });
   // Once more when the system has taken the graphics from the page: MapLibre then builds its source anew, and not these layers.
+  const hasStyle = signal(false);
   map.on('style.load', () => {
     for (const { id, tiles } of images) tiles.follow(map.getSource(id) as RasterTileSource);
     map.addLayer(new OverlayLayer(shown));
     map.addLayer(new PositionLayer(dot));
+    hasStyle.value = true;
   });
-  map.once('style.load', () => {
-    port.isOnline.subscribe((isOnline) => {
-      if (isOnline) for (const { id, tiles } of images) tiles.retry(map, id);
-    });
+  map.on('webglcontextlost', () => {
+    hasStyle.value = false;
+  });
+  port.isOnline.subscribe((isOnline) => {
+    if (isOnline && hasStyle.peek()) for (const { id, tiles } of images) tiles.retry(map, id);
+  });
+  effect(() => {
+    // All are read first, so that a change that comes without a style isn't lost.
+    const visibilities = images.map(visibilityOf);
+    if (!hasStyle.value) return;
     // MapLibre loads only the images of a source that shows.
-    effect(() => {
-      for (const one of images) map.setLayoutProperty(one.id, 'visibility', visibilityOf(one));
-    });
+    for (const [i, { id }] of images.entries()) map.setLayoutProperty(id, 'visibility', visibilities[i]);
   });
   effect(() => {
     // The map draws them with its next frame.

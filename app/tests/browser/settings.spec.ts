@@ -255,6 +255,7 @@ test('E02-REQ-15: after the update from version 0.5.0 the last view is there, an
     tiles: false,
     dayState: false,
     agreementCheck: false,
+    map: 'OpenTopoMap',
     overlay: false,
     detailsOpen: false,
     hintDismissed: true,

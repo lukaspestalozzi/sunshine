@@ -606,8 +606,9 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
         if (overlap(box, place)) covers.push(name);
         if (overlap(button, place)) covers.push(`${name} (location)`);
         // With the largest text on the smallest iPhone, it stands over the sun's path, and on no text of the panel.
-        const isRidge = name === 'panel' && percent > 200;
-        if (overlap(third, isRidge ? await boxOf(panel.locator('.body')) : place)) covers.push(`${name} (layers)`);
+        const isOnPath = name === 'panel' && width === 375 && percent === 312;
+        const texts = isOnPath ? await Promise.all((await panel.locator('.ridge text, .body').all()).map(boxOf)) : [place];
+        if (texts.some((one) => overlap(third, one))) covers.push(`${name} (layers)`);
       }
       const notices = await Promise.all((await notice.all()).map(async (one) => ((await one.isVisible()) ? boxOf(one) : null)));
       const seen = notices.filter((one) => one !== null);

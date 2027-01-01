@@ -18,7 +18,8 @@ const outlines = OUTLINES.map(({ z, corners }) => ({
     return pointAt({ lat, lon });
   }),
 }));
-const inland = INLAND.rows.split(',').map((row) => row.split(' ').map(Number));
+/** In some rows lies no tile. */
+const inland = INLAND.rows.split(',').map((row) => (row ? row.split(' ').map(Number) : []));
 
 /** The outline of the winter map at a tile zoom up to `WINTER_ZOOMS.sheets`. */
 function outlineAt(z: number): readonly Point[] {

@@ -64,6 +64,11 @@ describe('VIEW-15: what a tile of the winter map shows', () => {
       expect(at(place, 15)).not.toBe('nothing');
       for (const z of [17, 18, 19]) expect(at(place, z)).toBe('nothing');
     }
+    // In the northernmost and the southernmost rows, no tile lies wholly in the country.
+    for (const place of [{ lat: 47.8075, lon: 8.57 }, { lat: 45.8198, lon: 9.02 }]) {
+      for (const z of [17, 18, 19]) expect(at(place, z), `${place.lat} ${z}`).toBe('nothing');
+      expect(at(place, 16)).not.toBe('nothing');
+    }
     // The border goes through the tile.
     for (const z of [17, 18, 19]) expect(at(CASTOR, z)).toBe('nothing');
   });

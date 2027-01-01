@@ -550,6 +550,18 @@ button.information {
   font-weight: 600;
 }
 
+.notice.of-map button {
+  flex: 0 1 auto;
+  text-align: right;
+}
+
+/* On the left half of a phone on its side, the button goes under the text where both have no room on one line. */
+@container (width >= 13.5rem) {
+  .side .notice.of-map {
+    flex-wrap: wrap;
+  }
+}
+
 /* It can be tapped on the height of a finger. */
 .notice button::after {
   content: '';
@@ -570,9 +582,12 @@ button.information {
 
 }
 
-/* With the largest text, the line of sources is higher than the switch beside it, and what follows has the whole width. */
+/*
+ * With the largest text, the line of sources is higher than the buttons beside it, and what follows has the whole width. The line
+ * of the Swiss winter map alone is shorter.
+ */
 @container (width < 9rem) {
-  main:not(.side) .notices {
+  main:not(.side):not([data-sources='winter']) .notices {
     max-width: 100%;
   }
 }

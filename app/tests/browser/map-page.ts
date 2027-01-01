@@ -238,6 +238,7 @@ export class MapPage {
         sunshineWindow: { textScale: 1, isReadAloud: false },
         sunshineLocation: { access: 'missing', isOn: true },
         sunshineOnline: true,
+        sunshineSlowed: false,
         sunshineTimeZone: 'Europe/Zurich',
         sunshineStart,
         sunshineRegions,

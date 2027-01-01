@@ -39,9 +39,11 @@ export class MapTiles {
   readonly answer: AddProtocolAction = async ({ url }, { signal }) => {
     const [z, x, y] = url.split('/').slice(-3).map(Number) as [number, number, number];
     const answer = await this.get(z, x, y, signal);
-    const picture =
-      answer.kind === 'tile' ? await createImageBitmap(new Blob([answer.data])).catch(() => null) : null;
-    const data = picture ? this.finish(picture, z, x, y) : await empty();
+    const made =
+      answer.kind === 'tile' &&
+      createImageBitmap(new Blob([answer.data])).then((picture) => this.finish(picture, z, x, y));
+    const picture = made ? await made.catch(() => null) : null;
+    const data = picture ?? (await empty());
     if (picture || answer.kind === 'not published') {
       this.failures.delete(url);
       // Without a time of its own, a tile that expired before would go on expiring without end.

@@ -185,7 +185,7 @@ export interface Port {
 
   /** Whether there is working internet, as far as the platform knows (STATE-2). */
   readonly isOnline: ReadonlySignal<boolean>;
-  /** Whether the website's own limits have held a needed request back for 2 s (STATE-2). */
+  /** Whether the app's own limits have held a needed request back for 2 s (STATE-2). */
   readonly isSlowed: ReadonlySignal<boolean>;
 }
 

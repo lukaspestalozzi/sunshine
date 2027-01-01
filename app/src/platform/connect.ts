@@ -1,9 +1,9 @@
-import { signal } from '@preact/signals';
 import { textOf } from './gate';
 import type { Port } from './port';
 import {
   fetchFromShell,
   followShellKeyboard,
+  followShellLimits,
   followShellNetwork,
   followShellReader,
   followShellTimeZone,
@@ -42,6 +42,6 @@ export function connect(): Port {
     timeZone: followShellTimeZone(),
     pickers: shellPickers,
     isOnline: followShellNetwork(),
-    isSlowed: signal(false),
+    isSlowed: followShellLimits(),
   };
 }
