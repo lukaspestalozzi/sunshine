@@ -2,7 +2,6 @@ import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 import './ui/look.css';
 import './ui/app.css';
-import './trial';
 import { signal } from '@preact/signals';
 import { render } from 'preact';
 import { connect } from './platform/connect';

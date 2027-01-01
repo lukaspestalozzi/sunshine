@@ -2,7 +2,6 @@ import { signal } from '@preact/signals';
 import { type CalendarDate, clockMinutes, type Day, instantOf, isSameDate, nearestStep, neighbourStep } from '../core/time';
 import type { Interval } from '../core/sun';
 import { stepMs } from './resolution';
-import { next } from '../trial';
 
 const MINUTE_MS = 60_000;
 
@@ -17,7 +16,6 @@ const now = () => Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS;
 export const selectedTime = signal(now());
 
 export function selectNow(): void {
-  next();
   lookAgain();
   selectedTime.value = now();
 }

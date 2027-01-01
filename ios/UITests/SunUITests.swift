@@ -104,41 +104,6 @@ final class SunUITests: PhoneTestCase {
         close("Date") { app.buttons["OK"].tap() }
     }
 
-    /// TEMP: a trial of the drag that begins beside the sun, between the path and the ridge. The page says what came.
-    func testTrial() {
-        launch()
-        let sun = app.sliders["Time of day"]
-        XCTAssertTrue(sun.waitForExistence(timeout: 20))
-        let start = sun.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let isLeft = sun.frame.midX < app.frame.midX
-        let trace = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'TRIAL'")).firstMatch
-        XCTAssertTrue(trace.waitForExistence(timeout: 10))
-        let beside = start.withOffset(CGVector(dx: isLeft ? 100 : -100, dy: 0))
-        let far = CGVector(dx: isLeft ? 120 : -120, dy: -150)
-        let up = CGVector(dx: isLeft ? 80 : -80, dy: -150)
-        // As the test that failed, five times: the sun far away, "Now", then from beside the sun.
-        for round in 1...5 {
-            app.buttons["Now"].tap()
-            sleep(1)
-            var now = selected[1]
-            drag(from: start, to: start.withOffset(far))
-            print("TRIAL", round, "sun", now, selected[1], trace.label)
-            app.buttons["Now"].tap()
-            sleep(1)
-            now = selected[1]
-            drag(from: beside, to: beside.withOffset(up))
-            print("TRIAL", round, "beside", now, selected[1], trace.label)
-        }
-        // Steps 11 to 14 with pointer listeners on the window, 15 to 18 without, 19 to 22 with listeners that say what ends.
-        for step in 11...22 {
-            app.buttons["Now"].tap()
-            sleep(1)
-            let now = selected[1]
-            drag(from: beside, to: beside.withOffset(up))
-            print("TRIAL", step, "beside", now, selected[1], trace.label)
-        }
-    }
-
     /// E03-REQ-13, E03-REQ-24: the finger leaves the panel and keeps the sun, and the map stays.
     func testTheSunFollowsTheFinger() {
         launch()
