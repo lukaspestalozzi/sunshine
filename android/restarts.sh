@@ -77,10 +77,14 @@ start() {
   tap_icon
   await shows "$1"
 }
+finds() {
+  button=$(screen | control "$1")
+  [ -n "$button" ]
+}
 tap() {
   local button left top right bottom bounds='.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*'
-  button=$(screen | control "$1")
-  [ -n "$button" ] || fail "no button $1"
+  # Right after a start the page may be there before all of its buttons.
+  await finds "$1"
   read -r left top right bottom < <(sed -n "s/$bounds/\1 \2 \3 \4/p" <<< "$button")
   phone input tap $(((left + right) / 2)) $(((top + bottom) / 2))
 }
