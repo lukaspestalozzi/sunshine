@@ -1,6 +1,6 @@
 import { computed, type ReadonlySignal } from '@preact/signals';
 import type { Position } from '../core/map';
-import { type Slope, slopeTilesAt } from '../core/slope';
+import { groundTilesAt, type Slope } from '../core/slope';
 import { ALTITUDE_ZOOM } from '../core/terrain';
 import type { Port } from '../platform/port';
 import type { ReadHeights } from '../work/heights';
@@ -30,7 +30,7 @@ export function followAltitude(
   });
   let restedAt: Position | null = null;
   followLocation(
-    (location) => tiles.need(slopeTilesAt(location)),
+    (location) => tiles.need(groundTilesAt(location)),
     (location) => {
       if (!isSamePosition(location, restedAt)) tiles.retry();
       restedAt = location;

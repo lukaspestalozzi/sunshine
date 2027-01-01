@@ -64,6 +64,7 @@ export function spotAt(position: Position, z: number, tilePx = TILE_PX, toEast =
   const pixels = tilePx * tilesAcross;
   const x = ((position.lon + 180) / 360) * pixels - 0.5 + toEast;
   const y = ((1 - northing(position.lat) / Math.PI) / 2) * pixels - 0.5 + toSouth;
+  if (toSouth !== 0 && (y < -0.5 || y > pixels - 0.5)) return null;
   const west = Math.floor(x);
   const north = Math.floor(y);
   const fractionEast = x - west;

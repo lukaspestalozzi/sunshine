@@ -147,7 +147,7 @@ final class MapUITests: PhoneTestCase {
 
     /// The slope is a piece of its own (E08-REQ-14).
     private var slope: XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label MATCHES 'Slope \\d+°.*'")).firstMatch
+        app.staticTexts.matching(NSPredicate(format: "label MATCHES 'Slope \\\\d+°.*'")).firstMatch
     }
 
     /// E01-REQ-16, E01-REQ-21

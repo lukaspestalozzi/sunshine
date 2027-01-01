@@ -1,10 +1,10 @@
 import { signal } from '@preact/signals';
 import { expect, test } from 'vitest';
 import type { Position } from '../../src/core/map';
-import { type Slope, slopeText, slopeTilesAt, sunOnSlope } from '../../src/core/slope';
+import { groundTilesAt, type Slope, slopeText, sunOnSlope } from '../../src/core/slope';
 import type { SkyState } from '../../src/core/sunshine';
 import { type DemTile, spotAt } from '../../src/core/terrain';
-import { slopeAt } from '../../src/state/elevation';
+import { elevationAt, slopeAt } from '../../src/state/elevation';
 import { LOADING, type Result, UNAVAILABLE } from '../../src/state/result';
 import { followSunOnSlope } from '../../src/state/slope';
 import { pinnedTile } from './terrain-tiles';
@@ -63,7 +63,7 @@ test.each([
   [{ lat: 46.6863, lon: 7.8632 }, 0.03, null, '0°'],
 ])('E08-REQ-02, TERR-6: the slope at a real place, %o', async (position, steepness, azimuth, text) => {
   const tiles = new Map<string, Result<ArrayLike<number>>>();
-  for (const tile of slopeTilesAt(position)) {
+  for (const tile of groundTilesAt(position)) {
     const heights = await pinnedTile(tile);
     if (typeof heights === 'string') throw new Error(heights);
     tiles.set(keyOf(tile), { kind: 'known', value: heights });
@@ -87,18 +87,27 @@ test.each([
   ['a pixel beside its corner', pixelsIn(510.5, 510.5), ['2137/1447', '2137/1448', '2138/1447']],
   ['between four tiles', pixelsIn(511.5, 511.5), ['2137/1447', '2137/1448', '2138/1447', '2138/1448']],
 ])('E08-REQ-06, BUDGET-5: the tiles %s', (_, position, tiles) => {
-  expect(slopeTilesAt(position).map(keyOf).sort()).toEqual(tiles);
+  expect(groundTilesAt(position).map(keyOf).sort()).toEqual(tiles);
   // Those of the altitude are among them.
   expect(tiles).toEqual(expect.arrayContaining(spotAt(position, 12)?.tiles.map(keyOf) ?? []));
 });
 
 test('E08-REQ-06: the tiles on both sides of the 180° meridian', () => {
-  expect(slopeTilesAt({ lat: 52, lon: 180 }).map(({ x }) => x).sort()).toEqual([0, 4095]);
+  expect(groundTilesAt({ lat: 52, lon: 180 }).map(({ x }) => x).sort()).toEqual([0, 4095]);
+});
+
+test.each([[85.0511287, 0], [-85.0511287, 4095]])('EARTH-2, TERR-6: within a pixel of the map\u2019s limit at %f° the altitude is known and the slope is not', (lat, y) => {
+  const position = { lat, lon: 7.9 };
+  // The altitude still needs its tile.
+  expect(groundTilesAt(position).map(({ x, y }) => `${x}/${y}`)).toEqual([`2137/${y}`]);
+  const level = () => ({ kind: 'known', value: new Float32Array(512 * 512) }) as const;
+  expect(elevationAt(position, 12, level)).toEqual({ kind: 'known', value: 0 });
+  expect(slopeAt(position, level)).toEqual({ kind: 'unknown', reason: 'beyond the map' });
 });
 
 test('EARTH-2: past the limit of the map the slope is unknown and needs no tile', () => {
   const position = { lat: 85.1, lon: 7.9 };
-  expect(slopeTilesAt(position)).toEqual([]);
+  expect(groundTilesAt(position)).toEqual([]);
   expect(slopeAt(position, () => LOADING)).toEqual({ kind: 'unknown', reason: 'beyond the map' });
 });
 
