@@ -218,7 +218,8 @@ test('E05-REQ-10, E05-REQ-11, E05-REQ-12, E05-REQ-36: the page says what goes on
   await expect(status(sunshine)).toHaveText('');
   await sunshine.field.fill('lauterbrunnen');
   await expect(status(sunshine)).toHaveText('Searching…');
-  expect(sunshine.searches.length).toBe(1);
+  // The page says so before the request has reached the test.
+  await expect.poll(() => sunshine.searches.length).toBe(1);
 
   sunshine.answerSearch = () => ({ hangUp: true });
   await sunshine.field.fill('lauterbrunne');
