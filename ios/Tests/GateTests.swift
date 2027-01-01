@@ -172,11 +172,15 @@ final class GateTests: XCTestCase {
         let refusal = await answer(to: Gate.Request(at: paused), for: 1)
         XCTAssertEqual(refusal?.response.statusCode, 503)
         try await TileServer.setRule(.init(delay: 5000))
-        for (gate, x) in [(crowded, 2), (crowded, 3), (paused, 4)] {
-            Gate.Request(at: gate).send(URLRequest(url: Server.winter.address(of: TileId(z: 12, x: x, y: 1)))) { _ in }
+        let requests = [(crowded, 2), (crowded, 3), (paused, 4)].map { gate, x in
+            let request = Gate.Request(at: gate)
+            request.send(URLRequest(url: Server.winter.address(of: TileId(z: 12, x: x, y: 1)))) { _ in }
+            return request
         }
         try await Task.sleep(for: .seconds(3))
         XCTAssertEqual(told, 0)
+        // From the last one on, so that none of them reaches the server during the next test.
+        for request in requests.reversed() { request.drop() }
     }
 
     /// NETW-4, NETW-9: the longer of both waits counts.

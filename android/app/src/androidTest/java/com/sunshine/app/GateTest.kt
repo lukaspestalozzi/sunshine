@@ -209,8 +209,10 @@ class GateTest {
         TileServer.rule("status" to 503, "retryAfter" to "30")
         assertEquals(503, paused.send(1, 0).second.get(30, TimeUnit.SECONDS).first)
         TileServer.rule("delay" to 5000)
-        for ((gate, x) in listOf(crowded to 2, crowded to 3, paused to 4)) gate.send(x, 0)
+        val requests = listOf(crowded to 2, crowded to 3, paused to 4).map { (gate, x) -> gate.send(x, 0).first }
         assertEquals(null, told.poll(3, TimeUnit.SECONDS))
+        // From the last one on, so that none of them reaches the server during the next test.
+        requests.reversed().forEach { it.drop() }
     }
 
     /** NETW-4, NETW-9: the longer of both waits counts. */
