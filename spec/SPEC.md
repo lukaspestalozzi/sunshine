@@ -1,6 +1,6 @@
 # Sunshine — Product Specification
 
-Draft 0.26, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brought the screens in line with the design that Q approved on 25 December 2026. Draft 0.18 makes the button for sun and shade a switch, as Q decided on 26 December 2026. Draft 0.19 gives the sources and licences their own page and adds the longest pause and the tiles of the altitude to the debug box, as Q approved on 27 December 2026. Draft 0.20 fades the last ridge as soon as the map moves, takes the length of the sun line from the design, makes the information panel as wide as the map beside an open page, and measures the longest pause only while its switch is on, as Q approved on the same day. Draft 0.21 lets the overlay read coarser heights near its cells below map zoom 12, and asks for 97.5 % right cells there, as Q approved on 28 December 2026. Draft 0.22 asks the place search for the local names, shows a large place at map zoom 12 at least, and leaves the county out of a result, as Q approved on the same day. Draft 0.23 lets the map go to the user's position by itself once it is known, corrects a rough one, zooms in where sun and shade couldn't show, and keeps the last view out of the phone's backup, as Q approved on 29 December 2026. Draft 0.24 gives offline regions names that can be changed and lets a tap show them on the map, stores their map images up to tile zoom 16, says what a download costs in storage and time, shows their tiles at once however old they are, and lets Android run a download as a job that the user has started, as Q approved on the same day. Draft 0.25 gives every touch from the sun's path down to the hours to the time, and makes the sun line shorter the higher the sun stands, as Q asked on the same day. Draft 0.26 lets the headline say shade, not night, from sunrise to sunset, as Q decided on 30 December 2026.
+Draft 0.27, product part: what Sunshine does and the limits it works within, without rules on how it is built and tested. Draft 0.17 brought the screens in line with the design that Q approved on 25 December 2026. Draft 0.18 makes the button for sun and shade a switch, as Q decided on 26 December 2026. Draft 0.19 gives the sources and licences their own page and adds the longest pause and the tiles of the altitude to the debug box, as Q approved on 27 December 2026. Draft 0.20 fades the last ridge as soon as the map moves, takes the length of the sun line from the design, makes the information panel as wide as the map beside an open page, and measures the longest pause only while its switch is on, as Q approved on the same day. Draft 0.21 lets the overlay read coarser heights near its cells below map zoom 12, and asks for 97.5 % right cells there, as Q approved on 28 December 2026. Draft 0.22 asks the place search for the local names, shows a large place at map zoom 12 at least, and leaves the county out of a result, as Q approved on the same day. Draft 0.23 lets the map go to the user's position by itself once it is known, corrects a rough one, zooms in where sun and shade couldn't show, and keeps the last view out of the phone's backup, as Q approved on 29 December 2026. Draft 0.24 gives offline regions names that can be changed and lets a tap show them on the map, stores their map images up to tile zoom 16, says what a download costs in storage and time, shows their tiles at once however old they are, and lets Android run a download as a job that the user has started, as Q approved on the same day. Draft 0.25 gives every touch from the sun's path down to the hours to the time, and makes the sun line shorter the higher the sun stands, as Q asked on the same day. Draft 0.26 lets the headline say shade, not night, from sunrise to sunset, as Q decided on 30 December 2026. Draft 0.27 adds the slope at the crosshair and the angle at which the sun meets it, as Q approved on 1 January 2027.
 
 ## 0 About this spec
 
@@ -74,6 +74,8 @@ This section defines what the app computes. The cases in `spec/cases/` check the
 
 **TERR-3 Altitude.** The altitude at a position is read at zoom 12. Against swissALTI3D (2 m grid), it is within ±1 m where the slope is below 10°, ±2 m at 10–30°, ±3 m at 30–45° and ±10 m above; on summits it is between 10 m below and 1 m above the reference.
 
+**TERR-6 Slope.** The slope at a position is how steep the ground is, as its angle to the horizontal, and the azimuth in which it falls. It is calculated at zoom 12 from the heights one pixel to the west, east, north and south of the position, so over about 26 m in the Alps. If one of them is unknown, the slope is unknown. In each of the two test areas (`ref-84`, `ref-85`), at 93 % or more of the points, it agrees with swisstopo's map of slopes over 30° on whether the ground is that steep.
+
 **TERR-4 Horizon.** The horizon of a position is, for each of 1440 azimuths (every 0.25°), the largest elevation angle atan((h − h\_eye − d²(1 − k)/(2R)) / d) of the terrain along the great circle, for distances d from 5 m to 150 km. The horizon is seen from the ground itself, not from eye level: h\_eye is the ground height at the position, read at zoom 14. Only bare ground counts. The terrain is read at a zoom that depends on the distance; the overlay reads it the same way around the visible area, but below map zoom 12 it takes zoom 13 in place of 14, for h\_eye as well:
 
 | Distance | Zoom |
@@ -108,6 +110,8 @@ Where the data is complete, each azimuth is within ±0.05° of this definition. 
 **LIGHT-2 Sun periods.** The sun periods of a day are its maximal intervals of sun, in order. Each boundary is within 10 s of the state change of the app's own horizon. Every period and every gap of 1 min or more is found; shorter ones MAY be missing. The periods are unknown if there is no horizon, or if the state is unknown at any instant of the day at which the upper edge is above 0°.
 
 **LIGHT-3 Accuracy on real terrain.** Against a reference computed from finer data, every period boundary is within 5 min. A period or a gap shorter than 5 min may be missing on either side. Documented sunless seasons of Alpine villages are reproduced.
+
+**LIGHT-4 Sun on the slope.** While a position is in sun (LIGHT-1), the sun on the slope is the angle between the direction to the sun's centre, at its apparent elevation (SKY-2), and the ground as TERR-6 gives it: 90° when the sun meets the ground head-on, 0° when it grazes it. Where the calculation gives less than 0° although the position is in sun, the angle is 0°.
 
 ### 2.5 Time
 
@@ -153,7 +157,7 @@ The hemisphere letter follows the rounded value; a value that rounds to 0 gets N
 
 **VIEW-7 Crosshair and selected location.** A crosshair stands at a fixed place of the map view: in the middle from side to side, and high enough that the information panel never reaches it while the details are collapsed. It does not move when the panel changes its height. The position under it is the selected location, which this spec also calls the map centre. To centre the map on a point is to bring that point under the crosshair. The selected location changes only when the camera moves: by a gesture, a tap, centring on the user's position, the start view, a chosen search result or a chosen region.
 
-**VIEW-8 Moving and at rest.** The camera is at rest when nothing moves it any more, at the latest 300 ms after its last move. While it moves, the coordinates, the sun's position, the sun line and the altitude follow every frame. The horizon, the sun periods, the ridge and the overlay start only at rest; no elevation tile is requested for them while the camera moves.
+**VIEW-8 Moving and at rest.** The camera is at rest when nothing moves it any more, at the latest 300 ms after its last move. While it moves, the coordinates, the sun's position, the sun line, the altitude and the slope follow every frame. The horizon, the sun periods, the ridge and the overlay start only at rest; no elevation tile is requested for them while the camera moves.
 
 **VIEW-9 Start view.** The setting `Start at` chooses the view at launch:
 
@@ -168,7 +172,7 @@ The hemisphere letter follows the rounded value; a value that rounds to 0 gets N
 - the notices, all in one place under the attribution line: the overlay's notice while `Sun & shade` is on, the offline notice (STATE-2), short notices such as those of the location button; web: the slowed notice.
 - a card in the same place: the first-run hint (VIEW-12) or the map information (VIEW-13).
 - the overlay switch (OVL-1) and the location button (3.6), always.
-- the altitude at the crosshair (INFO-1).
+- the altitude and the slope at the crosshair (INFO-1, INFO-12).
 - the debug box, while a debug switch is on (CFG-4).
 - the information panel (3.4).
 
@@ -183,6 +187,8 @@ There are no zoom buttons, compass, scale bar or provider logo. Notices never bl
 ### 3.3 The selected location
 
 **INFO-1 Altitude.** Beside the crosshair stands its altitude, `<m> m`, in whole metres. It shows `…` while it is being determined, and `unknown` when a tile it needs is unavailable. Its accessible name is `Altitude` with the value. With the tiles in memory, it changes in the same frame as the crosshair. Elevation tiles are fetched only when needed. The altitude is determined again when the location changes (a zoom alone changes nothing) and when the network returns; an unknown altitude becomes known within 5 s of the network returning, if its tiles can now be fetched.
+
+**INFO-12 Slope.** After the altitude stands the slope (TERR-6): the steepness in whole degrees and the 8-point compass direction in which the ground falls, such as `23° E`. A steepness that rounds to 0° stands without a direction, `0°`. Its accessible name is `Slope` with the value. It shows `…` and `unknown`, follows the crosshair and is determined again as INFO-1 says for the altitude. While both are loading or both are unknown, one `…` or `unknown` is enough for the eye.
 
 **INFO-2 Horizon of the crosshair.** The horizon is computed when the camera comes to rest at a new location, and again on the network's return if it was incomplete or the ground height was unknown. A change of zoom, date or time does not compute it again. A recently computed complete horizon of the same location MAY be reused.
 
@@ -215,7 +221,7 @@ The rows of the shade also hold in the few minutes after sunrise and before suns
 
 **INFO-8 Sun periods.** Below the headline stand the day's sun periods at the crosshair: `Sun 10:09–14:51, 15:11–15:52`, or `No sun on this day`. The line stays the same while only the time changes. It is empty while the location changes and while computing, and says `The height data for this place is missing.` when the periods are unknown. A period that runs to the end of the day ends at `00:00`. A time carries its UTC offset when that differs from the selected time's. The line updates at rest, on a change of date, and when the network returns after an unknown or incomplete result. It wraps, never inside a period, and is never cut off.
 
-**INFO-9 Details.** The details show, as label and value: `Sun in total`, the sum of the sun periods, and `Day length` (`<h> h <m> min`), `Sun height` (the apparent elevation, one decimal: `23.4°`), `Direction` (the azimuth in whole degrees, 360 shown as 0, and the 8-point compass direction: `127° SE`), `Sunrise`, `Sunset`, `First light` and `Last light` (the civil dawn and dusk; `HH:mm`, with the UTC offset where it differs from the selected time's, or `none this day`), then `Sun above the horizon all day` or `Sun below the horizon all day` where neither sunrise nor sunset occurs, then `Time zone` with the zone's IANA id. All but `Sun in total` are astronomical (SKY-3), for the crosshair and the selected day and time. The details are collapsed at the first launch and remember their state.
+**INFO-9 Details.** The details show, as label and value: `Slope` (INFO-12) and `Sun on slope` (LIGHT-4, in whole degrees: `32°`; `none` in shade and at night, also where the slope is unknown; otherwise `unknown` when the sunshine state or the slope is unknown, and `…` while either is being determined), `Sun in total`, the sum of the sun periods, and `Day length` (`<h> h <m> min`), `Sun height` (the apparent elevation, one decimal: `23.4°`), `Direction` (the azimuth in whole degrees, 360 shown as 0, and the 8-point compass direction: `127° SE`), `Sunrise`, `Sunset`, `First light` and `Last light` (the civil dawn and dusk; `HH:mm`, with the UTC offset where it differs from the selected time's, or `none this day`), then `Sun above the horizon all day` or `Sun below the horizon all day` where neither sunrise nor sunset occurs, then `Time zone` with the zone's IANA id. All but the slope, `Sun on slope` and `Sun in total` are astronomical (SKY-3), for the crosshair and the selected day and time. The details are collapsed at the first launch and remember their state.
 
 **INFO-10 Sun line.** A line from the crosshair points towards the sun's azimuth, north up. Its length shows how high the sun stands, as on a map of the sky with the zenith in the middle: 120 pt with the sun at 0° (160 pt on wide windows, 70 pt on a phone on its side), and evenly shorter with its apparent elevation, down to 24 pt. It stops before any control. At night there is none. It is solid in sun, dashed in shade, and dotted when unknown or not computed yet.
 
@@ -334,7 +340,7 @@ Each change cancels the previous one's work and request, so at most one request 
 **CFG-4 Debug.** The four debug switches exist in every build, releases included. While one is on, the map screen shows a debug box with its group of lines, each the latest value since launch:
 
 - `Timings`: the longest time between two frames, measured only while the switch is on: since the last tap on that line, the launch or the switching on, whichever came last, without the time in the background; the duration of the last horizon (with the part spent on tiles), sun periods, overlay and whole day;
-- `Tiles`: per data source (network, storage, memory, unavailable), the tiles read for the altitude, for the overlay and for the horizon, and the memory used (web: the network and the browser's cache as one source);
+- `Tiles`: per data source (network, storage, memory, unavailable), the tiles read for the altitude and the slope, for the overlay and for the horizon, and the memory used (web: the network and the browser's cache as one source);
 - `Day state`: the steps ready of the day, the cell and step, the area and zoom, the share of reused cells, and the kept days;
 - `Agreement check`: once per shown overlay, in the background, the share of at least 50 random cells that agree with LIGHT-1 at their point.
 
@@ -342,7 +348,7 @@ The debug box never scrolls and never covers the crosshair.
 
 ### 3.10 Common states and persistence
 
-**STATE-1 Loading, unknown, empty, error.** Loading shows in place: `…` in the headline and the altitude; the faded ridge and the dotted path (INFO-6); the computing notice; the previous overlay until the new one is ready; a dotted sun line; `Searching…`; a download's status. Unknown shows as `unknown`, hatching or a dotted sun line (PRIN-2). An empty list or an absent value is said in words. An error appears as text next to what it concerns, never as an error dialog.
+**STATE-1 Loading, unknown, empty, error.** Loading shows in place: `…` in the headline, the altitude and the slope; the faded ridge and the dotted path (INFO-6); the computing notice; the previous overlay until the new one is ready; a dotted sun line; `Searching…`; a download's status. Unknown shows as `unknown`, hatching or a dotted sun line (PRIN-2). An empty list or an absent value is said in words. An error appears as text next to what it concerns, never as an error dialog.
 
 **STATE-2 Offline notice.** Offline means no working internet (web: what the browser reports). While offline, the map screen shows `You are offline. Map tiles may be missing.`, which is not styled as an error and blocks nothing. Within 5 s of the network's return the notice disappears and the visible tiles that failed are requested again, without user action, within the limits of section 5. Web: `Loading slowed to spare the free map servers.` shows while the website's own request limits (NETW-4) have held a needed request back for 2 s or more; the offline notice wins over it.
 
@@ -419,7 +425,7 @@ On a device whose map view is within ±15 % of 340 000 pt², the budgets of work
 | Saved places matching a changed text, with 20 000 saved places | ≤ 50 ms |
 | An answer of 10 results, parsed, saved and listed | ≤ 50 ms |
 
-**BUDGET-5 Data volume.** In the Alps, at the reference setup, with nothing stored: an altitude MUST read at most 4 elevation tiles of zoom 12; a horizon SHOULD read at most 53 elevation tiles (about 7 MB); a new screen's overlay SHOULD read at most 70 (about 10 MB).
+**BUDGET-5 Data volume.** In the Alps, at the reference setup, with nothing stored: an altitude and its slope together MUST read at most 4 elevation tiles of zoom 12; a horizon SHOULD read at most 53 elevation tiles (about 7 MB); a new screen's overlay SHOULD read at most 70 (about 10 MB).
 
 **BUDGET-6 Memory.** On the reference device the app is never stopped for lack of memory while it computes a horizon, an overlay or a whole day, and it keeps the recall of BUDGET-4.
 
@@ -463,7 +469,7 @@ Search results end with `Search: Photon by komoot, © OpenStreetMap contributors
 | Requests | Limit |
 | --- | --- |
 | Map tiles for the map | 20 in progress |
-| Elevation tiles for altitude, horizon and overlay | 5 in progress |
+| Elevation tiles for altitude, slope, horizon and overlay | 5 in progress |
 | Region downloads (apps) | 2 in progress and 5 started in any second, on top of the above; map and elevation requests for browsing never wait for them |
 | Photon | 1 in progress (FIND-2) |
 

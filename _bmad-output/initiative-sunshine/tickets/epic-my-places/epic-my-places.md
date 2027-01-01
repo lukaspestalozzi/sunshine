@@ -12,13 +12,11 @@ companions:
   - _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md
   - _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md
 after: []
-refined: false
+refined: true
 risk: medium
 ---
 
 # My places
-
-Draft of 31 December 2026. It binds once Q has approved it.
 
 ![The plan's picture](../../ux-system-sunshine/mockups/17-my-places.png)
 
@@ -121,12 +119,12 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 
 ## Notes
 
-- Open question: 3 — Should `My places` go into the phone's backup? a) No (recommended: a saved place can be a home or the place where the user stood, and PRIVACY-3 keeps such data off the servers of Google and Apple. A new phone then starts without them). b) Yes, so that they move to a new phone.
-- Decision needed with the plan: 1.2 of the spec and "Never" in the plan lose the word bookmarks, and section 3.7 gets rules for `My places`.
-- Decision needed with the plan: the name `My places`. The spec already calls the kept search results "saved places", so that word would mean two things. CFG-1, CFG-2, FIND-3, FIND-5, FIND-8 and the app's texts say `searches` there.
-- Decision needed with the plan: AD-10 and the port change. Clearing the searches deletes the whole database today, so `My places` get one of their own. Saving says whether it worked, reading says when it failed, and the places are read at the start without holding up the first frame, because the map shows them.
-- Decision needed with the plan: it comes after the winter map, because both change the layers of the map, the port and the storage of the shells.
-- Decision needed with the plan: no star button on the map. The panel stays free of buttons, and with the longer coordinate formats the search pill has no room for one on a phone.
+- Decision: 2027-01-01 — Q approved the plan with its picture ("1a,2b,3a,4a"). `My places` stay out of the phone's backup. A saved place can be a home or the place where the user stood, and PRIVACY-3 keeps such data off the servers of Google and Apple. A new phone starts without them.
+- Decision: 2027-01-01 — 1.2 of the spec and "Never" in the plan lose the word bookmarks, and section 3.7 gets rules for `My places`.
+- Decision: 2027-01-01 — The name `My places`. The spec already calls the kept search results "saved places", so that word would mean two things. CFG-1, CFG-2, FIND-3, FIND-5, FIND-8 and the app's texts say `searches` there.
+- Decision: 2027-01-01 — AD-10 and the port change. Clearing the searches deletes the whole database today, so `My places` get one of their own. Saving says whether it worked, reading says when it failed, and the places are read at the start without holding up the first frame, because the map shows them.
+- Decision: 2027-01-01 — It comes after the winter map, because both change the layers of the map, the port and the storage of the shells.
+- Decision: 2027-01-01 — No star button on the map. The panel stays free of buttons, and with the longer coordinate formats the search pill has no room for one on a phone.
 - Assumption: A horizon has 1440 directions with two values each, so 50 places take about 0.6 MB. The ground doesn't change, so it serves every day.
 - Assumption: A place needs up to 53 elevation tiles once (BUDGET-5), and most of them are there already, because the horizon was computed before the user saved it. Saving keeps that horizon.
 - Risk: A browser can delete the website's data, in Safari after some days without a visit. The website can't promise to keep places as long as the apps do. The story checks what the browsers do today.

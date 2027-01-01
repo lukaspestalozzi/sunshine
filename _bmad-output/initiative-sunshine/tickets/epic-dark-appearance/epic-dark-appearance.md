@@ -12,13 +12,11 @@ companions:
   - _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md
   - _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md
 after: []
-refined: false
+refined: true
 risk: medium
 ---
 
 # Dark appearance
-
-Draft of 31 December 2026. It binds once Q has approved it.
 
 ![The plan's picture](../../ux-system-sunshine/mockups/18-dark.png)
 
@@ -108,10 +106,10 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 
 ## Notes
 
-- Open question: 4 — What happens to the map in the dark? a) It is dimmed, as in the picture (recommended: it covers most of the screen, so a bright map would undo the rest). b) It keeps its full brightness, and only the panel, the pages and the buttons turn dark.
-- Decision needed with the plan: 1.2 of the spec and "Never" in the plan lose the dark appearance, LOOK-1 gets a second column of colours, and CFG-1 gets the setting. In DESIGN.md the map no longer keeps its own colours in the dark.
-- Decision needed with the plan: it is the last of the four, so that the new parts of the other three get their dark look once.
-- Decision needed with the plan: `Same as device` is the default. A user whose phone is dark sees Sunshine dark after the update.
+- Decision: 2027-01-01 — Q approved the plan with its picture ("1a,2b,3a,4a"). The map is dimmed in the dark, as in the picture. It covers most of the screen, so a bright map would undo the rest.
+- Decision: 2027-01-01 — 1.2 of the spec and "Never" in the plan lose the dark appearance, LOOK-1 gets a second column of colours, and CFG-1 gets the setting. In DESIGN.md the map no longer keeps its own colours in the dark.
+- Decision: 2027-01-01 — It is the last of the four, so that the new parts of the other three get their dark look once.
+- Decision: 2027-01-01 — `Same as device` is the default. A user whose phone is dark sees Sunshine dark after the update.
 - Assumption: The shade needs a colour of its own in the dark. Calculated for white ground at 60 % opacity: sun and shade differ by 2.6:1 today. On a map dimmed to 55 % the same blue leaves only 1.4:1, and #0B1C33 gives 2.7:1. The picture uses that value.
 - Assumption: The map is dimmed to 55 % of its brightness. Q judges the value on the phone.
 - Risk: The launch screen follows the phone, not the setting, because the system draws it before the app runs. Android can be told from version 12 on. On Android 10 and 11, and on an iPhone, a user who chose the other appearance sees the phone's colour for a moment.

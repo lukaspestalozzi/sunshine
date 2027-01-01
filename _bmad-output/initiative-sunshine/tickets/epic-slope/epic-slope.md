@@ -12,13 +12,11 @@ companions:
   - _bmad-output/initiative-sunshine/arch-spine-sunshine/arch-spine-sunshine.md
   - _bmad-output/initiative-sunshine/ux-system-sunshine/DESIGN.md
 after: []
-refined: false
+refined: true
 risk: low
 ---
 
 # Slope at the crosshair
-
-Draft of 31 December 2026. It binds once Q has approved it.
 
 ![The plan's picture](../../ux-system-sunshine/mockups/15-slope.png)
 
@@ -56,10 +54,10 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 
 **The slope**
 
-- **E08-REQ-01 (OKR-4) — Steepness and direction:** The app shall show the steepness of the ground at the crosshair in whole degrees and the 8-point direction in which it falls, such as `23° E`. (new rule beside INFO-1)
-- **E08-REQ-02 — How it is measured:** The app shall calculate the slope from the heights of zoom 12 around the crosshair, over a distance of about 26 m. (TERR-1, TERR-2)
-- **E08-REQ-03 — Right enough:** At 93 % or more of the points in each of the two test areas, the app shall agree with swisstopo's slope map on whether the ground is steeper than 30°.
-- **E08-REQ-04 — Level ground:** IF the steepness rounds to 0°, THEN the app shall show `0°` without a direction.
+- **E08-REQ-01 (OKR-4) — Steepness and direction:** The app shall show the steepness of the ground at the crosshair in whole degrees and the 8-point direction in which it falls, such as `23° E`. (INFO-12, TERR-6)
+- **E08-REQ-02 — How it is measured:** The app shall calculate the slope from the heights of zoom 12 around the crosshair, over a distance of about 26 m. (TERR-6)
+- **E08-REQ-03 — Right enough:** At 93 % or more of the points in each of the two test areas, the app shall agree with swisstopo's slope map on whether the ground is steeper than 30°. (TERR-6)
+- **E08-REQ-04 — Level ground:** IF the steepness rounds to 0°, THEN the app shall show `0°` without a direction. (INFO-12)
 - **E08-REQ-05 — Follows the crosshair:** WHILE its tiles are in memory, the app shall change the slope in the same frame as the altitude. (INFO-1, BUDGET-3)
 - **E08-REQ-06 — Few tiles:** The app shall need at most the 4 elevation tiles that BUDGET-5 allows for the altitude, slope included.
 - **E08-REQ-07 — Loading and unknown:** IF a height it needs is loading or unavailable, THEN the app shall show the slope as `…` or as `unknown`. (PRIN-2, STATE-1)
@@ -107,9 +105,12 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 
 ## Notes
 
-- Open question: 1 — Where does the slope stand? a) Beside the altitude and in the details (recommended: it is seen without opening anything). b) In the details only, so that the label on the map stays short.
-- Decision needed with the plan: the spec gets a rule for the slope and one for `Sun on slope`, and INFO-9 gets the row. Nothing under "Never" changes.
+- Decision: 2027-01-01 — Q approved the plan with its picture ("1a,2b,3a,4a"). The slope stands beside the altitude at the crosshair and in the details, so that it is seen without opening anything.
+- Decision: 2027-01-01 — The spec gets a rule for the slope and one for `Sun on slope`, and INFO-9 gets the row. Nothing under "Never" changes.
+- Decision: 2027-01-01 — Spec draft 0.27 holds the rules: TERR-6, LIGHT-4, INFO-12 and the row in INFO-9. DESIGN.md holds the look. The version is 0.16.0.
+- Decision: 2027-01-01 — In shade and at night `Sun on slope` is `none`, also where the slope is unknown, because no sun meets the ground there whatever it looks like (E08-REQ-09 goes before E08-REQ-10).
+- Decision: 2027-01-01 — While altitude and slope are both loading or both unknown, the label at the crosshair shows one `…` or `unknown` for the two. A screen reader hears both.
 - Assumption: Zoom 12 is the right source. On 31 December 2026 the slopes of one zoom-12 tile each at Lauterbrunnen and at Davos were compared with swisstopo's layer `Slope classes over 30°`. Zoom 12 agreed on "steeper than 30°" at 94.6 % and 94.3 % of the points, zoom 13 at 94.2 % and 94.0 %, zoom 14 at 91.4 % and 91.3 %. So the coarser heights are at least as good here, and they are loaded for the altitude anyway.
-- Assumption: The reference values are a new pinned file, taken once from swisstopo's layer. The approved cases stay as they are.
+- Assumption: The reference values are pinned in two new cases, `ref-84` and `ref-85`, taken once from swisstopo's layer, with one more pinned tile for Davos. So they run on all three platforms like the other cases. The approved cases stay as they are.
 - Risk: The value is an average over about 26 m. A small cliff or a gully inside that distance reads less steep than it is. Against a 13 m measurement from the finest heights, half of the points were within 2° and 5 % were 7° to 10° or more off.
 - Risk: On a phone on its side the details have little room (112 pt). The story has to show that one more row fits there, or let the details scroll as INFO-3 allows.
