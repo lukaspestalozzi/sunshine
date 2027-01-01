@@ -53,7 +53,9 @@ final class BackgroundTests: XCTestCase {
             let store = TileStore(folder.appending(path: "\(server.rawValue).db"), limitBytes: 1 << 30)
             loaders[server] = KeptTiles(Gate(userAgent: "Tests", limits: server.limits), server: server, store: store) { true }.loader
         }
-        regions = Regions(folder.appending(path: "regions/regions.json"), loaders, isOnline: { true }, isStorageLow: { false })
+        let winter = loaders.removeValue(forKey: .winter)!
+        regions = Regions(
+            folder.appending(path: "regions/regions.json"), loaders, winter: winter, isOnline: { true }, isStorageLow: { false })
         background = Background(regions, scheduler)
         regions.changed = { [background] in background!.look() }
         background.comeToFront()

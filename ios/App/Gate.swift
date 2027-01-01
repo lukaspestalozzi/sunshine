@@ -6,6 +6,12 @@ struct Answer {
     let body: Data
 }
 
+/// At most so many requests begin in any time of this length.
+struct Rate {
+    let count: Int
+    let time: Duration
+}
+
 struct Limits {
     /// NETW-4
     let inProgress: Int
@@ -13,6 +19,8 @@ struct Limits {
     /// after its start.
     let timeout: Duration
     var mustBeComplete = false
+    /// NETW-4
+    var rate: Rate?
 }
 
 /// Sends every request to one server and keeps its limits (AD-4, NETW-1 to NETW-9). The website has the same gate in
@@ -96,6 +104,8 @@ final class Gate: NSObject {
     private var cutOff: [Request] = []
     private var isInFront = true
     private var inProgress: [Int: Request] = [:]
+    /// When the last ones began, for the rate: at most as many as it allows at once.
+    private var starts: [ContinuousClock.Instant] = []
     /// Those of a download, from their begin on. They have limits of their own, so that nothing else waits for them.
     private var downloads: [Request] = []
     /// When the last one of them began, and until when the download waits by itself.
@@ -181,15 +191,23 @@ final class Gate: NSObject {
     private func pump() {
         wakeUp?.cancel()
         while !waiting.isEmpty, inProgress.values.count(where: { !$0.isOfDownload }) < limits.inProgress {
-            if ContinuousClock.now < pausedUntil {
-                wakeUp = Task { [pausedUntil] in
-                    try? await Task.sleep(until: pausedUntil)
+            let next = max(pausedUntil, freeFrom)
+            if ContinuousClock.now < next {
+                wakeUp = Task {
+                    try? await Task.sleep(until: next)
                     if !Task.isCancelled { pump() }
                 }
                 return
             }
+            if let rate = limits.rate { starts = starts.suffix(rate.count - 1) + [.now] }
             start(waiting.removeFirst())
         }
+    }
+
+    /// When the rate allows the next request.
+    private var freeFrom: ContinuousClock.Instant {
+        guard let rate = limits.rate, starts.count == rate.count else { return .now }
+        return starts[0] + rate.time
     }
 
     private func start(_ request: Request) {

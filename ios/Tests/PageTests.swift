@@ -340,6 +340,39 @@ final class PageTests: XCTestCase {
         try await assertCounts(network: 1, storage: 0, on: screen)
     }
 
+    /// E09-REQ-16, REG-1, REG-7: what the page asks for, whichever map it shows.
+    func testATileOfTheWinterMapComesFromTheNetworkAndThenFromTheStorage() async throws {
+        let screen = try await screen()
+        defer { screen.internet.set(true) }
+        func answer(_ kind: String) async throws -> [String] {
+            let script = """
+                const { status, headers } = await fetch(path);
+                return [String(status), headers.get('Content-Type'), headers.get('Sunshine-From') ?? ''];
+                """
+            let path = "\(kind)/winter/12/2138/1446"
+            return try await screen.webView.callAsyncJavaScript(script, arguments: ["path": path], contentWorld: .page) as! [String]
+        }
+        func bytes() async throws -> Int { try await run("return window.sunshineRegions.bytes.winter", on: screen) as! Int }
+        let before = try await answer("stored")
+        XCTAssertEqual(before[0], "503")
+        let none = try await bytes()
+        XCTAssertEqual(none, 0)
+        let first = try await answer("tiles")
+        XCTAssertEqual(first, ["200", "image/jpeg", "network"])
+        try await eventually("its bytes") { try await bytes() > 0 }
+        screen.internet.set(false)
+        for kind in ["tiles", "stored"] {
+            let offline = try await answer(kind)
+            XCTAssertEqual(offline, ["200", "image/jpeg", "storage"])
+        }
+        let asked = try await TileServer.winterLog().map(\.path)
+        XCTAssertEqual(asked, ["/12/2138/1446.jpeg"])
+        try await run("webkit.messageHandlers.sunshineClearTiles.postMessage('')", on: screen)
+        try await eventually("no bytes") { try await bytes() == 0 }
+        let cleared = try await answer("stored")
+        XCTAssertEqual(cleared[0], "503")
+    }
+
     private func cardIsOpen(_ screen: PageScreen) async throws -> Bool {
         try await screen.webView.evaluateJavaScript("document.querySelector('.card') !== null") as! Bool
     }

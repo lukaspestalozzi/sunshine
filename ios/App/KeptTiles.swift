@@ -16,7 +16,7 @@ enum TileAnswer {
 @MainActor
 final class KeptTiles {
     /// NETW-5: how long a tile is fresh when the server says nothing.
-    private static let defaultFresh: TimeInterval = 7 * 24 * 60 * 60
+    nonisolated static let sevenDays: TimeInterval = 7 * 24 * 60 * 60
 
     let gate: Gate
     private let server: Server
@@ -38,7 +38,7 @@ final class KeptTiles {
         Task {
             let kept = await store.find(id)
             if request.isDropped { return }
-            if let kept, .now < kept.freshUntil || !isOnline() || kept.isOfRegion {
+            if let kept, .now < kept.freshUntil || !isOnline() || kept.isOfRegion || server.fresh != nil {
                 answer(kept.answer(from: .storage))
                 if kept.freshUntil <= .now, isOnline() { loader.renew(id) }
                 return
@@ -119,7 +119,7 @@ final class KeptTiles {
     private func read(_ said: Answer, _ kept: KeptTile?) -> KeptTile? {
         let etag = said.response.value(forHTTPHeaderField: "ETag")
         let lastModified = said.response.value(forHTTPHeaderField: "Last-Modified")
-        let freshUntil = Self.freshUntil(said.response)
+        let freshUntil = server.fresh.map { Date(timeIntervalSinceNow: $0) } ?? Self.freshUntil(said.response)
         switch said.response.statusCode {
         case 200 where server.isPicture(said.body):
             return KeptTile(data: said.body, freshUntil: freshUntil, etag: etag, lastModified: lastModified)
@@ -138,7 +138,7 @@ final class KeptTiles {
             let age = response.value(forHTTPHeaderField: "Age").flatMap { TimeInterval($0) } ?? 0
             return Date(timeIntervalSinceNow: TimeInterval(maxAge.1)! - age)
         }
-        guard let expires = response.value(forHTTPHeaderField: "Expires") else { return Date(timeIntervalSinceNow: defaultFresh) }
+        guard let expires = response.value(forHTTPHeaderField: "Expires") else { return Date(timeIntervalSinceNow: sevenDays) }
         // What is no date, such as 0, is in the past (RFC 9111).
         return Gate.date(expires) ?? .now
     }

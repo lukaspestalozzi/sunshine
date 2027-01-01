@@ -225,6 +225,45 @@ final class MapUITests: PhoneTestCase {
         XCTAssertEqual(requests, [])
     }
 
+    /// E09-REQ-02 to E09-REQ-06, E09-REQ-15, E09-REQ-16, KEEP-1
+    func testTheSwissWinterMapIsThereAfterARestartWithoutNetwork() async throws {
+        launch()
+        try await TileServer.mapTilesArrive()
+        sleep(1)
+        let before = colours()
+        try await TileServer.reset()
+        control("Map layers").tap()
+        XCTAssertTrue(control("Swiss winter map").waitForExistence(timeout: 10))
+        XCTAssertTrue(control("OpenTopoMap").exists)
+        sleep(1)
+        add(picture("map-layers"))
+        control("Swiss winter map").tap()
+        // A choice leaves the card open.
+        control("Close").tap()
+        XCTAssertTrue(control("Swiss winter map").waitForNonExistence(timeout: 10))
+        try await TileServer.mapTilesArrive(in: TileServer.winterLog)
+        let zooms = try await TileServer.winterLog().map { $0.path.split(separator: "/")[0] }
+        XCTAssertEqual(Set(zooms), ["12"])
+        let others = try await TileServer.log().map(\.path)
+        XCTAssertEqual(others, [])
+        // Each of the tests' tiles has a colour of its own.
+        for _ in 0..<20 where zip(colours(), before).contains(where: ==) { sleep(1) }
+        sleep(1)
+        let (view, map) = (coordinates, colours())
+        XCTAssertFalse(zip(map, before).contains(where: ==), "\(map) in place of \(before)")
+        add(picture("winter-map"))
+        leaveAndEnd()
+        try await TileServer.reset()
+        app.launchArguments.append("--offline")
+        app.launch()
+        XCTAssertTrue(app.staticTexts[view].waitForExistence(timeout: 60))
+        for _ in 0..<20 where colours() != map { sleep(1) }
+        XCTAssertEqual(colours(), map)
+        add(picture("winter-map-offline"))
+        let requests = try await TileServer.log() + TileServer.winterLog()
+        XCTAssertEqual(requests.map(\.path), [])
+    }
+
     /// E01-REQ-29, APPLE-3
     func testAfterIOSEndedTheAppTheUserFindsItAsItWas() {
         launch()
