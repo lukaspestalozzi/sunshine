@@ -294,6 +294,7 @@ test('E02-REQ-18, SRC-2: the sources, the licences and their links, which open o
   await sunshine.entry('Sources and licences').click();
   await expect(sunshine.front.locator('> p')).toHaveText([
     'Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)',
+    'Swiss winter map: © swisstopo',
     'Elevation: © Mapterhorn and its sources',
     'Search: Photon by komoot, © OpenStreetMap contributors',
     'Icons: Material Symbols (Apache License 2.0)',
@@ -304,6 +305,7 @@ test('E02-REQ-18, SRC-2: the sources, the licences and their links, which open o
     ['OpenStreetMap', 'https://www.openstreetmap.org/copyright', '_blank'],
     ['OpenTopoMap', 'https://opentopomap.org/', '_blank'],
     ['CC-BY-SA', 'https://creativecommons.org/licenses/by-sa/3.0/', '_blank'],
+    ['swisstopo', 'https://www.swisstopo.admin.ch/', '_blank'],
     ['Mapterhorn', 'https://mapterhorn.com/attribution/', '_blank'],
     ['Photon', 'https://photon.komoot.io/', '_blank'],
     ['OpenStreetMap', 'https://www.openstreetmap.org/copyright', '_blank'],

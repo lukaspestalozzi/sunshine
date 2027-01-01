@@ -32,6 +32,8 @@ const labelBottom = computed(() => boxes.value.get('label')?.bottom);
 /** What of the width the picture can use: the phone's own edges are free (VIEW-10), in pt from the left. */
 export const safeWidth = computed(() => ({ left: roomLeft.value, right: roomRight.value }));
 
+/** The free space at both sides of the sun's time, in pt. */
+export const LABEL_PAD = 6;
 /** The width of the sun's time. */
 export const labelWidth = computed(() => 3.75 * panelSize.value.rem);
 /** From the disc of the sun to the upper edge of its time. */
@@ -62,6 +64,18 @@ export const ground = computed(() => {
   };
 });
 
+const COLUMN: readonly BoxName[] = ['overlay', 'location', 'layers'];
+/**
+ * Where the sun's time ends at the right. In a low window, where buttons stand at its height, it ends before them, but it
+ * never moves over the label at the crosshair for that (VIEW-11).
+ */
+export const lastOfTime = computed(() => {
+  const isBeside = (name: BoxName) => (boxes.value.get(name)?.bottom ?? 0) > ground.value.top;
+  const buttons = COLUMN.filter(isBeside).map((name) => (boxes.value.get(name) as DOMRect).left);
+  const label = isBeside('label') ? (boxes.value.get('label') as DOMRect).right + labelWidth.value + 2 + LABEL_PAD : 0;
+  return Math.min(roomRight.value, Math.max(label, Math.min(...buttons)));
+});
+
 const HEAD: readonly BoxName[] = ['pill', 'information', 'notice'];
 const headBottom = computed(() => Math.max(...HEAD.map((name) => boxes.value.get(name)?.bottom ?? 0)));
 
@@ -78,7 +92,8 @@ export const labelPlace = computed(() => {
     crosshair: { x: (crosshair.left + crosshair.right) / 2, y: layout.value.crosshairTop },
     room,
     headBottom: headBottom.value,
-    buttons: [all.get('overlay'), all.get('location')].filter((one) => one !== undefined),
+    pill: all.get('pill'),
+    buttons: COLUMN.map((name) => all.get(name)).filter((one) => one !== undefined),
     hasNotice: all.has('notice') && !all.has('card'),
   });
   if (JSON.stringify(place) !== JSON.stringify(lastPlace)) lastPlace = place;

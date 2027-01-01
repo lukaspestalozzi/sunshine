@@ -16,6 +16,7 @@ const DEFAULTS = {
   tiles: false,
   dayState: false,
   agreementCheck: false,
+  map: 'OpenTopoMap',
   overlay: false,
   detailsOpen: false,
   hintDismissed: false,
@@ -34,6 +35,7 @@ const OTHERS = {
   tiles: true,
   dayState: true,
   agreementCheck: true,
+  map: 'Swiss winter map',
   overlay: true,
   detailsOpen: true,
   hintDismissed: true,
@@ -46,8 +48,8 @@ test.each([
   'null',
   '[]',
   '{}',
-  '{"coordinates":"decimal","keepScreenOn":"true","startAt":"Here","browsedTilesLimit":"64 MiB","reuseSearches":"2 days","overlayOpacity":65,"shadeResolution":"Slow","customCell":9,"customStep":"5","timings":"on","tiles":0,"dayState":"yes","agreementCheck":1,"overlay":"on","detailsOpen":"yes","hintDismissed":1}',
-  '{"coordinates":null,"keepScreenOn":1,"startAt":["Alps overview"],"browsedTilesLimit":128,"reuseSearches":30,"overlayOpacity":"60","shadeResolution":2,"customCell":2.5,"customStep":25,"timings":null,"tiles":{},"dayState":null,"agreementCheck":[],"overlay":null,"detailsOpen":null,"hintDismissed":[]}',
+  '{"coordinates":"decimal","keepScreenOn":"true","startAt":"Here","browsedTilesLimit":"64 MiB","reuseSearches":"2 days","overlayOpacity":65,"shadeResolution":"Slow","customCell":9,"customStep":"5","timings":"on","tiles":0,"dayState":"yes","agreementCheck":1,"map":"Winter","overlay":"on","detailsOpen":"yes","hintDismissed":1}',
+  '{"coordinates":null,"keepScreenOn":1,"startAt":["Alps overview"],"browsedTilesLimit":128,"reuseSearches":30,"overlayOpacity":"60","shadeResolution":2,"customCell":2.5,"customStep":25,"timings":null,"tiles":{},"dayState":null,"agreementCheck":[],"map":1,"overlay":null,"detailsOpen":null,"hintDismissed":[]}',
 ])('E02-REQ-16, STATE-4: %s gives the defaults of CFG-1', (kept) => {
   restoreSettings(JSON.stringify(OTHERS));
   expect(now()).toEqual(OTHERS);
@@ -96,14 +98,15 @@ test('E02-REQ-15: every change is kept at once, and comes back', () => {
   settings.customStep.value = 20;
   settings.dayState.value = true;
   settings.agreementCheck.value = true;
+  settings.map.value = 'Swiss winter map';
   settings.overlay.value = true;
   settings.detailsOpen.value = true;
   settings.hintDismissed.value = true;
-  expect(kept.length).toBe(16);
+  expect(kept.length).toBe(17);
   const chosen = now();
   restoreSettings(null);
   expect(now()).toEqual(DEFAULTS);
-  restoreSettings(kept[15] as string);
+  restoreSettings(kept[16] as string);
   expect(now()).toEqual(chosen);
 });
 

@@ -4,13 +4,12 @@ import { daylight, type Interval, shownSpan, sunEvents } from '../core/sun';
 import type { Sun } from '../state/sun';
 import { selectedTime } from '../state/time';
 import { selectedLocation } from '../state/view';
-import { ground, labelHeight, labelWidth, panelSize, safeWidth } from './ground';
+import { ground, LABEL_PAD, labelHeight, labelWidth, lastOfTime, panelSize, safeWidth } from './ground';
 import { layout } from './layout';
 import { reducedMotion } from './motion';
 
 /** The path keeps this distance from both edges; the ridge runs to them (DESIGN.md). */
 const PAD = 14;
-const LABEL_PAD = 6;
 /** From the middle of the crosshair to the sun's time beside it, at least. */
 const BESIDE_CROSSHAIR = 16;
 /** The flat band where the terrain is unknown. */
@@ -77,7 +76,7 @@ export function drawPicture({ day, events, place, parts }: Pick<Sun, 'day' | 'ev
     const y = -edgeAt(instant, selectedLocation.value) * drawn.value.scale;
     const ridgeTop = -heightAt(drawn.value, x);
     const labelTop = Math.min(y - 10, ridgeTop) - labelHeight.value;
-    const [first, last] = [safeWidth.value.left + LABEL_PAD, safeWidth.value.right - LABEL_PAD - labelWidth.value];
+    const [first, last] = [safeWidth.value.left + LABEL_PAD, lastOfTime.value - LABEL_PAD - labelWidth.value];
     const left = x - labelWidth.value / 2;
     // In a very low window with large text, the time comes as high as the crosshair. It stands beside it then (VIEW-7).
     const crosshair = { x: width.value / 2, y: layout.value.crosshairTop - ground.value.zero };

@@ -399,7 +399,8 @@ main[data-card-room='false']:has(.card) {
   box-shadow: var(--shadow);
 }
 
-.open-location {
+.open-location,
+.open-layers {
   position: absolute;
   top: calc(2px + var(--switch) + var(--apart));
   right: 0;
@@ -412,8 +413,20 @@ main[data-card-room='false']:has(.card) {
   box-shadow: var(--shadow);
 }
 
+.open-layers {
+  top: calc(2px + var(--switch) + var(--spacing-touch) + 2 * var(--apart));
+}
+
 .wide .open-location {
   top: calc(var(--spacing-touch) + var(--switch) + 2 * var(--apart));
+}
+
+.wide .open-layers {
+  top: calc(2 * var(--spacing-touch) + var(--switch) + 3 * var(--apart));
+}
+
+.side .open-layers {
+  top: calc(var(--switch) + var(--apart));
 }
 
 .side .open-location {
@@ -710,7 +723,11 @@ button.information {
   }
 
   .side .card {
-    --card-top: calc(var(--crosshair-top) + var(--label-end) + 8px - var(--top-edge));
+    /* Under the label and under the last button. */
+    --card-top: max(
+      calc(var(--crosshair-top) + var(--label-end) + 8px - var(--top-edge)),
+      calc(var(--switch) + var(--apart) + var(--spacing-touch) + var(--spacing-2))
+    );
     position: absolute;
     top: var(--card-top);
     left: calc(var(--half) + 15px - var(--left-edge));

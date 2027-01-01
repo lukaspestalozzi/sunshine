@@ -10,6 +10,7 @@ import { browserShelves } from './shelves';
 const ADDRESSES: Record<TileSource, (tile: string) => string> = {
   map: (tile) => `https://tile.opentopomap.org/${tile}.png`,
   elevation: (tile) => `https://tiles.mapterhorn.com/${tile}.webp`,
+  winter: (tile) => `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe-winter/default/current/3857/${tile}.jpeg`,
 };
 const PHOTON = 'https://photon.komoot.io/api/';
 
@@ -19,7 +20,12 @@ const SETTINGS = 'sunshine2:settings';
 
 /** The website sends its requests itself, through one gate per server and tab (AD-4). */
 export function website(): Port {
-  const gates = { map: new Gate(LIMITS.map), elevation: new Gate(LIMITS.elevation), search: new Gate(LIMITS.search) };
+  const gates = {
+    map: new Gate(LIMITS.map),
+    elevation: new Gate(LIMITS.elevation),
+    winter: new Gate(LIMITS.winter),
+    search: new Gate(LIMITS.search),
+  };
   const isOnline = signal(navigator.onLine);
   for (const change of ['online', 'offline']) {
     window.addEventListener(change, () => {

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { formatPosition } from '../core/coordinates';
 import type { Port, Trail } from '../platform/port';
 import type { GroundHere } from '../state/altitude';
+import type { Maps } from '../state/maps';
 import type { MyLocation } from '../state/my-location';
 import type { Overlay } from '../state/overlay';
 import type { Regions } from '../state/regions';
@@ -19,9 +20,11 @@ import { DebugBox } from './DebugBox';
 import { ground, hasCardRoom, hasHintRoom, labelPlace } from './ground';
 import { Hint } from './Hint';
 import { Icon } from './Icon';
+import { LayersButton } from './LayersButton';
 import { LocationButton } from './LocationButton';
 import { isMapOpen, layout, layoutOf } from './layout';
 import { MapInformation } from './MapInformation';
+import { MapLayers } from './MapLayers';
 import { MapView } from './MapView';
 import { zoomBy } from './motion';
 import { Notice } from './Notice';
@@ -44,11 +47,12 @@ interface AppProps {
   readonly overlay: Overlay;
   readonly search: Search;
   readonly location: MyLocation;
+  readonly maps: Maps;
   /** Only where the platform keeps tiles. */
   readonly regions: Regions | undefined;
 }
 
-export function App({ port, groundHere, sun, sunOnSlope, overlay, search, location, regions }: AppProps) {
+export function App({ port, groundHere, sun, sunOnSlope, overlay, search, location, maps, regions }: AppProps) {
   const { trail, keepScreenOn, keptTiles } = port;
   const coordinates = useComputed(() => formatPosition(camera.value, settings.coordinates.value).split(/(?<=,) /));
   const first = useComputed(() => coordinates.value[0]);
@@ -104,7 +108,7 @@ export function App({ port, groundHere, sun, sunOnSlope, overlay, search, locati
       }}
     >
       <div class="screen" inert={page !== undefined && !isWide}>
-        <MapView port={port} overlay={overlay} location={location} />
+        <MapView port={port} overlay={overlay} location={location} maps={maps} />
         <SunLine sun={sun} picture={picture} />
         <svg class="crosshair" ref={box('crosshair')} viewBox="-12 -12 24 24" aria-hidden="true">
           <circle class="halo" r="9" />
@@ -132,6 +136,7 @@ export function App({ port, groundHere, sun, sunOnSlope, overlay, search, locati
               <div class="column">
                 <OverlaySwitch isComputing={overlay.isComputing} />
                 <LocationButton location={location} />
+                <LayersButton open={() => trail.open('layers')} />
               </div>
               <button
                 type="button"
@@ -141,12 +146,12 @@ export function App({ port, groundHere, sun, sunOnSlope, overlay, search, locati
                 aria-expanded={informationOpen}
                 onClick={toggleInformation}
               >
-                {texts.attribution}
+                {texts.attributions[!maps.hasWinter.value ? 'openTopoMap' : maps.hasOpenTopoMap.value ? 'both' : 'winter']}
               </button>
-              <Notice port={port} overlay={overlay} location={location} />
+              <Notice port={port} overlay={overlay} location={location} maps={maps} />
             </div>
             {informationOpen.value ? (
-              <MapInformation />
+              <MapInformation maps={maps} />
             ) : (
               !settings.hintDismissed.value && hasHintRoom.value && <Hint />
             )}
@@ -161,6 +166,7 @@ export function App({ port, groundHere, sun, sunOnSlope, overlay, search, locati
         </div>
         <Panel port={port} sun={sun} slope={groundHere.slope} sunOnSlope={sunOnSlope} picture={picture} />
       </div>
+      {trail.steps.value.includes('layers') && <MapLayers back={trail.back} />}
       <SearchPage port={port} search={search} />
       <Settings port={port} search={search} location={location} regions={regions} />
       {keptTiles && regions && <OfflineMaps port={port} keptTiles={keptTiles} regions={regions} />}

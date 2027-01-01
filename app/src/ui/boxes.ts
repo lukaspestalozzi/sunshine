@@ -1,7 +1,7 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals';
 
 /** What floats on the map. */
-export type BoxName = 'room' | 'pill' | 'search' | 'settings' | 'overlay' | 'location' | 'information' | 'notice' | 'crosshair' | 'label' | 'card' | 'debug';
+export type BoxName = 'room' | 'pill' | 'search' | 'settings' | 'overlay' | 'location' | 'layers' | 'information' | 'notice' | 'crosshair' | 'label' | 'card' | 'debug';
 
 const elements = new Map<BoxName, Element>();
 const changes = signal(0);

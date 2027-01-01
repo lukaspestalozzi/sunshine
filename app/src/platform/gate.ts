@@ -28,6 +28,12 @@ export const LIMITS: Record<TileSource | 'search', Limits> = {
     ],
     timeoutMs: 20_000,
   },
+  // Its server allows 1200 requests a minute.
+  winter: {
+    inProgress: 20,
+    rates: [{ count: 900, ms: 60_000 }],
+    timeoutMs: 10_000,
+  },
   search: {
     inProgress: 1,
     rates: [

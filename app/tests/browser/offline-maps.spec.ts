@@ -100,16 +100,19 @@ test('E07-REQ-02, E07-REQ-25: the page without a region, and the storage used', 
       - heading "Offline maps" [level=1]
       - button "Download visible area"
       - paragraph: ${COST}
+      - paragraph: Regions hold OpenTopoMap, not the Swiss winter map.
       - heading "Regions" [level=2]
       - paragraph: No offline regions yet
       - list
       - heading "Storage" [level=2]
       - paragraph: Map tiles 0 MiB
       - paragraph: Elevation tiles 0 MiB
+      - paragraph: Swiss winter map 0 MiB
   `);
-  await sunshine.shellSays('sunshineRegions', { bytes: { map: 27.6 * MIB, elevation: 142.4 * MIB } });
+  await sunshine.shellSays('sunshineRegions', { bytes: { map: 27.6 * MIB, elevation: 142.4 * MIB, winter: 8.6 * MIB } });
   await expect(sunshine.front).toContainText('Map tiles 28 MiB');
   await expect(sunshine.front).toContainText('Elevation tiles 142 MiB');
+  await expect(sunshine.front).toContainText('Swiss winter map 9 MiB');
 });
 
 test('E07-REQ-11, E07-REQ-14, E07-REQ-20: each region says how far it is and what it waits for', async ({ sunshine }) => {
