@@ -64,4 +64,11 @@ describe('E08-REQ-14, VIEW-11: the label at the crosshair', () => {
     const [overlay, location] = SIDE.buttons.map((button) => ({ ...button, left: button.left - 30, right: button.right - 30 }));
     expect(place({ ...SIDE, buttons: [overlay!, location!] })).toEqual({ left: 336.5, gap: 29, isTwoLines: true, isAbove: false });
   });
+
+  test('never leaves the window, however narrow the right half', () => {
+    // 16 + 3.5 · 49.92 = 190.72 pt end at 363, under both buttons.
+    const narrow = { ...SIDE, rem: 49.92, crosshair: { x: 187.5, y: 112 }, room: { ...SIDE.room, right: 375 } };
+    const buttons = [{ left: 315, right: 363, top: 12, bottom: 96 }, { left: 257, right: 305, top: 93, bottom: 141 }];
+    expect(place({ ...narrow, buttons })).toEqual({ left: expect.closeTo(160.28), gap: 37, isTwoLines: true, isAbove: false });
+  });
 });

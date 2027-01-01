@@ -80,10 +80,11 @@ export function placeOfLabel({ shape, rem, crosshair, room, headBottom, buttons,
   const usual = at(CLEAR, ONE_LINE);
   if (usual.last >= start) return place(usual, start);
   if (isRightHalf) {
-    // Beside the button in two lines, else below it.
+    // Beside the button in two lines, else below it, and only without room there further to the left.
     const low = Math.max(CLEAR, ...buttons.map((button) => button.bottom + GAP - crosshair.y));
     const others = [at(CLEAR, TWO_LINES), at(low, ONE_LINE), at(low, TWO_LINES)];
-    return place(others.find(({ last }) => last >= start) ?? at(low, TWO_LINES), start);
+    const best = others.find(({ last }) => last >= start) ?? at(low, TWO_LINES);
+    return place(best, Math.min(start, best.last));
   }
   const moved = at(CLEAR_OF_RING, ONE_LINE);
   if (moved.last >= room.left + edge) return place(moved, Math.min(start, moved.last));

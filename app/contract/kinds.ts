@@ -206,11 +206,12 @@ export const kinds: Record<string, (one: Case) => Promise<Fields>> = {
     const [z, x, y] = tile.split('/').map(Number) as [number, number, number];
     const tiles = new ElevationTiles(requestsTo(port), readHeights);
     tiles.need([{ z, x, y }]);
-    const isSteep = (row: number, column: number) => {
+    await settled(() => tiles.heights({ z, x, y }));
+    const slopeOf = (row: number, column: number) => {
       const [down, right] = [row, column].map((at) => (16 * at + 8.5) / (16 * side)) as [number, number];
       const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + down)) / 2 ** z))) * 180) / Math.PI;
       const lon = ((x + right) / 2 ** z) * 360 - 180;
-      return settled(() => slopeAt({ lat, lon }, (one) => tiles.heights(one)));
+      return slopeAt({ lat, lon }, (one) => tiles.heights(one));
     };
     const rows: string[] = [];
     for (let row = 0; row < side; row++) {
@@ -218,7 +219,7 @@ export const kinds: Record<string, (one: Case) => Promise<Fields>> = {
       for (let column = 0; column < side; column += 4) {
         let digit = 0;
         for (let point = 0; point < 4; point++) {
-          const slope = await isSteep(row, column + point);
+          const slope = slopeOf(row, column + point);
           if (slope.kind !== 'known') throw new Error(`The slope is ${slope.kind}`);
           digit = 2 * digit + (slope.value.steepness >= 30 ? 1 : 0);
         }
