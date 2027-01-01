@@ -199,6 +199,20 @@ class GateTest {
         assertEquals(false, told.poll(1, TimeUnit.SECONDS)!!.first)
     }
 
+    /** STATE-2: not for the number of requests in progress, nor for a pause of the server. */
+    @Test
+    fun onlyTheRateSlowsTheMapDown() {
+        val limits = Limits(inProgress = 1, timeoutSeconds = 10, rate = Rate(count = 900, seconds = 60))
+        val (crowded, paused) = List(2) { Gate("Tests", limits) }
+        val told = LinkedBlockingQueue<Boolean>()
+        for (gate in listOf(crowded, paused)) gate.slowedListeners += { told += gate.isSlowed }
+        TileServer.rule("status" to 503, "retryAfter" to "30")
+        assertEquals(503, paused.send(1, 0).second.get(30, TimeUnit.SECONDS).first)
+        TileServer.rule("delay" to 5000)
+        for ((gate, x) in listOf(crowded to 2, crowded to 3, paused to 4)) gate.send(x, 0)
+        assertEquals(null, told.poll(3, TimeUnit.SECONDS))
+    }
+
     /** NETW-4, NETW-9: the longer of both waits counts. */
     @Test
     fun theRateAndAPauseHoldTogether() {
