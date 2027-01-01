@@ -25,7 +25,7 @@ class LoaderTest {
     @Volatile private var isStorageLow = false
     /** The network is gone, but too short for the phone to say so. */
     @Volatile private var isLost = false
-    private lateinit var tiles: Map<Server, KeptTiles>
+    private lateinit var tiles: Map<TileSource, KeptTiles>
     private lateinit var regions: Regions
 
     @Before
@@ -37,18 +37,19 @@ class LoaderTest {
 
     /** As the app does at its start. */
     private fun start(limit: Long = 1L shl 30) {
+        val gates = Server.entries.associateWith { Gate("Tests", it.limits) }
         tiles =
-            Server.entries.associateWith { server ->
-                KeptTiles(Gate("Tests", server.limits), server, BuildConfig.MAP_SERVER, { isOnline && !isLost }) { opened ->
-                    TileStore(folder.resolve("${server.type}.db"), limit, opened)
+            TileSource.entries.associateWith { source ->
+                val address = TileServer.ADDRESSES.getValue(source)
+                KeptTiles(gates.getValue(source.server), source, address, { isOnline && !isLost }) { opened ->
+                    TileStore(folder.resolve("${source.name.lowercase()}.db"), limit, opened)
                 }
             }
-        val loaders = tiles.mapValues { it.value.loader }
-        regions = Regions(list, loaders - Server.WINTER, loaders.getValue(Server.WINTER), { isOnline }) { isStorageLow }
+        regions = Regions(list, tiles.mapValues { it.value.loader }, { isOnline }) { isStorageLow }
     }
 
     private fun add(id: Long, map: List<TileRange>, heights: List<TileRange> = emptyList()) =
-        regions.add(id, "$id", mapOf(Server.MAP to map, Server.ELEVATION to heights))
+        regions.add(id, "$id", mapOf(TileSource.MAP to map, TileSource.ELEVATION to heights))
 
     private data class Shown(val id: Long, val state: String, val done: Int, val all: Int)
 
@@ -63,16 +64,16 @@ class LoaderTest {
 
     private fun waitFor(states: List<String>, seconds: Int = 30) = Phone.waitUntil("$states", seconds) { states() == states }
 
-    private fun get(id: TileId, server: Server = Server.MAP): CompletableFuture<TileAnswer> =
-        CompletableFuture<TileAnswer>().also { tiles.getValue(server).get(id, it::complete) }
+    private fun get(id: TileId, source: TileSource = TileSource.MAP): CompletableFuture<TileAnswer> =
+        CompletableFuture<TileAnswer>().also { tiles.getValue(source).get(id, it::complete) }
 
     private fun CompletableFuture<TileAnswer>.origin() = (get(30, TimeUnit.SECONDS) as TileAnswer.Tile).origin
 
-    private fun clearBrowsed(server: Server = Server.MAP): Boolean =
-        CompletableFuture<Boolean>().also { tiles.getValue(server).clear(it::complete) }.get(30, TimeUnit.SECONDS)
+    private fun clearBrowsed(source: TileSource = TileSource.MAP): Boolean =
+        CompletableFuture<Boolean>().also { tiles.getValue(source).clear(it::complete) }.get(30, TimeUnit.SECONDS)
 
-    /** What the stored tiles of a server take, as the page hears it. */
-    private fun bytes(server: String) = org.json.JSONObject(regions.content).getJSONObject("bytes").getLong(server)
+    /** What the stored tiles of a kind take, as the page hears it. */
+    private fun bytes(source: String) = org.json.JSONObject(regions.content).getJSONObject("bytes").getLong(source)
 
     private val asked
         get() = TileServer.everything().map { it.path }
@@ -111,25 +112,28 @@ class LoaderTest {
         assertTrue(region.getLong("bytes") > 29 * 100)
     }
 
-    /** E09-REQ-17, REG-4: a region holds no tile of the winter map and doesn't wait for its server. */
+    /** E09-REQ-17, REG-4: a region holds no tile of swisstopo and doesn't wait for its server. */
     @Test
-    fun aRegionIsCompleteWithoutTheWinterMap() {
-        val kept = get(TileId(12, 1, 1), Server.WINTER).get(30, TimeUnit.SECONDS) as TileAnswer.Tile
+    fun aRegionIsCompleteWithoutSwisstopo() {
+        val kinds = listOf(TileSource.WINTER, TileSource.ROUTES)
+        val sizes = kinds.map { (get(TileId(12, 1, 1), it).get(30, TimeUnit.SECONDS) as TileAnswer.Tile).data.size.toLong() }
         TileServer.rule("status" to 503, "retryAfter" to "60")
-        assertEquals(TileAnswer.Unavailable, get(TileId(12, 2, 1), Server.WINTER).get(30, TimeUnit.SECONDS))
+        assertEquals(TileAnswer.Unavailable, get(TileId(12, 2, 1), TileSource.WINTER).get(30, TimeUnit.SECONDS))
         TileServer.rule()
         add(1, listOf(TileRange(12, 1, 1, 3, 1)), heights = listOf(TileRange(12, 1, 1, 2, 1)))
         waitFor(listOf("complete"))
         assertEquals(Shown(1, "complete", 5, 5), shown().single())
         val region = org.json.JSONObject(regions.content).getJSONArray("regions").getJSONObject(0)
         assertEquals(region.getLong("bytes"), bytes("map") + bytes("elevation"))
-        assertEquals(listOf("/12/1/1.jpeg", "/12/2/1.jpeg"), TileServer.winterLog().map { it.path })
+        val paths = listOf("/12/1/1.jpeg", "/routes/12/1/1.png", "/12/2/1.jpeg")
+        assertEquals(paths, TileServer.swisstopoLog().map { it.path })
         // Another start knows the bytes before anybody asks for a tile.
         start()
-        Phone.waitUntil("its bytes") { bytes("winter") == kept.data.size.toLong() }
-        // The same place on the winter map is a browsed tile.
-        assertTrue(clearBrowsed(Server.WINTER))
-        Phone.waitUntil("no bytes") { bytes("winter") == 0L }
+        fun bytesOfSwisstopo() = kinds.map { bytes(it.name.lowercase()) }
+        Phone.waitUntil("its bytes") { bytesOfSwisstopo() == sizes }
+        // The same place on the winter map and of the ski routes is a browsed tile.
+        assertTrue(kinds.all(::clearBrowsed))
+        Phone.waitUntil("no bytes") { bytesOfSwisstopo() == listOf(0L, 0L) }
         assertEquals(listOf("complete"), states())
     }
 
@@ -148,7 +152,7 @@ class LoaderTest {
             {"id":2,"text":"2","ranges":[{"source":"map","z":12,"west":3,"north":1,"east":4,"south":1}],"isDeleted":false,"bytes":0}]
             """,
         )
-        SQLiteDatabase.deleteDatabase(folder.resolve("jpeg.db"))
+        for (new in listOf("winter", "routes")) SQLiteDatabase.deleteDatabase(folder.resolve("$new.db"))
         TileServer.reset()
         isOnline = true
         start()
@@ -308,7 +312,7 @@ class LoaderTest {
     @Test
     fun theDownloadGoesOnWhenTilesCanBeWrittenAgain() {
         for (x in 1..2) get(TileId(12, x, 1)).origin()
-        SQLiteDatabase.openDatabase(folder.resolve("png.db").path, null, SQLiteDatabase.OPEN_READWRITE).use {
+        SQLiteDatabase.openDatabase(folder.resolve("map.db").path, null, SQLiteDatabase.OPEN_READWRITE).use {
             it.execSQL("BEGIN IMMEDIATE")
             add(1, listOf(TileRange(12, 1, 1, 6, 1)))
             waitFor(listOf("no storage"))
@@ -370,7 +374,7 @@ class LoaderTest {
         list.writeBytes(before)
         start(limit = 0)
         fun kept() =
-            SQLiteDatabase.openDatabase(folder.resolve("png.db").path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
+            SQLiteDatabase.openDatabase(folder.resolve("map.db").path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
                 database.rawQuery("SELECT x FROM tile ORDER BY x", null).use { buildList { while (it.moveToNext()) add(it.getInt(0)) } }
             }
         Phone.waitUntil("the first region alone") { kept() == listOf(1, 2) }
@@ -385,7 +389,7 @@ class LoaderTest {
         waitFor(listOf("complete"))
         isOnline = false
         Thread.sleep(500)
-        SQLiteDatabase.deleteDatabase(folder.resolve("png.db"))
+        SQLiteDatabase.deleteDatabase(folder.resolve("map.db"))
         start()
         waitFor(listOf("no network"))
         assertEquals(0, shown().single().done)
@@ -421,7 +425,7 @@ class LoaderTest {
     @Test
     fun aStoredTileIsGivenWhateverItsAgeAndWithoutARequest() {
         fun stored(id: TileId) =
-            CompletableFuture<TileAnswer>().also { tiles.getValue(Server.MAP).stored(id, it::complete) }.get(30, TimeUnit.SECONDS)
+            CompletableFuture<TileAnswer>().also { tiles.getValue(TileSource.MAP).stored(id, it::complete) }.get(30, TimeUnit.SECONDS)
         TileServer.rule("headers" to mapOf("Cache-Control" to "max-age=0"))
         get(TileId(16, 1, 1)).origin()
         assertEquals(Origin.STORAGE, (stored(TileId(16, 1, 1)) as TileAnswer.Tile).origin)

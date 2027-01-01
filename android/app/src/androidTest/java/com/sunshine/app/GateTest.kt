@@ -28,8 +28,8 @@ import org.junit.runner.RunWith
 class GateTest {
     private val folder = InstrumentationRegistry.getInstrumentation().targetContext.noBackupFilesDir.resolve("tests")
     private var isOnline = true
-    private val store = storeOf(Server.MAP)
-    private val tiles = tilesOf(Server.MAP, store)
+    private val store = storeOf(TileSource.MAP)
+    private val tiles = tilesOf(TileSource.MAP, store)
     private val tile = TileId(11, 1070, 721)
 
     @Before
@@ -38,10 +38,20 @@ class GateTest {
         TileServer.reset()
     }
 
-    private fun storeOf(server: Server) = TileStore(folder.resolve("${server.type}.db"), 1L shl 30)
+    private fun storeOf(source: TileSource) = TileStore(folder.resolve("${source.name}.db"), 1L shl 30)
 
-    private fun tilesOf(server: Server, store: TileStore, address: String = BuildConfig.MAP_SERVER) =
-        KeptTiles(Gate("Tests", server.limits), server, address, { isOnline }) { store }
+    private fun tilesOf(
+        source: TileSource,
+        store: TileStore,
+        address: String = TileServer.ADDRESSES.getValue(source),
+        gate: Gate = Gate("Tests", source.server.limits),
+    ) = KeptTiles(gate, source, address, { isOnline }) { store }
+
+    /** All kinds with the gates of their servers, as the app has them. */
+    private fun allTiles(): Map<TileSource, KeptTiles> {
+        val gates = Server.entries.associateWith { Gate("Tests", it.limits) }
+        return TileSource.entries.associateWith { tilesOf(it, storeOf(it), gate = gates.getValue(it.server)) }
+    }
 
     private fun ask(id: TileId = tile, tiles: KeptTiles = this.tiles): TileAnswer {
         val answer = CompletableFuture<TileAnswer>()
@@ -75,7 +85,7 @@ class GateTest {
                 }
             }
             val start = SystemClock.elapsedRealtime()
-            val elevation = tilesOf(Server.ELEVATION, storeOf(Server.ELEVATION), "http://127.0.0.1:${server.localPort}")
+            val elevation = tilesOf(TileSource.ELEVATION, storeOf(TileSource.ELEVATION), "http://127.0.0.1:${server.localPort}")
             assertEquals(TileAnswer.Unavailable, ask(TileId(1, 2, 3), elevation))
             val waited = SystemClock.elapsedRealtime() - start
             assertTrue("$waited", waited in 9_900..14_000)
@@ -112,21 +122,21 @@ class GateTest {
         assertEquals(4, count.get())
     }
 
-    /** NETW-4: the 20 of each map and the elevation's 5 at the same time. */
+    /** NETW-4: OpenTopoMap's 20, swisstopo's 20 and the elevation's 5 at the same time. */
     @Test
     fun eachServerHasItsOwnLimit() {
         TileServer.rule("delay" to 300)
-        val servers = Server.entries.map { tilesOf(it, storeOf(it)) }
-        val all = servers.flatMap { tiles -> List(40) { tiles to it } }
+        val all = allTiles().values.flatMap { tiles -> List(40) { tiles to it } }
         val answers = CountDownLatch(all.size)
         for ((tiles, x) in all) tiles.get(TileId(12, x, 1)) { answers.countDown() }
         assertTrue(answers.await(30, TimeUnit.SECONDS))
         fun together(log: List<TileServer.Entry>) = log.maxOf { one -> log.count { it.start <= one.start && it.end!! > one.start } }
-        val logs = listOf(TileServer.log(), TileServer.elevationLog(), TileServer.winterLog())
-        val (map, elevation, winter) = logs.map(::together)
+        val logs = listOf(TileServer.log(), TileServer.elevationLog(), TileServer.swisstopoLog())
+        assertEquals(listOf(40, 40, 80), logs.map { it.size })
+        val (map, elevation, swisstopo) = logs.map(::together)
         assertTrue("$map", map in 10..20)
         assertTrue("$elevation", elevation in 3..5)
-        assertTrue("$winter", winter in 10..20)
+        assertTrue("$swisstopo", swisstopo in 10..20)
     }
 
     /** Sends a request for a tile of the winter map. Gives the server's status and how many ms after [start] it came. */
@@ -161,7 +171,7 @@ class GateTest {
     /** E09-REQ-14: what swisstopo allows is 1200 a minute, and renewals come on top. */
     @Test
     fun theWinterMapHasALimitForEachMinute() {
-        val limits = Server.WINTER.limits
+        val limits = Server.SWISSTOPO.limits
         assertEquals(listOf(20L, 900L, 60L), listOf(limits.inProgress.toLong(), limits.rate!!.count.toLong(), limits.rate.seconds))
     }
 
@@ -236,7 +246,7 @@ class GateTest {
         val first = data(ask())
         assertArrayEquals(first, data(ask()))
         // As after a restart of the app.
-        assertArrayEquals(first, data(ask(tiles = tilesOf(Server.MAP, storeOf(Server.MAP)))))
+        assertArrayEquals(first, data(ask(tiles = tilesOf(TileSource.MAP, storeOf(TileSource.MAP)))))
         assertEquals(1, TileServer.log().size)
     }
 
@@ -263,27 +273,31 @@ class GateTest {
     }
 
     /**
-     * NETW-5: a tile of the winter map is fresh for 7 days, whatever the server says. After that it is shown at once, and renewed
-     * beside everything else.
+     * NETW-5: a tile of swisstopo is fresh for 7 days, whatever the server says. After that it is shown at once, and renewed
+     * beside everything else, those of both kinds within the limits of one server.
      */
     @Test
-    fun aTileOfTheWinterMapIsFreshFor7Days() {
-        val store = storeOf(Server.WINTER)
-        val tiles = tilesOf(Server.WINTER, store)
-        fun daysLeft() = (store.find(tile)!!.freshUntil - System.currentTimeMillis()) / 86_400_000.0
+    fun aTileOfSwisstopoIsFreshFor7Days() {
+        val kinds = listOf(TileSource.WINTER, TileSource.ROUTES)
+        val gate = Gate("Tests", Server.SWISSTOPO.limits)
+        val stores = kinds.associateWith(::storeOf)
+        val tiles = stores.map { (kind, store) -> tilesOf(kind, store, gate = gate) }
+        fun daysLeft() = stores.values.map { (it.find(tile)!!.freshUntil - System.currentTimeMillis()) / 86_400_000.0 }
         // What its server often says: the answer is older than it may be.
         val headers = mapOf("ETag" to "\"a\"", "Cache-Control" to "max-age=3600", "Age" to "9000")
         TileServer.rule("headers" to headers)
-        val data = data(ask(tiles = tiles))
-        assertEquals(7.0, daysLeft(), 0.01)
-        assertEquals(Origin.STORAGE, origin(ask(tiles = tiles)))
-        assertEquals(1, TileServer.winterLog().size)
+        val data = tiles.map { data(ask(tiles = it)) }
+        for (left in daysLeft()) assertEquals(7.0, left, 0.01)
+        assertEquals(List(2) { Origin.STORAGE }, tiles.map { origin(ask(tiles = it)) })
+        assertEquals(2, TileServer.swisstopoLog().size)
 
-        store.keep(tile, KeptTile(data, System.currentTimeMillis() - 1, "\"a\"", null))
+        TileServer.reset()
+        for ((store, picture) in stores.values.zip(data)) store.keep(tile, KeptTile(picture, System.currentTimeMillis() - 1, "\"a\"", null))
         TileServer.rule("headers" to headers, "delay" to 1000)
-        assertEquals(Origin.STORAGE, origin(ask(tiles = tiles)))
-        Phone.waitUntil("the renewal", 10) { daysLeft() > 6 }
-        assertEquals(listOf(200 to "", 304 to "\"a\""), TileServer.winterLog().map { it.status to it.ifNoneMatch })
+        assertEquals(List(2) { Origin.STORAGE }, tiles.map { origin(ask(tiles = it)) })
+        Phone.waitUntil("the renewals", 10) { daysLeft().all { it > 6 } }
+        val renewals = TileServer.swisstopoLog()
+        assertEquals(List(2) { 304 to "\"a\"" }, renewals.map { it.status to it.ifNoneMatch })
     }
 
     /** NETW-5: a conditional request with the `ETag`, else with `Last-Modified`; 304 makes the tile fresh again. */
@@ -368,7 +382,7 @@ class GateTest {
         context.noBackupFilesDir.resolve("tiles").deleteRecursively()
         context.getSharedPreferences("settings", 0).edit(commit = true) { putInt("tilesLimit", 0) }
         lateinit var tiles: KeptTiles
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { tiles = Sunshine.of(context).tiles.getValue(Server.MAP) }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { tiles = Sunshine.of(context).tiles.getValue(TileSource.MAP) }
         // A single tile always has room.
         val origins = listOf(1, 1, 2, 1).map { origin(ask(TileId(11, it, 1), tiles)) }
         context.deleteSharedPreferences("settings")
@@ -377,24 +391,27 @@ class GateTest {
 
     /** REG-7: each kind has the limit for itself. */
     @Test
-    fun theWinterMapTakesNoRoomFromTheOthers() {
+    fun noKindTakesRoomFromTheOthers() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.noBackupFilesDir.resolve("tiles").deleteRecursively()
         context.getSharedPreferences("settings", 0).edit(commit = true) { putInt("tilesLimit", 0) }
         lateinit var sunshine: Sunshine
         InstrumentationRegistry.getInstrumentation().runOnMainSync { sunshine = Sunshine.of(context) }
-        fun origin(server: Server, x: Int) = origin(ask(TileId(11, x, 1), sunshine.tiles.getValue(server)))
+        fun origin(source: TileSource, x: Int) = origin(ask(TileId(11, x, 1), sunshine.tiles.getValue(source)))
         // A single tile always has room.
-        val (map, elevation, winter) = Server.entries
-        val first = listOf(map, elevation, winter, winter).map { origin(it, 1) }
-        val later = listOf(winter to 2, winter to 1, map to 1, elevation to 1).map { (server, x) -> origin(server, x) }
+        val first = TileSource.entries.map { origin(it, 1) }
+        val again = TileSource.entries.map { origin(it, 1) }
+        val routes = TileSource.ROUTES
+        val later = listOf(origin(routes, 2), origin(routes, 1)) + (TileSource.entries - routes).map { origin(it, 1) }
         context.deleteSharedPreferences("settings")
-        assertEquals(listOf(Origin.NETWORK, Origin.NETWORK, Origin.NETWORK, Origin.STORAGE), first)
-        assertEquals(listOf(Origin.NETWORK, Origin.NETWORK, Origin.STORAGE, Origin.STORAGE), later)
+        assertEquals(List(4) { Origin.NETWORK } to List(4) { Origin.STORAGE }, first to again)
+        assertEquals(List(2) { Origin.NETWORK } + List(3) { Origin.STORAGE }, later)
         // `Clear browsed tiles` is for all of them.
         val isCleared = CompletableFuture<Boolean>().also { sunshine.clearKeptTiles(it::complete) }.get(30, TimeUnit.SECONDS)
         assertEquals(true, isCleared)
-        assertEquals(List(3) { Origin.NETWORK }, Server.entries.map { origin(it, 1) })
+        assertEquals(List(4) { Origin.NETWORK }, TileSource.entries.map { origin(it, 1) })
+        // Both kinds of swisstopo share its limits.
+        assertEquals(List(2) { sunshine.swisstopo }, listOf(TileSource.WINTER, routes).map { sunshine.tiles.getValue(it).gate })
     }
 
     @Test
@@ -439,14 +456,14 @@ class GateTest {
     @Test
     fun aPictureThatWasCutOffIsNone() {
         val picture = "RIFF".toByteArray() + byteArrayOf(8, 1, 0, 0) + "WEBP".toByteArray() + ByteArray(260)
-        assertEquals(true, Server.ELEVATION.isPicture(picture))
-        assertEquals(false, Server.ELEVATION.isPicture(picture.copyOf(picture.size - 1)))
+        assertEquals(true, TileSource.ELEVATION.isPicture(picture))
+        assertEquals(false, TileSource.ELEVATION.isPicture(picture.copyOf(picture.size - 1)))
     }
 
     /** NETW-6, KEEP-2: a picture of the winter map goes to its end mark, and one that doesn't is not kept. */
     @Test
     fun onlyAWholeJpegIsATileOfTheWinterMap() {
-        val winter = tilesOf(Server.WINTER, storeOf(Server.WINTER))
+        val winter = tilesOf(TileSource.WINTER, storeOf(TileSource.WINTER))
         for (failure in listOf("no picture", "half a picture")) {
             TileServer.rule("body" to failure)
             assertEquals(failure, TileAnswer.Unavailable, ask(tiles = winter))
@@ -455,12 +472,12 @@ class GateTest {
         val whole = data(ask(tiles = winter))
         assertEquals(Origin.STORAGE, origin(ask(tiles = winter)))
         assertEquals(List(3) { "/11/1070/721.jpeg" }, TileServer.winterLog().map { it.path })
-        assertEquals(true, Server.WINTER.isPicture(whole))
+        assertEquals(true, TileSource.WINTER.isPicture(whole))
         for (size in listOf(whole.size - 1, whole.size - 2, 3, 0)) {
-            assertEquals("$size of ${whole.size} bytes", false, Server.WINTER.isPicture(whole.copyOf(size)))
+            assertEquals("$size of ${whole.size} bytes", false, TileSource.WINTER.isPicture(whole.copyOf(size)))
         }
         val png = data(ask())
-        assertEquals(listOf(false, false), listOf(Server.WINTER.isPicture(png), Server.MAP.isPicture(whole)))
+        assertEquals(listOf(false, false), listOf(TileSource.WINTER.isPicture(png), TileSource.MAP.isPicture(whole)))
     }
 
     /** E01-REQ-24 */
@@ -547,11 +564,11 @@ class GateTest {
     /** NETW-4: at most 5 in any second and 2 in progress, on the phone's own clock. */
     @Test
     fun theRequestsOfADownloadBegin200MsApart() {
-        val gate = Gate("Tests", Server.MAP.limits)
+        val gate = Gate("Tests", Server.OPEN_TOPO_MAP.limits)
         val begun = mutableListOf<Long>()
         var (inProgress, most) = 0 to 0
         val ends = CountDownLatch(12)
-        gate.beginDownload = {
+        gate.beginDownload += {
             val isNext = begun.size < 12
             if (isNext) {
                 begun += SystemClock.elapsedRealtimeNanos()

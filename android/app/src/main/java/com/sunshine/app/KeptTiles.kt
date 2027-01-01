@@ -20,21 +20,21 @@ sealed interface TileAnswer {
 }
 
 /**
- * Gives the tiles of a server: from its store where it may, else through the server's gate (REG-1, NETW-5). The store
+ * Gives the tiles of one kind: from their store where it may, else through their server's gate (REG-1, NETW-5). The store
  * belongs to the gate's thread, and all answers come on it.
  *
  * @param open opens the store. It takes what to do each time the store's file is opened.
  */
 class KeptTiles(
     val gate: Gate,
-    private val server: Server,
+    private val source: TileSource,
     private val address: String,
     private val isOnline: () -> Boolean,
     open: (() -> Unit) -> TileStore,
 ) {
     private val store = open { gate.execute { loader.storeOpened() } }
 
-    /** Loads this server's part of the regions. */
+    /** Loads its part of the regions. */
     val loader: Loader = Loader(gate, store, isOnline, ::load)
 
     /** Gets a tile. [answer] is called once, unless the request is dropped. */
@@ -46,7 +46,7 @@ class KeptTiles(
             }
             if (kept != null && (System.currentTimeMillis() < kept.freshUntil || !isOnline())) {
                 answer(kept.answer(Origin.STORAGE))
-            } else if (kept != null && (kept.isOfRegion || server.freshDays != null)) {
+            } else if (kept != null && (kept.isOfRegion || source.freshDays != null)) {
                 answer(kept.answer(Origin.STORAGE))
                 loader.renew(id)
             } else if (!loader.join(id, give)) {
@@ -91,7 +91,7 @@ class KeptTiles(
 
     /** Asks for a tile whose time has run out with a condition. */
     private fun message(id: TileId, kept: KeptTile?): okhttp3.Request.Builder {
-        val message = okhttp3.Request.Builder().url("$address/${id.z}/${id.x}/${id.y}.${server.type}")
+        val message = okhttp3.Request.Builder().url("$address/${id.z}/${id.x}/${id.y}.${source.type}")
         if (kept?.etag != null) message.header("If-None-Match", kept.etag)
         else if (kept?.lastModified != null) message.header("If-Modified-Since", kept.lastModified)
         return message
@@ -103,7 +103,7 @@ class KeptTiles(
         val lastModified = said.headers["Last-Modified"]
         val freshUntil = freshUntil(said.headers)
         return when (said.status) {
-            200 -> if (server.isPicture(said.body)) KeptTile(said.body, freshUntil, etag, lastModified) else null
+            200 -> if (source.isPicture(said.body)) KeptTile(said.body, freshUntil, etag, lastModified) else null
             304 -> kept?.let { KeptTile(it.data, freshUntil, etag ?: it.etag, lastModified ?: it.lastModified) }
             404 -> KeptTile(null, freshUntil, null, null)
             else -> null
@@ -113,7 +113,7 @@ class KeptTiles(
     /** NETW-5 */
     private fun freshUntil(headers: Headers): Long {
         val now = System.currentTimeMillis()
-        if (server.freshDays != null) return now + TimeUnit.DAYS.toMillis(server.freshDays)
+        if (source.freshDays != null) return now + TimeUnit.DAYS.toMillis(source.freshDays)
         val maxAge = CacheControl.parse(headers).maxAgeSeconds
         if (maxAge >= 0) return now + TimeUnit.SECONDS.toMillis(maxAge - (headers["Age"]?.toLongOrNull() ?: 0))
         if (headers["Expires"] == null) return now + DEFAULT_FRESH_MS

@@ -14,19 +14,17 @@ import org.json.JSONObject
  * The offline regions, in the order in which they were added (section 3.8 of the spec). The iPhone has the same in
  * `Regions.swift`.
  *
- * Their list lies in a file of its own. Each server's [Loader] loads its part of the current region. Whether a region is
+ * Their list lies in a file of its own. The [Loader] of each kind of tile loads its part of the current region. Whether a region is
  * complete follows from the tiles that they find stored.
  *
  * All its state belongs to one thread of its own.
  *
- * @param loaders those of the servers whose tiles a region holds (REG-4)
- * @param winter the one of the Swiss winter map. It has nothing to load, and no region waits for it. It only says what its
- *   tiles take.
+ * @param all the loaders of all kinds of tiles. Those of a kind that no region holds (REG-4) have nothing to load, and no region
+ *   waits for them. They only say what their tiles take.
  */
 class Regions(
     file: File,
-    private val loaders: Map<Server, Loader>,
-    winter: Loader,
+    all: Map<TileSource, Loader>,
     private val isOnline: () -> Boolean,
     private val isStorageLow: () -> Boolean,
 ) {
@@ -35,12 +33,12 @@ class Regions(
      * @property isDeleted whether only its tiles are still to be released
      * @property completedAt in ms since 1970, in UTC
      */
-    private class Region(val id: Long, var text: String, val parts: Map<Server, List<TileRange>>) {
+    private class Region(val id: Long, var text: String, val parts: Map<TileSource, List<TileRange>>) {
         var isDeleted = false
         var completedAt: Long? = null
         var bytes = 0L
 
-        fun part(server: Server) = RegionTiles(id, parts.getValue(server))
+        fun part(source: TileSource) = RegionTiles(id, parts.getValue(source))
 
         val count = parts.keys.sumOf { part(it).count }
     }
@@ -71,8 +69,10 @@ class Regions(
     private val thread = Executors.newSingleThreadScheduledExecutor()
     private val file = AtomicFile(file)
     private val regions = read().toMutableList()
-    private val loaded = mutableMapOf<Server, Loaded>()
-    private var winterBytes = 0L
+    private val loaders = all.filterKeys { it.isInRegions }
+    private val loaded = mutableMapOf<TileSource, Loaded>()
+    /** What the tiles of each kind take. */
+    private val bytes = all.keys.associateWith { 0L }.toMutableMap()
     /** What the loaders do now, and what the list says besides the progress. */
     private var plan: List<Any?> = emptyList()
     private var states: List<Any?> = emptyList()
@@ -81,26 +81,21 @@ class Regions(
     init {
         isUnfinished = current() != null
         content = describe()
-        for ((server, loader) in loaders) {
+        for ((source, loader) in all) {
             loader.changed = {
                 thread.execute {
-                    loaded[server] = it
+                    bytes[source] = it.bytes
+                    if (source.isInRegions) loaded[source] = it
                     look()
                 }
             }
+            // With this it opens its store and says what is in it.
+            if (!source.isInRegions) loader.follow(Plan(emptyList(), emptyList(), current = null, mayLoad = false))
         }
-        winter.changed = {
-            thread.execute {
-                winterBytes = it.bytes
-                look()
-            }
-        }
-        // With this it opens its store and says what is in it.
-        winter.follow(Plan(emptyList(), emptyList(), current = null, mayLoad = false))
         look()
     }
 
-    fun add(id: Long, text: String, parts: Map<Server, List<TileRange>>) = change { regions += Region(id, text, parts) }
+    fun add(id: Long, text: String, parts: Map<TileSource, List<TileRange>>) = change { regions += Region(id, text, parts) }
 
     fun change(id: Long, text: String) = change { find(id)?.text = text }
 
@@ -137,9 +132,9 @@ class Regions(
         val next = listOf(regions.map { it.id to it.isDeleted }, current?.id, mayLoad)
         if (next != plan) {
             plan = next
-            for ((server, loader) in loaders) {
+            for ((source, loader) in loaders) {
                 val (deleted, needed) = regions.partition { it.isDeleted }
-                loader.follow(Plan(needed.map { it.part(server) }, deleted.map { it.part(server) }, current?.id, mayLoad))
+                loader.follow(Plan(needed.map { it.part(source) }, deleted.map { it.part(source) }, current?.id, mayLoad))
             }
         }
         tell()
@@ -147,7 +142,7 @@ class Regions(
 
     /** Whether a region has become complete, or isn't any more, because the phone has lost its tiles. */
     private fun check(region: Region): Boolean {
-        val isStored = loaded.all { (server, it) -> (it.counts[region.id] ?: return false) >= region.part(server).count }
+        val isStored = loaded.all { (source, it) -> (it.counts[region.id] ?: return false) >= region.part(source).count }
         val sizes = loaded.values.map { it.sizes[region.id] }
         if (region.completedAt != null && !isStored) {
             region.completedAt = null
@@ -221,9 +216,7 @@ class Regions(
                     .put("completedAt", it.completedAt)
                     .put("bytes", it.completedAt?.let { _ -> it.bytes })
             }
-        val bytes = JSONObject()
-        for (server in loaders.keys) bytes.put(server.name.lowercase(), loaded[server]?.bytes ?: 0)
-        bytes.put("winter", winterBytes)
+        val bytes = JSONObject(bytes.mapKeys { it.key.name.lowercase() })
         return JSONObject().put("regions", JSONArray(list)).put("bytes", bytes).toString()
     }
 
@@ -273,20 +266,20 @@ class Regions(
         private const val TELL_MS = 500L
 
         /** The ranges of a region as the page gives them (`app/src/platform/shell.ts`). */
-        fun partsOf(ranges: JSONArray): Map<Server, List<TileRange>> {
+        fun partsOf(ranges: JSONArray): Map<TileSource, List<TileRange>> {
             val all = List(ranges.length()) { ranges.getJSONObject(it) }
-            return Server.entries.associateWith { server ->
-                all.filter { it.getString("source") == server.name.lowercase() }
+            return TileSource.entries.associateWith { source ->
+                all.filter { it.getString("source") == source.name.lowercase() }
                     .map { TileRange(it.getInt("z"), it.getInt("west"), it.getInt("north"), it.getInt("east"), it.getInt("south")) }
             }
         }
 
-        private fun rangesOf(parts: Map<Server, List<TileRange>>) =
+        private fun rangesOf(parts: Map<TileSource, List<TileRange>>) =
             JSONArray(
-                parts.flatMap { (server, ranges) ->
+                parts.flatMap { (source, ranges) ->
                     ranges.map {
                         JSONObject()
-                            .put("source", server.name.lowercase())
+                            .put("source", source.name.lowercase())
                             .put("z", it.z)
                             .put("west", it.west)
                             .put("north", it.north)

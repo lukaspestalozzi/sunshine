@@ -31,7 +31,7 @@ enum class Step {
 }
 
 /**
- * The tiles of one server that the phone keeps (REG-1, KEEP-1, KEEP-2). It belongs to the thread of the server's gate.
+ * The tiles of one kind that the phone keeps (REG-1, KEEP-1, KEEP-2). It belongs to the thread of the server's gate.
  * The iPhone has the same store in `TileStore.swift`.
  *
  * On a failure, a tile that can't be read is not kept, and one that can't be written is used without being kept.

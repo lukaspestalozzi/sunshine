@@ -3,8 +3,8 @@ import type { Position } from '../core/map';
 import type { TileRange } from '../core/region';
 import type { CalendarDate } from '../core/time';
 
-/** The servers of tiles (SRC-1). */
-export type TileSource = 'map' | 'elevation' | 'winter';
+/** The kinds of tiles (SRC-1). The last two come from one server. */
+export type TileSource = 'map' | 'elevation' | 'winter' | 'routes';
 
 /** What a gate gives for a request. It holds the answers to a search, too, as if they were tiles. */
 export type TileAnswer =

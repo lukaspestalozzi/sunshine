@@ -11,6 +11,9 @@ enum TileServer {
         let start: Double
         let end: Double?
         let status: Int?
+
+        /// Their pictures are of the same type as those of OpenTopoMap.
+        var isOfSkiRoutes: Bool { path.hasPrefix("/routes/") }
     }
 
     /// What the server answers, as `Rule` in `app/tests/tile-server.ts` says.
@@ -27,7 +30,7 @@ enum TileServer {
 
     /// The requests for map tiles.
     static func log() async throws -> [Entry] {
-        try await everything().filter { $0.path.hasSuffix(".png") }
+        try await everything().filter { $0.path.hasSuffix(".png") && !$0.isOfSkiRoutes }
     }
 
     /// The requests for elevation tiles.
@@ -38,6 +41,11 @@ enum TileServer {
     /// The requests for tiles of the Swiss winter map.
     static func winterLog() async throws -> [Entry] {
         try await everything().filter { $0.path.hasSuffix(".jpeg") }
+    }
+
+    /// The requests to swisstopo.
+    static func swisstopoLog() async throws -> [Entry] {
+        try await everything().filter { $0.path.hasSuffix(".jpeg") || $0.isOfSkiRoutes }
     }
 
     /// The questions to Photon.

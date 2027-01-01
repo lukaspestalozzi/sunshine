@@ -15,6 +15,7 @@ import { listen } from './gestures';
 import { layout } from './layout';
 import { OverlayLayer } from './overlay-layer';
 import { PositionLayer } from './position-layer';
+import { followLack, ROUTE_TILES, routeTiles } from './route-tiles';
 import { texts } from './texts';
 import { MapTiles } from './tiles';
 import { winterTiles } from './winter-tiles';
@@ -62,13 +63,17 @@ interface Images {
   readonly isShown: ReadonlySignal<boolean>;
 }
 
-/** The images of both maps, from the lowest to the uppermost. */
-function imagesOf(port: Port, { hasWinter, hasOpenTopoMap }: Maps): Images[] {
+/** The sun and the shade lie below them. */
+const ROUTES = 'routes';
+
+/** The images of both maps and of the ski routes, from the lowest to the uppermost (OVL-5). */
+function imagesOf(port: Port, { hasWinter, hasOpenTopoMap, routes }: Maps): Images[] {
   const { keptTiles } = port;
   const { first, sheets, last } = WINTER_ZOOMS;
   const stored = () => new MapTiles((...tile) => (keptTiles as KeptTiles).stored('map', ...tile));
   const openTopoMap = { size: 256, first: 0, last: MAX_ZOOM };
   const winter = { size: WINTER_TILE_PT, isShown: hasWinter };
+  const { tileSize, minzoom, maxzoom } = ROUTE_TILES;
   return [
     ...(keptTiles
       ? [
@@ -82,6 +87,7 @@ function imagesOf(port: Port, { hasWinter, hasOpenTopoMap }: Maps): Images[] {
     // The finer ones end at the border. Where there is none, the one below shows, enlarged (VIEW-15).
     { ...winter, id: 'winter', tiles: winterTiles(port), first, last: sheets },
     { ...winter, id: 'winter-inland', tiles: winterTiles(port), first: sheets + 1, last, from: sheets - 1.5 },
+    { id: ROUTES, tiles: routeTiles(port), size: tileSize, first: minzoom, last: maxzoom, isShown: routes.isOn },
   ];
 }
 
@@ -122,10 +128,11 @@ function showMap(element: HTMLElement, container: HTMLElement, port: Port, { sho
   const hasStyle = signal(false);
   map.on('style.load', () => {
     for (const { id, tiles } of images) tiles.follow(map.getSource(id) as RasterTileSource);
-    map.addLayer(new OverlayLayer(shown));
+    map.addLayer(new OverlayLayer(shown), ROUTES);
     map.addLayer(new PositionLayer(dot));
     hasStyle.value = true;
   });
+  followLack(map, (images.find(({ id }) => id === ROUTES) as Images).tiles, maps.routes);
   map.on('webglcontextlost', () => {
     hasStyle.value = false;
   });

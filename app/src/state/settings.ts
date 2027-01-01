@@ -37,8 +37,9 @@ interface Values {
   tiles: boolean;
   dayState: boolean;
   agreementCheck: boolean;
-  /** Not in `Settings`: the map (VIEW-14), the switch `Sun and shade` (OVL-1), the panel's details (INFO-9) and the first-run hint (VIEW-12). */
+  /** Not in `Settings`: the map and the ski routes on top of it (VIEW-14, VIEW-16), the switch `Sun and shade` (OVL-1), the panel's details (INFO-9) and the first-run hint (VIEW-12). */
   map: (typeof MAPS)[number];
+  skiRoutes: boolean;
   overlay: boolean;
   detailsOpen: boolean;
   hintDismissed: boolean;
@@ -61,6 +62,7 @@ const CHOICES: { readonly [Name in keyof Values]: readonly Values[Name][] } = {
   dayState: SWITCH,
   agreementCheck: SWITCH,
   map: MAPS,
+  skiRoutes: SWITCH,
   overlay: SWITCH,
   detailsOpen: SWITCH,
   hintDismissed: SWITCH,
@@ -80,6 +82,7 @@ const DEFAULTS: Readonly<Values> = {
   dayState: false,
   agreementCheck: false,
   map: 'OpenTopoMap',
+  skiRoutes: false,
   overlay: false,
   detailsOpen: false,
   hintDismissed: false,

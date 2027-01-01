@@ -314,7 +314,7 @@ test('E05-REQ-18: `Sources and licences` names the search', async ({ sunshine })
   await openNear(sunshine);
   await sunshine.settings.click();
   await sunshine.entry('Sources and licences').click();
-  await expect(sunshine.front.locator('p').nth(3)).toHaveText('Search: Photon by komoot, © OpenStreetMap contributors');
+  await expect(sunshine.front.locator('p').filter({ hasText: 'Search:' })).toHaveText('Search: Photon by komoot, © OpenStreetMap contributors');
 });
 
 test('E05-REQ-19, E05-REQ-21: typed coordinates are one entry, without a request, and lead there', async ({ sunshine }) => {

@@ -12,22 +12,22 @@ enum TileAnswer {
     case unavailable
 }
 
-/// Gives the tiles of a server: from its store where it may, else through the server's gate (REG-1, NETW-5).
+/// Gives the tiles of one kind: from their store where it may, else through their server's gate (REG-1, NETW-5).
 @MainActor
 final class KeptTiles {
-    /// NETW-5: how long a tile is fresh when the server says nothing, and one of the winter map in any case.
+    /// NETW-5: how long a tile is fresh when the server says nothing, and one of swisstopo in any case.
     nonisolated static let sevenDays: TimeInterval = 7 * 24 * 60 * 60
 
     let gate: Gate
-    private let server: Server
+    private let source: TileSource
     private let store: TileStore
     private let isOnline: () -> Bool
-    /// Loads this server's part of the regions.
+    /// Loads its part of the regions.
     private(set) lazy var loader = Loader(gate, store, isOnline: isOnline) { [self] in load($0, isRenewal: $1, answered: $2) }
 
-    init(_ gate: Gate, server: Server, store: TileStore, isOnline: @escaping () -> Bool) {
+    init(_ gate: Gate, source: TileSource, store: TileStore, isOnline: @escaping () -> Bool) {
         self.gate = gate
-        self.server = server
+        self.source = source
         self.store = store
         self.isOnline = isOnline
     }
@@ -38,7 +38,7 @@ final class KeptTiles {
         Task {
             let kept = await store.find(id)
             if request.isDropped { return }
-            if let kept, .now < kept.freshUntil || !isOnline() || kept.isOfRegion || server.fresh != nil {
+            if let kept, .now < kept.freshUntil || !isOnline() || kept.isOfRegion || source.fresh != nil {
                 answer(kept.answer(from: .storage))
                 if kept.freshUntil <= .now, isOnline() { loader.renew(id) }
                 return
@@ -106,7 +106,7 @@ final class KeptTiles {
 
     /// Asks for a tile whose time has run out with a condition.
     private func message(_ id: TileId, _ kept: KeptTile?) -> URLRequest {
-        var message = URLRequest(url: server.address(of: id))
+        var message = URLRequest(url: source.address(of: id))
         if let etag = kept?.etag {
             message.setValue(etag, forHTTPHeaderField: "If-None-Match")
         } else if let lastModified = kept?.lastModified {
@@ -119,9 +119,9 @@ final class KeptTiles {
     private func read(_ said: Answer, _ kept: KeptTile?) -> KeptTile? {
         let etag = said.response.value(forHTTPHeaderField: "ETag")
         let lastModified = said.response.value(forHTTPHeaderField: "Last-Modified")
-        let freshUntil = server.fresh.map { Date(timeIntervalSinceNow: $0) } ?? Self.freshUntil(said.response)
+        let freshUntil = source.fresh.map { Date(timeIntervalSinceNow: $0) } ?? Self.freshUntil(said.response)
         switch said.response.statusCode {
-        case 200 where server.isPicture(said.body):
+        case 200 where source.isPicture(said.body):
             return KeptTile(data: said.body, freshUntil: freshUntil, etag: etag, lastModified: lastModified)
         case 304:
             return kept.map {

@@ -10,8 +10,10 @@ import { browserShelves } from './shelves';
 const ADDRESSES: Record<TileSource, (tile: string) => string> = {
   map: (tile) => `https://tile.opentopomap.org/${tile}.png`,
   elevation: (tile) => `https://tiles.mapterhorn.com/${tile}.webp`,
-  winter: (tile) => `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe-winter/default/current/3857/${tile}.jpeg`,
+  winter: (tile) => swisstopo('ch.swisstopo.pixelkarte-farbe-winter', `${tile}.jpeg`),
+  routes: (tile) => swisstopo('ch.swisstopo-karto.skitouren', `${tile}.png`),
 };
+const swisstopo = (layer: string, tile: string) => `https://wmts.geo.admin.ch/1.0.0/${layer}/default/current/3857/${tile}`;
 const PHOTON = 'https://photon.komoot.io/api/';
 
 /** The website before this one used the names without the number, and what it stored may still be there (AD-10). */
@@ -20,10 +22,12 @@ const SETTINGS = 'sunshine2:settings';
 
 /** The website sends its requests itself, through one gate per server and tab (AD-4). */
 export function website(): Port {
+  const ofSwisstopo = new Gate(LIMITS.swisstopo);
   const gates = {
     map: new Gate(LIMITS.map),
     elevation: new Gate(LIMITS.elevation),
-    winter: new Gate(LIMITS.winter),
+    winter: ofSwisstopo,
+    routes: ofSwisstopo,
     search: new Gate(LIMITS.search),
   };
   const isOnline = signal(navigator.onLine);

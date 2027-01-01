@@ -2,7 +2,7 @@ import Foundation
 
 /// A range as the page gives it (`app/src/platform/shell.ts`).
 struct NewRange: Codable {
-    let source: Server
+    let source: TileSource
     let z: Int
     let west: Int
     let north: Int
@@ -25,8 +25,8 @@ struct NewText: Decodable {
 
 /// The offline regions, in the order in which they were added (section 3.8 of the spec). Android has the same in `Regions.kt`.
 ///
-/// Their list lies in a file of its own. Each server's `Loader` loads its part of the current region. Whether a region is
-/// complete follows from the tiles that they find stored.
+/// Their list lies in a file of its own. The `Loader` of each kind of tile loads its part of the current region. Whether a region
+/// is complete follows from the tiles that they find stored.
 @MainActor
 final class Regions {
     private struct Region: Codable {
@@ -40,14 +40,14 @@ final class Regions {
         var completedAt: Int?
         var bytes: Int64 = 0
 
-        func part(_ server: Server) -> RegionTiles {
+        func part(_ source: TileSource) -> RegionTiles {
             RegionTiles(
                 id: id,
-                ranges: ranges.filter { $0.source == server }
+                ranges: ranges.filter { $0.source == source }
                     .map { TileRange(z: $0.z, west: $0.west, north: $0.north, east: $0.east, south: $0.south) })
         }
 
-        var count: Int { Server.allCases.reduce(0) { $0 + part($1).count } }
+        var count: Int { TileSource.allCases.reduce(0) { $0 + part($1).count } }
     }
 
     /// `KeptContent` in `app/src/platform/port.ts`.
@@ -98,41 +98,38 @@ final class Regions {
     }
 
     private let file: URL
-    private let loaders: [Server: Loader]
+    private let loaders: [TileSource: Loader]
     private let isOnline: () -> Bool
     private let isStorageLow: () -> Bool
     private var regions: [Region]
-    private var loaded: [Server: Loaded] = [:]
-    private var winterBytes: Int64 = 0
+    private var loaded: [TileSource: Loaded] = [:]
+    /// What the tiles of each kind take.
+    private var bytes: [TileSource: Int64]
     /// What the loaders do now, and what the list says besides the progress.
     private var work: Work?
     private var shown: [Shown]?
     private var isTelling = false
 
-    /// `loaders` are those of the servers whose tiles a region holds (REG-4). The one of the Swiss winter map has nothing to load,
-    /// and no region waits for it. It only says what its tiles take.
-    init(
-        _ file: URL, _ loaders: [Server: Loader], winter: Loader, isOnline: @escaping () -> Bool, isStorageLow: @escaping () -> Bool
-    ) {
+    /// `all` has the loaders of all kinds of tiles. Those of a kind that no region holds (REG-4) have nothing to load, and no region
+    /// waits for them. They only say what their tiles take.
+    init(_ file: URL, _ all: [TileSource: Loader], isOnline: @escaping () -> Bool, isStorageLow: @escaping () -> Bool) {
         self.file = file
-        self.loaders = loaders
+        loaders = all.filter { $0.key.isInRegions }
+        bytes = all.mapValues { _ in 0 }
         self.isOnline = isOnline
         self.isStorageLow = isStorageLow
         // Before the first region, there is no file.
         regions = (try? JSONDecoder().decode([Region].self, from: Data(contentsOf: file))) ?? []
         content = describe()
-        for (server, loader) in loaders {
+        for (source, loader) in all {
             loader.changed = { [self] in
-                loaded[server] = $0
+                bytes[source] = $0.bytes
+                if source.isInRegions { loaded[source] = $0 }
                 look()
             }
+            // With this it opens its store and says what is in it.
+            if !source.isInRegions { loader.follow(Plan(regions: [], deleted: [], current: nil, mayLoad: false)) }
         }
-        winter.changed = { [self] in
-            winterBytes = $0.bytes
-            look()
-        }
-        // With this it opens its store and says what is in it.
-        winter.follow(Plan(regions: [], deleted: [], current: nil, mayLoad: false))
         look()
     }
 
@@ -179,10 +176,10 @@ final class Regions {
             regions: needed.map(\.id), deleted: deleted.map(\.id), current: current?.id, mayLoad: isOnline() && !isStorageLow() && !isPaused)
         if next != work {
             work = next
-            for (server, loader) in loaders {
+            for (source, loader) in loaders {
                 loader.follow(
                     Plan(
-                        regions: needed.map { $0.part(server) }, deleted: deleted.map { $0.part(server) }, current: next.current,
+                        regions: needed.map { $0.part(source) }, deleted: deleted.map { $0.part(source) }, current: next.current,
                         mayLoad: next.mayLoad))
             }
         }
@@ -201,9 +198,9 @@ final class Regions {
     /// Whether a region has become complete, or isn't any more, because the phone has lost its tiles.
     private func check(_ region: inout Region) -> Bool {
         if region.completedAt != nil {
-            for (server, it) in loaded {
+            for (source, it) in loaded {
                 guard let count = it.counts[region.id] else { return false }
-                if count < region.part(server).count {
+                if count < region.part(source).count {
                     region.completedAt = nil
                     return true
                 }
@@ -259,8 +256,7 @@ final class Regions {
                 id: $0.id, text: $0.text, state: state($0), done: done($0), all: $0.count, completedAt: $0.completedAt,
                 bytes: $0.completedAt == nil ? nil : $0.bytes)
         }
-        var bytes = Dictionary(uniqueKeysWithValues: loaders.keys.map { ($0.rawValue, loaded[$0]?.bytes ?? 0) })
-        bytes[Server.winter.rawValue] = winterBytes
+        let bytes = Dictionary(uniqueKeysWithValues: bytes.map { ($0.key.rawValue, $0.value) })
         let encoder = JSONEncoder()
         // Otherwise the same content could give another text each time.
         encoder.outputFormatting = .sortedKeys

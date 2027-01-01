@@ -60,7 +60,7 @@ class Asking(private val sunshine: Sunshine) : WebViewCompat.WebMessageListener 
         return when (steps[0]) {
             "tiles", "stored" -> {
                 val (source, z, x, y) = steps.drop(1)
-                val tiles = sunshine.tiles.getValue(Server.valueOf(source.uppercase()))
+                val tiles = sunshine.tiles.getValue(TileSource.valueOf(source.uppercase()))
                 val id = TileId(z.toInt(), x.toInt(), y.toInt())
                 val give = { tile: TileAnswer ->
                     when (tile) {

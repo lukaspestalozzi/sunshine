@@ -1,4 +1,5 @@
 import { pictureOf } from '../../src/core/winter-map.ts';
+import { ROUTE_COLOUR } from '../route-tile.ts';
 import { tileColour } from '../tile-picture.ts';
 import { winterColour } from '../winter-tile.ts';
 import type { MapPage } from './map-page.ts';
@@ -7,6 +8,7 @@ import { type Box, boxOf, dress, overlap, WINDOWS } from './windows.ts';
 
 const FOG = [0xe1, 0xe6, 0xeb];
 const NO_MAP = 'No Swiss winter map here';
+const NO_ROUTES = 'No ski route data here';
 const SOURCES = {
   openTopoMap: '© OpenStreetMap, OpenTopoMap, Mapterhorn',
   winter: '© swisstopo, Mapterhorn',
@@ -173,12 +175,16 @@ test('E09-REQ-01, INV-6: the card works with the keyboard, Escape closes it, and
       - radiogroup "Map":
         - radio "OpenTopoMap" [checked]
         - radio "Swiss winter map"
+      - switch "Ski routes"
       - button "Close"
   `);
   await expect(card(sunshine).getByRole('radio', { name: 'OpenTopoMap' })).toBeFocused();
   await sunshine.page.keyboard.press('ArrowDown');
   await sunshine.page.keyboard.press('Space');
   await expect(card(sunshine).getByRole('radio', { name: 'Swiss winter map' })).toBeChecked();
+  await sunshine.page.keyboard.press('Tab');
+  await sunshine.page.keyboard.press('Space');
+  await expect(card(sunshine).getByRole('switch', { name: 'Ski routes' })).toBeChecked();
   await sunshine.page.keyboard.press('Escape');
   await expect(card(sunshine)).toHaveCount(0);
   await expect(sunshine.layers).toBeFocused();
@@ -215,6 +221,11 @@ test('AD-12: a choice while the system has taken the graphics from the page show
   await expect.poll(async () => near(await sunshine.colourAt(180, 330), wanted)).toBe(true);
   await choose(sunshine, 'OpenTopoMap');
   await expect.poll(() => sunshine.colourAt(180, 330)).toEqual(tileColour(...tileUnder(10, place, 11, 180, 330)));
+  await sunshine.layers.click();
+  await card(sunshine).getByRole('switch', { name: 'Ski routes' }).click();
+  await card(sunshine).getByRole('button', { name: 'Close' }).click();
+  // The tests' route is 89 pt above the crosshair.
+  await expect.poll(() => sunshine.colourAt(180, 257)).toEqual([...ROUTE_COLOUR]);
 });
 
 test.describe('in a phone app', () => {
@@ -287,9 +298,9 @@ test.describe('in a phone app', () => {
 });
 
 for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => window.percents.map((percent) => ({ ...window, percent })))) {
-  test(`E09-REQ-01, E09-REQ-08, E09-REQ-20, VIEW-11: the texts of the winter map at ${width} × ${height} and ${percent} % can be read`, async ({ sunshine }) => {
+  test(`E09-REQ-01, E09-REQ-08, E09-REQ-20, VIEW-11: the texts of the winter map and the ski routes at ${width} × ${height} and ${percent} % can be read`, async ({ sunshine }) => {
     await sunshine.page.setViewportSize({ width, height });
-    await sunshine.becomePhoneApp({ settings: WINTER, state: { view: { ...INNSBRUCK, zoom: 10 } } });
+    await sunshine.becomePhoneApp({ settings: { ...WINTER, skiRoutes: true }, state: { view: { ...INNSBRUCK, zoom: 10 } } });
     await sunshine.open();
     await sunshine.sunIsThere();
     await expect(sunshine.altitude).toHaveText(/ m$/);
@@ -329,12 +340,12 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
       }
       return found;
     };
-    await expect(information).toHaveText(SOURCES.winter);
-    await expect(notice).toHaveText(`${NO_MAP}OpenTopoMap`);
+    await expect(information).toHaveText('© swisstopo, SAC, Mapterhorn');
+    await expect(notice).toHaveText([`${NO_MAP}OpenTopoMap`, NO_ROUTES]);
     expect(await wrong()).toEqual([]);
     const toMap = notice.getByRole('button', { name: 'OpenTopoMap', exact: true });
     await toMap.scrollIntoViewIfNeeded();
-    const [text, button] = [await boxOf(notice), await boxOf(toMap)];
+    const [text, button] = [await boxOf(notice.first()), await boxOf(toMap)];
     expect([button.x >= text.x, button.right <= text.right]).toEqual([true, true]);
     await information.click();
     expect(await wrong(), 'with the card').toEqual([]);
@@ -343,8 +354,8 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
       window.sunshineOnline = false;
       window.dispatchEvent(new Event('sunshineonline'));
     });
-    await expect(information).toHaveText(SOURCES.both);
-    await expect(notice).toHaveText(['You are offline. Map tiles may be missing.', `${NO_MAP}OpenTopoMap`]);
+    await expect(information).toHaveText('© swisstopo, OpenStreetMap, OpenTopoMap, SAC, Mapterhorn');
+    await expect(notice).toHaveText(['You are offline. Map tiles may be missing.', `${NO_MAP}OpenTopoMap`, NO_ROUTES]);
     expect(await wrong(), 'offline').toEqual([]);
   });
 }
@@ -392,7 +403,11 @@ test('LOOK-5: the button and the rows of the card can be tapped on 48 pt', async
   const round = await boxOf(sunshine.layers);
   expect([round.width, round.height]).toEqual([48, 48]);
   await sunshine.layers.click();
-  for (const row of [...(await card(sunshine).getByRole('radio').all()), card(sunshine).getByRole('button', { name: 'Close' })]) {
+  for (const row of [
+    ...(await card(sunshine).getByRole('radio').all()),
+    card(sunshine).getByRole('switch', { name: 'Ski routes' }),
+    card(sunshine).getByRole('button', { name: 'Close' }),
+  ]) {
     const { width, height } = await boxOf(row);
     expect(Math.min(width, height)).toBeGreaterThanOrEqual(48);
   }

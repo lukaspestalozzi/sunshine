@@ -1,6 +1,6 @@
 import Foundation
 
-/// Why a server's part of a region can't go on for now (REG-6).
+/// Why a kind's part of a region can't go on for now (REG-6).
 enum Trouble {
     /// The server fails.
     case server
@@ -8,7 +8,7 @@ enum Trouble {
     case storage
 }
 
-/// What a server's loader has to do.
+/// What the loader of one kind of tile has to do.
 struct Plan {
     /// All regions.
     let regions: [RegionTiles]
@@ -19,7 +19,7 @@ struct Plan {
     let mayLoad: Bool
 }
 
-/// How far a server's loader has come.
+/// How far a loader has come.
 struct Loaded {
     /// How many tiles of each region are stored or known to be missing, by its id.
     let counts: [Int: Int]
@@ -32,8 +32,8 @@ struct Loaded {
     let bytes: Int64
 }
 
-/// Loads a server's part of the regions, one region at a time and beside everything else (REG-5), and renews old tiles
-/// that were shown, of regions and of the winter map (NETW-5). Android has the same in `Loader.kt`.
+/// Loads the part of the regions that is of one kind of tile, one region at a time and beside everything else (REG-5), and
+/// renews old tiles that were shown, of regions and of swisstopo (NETW-5). Android has the same in `Loader.kt`.
 ///
 /// It goes through the columns of a region and asks for the tiles that aren't stored, until it finds every one of them. It
 /// lives as long as the app, like the gate and the store.
@@ -91,7 +91,7 @@ final class Loader {
         self.store = store
         self.isOnline = isOnline
         self.load = load
-        gate.beginDownload = begin
+        gate.beginDownload.append(begin)
     }
 
     func follow(_ plan: Plan) {

@@ -9,7 +9,7 @@ const RADIANS = Math.PI / 180;
 
 /** Tiles of one zoom that lie side by side, all numbers included. */
 export interface TileRange {
-  /** A region holds nothing of the winter map (REG-4). */
+  /** A region holds nothing of swisstopo (REG-4). */
   readonly source: 'map' | 'elevation';
   readonly z: number;
   readonly west: number;

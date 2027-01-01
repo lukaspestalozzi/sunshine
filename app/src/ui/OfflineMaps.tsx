@@ -97,6 +97,9 @@ export function OfflineMaps({ port: { trail, timeZone, keyboard }, keptTiles, re
         <p class="row amount">
           <span>{texts.winterTiles}</span> <span>{texts.mebibytes(bytes.winter / 2 ** 20)}</span>
         </p>
+        <p class="row amount">
+          <span>{texts.skiRoutes}</span> <span>{texts.mebibytes(bytes.routes / 2 ** 20)}</span>
+        </p>
       </Page>
       {region && steps.includes('renameRegion') && (
         <Rename

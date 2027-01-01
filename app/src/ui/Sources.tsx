@@ -3,14 +3,15 @@ import type { Trail } from '../platform/port';
 import { Icon } from './Icon';
 import { Line } from './Line';
 import { Page } from './Page';
-import { elevationSources, mapSources, searchSources, texts, winterSources } from './texts';
+import { elevationSources, imageSources, searchSources, texts } from './texts';
 
 /** The page `Sources and licences` (CFG-3). */
 export function Sources({ trail }: { trail: Trail }) {
   return (
     <Page step="sources" title={texts.sources} trail={trail}>
-      <Line parts={mapSources} />
-      <Line parts={winterSources} />
+      <Line parts={imageSources.openTopoMap} />
+      <Line parts={imageSources.winter} />
+      <Line parts={imageSources.routes} />
       <Line parts={elevationSources} />
       <Line parts={searchSources} />
       <p>{texts.icons}</p>

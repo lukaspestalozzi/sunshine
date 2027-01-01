@@ -583,11 +583,11 @@ button.information {
 }
 
 /*
- * With the largest text, the line of sources is higher than the buttons beside it, and what follows has the whole width. The line
- * of the Swiss winter map alone is shorter.
+ * With the largest text, the line of sources is higher than the buttons beside it where it names OpenTopoMap, and what follows has
+ * the whole width.
  */
 @container (width < 9rem) {
-  main:not(.side):not([data-sources='winter']) .notices {
+  main:not(.side)[data-sources~='openTopoMap'] .notices {
     max-width: 100%;
   }
 }
@@ -1650,6 +1650,10 @@ dialog h2 {
 
 .choice .row {
   gap: 14px;
+}
+
+.choice .row .switch {
+  margin-left: auto;
 }
 
 .ring {

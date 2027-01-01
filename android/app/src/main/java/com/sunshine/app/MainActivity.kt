@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
         pickers.close()
         web?.let {
             sunshine.internet.listeners -= tellInternet
-            sunshine.winterGate.slowedListeners -= tellSlowed
+            sunshine.swisstopo.slowedListeners -= tellSlowed
             reader.removeTouchExplorationStateChangeListener(tellReader)
             asking.dropAll()
             // Android wants it out of the window first.
@@ -194,7 +194,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         sunshine.internet.listeners += tellInternet
-        sunshine.winterGate.slowedListeners += tellSlowed
+        sunshine.swisstopo.slowedListeners += tellSlowed
         reader.addTouchExplorationStateChangeListener(tellReader)
         setContentView(web)
         // At the outermost view: when the first Android 15 opens the screen anew in a running app, its frame inside takes
@@ -228,7 +228,7 @@ class MainActivity : ComponentActivity() {
                 "insets: { top: $top, right: $right, bottom: $bottom, left: $left }, keyboard: ${keyboard / density}, " +
                 "isReadAloud: ${reader.isTouchExplorationEnabled} }; " +
                 "window.sunshineOnline = ${sunshine.internet.isThere}; " +
-                "window.sunshineSlowed = ${sunshine.winterGate.isSlowed}; " +
+                "window.sunshineSlowed = ${sunshine.swisstopo.isSlowed}; " +
                 "window.sunshineTimeZone = ${JSONObject.quote(TimeZone.getDefault().id)}; " +
                 "window.sunshineLocation = { access: '${locator.access}', isOn: ${locator.isOn} }; " +
                 "window.sunshineRegions = ${sunshine.regions.content}; " +

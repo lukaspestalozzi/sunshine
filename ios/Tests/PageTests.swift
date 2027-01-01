@@ -340,45 +340,54 @@ final class PageTests: XCTestCase {
         try await assertCounts(network: 1, storage: 0, on: screen)
     }
 
-    /// E09-REQ-16, REG-1, REG-7: what the page asks for, whichever map it shows.
-    func testATileOfTheWinterMapComesFromTheNetworkAndThenFromTheStorage() async throws {
+    /// E09-REQ-16, REG-1, REG-7: what the page asks for, whatever it shows.
+    func testATileOfSwisstopoComesFromTheNetworkAndThenFromTheStorage() async throws {
         let screen = try await screen()
         defer { screen.internet.set(true) }
-        func answer(_ kind: String) async throws -> [String] {
+        let types = ["winter": "jpeg", "routes": "png"]
+        func answer(_ way: String, _ kind: String) async throws -> [String] {
             let script = """
                 const { status, headers } = await fetch(path);
                 return [String(status), headers.get('Content-Type'), headers.get('Sunshine-From') ?? ''];
                 """
-            let path = "\(kind)/winter/12/2138/1446"
+            let path = "\(way)/\(kind)/12/2138/1446"
             return try await screen.webView.callAsyncJavaScript(script, arguments: ["path": path], contentWorld: .page) as! [String]
         }
-        func bytes() async throws -> Int { try await run("return window.sunshineRegions.bytes.winter", on: screen) as! Int }
-        let before = try await answer("stored")
-        XCTAssertEqual(before[0], "503")
-        let none = try await bytes()
-        XCTAssertEqual(none, 0)
-        let first = try await answer("tiles")
-        XCTAssertEqual(first, ["200", "image/jpeg", "network"])
-        try await eventually("its bytes") { try await bytes() > 0 }
-        screen.internet.set(false)
-        for kind in ["tiles", "stored"] {
-            let offline = try await answer(kind)
-            XCTAssertEqual(offline, ["200", "image/jpeg", "storage"])
+        func bytes() async throws -> [Int] {
+            try await run("const { winter, routes } = window.sunshineRegions.bytes; return [winter, routes]", on: screen) as! [Int]
         }
-        let asked = try await TileServer.winterLog().map(\.path)
-        XCTAssertEqual(asked, ["/12/2138/1446.jpeg"])
+        let none = try await bytes()
+        XCTAssertEqual(none, [0, 0])
+        for (kind, type) in types {
+            let before = try await answer("stored", kind)
+            XCTAssertEqual(before[0], "503")
+            let first = try await answer("tiles", kind)
+            XCTAssertEqual(first, ["200", "image/\(type)", "network"])
+        }
+        try await eventually("their bytes") { try await bytes().allSatisfy { $0 > 0 } }
+        screen.internet.set(false)
+        for (kind, type) in types {
+            for way in ["tiles", "stored"] {
+                let offline = try await answer(way, kind)
+                XCTAssertEqual(offline, ["200", "image/\(type)", "storage"])
+            }
+        }
+        let asked = try await TileServer.swisstopoLog().map(\.path)
+        XCTAssertEqual(asked.sorted(), ["/12/2138/1446.jpeg", "/routes/12/2138/1446.png"])
         try await run("webkit.messageHandlers.sunshineClearTiles.postMessage('')", on: screen)
-        try await eventually("no bytes") { try await bytes() == 0 }
-        let cleared = try await answer("stored")
-        XCTAssertEqual(cleared[0], "503")
+        try await eventually("no bytes") { try await bytes() == [0, 0] }
+        for kind in types.keys {
+            let cleared = try await answer("stored", kind)
+            XCTAssertEqual(cleared[0], "503")
+        }
     }
 
     /// STATE-2: what the gate says reaches the page.
     func testTheAppSaysWhenItsLimitsSlowItDown() async throws {
         let screen = try await screen()
-        let gate = screen.address.services.tiles[.winter]!.gate
-        let message = URLRequest(url: Server.winter.address(of: TileId(z: 12, x: 2138, y: 1446)))
-        let count = Server.winter.limits.rate!.count
+        let gate = screen.address.services.swisstopo
+        let message = URLRequest(url: TileSource.winter.address(of: TileId(z: 12, x: 2138, y: 1446)))
+        let count = Server.swisstopo.limits.rate!.count
         var answers = 0
         // All within the minute of the rate.
         for _ in 0..<count { Gate.Request(at: gate).send(message) { _ in answers += 1 } }

@@ -22,16 +22,32 @@ object TileServer {
 
         val column
             get() = path.split('/')[2].toInt()
+
+        /** Their pictures are of the same type as those of OpenTopoMap. */
+        val isOfSkiRoutes
+            get() = path.startsWith("/routes/")
     }
 
+    /** Where the tiles of each kind are. */
+    val ADDRESSES =
+        mapOf(
+            TileSource.MAP to BuildConfig.MAP_SERVER,
+            TileSource.ELEVATION to BuildConfig.ELEVATION_SERVER,
+            TileSource.WINTER to BuildConfig.WINTER_SERVER,
+            TileSource.ROUTES to BuildConfig.ROUTES_SERVER,
+        )
+
     /** The requests for tiles of OpenTopoMap. */
-    fun log() = everything().filter { it.path.endsWith(".png") }
+    fun log() = everything().filter { it.path.endsWith(".png") && !it.isOfSkiRoutes }
 
     /** The requests for elevation tiles. */
     fun elevationLog() = everything().filter { it.path.endsWith(".webp") }
 
     /** The requests for tiles of the Swiss winter map. */
     fun winterLog() = everything().filter { it.path.endsWith(".jpeg") }
+
+    /** The requests to swisstopo. */
+    fun swisstopoLog() = everything().filter { it.path.endsWith(".jpeg") || it.isOfSkiRoutes }
 
     /** The questions to Photon. */
     fun searchLog() = everything().filter { it.path.startsWith("/api/") }.map { it.path.substringAfter('?') }
@@ -90,6 +106,9 @@ object TileServer {
     /** The colour of a tile, as `app/tests/tile-picture.ts` paints it. */
     fun colour(z: Int, x: Int, y: Int): List<Int> =
         listOf(40 + (x * 37 + z * 11) % 180, 40 + (y * 53 + z * 7) % 180, 40 + (x * 17 + y * 29) % 180)
+
+    /** The colour of a ski route (`app/tests/route-tile.ts`). */
+    val ROUTE = listOf(0, 90, 200)
 
     private fun send(method: String, path: String, body: String? = null): String {
         val connection = URL("${BuildConfig.MAP_SERVER}/$path").openConnection() as HttpURLConnection

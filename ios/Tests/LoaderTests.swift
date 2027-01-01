@@ -14,7 +14,7 @@ final class LoaderTests: XCTestCase {
     private var isStorageLow = false
     /// The network is gone, but too short for the phone to say so.
     private var isLost = false
-    private var tiles: [Server: KeptTiles] = [:]
+    private var tiles: [TileSource: KeptTiles] = [:]
     private var regions: Regions!
 
     override func setUp() async throws {
@@ -35,22 +35,17 @@ final class LoaderTests: XCTestCase {
 
     /// As the app does at its start.
     private func start(limitBytes: Int64 = 1 << 30) {
-        for server in Server.allCases {
-            tiles[server] = KeptTiles(
-                Gate(userAgent: "Tests", limits: server.limits), server: server,
-                store: TileStore(folder.appending(path: "\(server.rawValue).db"), limitBytes: limitBytes)
-            ) { self.isOnline && !self.isLost }
+        let gates = Dictionary(uniqueKeysWithValues: Server.allCases.map { ($0, Gate(userAgent: "Tests", limits: $0.limits)) })
+        for source in TileSource.allCases {
+            let store = TileStore(folder.appending(path: "\(source.rawValue).db"), limitBytes: limitBytes)
+            tiles[source] = KeptTiles(gates[source.server]!, source: source, store: store) { self.isOnline && !self.isLost }
         }
-        regions = Regions(list, tiles.filter { $0.key != .winter }.mapValues(\.loader), winter: tiles[.winter]!.loader) {
-            self.isOnline
-        } isStorageLow: {
-            self.isStorageLow
-        }
+        regions = Regions(list, tiles.mapValues(\.loader)) { self.isOnline } isStorageLow: { self.isStorageLow }
     }
 
     private var list: URL { folder.appending(path: "regions/regions.json") }
 
-    private func range(_ z: Int, _ xs: ClosedRange<Int>, _ ys: ClosedRange<Int> = 1...1, of source: Server = .map) -> NewRange {
+    private func range(_ z: Int, _ xs: ClosedRange<Int>, _ ys: ClosedRange<Int> = 1...1, of source: TileSource = .map) -> NewRange {
         NewRange(source: source, z: z, west: xs.lowerBound, north: ys.lowerBound, east: xs.upperBound, south: ys.upperBound)
     }
 
@@ -81,7 +76,7 @@ final class LoaderTests: XCTestCase {
         try await eventually("\(states)", within: seconds) { self.states == states }
     }
 
-    private func get(_ id: TileId, _ server: Server = .map) async -> TileAnswer {
+    private func get(_ id: TileId, _ server: TileSource = .map) async -> TileAnswer {
         await withCheckedContinuation { answer in _ = tiles[server]!.get(id) { answer.resume(returning: $0) } }
     }
 
@@ -147,10 +142,12 @@ final class LoaderTests: XCTestCase {
         XCTAssertGreaterThan(region.bytes!, 29 * 100)
     }
 
-    /// E09-REQ-17, REG-4: a region holds no tile of the winter map and doesn't wait for its server.
-    func testARegionIsCompleteWithoutTheWinterMap() async throws {
-        _ = await get(id(12, 1), .winter)
-        try await eventually("its bytes") { content.bytes["winter"]! > 0 }
+    /// E09-REQ-17, REG-4: a region holds no tile of swisstopo and doesn't wait for its server.
+    func testARegionIsCompleteWithoutSwisstopo() async throws {
+        let kinds = [TileSource.winter, .routes]
+        func bytesOfSwisstopo() -> [Int64] { kinds.map { content.bytes[$0.rawValue]! } }
+        for kind in kinds { _ = await get(id(12, 1), kind) }
+        try await eventually("their bytes") { bytesOfSwisstopo().allSatisfy { $0 > 0 } }
         try await TileServer.setRule(.init(path: "jpeg$", status: 503, retryAfter: "60"))
         guard case .unavailable = await get(id(12, 2), .winter) else { return XCTFail() }
         add(1, range(12, 1...3), range(12, 1...2, of: .elevation))
@@ -158,16 +155,18 @@ final class LoaderTests: XCTestCase {
         let region = shown[0]
         XCTAssertEqual([region.done, region.all], [5, 5])
         XCTAssertEqual(region.bytes, content.bytes["map"]! + content.bytes["elevation"]!)
-        let asked = paths(try await TileServer.winterLog())
-        XCTAssertEqual(asked, ["/12/1/1.jpeg", "/12/2/1.jpeg"])
+        let asked = paths(try await TileServer.swisstopoLog())
+        XCTAssertEqual(asked, ["/12/1/1.jpeg", "/routes/12/1/1.png", "/12/2/1.jpeg"])
         // Another start knows the bytes before anybody asks for a tile.
-        let bytes = content.bytes["winter"]
+        let bytes = bytesOfSwisstopo()
         start()
-        try await eventually("its bytes") { content.bytes["winter"] == bytes }
-        // The same place on the winter map is a browsed tile.
-        let isCleared = await tiles[.winter]!.clear()
-        XCTAssertTrue(isCleared)
-        try await eventually("no bytes") { content.bytes["winter"] == 0 }
+        try await eventually("their bytes") { bytesOfSwisstopo() == bytes }
+        // The same place on the winter map and of the ski routes is a browsed tile.
+        for kind in kinds {
+            let isCleared = await tiles[kind]!.clear()
+            XCTAssertTrue(isCleared)
+        }
+        try await eventually("no bytes") { bytesOfSwisstopo() == [0, 0] }
         XCTAssertEqual(states, ["complete"])
     }
 
@@ -184,7 +183,9 @@ final class LoaderTests: XCTestCase {
         isOnline = false
         try await Task.sleep(for: .milliseconds(500))
         try Data(old.utf8).write(to: list)
-        for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(at: folder.appending(path: "winter.db\(end)")) }
+        for new in ["winter", "routes"] {
+            for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(at: folder.appending(path: "\(new).db\(end)")) }
+        }
         try await TileServer.reset()
         isOnline = true
         start()
@@ -429,7 +430,7 @@ final class LoaderTests: XCTestCase {
         XCTAssertEqual(asked, 0)
     }
 
-    private func there(_ ids: TileId..., of server: Server = .map) async -> [Bool] {
+    private func there(_ ids: TileId..., of server: TileSource = .map) async -> [Bool] {
         let store = TileStore(folder.appending(path: "\(server.rawValue).db"), limitBytes: 1 << 30)
         var there: [Bool] = []
         for id in ids { there.append(await store.has(id)) }
