@@ -214,7 +214,7 @@ final class Gate: NSObject {
     private func sendWaiting() {
         wakeUp?.cancel()
         while !waiting.isEmpty, inProgress.values.count(where: { !$0.isOfDownload }) < limits.inProgress {
-            let next = max(pausedUntil, freeFrom)
+            let next = max(pausedUntil, heldUntil ?? pausedUntil)
             if ContinuousClock.now < next {
                 wakeUp = Task {
                     try? await Task.sleep(until: next)
@@ -236,7 +236,7 @@ final class Gate: NSObject {
         slowedWakeUp?.cancel()
         let now = ContinuousClock.now
         var isHeld = false
-        if let first = waiting.first, freeFrom > now {
+        if let first = waiting.first, let heldUntil, heldUntil > now {
             let since = heldSince ?? now
             heldSince = since
             // The first request has waited the longest.
@@ -256,9 +256,9 @@ final class Gate: NSObject {
         slowedChanged()
     }
 
-    /// When the rate allows the next request.
-    private var freeFrom: ContinuousClock.Instant {
-        guard let rate = limits.rate, starts.count == rate.count else { return .now }
+    /// Until when the rate allows no further request. Nothing as long as it isn't used up.
+    private var heldUntil: ContinuousClock.Instant? {
+        guard let rate = limits.rate, starts.count == rate.count else { return nil }
         return starts[0] + rate.time
     }
 

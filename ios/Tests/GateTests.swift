@@ -161,6 +161,24 @@ final class GateTests: XCTestCase {
         XCTAssertEqual(told.map(\.isSlowed), [true, false, true, false])
     }
 
+    /// STATE-2: not for the number of requests in progress, nor for a pause of the server.
+    func testOnlyTheRateSlowsTheMapDown() async throws {
+        let limits = Limits(inProgress: 1, timeout: .seconds(10), rate: Rate(count: 900, time: .seconds(60)))
+        let crowded = Gate(userAgent: "Tests", limits: limits)
+        let paused = Gate(userAgent: "Tests", limits: limits)
+        var told = 0
+        for gate in [crowded, paused] { gate.slowedChanged = { told += 1 } }
+        try await TileServer.setRule(.init(status: 503, retryAfter: "30"))
+        let refusal = await answer(to: Gate.Request(at: paused), for: 1)
+        XCTAssertEqual(refusal?.response.statusCode, 503)
+        try await TileServer.setRule(.init(delay: 5000))
+        for (gate, x) in [(crowded, 2), (crowded, 3), (paused, 4)] {
+            Gate.Request(at: gate).send(URLRequest(url: Server.winter.address(of: TileId(z: 12, x: x, y: 1)))) { _ in }
+        }
+        try await Task.sleep(for: .seconds(3))
+        XCTAssertEqual(told, 0)
+    }
+
     /// NETW-4, NETW-9: the longer of both waits counts.
     func testTheRateAndAPauseHoldTogether() async throws {
         let gate = Gate(userAgent: "Tests", limits: Limits(inProgress: 20, timeout: .seconds(10), rate: Rate(count: 1, time: .seconds(1))))

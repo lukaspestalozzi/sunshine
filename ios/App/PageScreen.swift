@@ -123,7 +123,6 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
             self?.address.services.regions.look()
             self?.tell("sunshineonline")
         }
-        address.services.tiles[.winter]?.gate.slowedChanged = { [weak self] in self?.tell("sunshineslowed") }
         locator.changed = { [weak self] in self?.tell("sunshinelocation") }
         locator.asked = { [weak self] in self?.answer("sunshinelocationasked", "'\($0)'") }
         locator.found = { [weak self] in self?.answer("sunshineposition", $0) }
@@ -147,6 +146,7 @@ final class PageScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, UI
             self?.address.services.background.look()
             self?.tell("sunshineregions")
         }
+        address.services.tiles[.winter]?.gate.slowedChanged = { [weak self] in self?.tell("sunshineslowed") }
         setStartScripts()
         webView.load(URLRequest(url: page))
     }

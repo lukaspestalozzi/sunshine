@@ -373,6 +373,28 @@ final class PageTests: XCTestCase {
         XCTAssertEqual(cleared[0], "503")
     }
 
+    /// STATE-2: what the gate says reaches the page.
+    func testTheAppSaysWhenItsLimitsSlowItDown() async throws {
+        let screen = try await screen()
+        let gate = screen.address.services.tiles[.winter]!.gate
+        let message = URLRequest(url: Server.winter.address(of: TileId(z: 12, x: 2138, y: 1446)))
+        let count = Server.winter.limits.rate!.count
+        var answers = 0
+        // All within the minute of the rate.
+        for _ in 0..<count { Gate.Request(at: gate).send(message) { _ in answers += 1 } }
+        try await eventually("the answers", within: 40) { answers == count }
+        func notice() async throws -> String? {
+            try await screen.webView.evaluateJavaScript("document.querySelector('.notice')?.textContent ?? null") as? String
+        }
+        let before = try await notice()
+        XCTAssertNil(before)
+        let held = Gate.Request(at: gate)
+        held.send(message) { _ in }
+        try await eventually("the notice", within: 10) { try await notice() == "Loading slowed to spare the free map servers." }
+        held.drop()
+        try await eventually("its end", within: 5) { try await notice() == nil }
+    }
+
     private func cardIsOpen(_ screen: PageScreen) async throws -> Bool {
         try await screen.webView.evaluateJavaScript("document.querySelector('.card') !== null") as! Bool
     }
