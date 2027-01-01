@@ -320,8 +320,8 @@ class LocationTest : PhoneTest() {
         allowPrecise()
         standAt(46.6456, 7.6543)
         launchMap()
-        phone.page("window.got = 0; addEventListener('sunshineposition', () => window.got++)")
-        fun came() = (phone.page("window.got") as Number).toInt()
+        phone.page("window.times = []; addEventListener('sunshineposition', (event) => window.times.push(event.detail.time))")
+        fun came() = (phone.page("window.times.length") as Number).toInt()
         waitForState("ready")
         waitUntil("three positions", 20) { came() >= 3 }
         report("QUESTIONS ${questions()}")
@@ -345,10 +345,16 @@ class LocationTest : PhoneTest() {
         // The phone gives the last position again, but until a new one comes, it is an old one.
         timer!!.cancel()
         Thread.sleep(1500)
+        // The phone's last position can be one that the app never got: Android 10 keeps every one, but hands on none that
+        // comes less than 900 ms after the one before, as after a late tick of the timer. So the last one comes alone.
+        val last = came()
+        give(source, 46.6456, 7.6543, 5f)
+        waitUntil("the last position", 10) { came() > last }
+        phone.rest()
         leave()
         comeBack()
         Thread.sleep(1500)
-        assertEquals("idle", state)
+        assertEquals("The times of the last positions: ${phone.page("window.times.slice(-4).join()")}", "idle", state)
         standAt(46.6456, 7.6543)
         waitForState("ready")
     }
@@ -392,10 +398,19 @@ class LocationTest : PhoneTest() {
         launch()
         waitForState("waiting")
         phone.picture("location-start")
+        phone.page("window.got = 0; addEventListener('sunshineposition', () => window.got++)")
+        // Says what the page shows, when the map doesn't come: this failed once on Android 10 without a known cause.
+        fun waitForMapAt(coordinates: String, name: String) =
+            try {
+                waitUntil(name, 20) { phone.coordinates == coordinates }
+            } catch (error: AssertionError) {
+                val seen = "the map is at ${phone.coordinates}, the button is $state, ${phone.page("window.got")} positions came"
+                throw AssertionError("${error.message}: $seen", error)
+            }
         standAt(46.6512, 7.6601, 800f)
-        waitUntil("the rough place", 20) { phone.coordinates == "46.6512° N, 7.6601° E" }
+        waitForMapAt("46.6512° N, 7.6601° E", "the rough place")
         standAt(46.6456, 7.6543, 8f)
-        waitUntil("the exact place", 20) { phone.coordinates == "46.6456° N, 7.6543° E" }
+        waitForMapAt("46.6456° N, 7.6543° E", "the exact place")
         assertNear(13.0, phone.zoom(), 0.06)
         // When Android has ended the app in the background, its return is no launch.
         phone.fingers({ 200 + 60 * it to phone.freeMap })
