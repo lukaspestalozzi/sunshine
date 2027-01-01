@@ -327,8 +327,8 @@ class MapTest : PhoneTest() {
     fun theAppSaysWhenItsLimitsSlowItDown() {
         launchMap()
         lateinit var gate: Gate
-        onMain { gate = Sunshine.of(InstrumentationRegistry.getInstrumentation().targetContext).winterGate }
-        val count = Server.WINTER.limits.rate!!.count
+        onMain { gate = Sunshine.of(InstrumentationRegistry.getInstrumentation().targetContext).swisstopo }
+        val count = Server.SWISSTOPO.limits.rate!!.count
         val answers = CountDownLatch(count)
         // On the phone itself, so that the whole rate is used up long before its minute is over.
         ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { server ->

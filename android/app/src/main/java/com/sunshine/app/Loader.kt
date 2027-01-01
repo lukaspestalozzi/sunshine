@@ -2,7 +2,7 @@ package com.sunshine.app
 
 import java.util.concurrent.TimeUnit
 
-/** Why a server's part of a region can't go on for now (REG-6). */
+/** Why a kind's part of a region can't go on for now (REG-6). */
 enum class Trouble {
     /** The server fails. */
     SERVER,
@@ -12,7 +12,7 @@ enum class Trouble {
 }
 
 /**
- * What a server's loader has to do.
+ * What the loader of one kind of tile has to do.
  *
  * @property regions all regions
  * @property deleted those whose tiles are to be released
@@ -21,7 +21,7 @@ enum class Trouble {
 class Plan(val regions: List<RegionTiles>, val deleted: List<RegionTiles>, val current: Long?, val mayLoad: Boolean)
 
 /**
- * How far a server's loader has come.
+ * How far a loader has come.
  *
  * @property counts how many tiles of each region are stored or known to be missing, by its id
  * @property sizes the bytes of each region whose tiles it has all found stored
@@ -37,8 +37,9 @@ class Loaded(
 )
 
 /**
- * Loads a server's part of the regions, one region at a time and beside everything else (REG-5), and renews old tiles
- * that were shown, of regions and of the winter map (NETW-5). It belongs to the thread of the server's gate. The iPhone has the same in `Loader.swift`.
+ * Loads the part of the regions that is of one kind of tile, one region at a time and beside everything else (REG-5), and renews old tiles
+ * that were shown, of regions and of swisstopo (NETW-5). It belongs to the thread of the server's gate. The iPhone has the
+ * same in `Loader.swift`.
  *
  * It goes through the columns of a region and asks for the tiles that aren't stored, until it finds every one of them.
  *
@@ -79,7 +80,7 @@ class Loader(
     private var hasAsked = false
 
     init {
-        gate.beginDownload = ::begin
+        gate.beginDownload += ::begin
     }
 
     fun follow(plan: Plan) =

@@ -1,6 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import type { Port } from '../platform/port';
-import type { Maps } from '../state/maps';
+import type { Maps, SkiRoutes } from '../state/maps';
 import type { MyLocation, NoticeKind } from '../state/my-location';
 import type { Overlay } from '../state/overlay';
 import { MAPS, settings } from '../state/settings';
@@ -13,7 +13,7 @@ interface NoticeProps {
   readonly port: Port;
   readonly overlay: Pick<Overlay, 'isComputing' | 'isTooFarOut'>;
   readonly location: MyLocation;
-  readonly maps: Pick<Maps, 'isOutside'>;
+  readonly maps: Pick<Maps, 'isOutside' | 'routes'>;
 }
 
 /** Which of the phone's settings change what a notice says (POS-2). */
@@ -25,16 +25,27 @@ const chooseOpenTopoMap = ({ currentTarget }: { currentTarget: HTMLElement }) =>
   settings.map.value = OPEN_TOPO_MAP;
 };
 
-/** The notices under the line of sources (VIEW-10): of the network, the location, the map and the overlay (STATE-2, POS-3, VIEW-15, OVL-2, OVL-6). */
+/** What is missing of the ski routes (VIEW-17). */
+const lackOf = ({ isOutside, lack }: SkiRoutes): string | null => {
+  if (isOutside.value) return texts.noRouteData;
+  return lack.value && { unavailable: texts.routesUnavailable, loading: texts.routesLoading }[lack.value];
+};
+
+/**
+ * The notices under the line of sources (VIEW-10): of the network, the location, the map, the ski routes and the overlay
+ * (STATE-2, POS-3, VIEW-15, VIEW-17, OVL-2, OVL-6).
+ */
 export function Notice({ port, overlay, location, maps }: NoticeProps) {
   const isOnline = port.isOnline.value;
   const ofOverlay = overlay.isTooFarOut.value ? texts.zoomInToSee : overlay.isComputing.value ? texts.computing : null;
   const ofLocation = location.notice.value;
   const isSlowed = isOnline && port.isSlowed.value;
   const isOutside = maps.isOutside.value;
+  const ofRoutes = lackOf(maps.routes);
+  const isEmpty = isOnline && !ofLocation && !isOutside && !ofRoutes && !ofOverlay && !isSlowed;
   // Where room is short, the first one stays, and the one of the location that a tap has asked for.
   return (
-    <div class="notices" role="status" ref={isOnline && !ofLocation && !isOutside && !ofOverlay && !isSlowed ? null : box('notice')}>
+    <div class="notices" role="status" ref={isEmpty ? null : box('notice')}>
       {!isOnline && (
         <p class="notice">
           <Icon name="wifi_off" />
@@ -52,6 +63,7 @@ export function Notice({ port, overlay, location, maps }: NoticeProps) {
           </button>
         </p>
       )}
+      {ofRoutes && <p class="notice">{ofRoutes}</p>}
       {ofOverlay && <p class="notice">{ofOverlay}</p>}
       {isSlowed && <p class="notice">{texts.slowed}</p>}
     </div>

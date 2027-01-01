@@ -32,27 +32,30 @@ class Sunshine private constructor(context: Context) {
     /** The folder that Android leaves out of backups and transfers (PRIVACY-3) and never clears by itself (KEEP-1). */
     private val folder = context.noBackupFilesDir
 
-    /** The one way to the tiles of each server (AD-4). */
-    val tiles =
-        mapOf(
-            Server.MAP to BuildConfig.MAP_SERVER,
-            Server.ELEVATION to BuildConfig.ELEVATION_SERVER,
-            Server.WINTER to BuildConfig.WINTER_SERVER,
-        ).mapValues { (server, address) ->
-            val limit = bytes(settings.getInt(TILES_LIMIT, DEFAULT_TILES_LIMIT))
-            KeptTiles(Gate(USER_AGENT, server.limits), server, address, { internet.isThere }) { opened ->
-                TileStore(folder.resolve("tiles/${server.name.lowercase()}.db"), limit, opened)
-            }
-        }
+    /** One for each server, whose limits hold for all its tiles together (NETW-4). */
+    private val gates = Server.entries.associateWith { Gate(USER_AGENT, it.limits) }
 
     /** The one gate whose rate can slow the map down (STATE-2). */
-    val winterGate = tiles.getValue(Server.WINTER).gate
+    val swisstopo = gates.getValue(Server.SWISSTOPO)
+
+    /** The one way to the tiles of each kind (AD-4). */
+    val tiles =
+        mapOf(
+            TileSource.MAP to BuildConfig.MAP_SERVER,
+            TileSource.ELEVATION to BuildConfig.ELEVATION_SERVER,
+            TileSource.WINTER to BuildConfig.WINTER_SERVER,
+            TileSource.ROUTES to BuildConfig.ROUTES_SERVER,
+        ).mapValues { (source, address) ->
+            val limit = bytes(settings.getInt(TILES_LIMIT, DEFAULT_TILES_LIMIT))
+            KeptTiles(gates.getValue(source.server), source, address, { internet.isThere }) { opened ->
+                TileStore(folder.resolve("tiles/${source.name.lowercase()}.db"), limit, opened)
+            }
+        }
 
     val regions =
         Regions(
             folder.resolve("regions/regions.json"),
-            (tiles - Server.WINTER).mapValues { it.value.loader },
-            tiles.getValue(Server.WINTER).loader,
+            tiles.mapValues { it.value.loader },
             { internet.isThere },
         ) { storage.isLow }
             .also {
@@ -70,13 +73,13 @@ class Sunshine private constructor(context: Context) {
 
     val shelves = Shelves(folder.resolve("searches/searches.db"))
 
-    /** Keeps at most so many MiB for each server, also at the next start, before the page can say it again (CFG-1). */
+    /** Keeps at most so many MiB for each kind of tile, also at the next start, before the page can say it again (CFG-1). */
     fun limitKeptTiles(mebibytes: Int) {
         settings.edit { putInt(TILES_LIMIT, mebibytes) }
         tiles.values.forEach { it.limit(bytes(mebibytes)) }
     }
 
-    /** Removes all kept tiles that belong to no region. [answer] is called on another thread with whether that worked for all servers. */
+    /** Removes all kept tiles that belong to no region. [answer] is called on another thread with whether that worked for all kinds. */
     fun clearKeptTiles(answer: (Boolean) -> Unit) {
         val answers = tiles.values.map { one -> CompletableFuture<Boolean>().also { one.clear(it::complete) } }
         CompletableFuture.allOf(*answers.toTypedArray()).thenRun { answer(answers.all { it.join() }) }

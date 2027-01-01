@@ -1,6 +1,7 @@
 import { createServer, type ServerResponse } from 'node:http';
 import { elevationTile } from './height-tile.ts';
 import { answerTo } from './photon-answers.ts';
+import { routeTile } from './route-tile.ts';
 import { tilePicture } from './tile-picture.ts';
 import { winterTile } from './winter-tile.ts';
 
@@ -11,6 +12,7 @@ import { winterTile } from './winter-tile.ts';
  *
  * GET /{z}/{x}/{y}.png   a map tile in its own colour, or what the rule in force says
  * GET /{z}/{x}/{y}.jpeg  a tile of the Swiss winter map, in another colour, or what the rule in force says
+ * GET /routes/{z}/{x}/{y}.png  a tile of the ski routes, or what the rule in force says
  * GET /{z}/{x}/{y}.webp  an elevation tile, pinned or with one height, or what the rule in force says
  * GET /api/?q={text}…    the places that begin with a text, as Photon gives them, or what the rule in force says
  * PUT /rule              the rule for the requests whose path matches: see `Rule`
@@ -57,10 +59,11 @@ const contractRules: Rule[] = [
   { path: '^/api/\\?q=never&', delay: -1 },
 ];
 
-const TYPES = {
-  png: { name: 'image/png', tile: tilePicture },
-  jpeg: { name: 'image/jpeg', tile: winterTile },
-  webp: { name: 'image/webp', tile: elevationTile },
+const KINDS = {
+  png: { type: 'image/png', tile: tilePicture },
+  jpeg: { type: 'image/jpeg', tile: winterTile },
+  webp: { type: 'image/webp', tile: elevationTile },
+  routes: { type: 'image/png', tile: routeTile },
 };
 
 const port = Number(process.argv[2] ?? 8123);
@@ -114,24 +117,26 @@ createServer(async (request, response) => {
     response.end(status === 200 ? (body ?? answerTo(new URLSearchParams(path.slice('/api/?'.length)).get('q') ?? '')) : '');
     return;
   }
-  const type = TYPES[path.split('.')[1] as keyof typeof TYPES];
+  const { type, tile } = askedFor(path);
   response.writeHead(status, {
-    'Content-Type': type.name,
+    'Content-Type': type,
     ...headers,
     ...(retryAfter === undefined ? {} : { 'Retry-After': retryAfter }),
   });
   if (status !== 200) response.end();
   else if (body === 'no picture') response.end(body);
   else if (body === 'half a picture') {
-    const picture = type.tile(...numbersOf(path));
+    const picture = tile();
     response.end(picture.subarray(0, picture.length / 2));
-  } else response.end(type.tile(...numbersOf(body ?? path)));
+  } else response.end(body === undefined ? tile() : askedFor(body).tile());
 }).listen(port, () => console.log(`Tiles at http://localhost:${port}`));
 
-function numbersOf(path: string): [z: number, x: number, y: number] {
-  const numbers = /^\/(\d+)\/(\d+)\/(\d+)\.(png|jpeg|webp)$/.exec(path);
-  if (!numbers) throw new Error(`Not a tile: ${path}`);
-  return numbers.slice(1, 4).map(Number) as [number, number, number];
+/** The type of a tile, and the tile itself. */
+function askedFor(path: string): { readonly type: string; readonly tile: () => Buffer } {
+  const [, routes, z, x, y, format] = /^(?:\/(routes))?\/(\d+)\/(\d+)\/(\d+)\.(png|jpeg|webp)$/.exec(path) ?? [];
+  if (format === undefined) throw new Error(`Not a tile: ${path}`);
+  const { type, tile } = KINDS[(routes ?? format) as keyof typeof KINDS];
+  return { type, tile: () => tile(Number(z), Number(x), Number(y)) };
 }
 
 function json(response: ServerResponse, value: unknown): void {

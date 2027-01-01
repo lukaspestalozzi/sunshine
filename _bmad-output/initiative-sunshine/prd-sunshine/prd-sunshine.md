@@ -66,7 +66,7 @@ At the end of each epic, Q gets the OKRs that can be read by then, on Android an
 
 Q approved their plans on 1 January 2027. The spec gets the rules of each one when it is built.
 
-- The slope at the crosshair (E08), a Swiss winter map with ski routes and steep slopes (E09), saved places (E10) and a dark appearance (E11).
+- The slope at the crosshair (E08), a Swiss winter map with ski routes (E09), saved places (E10) and a dark appearance (E11).
 
 **Never**
 
@@ -108,6 +108,7 @@ Q approved these eight. "The app" means Sunshine on each of the three platforms.
 | Outside system | What crosses | Owner |
 | --- | --- | --- |
 | OpenTopoMap | map tiles | OpenTopoMap |
+| swisstopo | tiles of the Swiss winter map and of the ski routes | swisstopo, with the SAC for the routes |
 | Mapterhorn | elevation tiles | Mapterhorn |
 | Photon | search text and the rounded map centre out, places back | komoot |
 | Browser, Android, iOS | position, time zone, storage, keeping the screen on, background downloads (apps) | the user's device |
@@ -140,7 +141,7 @@ OKR-4 is read after every epic. The other OKRs move with the capabilities that a
 | CAP-6 | See and centre on one's own position | E06 | OKR-2, OKR-4 |
 | CAP-7 | Use an area without a connection (apps) | E07 | OKR-4 |
 | CAP-8 | Read the slope at a point, and how directly the sun hits it | E08 | OKR-1, OKR-4 |
-| CAP-9 | Plan on the Swiss winter map with ski routes and steep slopes | E09 | OKR-1, OKR-4 |
+| CAP-9 | Plan on the Swiss winter map with ski routes | E09 | OKR-1, OKR-4 |
 | CAP-10 | Save places and compare their sun | E10 | OKR-1, OKR-4 |
 | CAP-11 | Use Sunshine in the dark | E11 | OKR-4 |
 
@@ -219,9 +220,9 @@ Saved for this epic:
 
 ### E09: Swiss winter map
 
-- Owns CAP-9. A user switches to swisstopo's winter map and lays ski routes and slopes over 30° over either map.
+- Owns CAP-9. A user switches to swisstopo's winter map and lays ski routes over either map.
 - Plan: [approved](../tickets/epic-swiss-winter-map/epic-swiss-winter-map.md) by Q on 1 January 2027.
-- Check: on Q's phone, the winter map with both layers moves without a pause over 100 ms, and a place without data says so.
+- Check: on Q's phone, the winter map with the ski routes moves without a pause over 100 ms, and a place without data says so.
 - Needs: E04, E06, E07.
 
 ### E10: My places

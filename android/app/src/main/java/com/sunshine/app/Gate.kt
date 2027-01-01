@@ -163,11 +163,14 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
     /** Runs something on the gate's thread, after everything that was asked for before. */
     fun execute(run: () -> Unit) = thread.execute(run)
 
-    /** Whether a request for this, that isn't one of a download, waits or is in progress. */
+    /**
+     * Whether a request for this, that isn't one of a download, waits or is in progress. A server of regions has only one kind of
+     * tile, so the place of a tile says enough.
+     */
     fun isAskedFor(what: Any) = waiting.any { it.what == what } || inProgress.any { it.what == what }
 
-    /** What a download does when it may begin a request: it calls [sendDownload] and says so, or has none to send now. */
-    var beginDownload: () -> Boolean = { false }
+    /** What the downloads do when one may begin a request: it calls [sendDownload] and says so, or has none to send now. */
+    val beginDownload = mutableListOf<() -> Boolean>()
 
     /** Lets a download begin as many requests as the limits allow, now and later on (NETW-4). */
     fun download() {
@@ -179,7 +182,7 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
                 downloadWakeUp = thread.schedule(::download, pause, TimeUnit.NANOSECONDS)
                 return
             }
-            if (!beginDownload()) return
+            if (beginDownload.none { it() }) return
         }
     }
 
@@ -193,7 +196,7 @@ class Gate(private val userAgent: String, private val limits: Limits, dns: Dns =
         }
     }
 
-    /** Lets no download begin a request for so long from now. */
+    /** Lets no download begin a request for so long from now, of no kind of tile: a server in trouble is left alone (NETW-8). */
     fun holdDownloads(nanos: Long) {
         downloadsHeldUntil = SystemClock.elapsedRealtimeNanos() + nanos
     }

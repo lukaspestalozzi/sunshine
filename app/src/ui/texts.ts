@@ -1,4 +1,5 @@
 import type { RegionState } from '../platform/port';
+import type { ImageSource } from '../state/maps';
 import type { Cost, Region } from '../state/regions';
 import type { Result } from '../state/result';
 
@@ -14,20 +15,28 @@ export type LineText = readonly (string | LinkText | readonly (string | LinkText
 const halfUp = (value: number) => Math.floor(value + 0.5);
 const mebibytes = (value: number) => `${Math.round(value)} MiB`;
 
+/** Whom the line of sources names for each. */
+const OWNERS: Readonly<Record<ImageSource, readonly string[]>> = {
+  winter: ['swisstopo'],
+  openTopoMap: ['OpenStreetMap', 'OpenTopoMap'],
+  routes: ['swisstopo', 'SAC'],
+};
+
 /** Every text of the app, in the words of the spec and the design. */
 export const texts = {
   map: 'Map',
-  /** The line of sources: with OpenTopoMap, with the Swiss winter map, and with the one under the other (VIEW-13). */
-  attributions: {
-    openTopoMap: '© OpenStreetMap, OpenTopoMap, Mapterhorn',
-    winter: '© swisstopo, Mapterhorn',
-    both: '© swisstopo, OpenStreetMap, OpenTopoMap, Mapterhorn',
-  },
+  /** The line of sources (VIEW-13). */
+  attribution: (sources: readonly ImageSource[]) =>
+    `© ${[...new Set([...sources.flatMap((source) => OWNERS[source]), 'Mapterhorn'])].join(', ')}`,
   mapInformation: 'Map information',
   sunAndShade: 'Sun and shade',
   myLocation: 'My location',
   mapLayers: 'Map layers',
   noWinterMap: 'No Swiss winter map here',
+  skiRoutes: 'Ski routes',
+  noRouteData: 'No ski route data here',
+  routesUnavailable: 'Ski routes unavailable',
+  routesLoading: 'Loading ski routes …',
   locationStates: { idle: 'Position not known', waiting: 'Waiting for the position', ready: 'Position known' },
   locationNotices: {
     'access is off': 'Location access is off for Sunshine.',
@@ -150,7 +159,7 @@ export const texts = {
   mapTiles: 'Map tiles',
   elevationTiles: 'Elevation tiles',
   winterTiles: 'Swiss winter map',
-  notInRegions: 'Regions hold OpenTopoMap, not the Swiss winter map.',
+  notInRegions: 'Regions hold OpenTopoMap, but no Swiss winter map and no ski routes.',
   display: 'Display',
   coordinates: 'Coordinates',
   keepScreenOn: 'Keep screen on',
@@ -166,7 +175,7 @@ export const texts = {
   minutes: (minutes: number) => `${minutes} min`,
   storage: 'Storage',
   browsedTilesLimit: 'Browsed tiles limit',
-  forEach: (limit: string) => `${limit} each for map, elevation and Swiss winter map`,
+  forEach: (limit: string) => `${limit} for each kind of tile`,
   clearBrowsedTiles: 'Clear browsed tiles',
   cleared: 'Browsed tiles cleared',
   notCleared: 'Browsed tiles could not be cleared',
@@ -226,15 +235,19 @@ export const textOf = <T>(result: Result<T>, format: (value: T) => string): stri
 export const licence: LinkText = { text: 'Licence: Apache-2.0', to: 'https://www.apache.org/licenses/LICENSE-2.0' };
 
 /** SRC-2, for the map's information card and for the page with the sources. */
-export const mapSources: LineText = [
-  'Map data: © ',
-  { text: 'OpenStreetMap', to: 'https://www.openstreetmap.org/copyright' },
-  ' contributors, SRTM | Map style: © ',
-  { text: 'OpenTopoMap', to: 'https://opentopomap.org' },
-  ' ',
-  ['(', { text: 'CC-BY-SA', to: 'https://creativecommons.org/licenses/by-sa/3.0/' }, ')'],
-];
-export const winterSources: LineText = ['Swiss winter map: © ', { text: 'swisstopo', to: 'https://www.swisstopo.admin.ch' }];
+const swisstopo: LinkText = { text: 'swisstopo', to: 'https://www.swisstopo.admin.ch' };
+export const imageSources: Readonly<Record<ImageSource, LineText>> = {
+  openTopoMap: [
+    'Map data: © ',
+    { text: 'OpenStreetMap', to: 'https://www.openstreetmap.org/copyright' },
+    ' contributors, SRTM | Map style: © ',
+    { text: 'OpenTopoMap', to: 'https://opentopomap.org' },
+    ' ',
+    ['(', { text: 'CC-BY-SA', to: 'https://creativecommons.org/licenses/by-sa/3.0/' }, ')'],
+  ],
+  winter: ['Swiss winter map: © ', swisstopo],
+  routes: ['Ski routes: © ', swisstopo, ', ', { text: 'Swiss Alpine Club SAC', to: 'https://www.sac-cas.ch' }],
+};
 export const elevationSources: LineText = [
   'Elevation: © ',
   { text: 'Mapterhorn', to: 'https://mapterhorn.com/attribution/' },

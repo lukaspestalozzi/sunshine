@@ -43,7 +43,7 @@ describe('NETW-4', () => {
   test.each([
     ['map', 20],
     ['elevation', 5],
-    ['winter', 20],
+    ['swisstopo', 20],
   ] as const)('%s: at most %i requests in progress; the next starts when one ends', async (source, limit) => {
     const gate = new Gate(LIMITS[source]);
     for (let i = 0; i < limit + 10; i++) void gate.get(`t${i}`, never);
@@ -80,7 +80,7 @@ describe('NETW-4', () => {
   }, 40_000);
 
   test('E09-REQ-14, winter: at most 900 starts in any minute, over three minutes of quick panning', async () => {
-    const gate = new Gate(LIMITS.winter);
+    const gate = new Gate(LIMITS.swisstopo);
     let answered = 0;
     for (let ms = 0; ms < 180_000; ms += 100) {
       const controller = new AbortController();
@@ -97,7 +97,7 @@ describe('NETW-4', () => {
     const online = globalThis.fetch;
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
     vi.stubGlobal('navigator', { onLine: false });
-    const gate = new Gate(LIMITS.winter);
+    const gate = new Gate(LIMITS.swisstopo);
     for (let i = 0; i < 1000; i++) await gate.get(`t${i}`, never);
     vi.stubGlobal('navigator', { onLine: true });
     // With a network, a failure may come from the server.
@@ -262,7 +262,7 @@ describe('NETW-6', () => {
   test.each([
     ['map', 10_000],
     ['elevation', 20_000],
-    ['winter', 10_000],
+    ['swisstopo', 10_000],
   ] as const)('%s: fails when nothing has arrived for %i ms, and not before', async (source, silence) => {
     const answer = new Gate(LIMITS[source]).get('t', never);
     let done = false;

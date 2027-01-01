@@ -34,6 +34,12 @@ class OfflineTest : PhoneTest() {
 
     private fun colour() = phone.colourAt(phone.picture(), phone.width / 2 - 16, phone.height * 0.41 - 16)
 
+    /** Whether the tests' ski route above the crosshair is there at the start. It runs from west to east through a whole tile. */
+    private fun hasRoute(): Boolean {
+        val picture = phone.picture()
+        return (-80..80 step 20).any { phone.colourAt(picture, phone.width / 2 + it, phone.height * 0.41 - 89) == TileServer.ROUTE }
+    }
+
     /** The tile of zoom 11 beside the crosshair at the start. */
     private val alps = TileServer.colour(11, 1070, 721)
 
@@ -86,9 +92,9 @@ class OfflineTest : PhoneTest() {
         assertEquals("each tile once", asked.distinct(), asked)
     }
 
-    /** E09-REQ-02 to E09-REQ-06, E09-REQ-15, E09-REQ-16, KEEP-1 */
+    /** E09-REQ-02 to E09-REQ-06, E09-REQ-08, E09-REQ-09, E09-REQ-15, E09-REQ-16, KEEP-1 */
     @Test
-    fun theSwissWinterMapIsThereAfterARestartWithoutANetwork() {
+    fun theSwissWinterMapAndTheSkiRoutesAreThereAfterARestartWithoutANetwork() {
         launchMap()
         phone.startScreenReader()
         waitUntil("the map", 10) { colour() == alps }
@@ -113,28 +119,42 @@ class OfflineTest : PhoneTest() {
         assertEquals(ALPS, phone.coordinates)
         phone.picture("winter-map")
 
+        assertEquals(false, hasRoute())
+        assertEquals(emptyList<String>(), TileServer.swisstopoLog().filter { it.isOfSkiRoutes }.map { it.path })
+        phone.pick("Map layers")
+        waitUntil("the card", 10) { phone.isChecked("Ski routes") == false }
+        phone.pick("Ski routes")
+        waitUntil("the choice", 10) { phone.isChecked("Ski routes") == true }
+        phone.picture("map-layers-on")
+        phone.pick("Close")
+        waitUntil("the map alone", 10) { phone.text("dialog h2") == null }
+        waitUntil("the ski route", 10) { hasRoute() }
+        tilesArrive()
+        phone.rest()
+        phone.picture("winter-map-routes")
+
         Phone.disconnect()
         scenario.close()
         TileServer.reset()
         launch()
-        waitUntil("the winter map", 30) { colour() == winter }
+        waitUntil("the winter map", 30) { colour() == winter && hasRoute() }
         phone.picture("winter-map-offline")
         assertEquals(emptyList<String>(), TileServer.everything().map { it.path })
     }
 
-    /** Chooses a map on the card `Map`. */
-    private fun choose(map: String) {
+    /** Chooses a map, or the ski routes, on the card `Map`. */
+    private fun choose(name: String) {
         phone.pick("Map layers")
         waitUntil("the card", 10) { phone.text("dialog h2") == "Map" }
-        phone.pick(map)
-        waitUntil("the choice", 10) { phone.isChecked(map) == true }
+        phone.pick(name)
+        waitUntil("the choice", 10) { phone.isChecked(name) == true }
         phone.pick("Close")
         waitUntil("the map alone", 10) { phone.text("dialog h2") == null }
     }
 
-    /** E09-REQ-18, REG-4, VIEW-15 */
+    /** E09-REQ-18, E09-REQ-19, REG-4, VIEW-15, VIEW-17 */
     @Test
-    fun offlineOpenTopoMapShowsWhereNoTileOfTheWinterMapIsStored() {
+    fun offlineOpenTopoMapShowsWhereNoTileOfTheWinterMapIsStoredAndMissingSkiRoutesAreNamed() {
         launchMap()
         phone.startScreenReader()
         waitUntil("the map", 10) { colour() == alps }
@@ -151,11 +171,16 @@ class OfflineTest : PhoneTest() {
         waitUntil("the other map", 10) { colour() == alps }
         phone.picture("winter-map-missing")
         assertEquals(emptyList<String>(), TileServer.log().map { it.path })
-        // With the network, the winter map is there.
+        choose("Ski routes")
+        waitUntil("the missing ski routes", 10) { phone.text(".notice:last-child") == "Ski routes unavailable" }
+        assertEquals("You are offline. Map tiles may be missing.", notice)
+        assertEquals(false, hasRoute())
+        phone.picture("routes-missing")
+        // With the network, both are there.
         TileServer.rule()
         Phone.connect()
-        waitUntil("the winter map", 20) { colour() !in listOf(alps, fog) }
-        assertEquals("© swisstopo, Mapterhorn", phone.text(".information"))
+        waitUntil("the winter map and the ski routes", 20) { colour() !in listOf(alps, fog) && hasRoute() && notice == null }
+        assertEquals("© swisstopo, SAC, Mapterhorn", phone.text(".information"))
     }
 
     /**
@@ -173,24 +198,26 @@ class OfflineTest : PhoneTest() {
         return waitFor("the answer to $path") { phone.page("window.answer") as? String }
     }
 
-    /** E09-REQ-16, REG-1, REG-7: what the page asks for, whichever map it shows. */
+    /** E09-REQ-16, REG-1, REG-7: what the page asks for, whatever it shows. */
     @Test
-    fun aTileOfTheWinterMapComesFromTheNetworkAndThenFromTheStorage() {
-        fun bytes() = (phone.page("window.sunshineRegions.bytes.winter") as Number).toInt()
-        val tile = "winter/12/2138/1446"
-        val (network, storage, unavailable) = listOf("0 255 216 255", "1 255 216 255", "3")
+    fun aTileOfSwisstopoComesFromTheNetworkAndThenFromTheStorage() {
+        // How its pictures begin.
+        val kinds = mapOf("winter" to "255 216 255", "routes" to "137 80 78")
+        val place = "12/2138/1446"
+        fun bytes() = kinds.keys.map { (phone.page("window.sunshineRegions.bytes.$it") as Number).toInt() }
+        fun answers(way: String) = kinds.keys.map { answerTo("$way/$it/$place") }
         launchMap()
-        assertEquals(unavailable to 0, answerTo("stored/$tile") to bytes())
+        assertEquals(List(2) { "3" } to List(2) { 0 }, answers("stored") to bytes())
         // Its time has run out when it arrives.
         TileServer.rule("headers" to mapOf("Cache-Control" to "max-age=0"))
-        assertEquals(network, answerTo("tiles/$tile"))
-        waitUntil("its bytes", 10) { bytes() > 0 }
+        assertEquals(kinds.values.map { "0 $it" }, answers("tiles"))
+        waitUntil("their bytes", 10) { bytes().all { it > 0 } }
         Phone.disconnect()
-        assertEquals(listOf(storage, storage), listOf("tiles", "stored").map { answerTo("$it/$tile") })
-        assertEquals(listOf("/12/2138/1446.jpeg"), TileServer.winterLog().map { it.path })
+        for (way in listOf("tiles", "stored")) assertEquals(kinds.values.map { "1 $it" }, answers(way))
+        assertEquals(listOf("/$place.jpeg", "/routes/$place.png"), TileServer.swisstopoLog().map { it.path })
         phone.page("sunshineClearTiles.postMessage('')")
-        waitUntil("no bytes", 10) { bytes() == 0 }
-        assertEquals(unavailable, answerTo("stored/$tile"))
+        waitUntil("no bytes", 10) { bytes() == List(2) { 0 } }
+        assertEquals(List(2) { "3" }, answers("stored"))
     }
 
     /** E01-REQ-28, E01-REQ-33 */

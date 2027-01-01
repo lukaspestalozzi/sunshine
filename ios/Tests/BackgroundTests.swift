@@ -48,14 +48,12 @@ final class BackgroundTests: XCTestCase {
         try await TileServer.reset()
         scheduler = MadeUpScheduler()
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        var loaders: [Server: Loader] = [:]
-        for server in Server.allCases {
-            let store = TileStore(folder.appending(path: "\(server.rawValue).db"), limitBytes: 1 << 30)
-            loaders[server] = KeptTiles(Gate(userAgent: "Tests", limits: server.limits), server: server, store: store) { true }.loader
+        var loaders: [TileSource: Loader] = [:]
+        for source in TileSource.allCases {
+            let store = TileStore(folder.appending(path: "\(source.rawValue).db"), limitBytes: 1 << 30)
+            loaders[source] = KeptTiles(Gate(userAgent: "Tests", limits: source.server.limits), source: source, store: store) { true }.loader
         }
-        let winter = loaders.removeValue(forKey: .winter)!
-        regions = Regions(
-            folder.appending(path: "regions/regions.json"), loaders, winter: winter, isOnline: { true }, isStorageLow: { false })
+        regions = Regions(folder.appending(path: "regions/regions.json"), loaders, isOnline: { true }, isStorageLow: { false })
         background = Background(regions, scheduler)
         regions.changed = { [background] in background!.look() }
         background.comeToFront()

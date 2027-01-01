@@ -13,20 +13,29 @@ export function tilePicture(z: number, x: number, y: number): Buffer {
   const key = colour.join();
   let picture = cache.get(key);
   if (!picture) {
-    const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(256 * 3, Buffer.from(colour))]);
-    const header = Buffer.alloc(13);
-    header.writeUInt32BE(256, 0);
-    header.writeUInt32BE(256, 4);
-    header.set([8, 2, 0, 0, 0], 8);
-    picture = Buffer.concat([
-      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-      chunk('IHDR', header),
-      chunk('IDAT', deflateSync(Buffer.concat(Array<Buffer>(256).fill(row)))),
-      chunk('IEND', Buffer.alloc(0)),
-    ]);
+    picture = striped(() => colour);
     cache.set(key, picture);
   }
   return picture;
+}
+
+/** A PNG of 256 × 256 pixels. Each row has one colour: red, green and blue and, if all of them have one, its opacity. */
+export function striped(colourOf: (y: number) => readonly number[]): Buffer {
+  const hasOpacity = colourOf(0).length === 4;
+  const rows = Array.from({ length: 256 }, (_, y) => {
+    const colour = Buffer.from(colourOf(y));
+    return Buffer.concat([Buffer.from([0]), Buffer.alloc(256 * colour.length, colour)]);
+  });
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(256, 0);
+  header.writeUInt32BE(256, 4);
+  header.set([8, hasOpacity ? 6 : 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.concat(rows))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 }
 
 function chunk(type: string, data: Buffer): Buffer {

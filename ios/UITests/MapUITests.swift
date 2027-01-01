@@ -131,13 +131,14 @@ final class MapUITests: PhoneTestCase {
         for part in [altitude, slope] { XCTAssertFalse(app.links["OpenStreetMap"].frame.intersects(part.frame)) }
         // The card scrolls to its last line.
         let last = app.links["Mapterhorn"]
-        for _ in 0..<4 {
-            let middle = app.links["OpenStreetMap"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            guard !last.isHittable else { break }
-            drag(from: middle, to: middle.withOffset(CGVector(dx: 0, dy: -150)))
+        for _ in 0..<6 where !last.isHittable {
+            // In the card, which stands at the lower edge. A link that has left it would hand the drag to the map.
+            let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+            drag(from: low, to: low.withOffset(CGVector(dx: 0, dy: -150)))
         }
         add(picture("largest-text-card-end"))
         XCTAssertTrue(last.isHittable, "\(last.frame)")
+        XCTAssertTrue(app.staticTexts["46.8182° N, 8.2275° E"].exists, "The map has moved")
     }
 
     /// What VoiceOver hears of the height, as one piece.
@@ -177,18 +178,32 @@ final class MapUITests: PhoneTestCase {
 
     /// The colours of the map at a few places, as the screen shows them.
     private func colours() -> [[UInt8]] {
+        // Farther away than the line to the sun, which moves on, and beside the ski routes of the tests (`hasRoute`).
+        colours([(-120.0, 60.0), (-60, 120), (120, 60), (120, 130)])
+    }
+
+    /// At places in pt from the crosshair.
+    private func colours(_ places: [(Double, Double)]) -> [[UInt8]] {
         let image = XCUIScreen.main.screenshot().image.cgImage!
         let scale = Double(image.width) / app.frame.width
-        // Farther away than the line to the sun, which moves on.
-        return [(-120.0, 60.0), (-60, 120), (120, 60), (120, 180)].map { dx, dy in
+        return places.map { dx, dy in
             let (x, y) = (app.frame.width / 2 + dx, 0.41 * app.frame.height + dy)
             let pixel = image.cropping(to: CGRect(x: (x * scale).rounded(), y: (y * scale).rounded(), width: 1, height: 1))!
             var colour = [UInt8](repeating: 0, count: 4)
             let context = CGContext(
-                data: &colour, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                data: &colour, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
             return colour
+        }
+    }
+
+    /// Whether the tests' ski route (`app/tests/route-tile.ts`) above the crosshair is there at the start. It runs from west to east
+    /// through a whole tile.
+    private func hasRoute() -> Bool {
+        colours(stride(from: -80.0, through: 80, by: 20).map { ($0, -89.0) }).contains { colour in
+            // The screen may show a colour a little differently.
+            zip(colour, [0, 90, 200]).allSatisfy { abs(Int($0) - $1) < 30 }
         }
     }
 
@@ -225,8 +240,8 @@ final class MapUITests: PhoneTestCase {
         XCTAssertEqual(requests, [])
     }
 
-    /// E09-REQ-02 to E09-REQ-06, E09-REQ-15, E09-REQ-16, KEEP-1
-    func testTheSwissWinterMapIsThereAfterARestartWithoutNetwork() async throws {
+    /// E09-REQ-02 to E09-REQ-06, E09-REQ-08, E09-REQ-09, E09-REQ-15, E09-REQ-16, KEEP-1
+    func testTheSwissWinterMapAndTheSkiRoutesAreThereAfterARestartWithoutNetwork() async throws {
         launch()
         try await TileServer.mapTilesArrive()
         sleep(1)
@@ -253,20 +268,35 @@ final class MapUITests: PhoneTestCase {
         XCTAssertEqual(view, start)
         XCTAssertFalse(zip(map, before).contains(where: ==), "\(map) in place of \(before)")
         add(picture("winter-map"))
+        XCTAssertFalse(hasRoute())
+        let early = try await TileServer.swisstopoLog().filter(\.isOfSkiRoutes).map(\.path)
+        XCTAssertEqual(early, [])
+        control("Map layers").tap()
+        XCTAssertTrue(control("Ski routes").waitForExistence(timeout: 10))
+        control("Ski routes").tap()
+        sleep(1)
+        add(picture("map-layers-on"))
+        control("Close").tap()
+        XCTAssertTrue(control("Ski routes").waitForNonExistence(timeout: 10))
+        try await TileServer.mapTilesArrive(in: TileServer.swisstopoLog)
+        for _ in 0..<20 where !hasRoute() { sleep(1) }
+        XCTAssertTrue(hasRoute())
+        add(picture("winter-map-routes"))
         leaveAndEnd()
         try await TileServer.reset()
         app.launchArguments.append("--offline")
         app.launch()
         XCTAssertTrue(app.staticTexts[view].waitForExistence(timeout: 60))
-        for _ in 0..<20 where colours() != map { sleep(1) }
+        for _ in 0..<20 where colours() != map || !hasRoute() { sleep(1) }
         XCTAssertEqual(colours(), map)
+        XCTAssertTrue(hasRoute())
         add(picture("winter-map-offline"))
-        let requests = try await TileServer.log() + TileServer.winterLog()
+        let requests = try await TileServer.log() + TileServer.swisstopoLog()
         XCTAssertEqual(requests.map(\.path), [])
     }
 
-    /// E09-REQ-18, REG-4, VIEW-15
-    func testOfflineOpenTopoMapShowsWhereNoTileOfTheWinterMapIsStored() async throws {
+    /// E09-REQ-18, E09-REQ-19, REG-4, VIEW-15, VIEW-17
+    func testOfflineOpenTopoMapShowsWhereNoTileOfTheWinterMapIsStoredAndMissingSkiRoutesAreNamed() async throws {
         launch()
         try await TileServer.mapTilesArrive()
         sleep(1)
@@ -274,7 +304,7 @@ final class MapUITests: PhoneTestCase {
         leaveAndEnd()
         // The tests' server can still be reached, and plays the missing network.
         try await TileServer.reset()
-        try await TileServer.setRule(.init(path: "jpeg$", status: 500))
+        try await TileServer.setRule(.init(path: "jpeg$|^/routes/", status: 500))
         app.launchArguments.append("--offline")
         app.launch()
         XCTAssertTrue(control("Map layers").waitForExistence(timeout: 60))
@@ -288,6 +318,15 @@ final class MapUITests: PhoneTestCase {
         for _ in 0..<20 where colours() != map { sleep(1) }
         XCTAssertEqual(colours(), map)
         add(picture("winter-map-missing"))
+        let notice = app.staticTexts["Ski routes unavailable"]
+        XCTAssertFalse(notice.exists)
+        control("Map layers").tap()
+        XCTAssertTrue(control("Ski routes").waitForExistence(timeout: 10))
+        control("Ski routes").tap()
+        control("Close").tap()
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        XCTAssertFalse(hasRoute())
+        add(picture("routes-missing"))
         let requests = try await TileServer.log().map(\.path)
         XCTAssertEqual(requests, [])
     }

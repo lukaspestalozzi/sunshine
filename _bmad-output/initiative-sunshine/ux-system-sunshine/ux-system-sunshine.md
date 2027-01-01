@@ -22,6 +22,7 @@ The design of the three apps, approved by Q on 25 December 2026.
 
 ## Changes
 
+- 1 January 2027: the row `Ski routes` in the card `Map`, the routes over sun and shade, the hatching without Fog where they are unknown, and their notices, as in [20-ski-routes.png](mockups/20-ski-routes.png), a picture of the app. Q approved the ski routes with the plan of the ninth epic. Picture 16 also shows coloured slopes with a switch, a legend and the heading `On top`. Q dropped them while the ski routes were built.
 - 1 January 2027: the button `Map layers`, the card `Map` and the notice where the winter map ends, drawn in [16-winter-map.png](mockups/16-winter-map.png). Q approved them with the plan of the ninth epic. On a phone on its side the button stands under the switch, as in [19-third-button.png](mockups/19-third-button.png), which was drawn when the epic was built.
 - 29 December 2026: the page `Offline maps` with its button, regions, bar and question, and the notification on Android, drawn in [14-offline-maps.png](mockups/14-offline-maps.png). Q approved them with the plan of the seventh epic and added that an area can be renamed. The pencil and its dialog were drawn after that.
 - 29 December 2026: the location button, the position dot with its circle, the notices of the location and the note under `Start at`, drawn in [13-my-location.png](mockups/13-my-location.png). Q approved them with the plan of the sixth epic. On a phone on its side the button stands at the left of the switch, which picture 8 shows under it.

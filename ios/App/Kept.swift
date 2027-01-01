@@ -33,7 +33,7 @@ enum Kept: String, CaseIterable {
         UserDefaults.standard.removeObject(forKey: Kept.state.rawValue)
     }
 
-    /// How much each server's tiles may take, 512 MiB at first (CFG-1).
+    /// How much the tiles of each kind may take, 512 MiB at first (CFG-1).
     static var tilesLimitBytes: Int64 { (tilesLimit.text.flatMap { Int64($0) } ?? 512) << 20 }
 
     /// Switches the overlay off in the page's settings (`app/src/state/settings.ts`). In settings that can't be read, it is off.

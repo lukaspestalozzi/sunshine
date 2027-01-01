@@ -1,16 +1,21 @@
 import Foundation
 
-/// The one way to each server (AD-4), what the phone keeps of the searches, and the offline regions.
+/// The one way to the tiles of each kind and to Photon (AD-4), what the phone keeps of the searches, and the offline regions.
 @MainActor
 struct Services {
-    let tiles: [Server: KeptTiles]
+    let tiles: [TileSource: KeptTiles]
+    /// One for each server of tiles, whose limits hold for all its tiles together (NETW-4).
+    private let tileGates: [Server: Gate]
     let photon: Photon
     let shelves: Shelves
     let regions: Regions
     let storage = Storage()
     let background: Background
 
-    var gates: [Gate] { tiles.values.map(\.gate) + [photon.gate] }
+    var gates: [Gate] { Array(tileGates.values) + [photon.gate] }
+
+    /// The one gate whose rate can slow the map down (STATE-2).
+    var swisstopo: Gate { tileGates[.swisstopo]! }
 
     /// How the app introduces itself (NETW-2).
     private static var userAgent: String {
@@ -22,18 +27,18 @@ struct Services {
     /// Everything that is kept lies in this folder.
     init(in folder: URL, internet: Internet, scheduler: any BackgroundScheduler) {
         let isOnline = { internet.isThere }
-        var tiles: [Server: KeptTiles] = [:]
-        for server in Server.allCases {
-            let store = TileStore(folder.appending(path: "tiles/\(server.rawValue).db"), limitBytes: Kept.tilesLimitBytes)
-            let gate = Gate(userAgent: Self.userAgent, limits: server.limits)
-            tiles[server] = KeptTiles(gate, server: server, store: store, isOnline: isOnline)
+        tileGates = Dictionary(uniqueKeysWithValues: Server.allCases.map { ($0, Gate(userAgent: Self.userAgent, limits: $0.limits)) })
+        var tiles: [TileSource: KeptTiles] = [:]
+        for source in TileSource.allCases {
+            let store = TileStore(folder.appending(path: "tiles/\(source.rawValue).db"), limitBytes: Kept.tilesLimitBytes)
+            tiles[source] = KeptTiles(tileGates[source.server]!, source: source, store: store, isOnline: isOnline)
         }
         self.tiles = tiles
         photon = Photon(userAgent: Self.userAgent)
         shelves = Shelves(folder.appending(path: "searches/searches.db"))
         let regions = Regions(
-            folder.appending(path: "regions/regions.json"), tiles.filter { $0.key != .winter }.mapValues(\.loader),
-            winter: tiles[.winter]!.loader, isOnline: isOnline, isStorageLow: { [storage] in storage.isLow })
+            folder.appending(path: "regions/regions.json"), tiles.mapValues(\.loader), isOnline: isOnline,
+            isStorageLow: { [storage] in storage.isLow })
         self.regions = regions
         background = Background(regions, scheduler)
         storage.changed = { regions.look() }

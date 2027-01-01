@@ -1,4 +1,4 @@
-import { type Signal, useSignal } from '@preact/signals';
+import { useSignal } from '@preact/signals';
 import { version } from '../../package.json';
 import { COORDINATE_FORMATS, formatPosition } from '../core/coordinates';
 import type { Port, Trail } from '../platform/port';
@@ -13,6 +13,7 @@ import { Icon } from './Icon';
 import { Line } from './Line';
 import { Page } from './Page';
 import { Slider } from './Slider';
+import { Switch } from './Switch';
 import { licence, texts } from './texts';
 
 interface SettingsProps {
@@ -149,23 +150,6 @@ function Entry({ name, value, note, opens, trail }: EntryProps) {
         {note && <small>{note}</small>}
       </span>
       <Icon name="chevron_right" />
-    </button>
-  );
-}
-
-function Switch({ name, setting }: { name: string; setting: Signal<boolean> }) {
-  return (
-    <button
-      type="button"
-      class="row"
-      role="switch"
-      aria-checked={setting.value}
-      onClick={() => {
-        setting.value = !setting.value;
-      }}
-    >
-      <span>{name}</span>
-      <span class="switch" />
     </button>
   );
 }

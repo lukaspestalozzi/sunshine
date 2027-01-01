@@ -75,10 +75,10 @@ after = [{ epic = 3, needs = "the height at the crosshair, the sun and the detai
 id = 9
 slug = "epic-swiss-winter-map"
 title = "Swiss winter map"
-description = "A user switches to swisstopo's winter map and lays ski routes and slopes over 30° over either map."
+description = "A user switches to swisstopo's winter map and lays ski routes over either map."
 covers = ["CAP-9"]
 okrs = ["OKR-1", "OKR-4"]
-after = [{ epic = 4, needs = "the overlay that lies between the layers" }, { epic = 6, needs = "the column of buttons and the notices" }, { epic = 7, needs = "the storage of the tiles and the regions" }]
+after = [{ epic = 4, needs = "the overlay that lies under the ski routes" }, { epic = 6, needs = "the column of buttons and the notices" }, { epic = 7, needs = "the storage of the tiles and the regions" }]
 
 [[epic]]
 id = 10

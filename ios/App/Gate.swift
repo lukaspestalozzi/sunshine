@@ -153,13 +153,14 @@ final class Gate: NSObject {
         self.limits = limits
     }
 
-    /// Whether a request for this tile, that isn't one of a download, waits or is in progress.
+    /// Whether a request for this tile, that isn't one of a download, waits or is in progress. A server of regions has only one
+    /// kind of tile, so the tile's place says enough.
     func isAskedFor(_ tile: TileId) -> Bool {
         waiting.contains { $0.tile == tile } || inProgress.values.contains { $0.tile == tile }
     }
 
-    /// What a download does when it may begin a request: it calls `requestOfDownload` and says so, or has none to begin now.
-    var beginDownload: () -> Bool = { false }
+    /// What the downloads do when one may begin a request: it calls `requestOfDownload` and says so, or has none to begin now.
+    var beginDownload: [() -> Bool] = []
 
     /// Lets a download begin as many requests as the limits allow, now and later on (NETW-4).
     func download() {
@@ -174,7 +175,7 @@ final class Gate: NSObject {
                 }
                 return
             }
-            if !beginDownload() { return }
+            if !beginDownload.contains(where: { $0() }) { return }
         }
     }
 
@@ -186,7 +187,7 @@ final class Gate: NSObject {
         return request
     }
 
-    /// Lets no download begin a request for so long from now.
+    /// Lets no download begin a request for so long from now, of no kind of tile: a server in trouble is left alone (NETW-8).
     func holdDownloads(for pause: Duration) {
         downloadsHeldUntil = .now + pause
     }

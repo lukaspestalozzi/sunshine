@@ -93,14 +93,14 @@ export function App({ port, groundHere, sun, sunOnSlope, overlay, search, locati
       <Icon name="tune" />
     </button>
   );
-  const sources = !maps.hasWinter.value ? 'openTopoMap' : maps.hasOpenTopoMap.value ? 'both' : 'winter';
+  const sources = maps.sources.value;
   return (
     <main
       ref={window}
       class={shape}
       data-panel={isWide && page !== undefined && !isPillGrown}
       data-card-room={hasCardRoom}
-      data-sources={sources}
+      data-sources={sources.join(' ')}
       style={{
         '--window-height': `${windowHeight}px`,
         '--crosshair-top': `${crosshairTop}px`,
@@ -148,7 +148,7 @@ export function App({ port, groundHere, sun, sunOnSlope, overlay, search, locati
                 aria-expanded={informationOpen}
                 onClick={toggleInformation}
               >
-                {texts.attributions[sources]}
+                {texts.attribution(sources)}
               </button>
               <Notice port={port} overlay={overlay} location={location} maps={maps} />
             </div>

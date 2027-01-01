@@ -56,7 +56,7 @@ class BackgroundTest : PhoneTest() {
     /** Images of zoom 12, one after the other. */
     private fun download(id: Long, images: Int) {
         val row = TileRange(12, 1, id.toInt(), images, id.toInt())
-        regions.add(id, """{"area":[7.8,46.6,7.9,46.5]}""", mapOf(Server.MAP to listOf(row), Server.ELEVATION to emptyList()))
+        regions.add(id, """{"area":[7.8,46.6,7.9,46.5]}""", mapOf(TileSource.MAP to listOf(row), TileSource.ELEVATION to emptyList()))
     }
 
     /** The requests for them. The page asks for the images of its own map. */

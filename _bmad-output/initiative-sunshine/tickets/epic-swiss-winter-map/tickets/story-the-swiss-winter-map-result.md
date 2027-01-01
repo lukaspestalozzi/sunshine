@@ -1,7 +1,7 @@
 ---
 title: "The Swiss winter map"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: high
 baseline_revision: "49d3dba9"

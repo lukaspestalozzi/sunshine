@@ -67,7 +67,7 @@ The rule in brackets holds the details and binds with them. "The app" means all 
 
 **The map**
 
-- **E11-REQ-09 — Dimmed map:** WHILE the dark appearance is on, the app shall dim the pictures of either map and of the slopes, keep the ski routes readable, and show every legend in the colours that the map then has. (VIEW-13)
+- **E11-REQ-09 — Dimmed map:** WHILE the dark appearance is on, the app shall dim the pictures of either map, keep the ski routes readable, and show the legend in the colours that the map then has. (VIEW-13)
 - **E11-REQ-10 (OKR-4) — Sun and shade:** At the default `Overlay opacity`, sun and shade on a white part of the map shall differ in contrast at least as much in the dark appearance as in the light one, and at every other opacity at least 90 % as much. (OVL-5)
 - **E11-REQ-11 — Unknown:** Unknown shall stay hatched and distinguishable from sun and shade. (LOOK-3, PRIN-2)
 - **E11-REQ-12 — Nothing new to compute:** WHEN the appearance changes, the app shall neither compute the overlay nor request a tile again. (OVL-5)

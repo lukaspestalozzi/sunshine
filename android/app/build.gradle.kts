@@ -27,11 +27,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "MAP_SERVER", "\"https://tile.opentopomap.org\"")
         buildConfigField("String", "ELEVATION_SERVER", "\"https://tiles.mapterhorn.com\"")
-        buildConfigField(
-            "String",
-            "WINTER_SERVER",
-            "\"https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe-winter/default/current/3857\"",
-        )
+        val swisstopo = { layer: String -> "\"https://wmts.geo.admin.ch/1.0.0/$layer/default/current/3857\"" }
+        buildConfigField("String", "WINTER_SERVER", swisstopo("ch.swisstopo.pixelkarte-farbe-winter"))
+        buildConfigField("String", "ROUTES_SERVER", swisstopo("ch.swisstopo-karto.skitouren"))
         buildConfigField("String", "SEARCH_SERVER", "\"https://photon.komoot.io\"")
         manifestPlaceholders["cleartext"] = "false"
     }
@@ -55,6 +53,7 @@ android {
             buildConfigField("String", "MAP_SERVER", "\"http://127.0.0.1:8123\"")
             buildConfigField("String", "ELEVATION_SERVER", "\"http://127.0.0.1:8123\"")
             buildConfigField("String", "WINTER_SERVER", "\"http://127.0.0.1:8123\"")
+            buildConfigField("String", "ROUTES_SERVER", "\"http://127.0.0.1:8123/routes\"")
             buildConfigField("String", "SEARCH_SERVER", "\"http://127.0.0.1:8123\"")
             manifestPlaceholders["cleartext"] = "true"
         }

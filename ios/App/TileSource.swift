@@ -1,36 +1,54 @@
 import Foundation
 
-/// The servers of tiles (SRC-1), by the page's names for them (`app/src/platform/port.ts`), with their limits (NETW-4,
-/// NETW-6).
-enum Server: String, CaseIterable, Codable {
+/// The servers of tiles (SRC-1) with their limits (NETW-4, NETW-6).
+enum Server: CaseIterable {
+    case openTopoMap
+    case mapterhorn
+    case swisstopo
+
+    var limits: Limits {
+        switch self {
+        case .openTopoMap: Limits(inProgress: 20, timeout: .seconds(10))
+        case .mapterhorn: Limits(inProgress: 5, timeout: .seconds(20))
+        case .swisstopo: Limits(inProgress: 20, timeout: .seconds(10), rate: Rate(count: 900, time: .seconds(60)))
+        }
+    }
+}
+
+/// The kinds of tiles, by the page's names for them (`app/src/platform/port.ts`).
+enum TileSource: String, CaseIterable, Codable {
     case map
     case elevation
     case winter
+    case routes
+
+    var server: Server {
+        switch self {
+        case .map: .openTopoMap
+        case .elevation: .mapterhorn
+        case .winter, .routes: .swisstopo
+        }
+    }
 
     var type: String {
         switch self {
-        case .map: "png"
+        case .map, .routes: "png"
         case .elevation: "webp"
         case .winter: "jpeg"
         }
     }
 
-    var limits: Limits {
-        switch self {
-        case .map: Limits(inProgress: 20, timeout: .seconds(10))
-        case .elevation: Limits(inProgress: 5, timeout: .seconds(20))
-        case .winter: Limits(inProgress: 20, timeout: .seconds(10), rate: Rate(count: 900, time: .seconds(60)))
-        }
-    }
+    /// Whether a region holds such tiles (REG-4).
+    var isInRegions: Bool { server != .swisstopo }
 
     /// How long a tile is fresh, where that is not for the server to say. Then the old one is shown at once and asked for again
     /// afterwards (NETW-5).
-    var fresh: TimeInterval? { self == .winter ? KeptTiles.sevenDays : nil }
+    var fresh: TimeInterval? { server == .swisstopo ? KeptTiles.sevenDays : nil }
 
     /// Whether the server's answer is a whole picture. One that isn't readable is a failure (NETW-6), and is not kept.
     func isPicture(_ data: Data) -> Bool {
         switch self {
-        case .map:
+        case .map, .routes:
             // From the signature to the last block with its checksum.
             return data.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
                 && data.range(of: Data([0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82]), options: .backwards) != nil
@@ -51,14 +69,24 @@ enum Server: String, CaseIterable, Codable {
 
     #if TESTING
         /// The tests' own tile server, `app/tests/tile-server.ts`.
-        private var address: String { "http://127.0.0.1:8123" }
+        private var address: String {
+            let server = "http://127.0.0.1:8123"
+            return switch self {
+            case .map, .elevation, .winter: server
+            // Its tiles are of the same type as those of the map.
+            case .routes: "\(server)/routes"
+            }
+        }
     #else
         private var address: String {
             switch self {
             case .map: "https://tile.opentopomap.org"
             case .elevation: "https://tiles.mapterhorn.com"
-            case .winter: "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe-winter/default/current/3857"
+            case .winter: Self.swisstopo("ch.swisstopo.pixelkarte-farbe-winter")
+            case .routes: Self.swisstopo("ch.swisstopo-karto.skitouren")
             }
         }
+
+        private static func swisstopo(_ layer: String) -> String { "https://wmts.geo.admin.ch/1.0.0/\(layer)/default/current/3857" }
     #endif
 }

@@ -22,12 +22,13 @@ final class GateTests: XCTestCase {
         tiles = newTiles(.map, store)
     }
 
-    private func newStore(_ server: Server) -> TileStore {
-        TileStore(folder.appending(path: "\(server.rawValue).db"), limitBytes: 1 << 30)
+    private func newStore(_ source: TileSource) -> TileStore {
+        TileStore(folder.appending(path: "\(source.rawValue).db"), limitBytes: 1 << 30)
     }
 
-    private func newTiles(_ server: Server, _ store: TileStore) -> KeptTiles {
-        KeptTiles(Gate(userAgent: "Tests", limits: server.limits), server: server, store: store) { self.isOnline }
+    private func newTiles(_ source: TileSource, _ store: TileStore, at gate: Gate? = nil) -> KeptTiles {
+        let gate = gate ?? Gate(userAgent: "Tests", limits: source.server.limits)
+        return KeptTiles(gate, source: source, store: store) { self.isOnline }
     }
 
     private func ask(_ id: TileId? = nil, _ tiles: KeptTiles? = nil) async -> TileAnswer {
@@ -62,29 +63,31 @@ final class GateTests: XCTestCase {
         guard case .notPublished = answer else { return XCTFail("\(answer)", line: line) }
     }
 
-    /// NETW-4: the 20 of each map and the elevation's 5 at the same time.
+    /// NETW-4: OpenTopoMap's 20, swisstopo's 20 and the elevation's 5 at the same time.
     func testEachServerHasItsOwnLimitAndADroppedRequestIsNeverSent() async throws {
         try await TileServer.setRule(.init(delay: 300))
         var answers = 0
         var requests: [Gate.Request] = []
-        let all: [KeptTiles] = [tiles, newTiles(.elevation, newStore(.elevation)), newTiles(.winter, newStore(.winter))]
-        for tiles in all {
+        let gates = Dictionary(uniqueKeysWithValues: Server.allCases.map { ($0, Gate(userAgent: "Tests", limits: $0.limits)) })
+        for source in TileSource.allCases {
+            let tiles = newTiles(source, newStore(source), at: gates[source.server])
             for x in 0..<80 { requests.append(tiles.get(TileId(z: 10, x: x, y: 1)) { _ in answers += 1 }) }
         }
         // The first ones are on their way, the last 20 of each still wait.
         try await Task.sleep(for: .milliseconds(150))
-        for request in requests[60..<80] + requests[140..<160] + requests[220..<240] { request.drop() }
-        try await eventually("180 answers") { answers == 180 }
-        for (log, type, limit) in [
-            (try await TileServer.log(), "png", 20), (try await TileServer.elevationLog(), "webp", 5),
-            (try await TileServer.winterLog(), "jpeg", 20),
+        for first in stride(from: 60, to: 320, by: 80) { for request in requests[first..<(first + 20)] { request.drop() } }
+        try await eventually("240 answers") { answers == 240 }
+        for (log, types, limit) in [
+            (try await TileServer.log(), ["/10/*/1.png"], 20), (try await TileServer.elevationLog(), ["/10/*/1.webp"], 5),
+            (try await TileServer.swisstopoLog(), ["/10/*/1.jpeg", "/routes/10/*/1.png"], 20),
         ] {
-            XCTAssertEqual(Set(log.map(\.path)), Set((0..<60).map { "/10/\($0)/1.\(type)" }))
+            let all = types.flatMap { type in (0..<60).map { type.replacingOccurrences(of: "*", with: "\($0)") } }
+            XCTAssertEqual(log.map(\.path).sorted(), all.sorted())
             let together = log.map { one in log.filter { $0.start <= one.start && $0.end! > one.start }.count }
             XCTAssertLessThanOrEqual(together.max()!, limit)
             XCTAssertGreaterThanOrEqual(together.max()!, limit / 2)
         }
-        XCTAssertEqual(answers, 180)
+        XCTAssertEqual(answers, 240)
     }
 
     /// NETW-4: at most 4 in any 2 s, whenever they are asked for. One that is dropped while it waits is never sent.
@@ -94,7 +97,7 @@ final class GateTests: XCTestCase {
         var answers: [Int: Duration] = [:]
         func send(_ x: Int) -> Gate.Request {
             let request = Gate.Request(at: gate)
-            request.send(URLRequest(url: Server.winter.address(of: TileId(z: 12, x: x, y: 1)))) { _ in answers[x] = .now - start }
+            request.send(URLRequest(url: TileSource.winter.address(of: TileId(z: 12, x: x, y: 1)))) { _ in answers[x] = .now - start }
             return request
         }
         _ = send(1)
@@ -116,7 +119,7 @@ final class GateTests: XCTestCase {
 
     /// E09-REQ-14: what swisstopo allows is 1200 a minute, and renewals come on top.
     func testTheWinterMapHasALimitForEachMinute() async {
-        let limits = Server.winter.limits
+        let limits = Server.swisstopo.limits
         XCTAssertEqual([limits.inProgress, limits.rate?.count], [20, 900])
         XCTAssertEqual(limits.rate?.time, .seconds(60))
     }
@@ -147,7 +150,7 @@ final class GateTests: XCTestCase {
         gate.slowedChanged = { told.append((gate.isSlowed, .now - start)) }
         let requests = (1...3).map { x in
             let request = Gate.Request(at: gate)
-            if x < 3 { request.send(URLRequest(url: Server.winter.address(of: TileId(z: 12, x: x, y: 1)))) { _ in } }
+            if x < 3 { request.send(URLRequest(url: TileSource.winter.address(of: TileId(z: 12, x: x, y: 1)))) { _ in } }
             return request
         }
         try await eventually("the end of the wait") { told.count == 2 }
@@ -155,7 +158,7 @@ final class GateTests: XCTestCase {
         XCTAssertTrue(told[0].at >= .seconds(2) && told[0].at < .seconds(5), "\(told)")
         XCTAssertGreaterThanOrEqual(told[1].at, .seconds(5))
         // One that nobody needs any more isn't held back.
-        requests[2].send(URLRequest(url: Server.winter.address(of: TileId(z: 12, x: 3, y: 1)))) { _ in }
+        requests[2].send(URLRequest(url: TileSource.winter.address(of: TileId(z: 12, x: 3, y: 1)))) { _ in }
         try await eventually("the next wait") { told.count == 3 }
         requests[2].drop()
         XCTAssertEqual(told.map(\.isSlowed), [true, false, true, false])
@@ -174,7 +177,7 @@ final class GateTests: XCTestCase {
         try await TileServer.setRule(.init(delay: 5000))
         let requests = [(crowded, 2), (crowded, 3), (paused, 4)].map { gate, x in
             let request = Gate.Request(at: gate)
-            request.send(URLRequest(url: Server.winter.address(of: TileId(z: 12, x: x, y: 1)))) { _ in }
+            request.send(URLRequest(url: TileSource.winter.address(of: TileId(z: 12, x: x, y: 1)))) { _ in }
             return request
         }
         try await Task.sleep(for: .seconds(3))
@@ -234,7 +237,7 @@ final class GateTests: XCTestCase {
 
     /// NETW-9: the server may ask for a pause while a download looks into the store.
     func testADownloadThatWasBegunBeforeAPauseIsNotSentInIt() async throws {
-        let gate = Gate(userAgent: "Tests", limits: Server.map.limits)
+        let gate = Gate(userAgent: "Tests", limits: Server.openTopoMap.limits)
         let download = gate.requestOfDownload()
         try await TileServer.setRule(.init(status: 429, retryAfter: "5"))
         let refusal = await answer(to: Gate.Request(at: gate), for: 1)
@@ -247,9 +250,9 @@ final class GateTests: XCTestCase {
 
     /// NETW-4: the requests of a download are sent far enough apart, however long the store takes.
     func testASlowStoreBringsNoRequestsOfADownloadCloserTogether() async throws {
-        let gate = Gate(userAgent: "Tests", limits: Server.map.limits)
+        let gate = Gate(userAgent: "Tests", limits: Server.openTopoMap.limits)
         var begun = 0
-        gate.beginDownload = {
+        gate.beginDownload.append {
             if begun == 8 { return false }
             begun += 1
             let (number, request) = (begun, gate.requestOfDownload())
@@ -268,7 +271,7 @@ final class GateTests: XCTestCase {
 
     private func answer(to request: Gate.Request, for x: Int) async -> Answer? {
         await withCheckedContinuation { answer in
-            request.send(URLRequest(url: Server.map.address(of: TileId(z: 11, x: x, y: 1)))) { answer.resume(returning: $0) }
+            request.send(URLRequest(url: TileSource.map.address(of: TileId(z: 11, x: x, y: 1)))) { answer.resume(returning: $0) }
         }
     }
 
@@ -281,7 +284,7 @@ final class GateTests: XCTestCase {
 
     /// NETW-6
     func testARequestFailsAfterItsTimeOfSilence() async throws {
-        for (server, seconds) in [(Server.map, 10.0), (.elevation, 20)] {
+        for (server, seconds) in [(TileSource.map, 10.0), (.elevation, 20)] {
             let tiles = newTiles(server, newStore(server))
             // The server answers, and so there is a connection to it.
             try await TileServer.reset()
@@ -382,25 +385,37 @@ final class GateTests: XCTestCase {
         }
     }
 
-    /// NETW-5: a tile of the winter map is fresh for 7 days, whatever the server says. After that it is shown at once, and renewed
-    /// beside everything else.
-    func testATileOfTheWinterMapIsFreshFor7Days() async throws {
-        let store = newStore(.winter)
-        let tiles = newTiles(.winter, store)
-        func daysLeft() async -> Double { (await store.find(tile)?.freshUntil.timeIntervalSinceNow ?? 0) / 86_400 }
+    /// NETW-5: a tile of swisstopo is fresh for 7 days, whatever the server says. After that it is shown at once, and renewed
+    /// beside everything else, those of both kinds within the limits of one server.
+    func testATileOfSwisstopoIsFreshFor7Days() async throws {
+        let gate = Gate(userAgent: "Tests", limits: Server.swisstopo.limits)
+        let kinds = [TileSource.winter, .routes].map { kind in
+            let store = newStore(kind)
+            return (store: store, tiles: newTiles(kind, store, at: gate))
+        }
+        /// Of the one that is over first.
+        func daysLeft() async -> Double {
+            var all: [Double] = []
+            for (store, _) in kinds { all.append((await store.find(tile)?.freshUntil.timeIntervalSinceNow ?? 0) / 86_400) }
+            return all.min()!
+        }
         // What its server often says: the answer is older than it may be.
         let headers = ["ETag": "\"a\"", "Cache-Control": "max-age=3600", "Age": "9000"]
         try await TileServer.setRule(.init(headers: headers))
-        let data = data(await ask(nil, tiles))
+        var pictures: [Data?] = []
+        for (_, tiles) in kinds { pictures.append(data(await ask(nil, tiles))) }
         let fresh = await daysLeft()
         XCTAssertEqual(fresh, 7, accuracy: 0.01)
-        assertFrom(.storage, await ask(nil, tiles))
+        for (_, tiles) in kinds { assertFrom(.storage, await ask(nil, tiles)) }
         let first = try await TileServer.everything().count
-        XCTAssertEqual(first, 1)
+        XCTAssertEqual(first, 2)
 
-        await store.keep(tile, KeptTile(data: data, freshUntil: .now - 1, etag: "\"a\"", lastModified: nil))
+        try await TileServer.reset()
+        for (kind, picture) in zip(kinds, pictures) {
+            await kind.store.keep(tile, KeptTile(data: picture, freshUntil: .now - 1, etag: "\"a\"", lastModified: nil))
+        }
         try await TileServer.setRule(.init(delay: 1000, headers: headers))
-        assertFrom(.storage, await ask(nil, tiles))
+        for (_, tiles) in kinds { assertFrom(.storage, await ask(nil, tiles)) }
         for _ in 0..<100 {
             if await daysLeft() > 6 { break }
             try await Task.sleep(for: .milliseconds(100))
@@ -408,8 +423,8 @@ final class GateTests: XCTestCase {
         let renewed = await daysLeft()
         XCTAssertEqual(renewed, 7, accuracy: 0.01)
         let log = try await TileServer.everything()
-        XCTAssertEqual(log.map(\.status), [200, 304])
-        XCTAssertEqual(log.last?.ifNoneMatch, "\"a\"")
+        XCTAssertEqual(log.map(\.status), [304, 304])
+        XCTAssertEqual(log.map(\.ifNoneMatch), ["\"a\"", "\"a\""])
     }
 
     /// NETW-5: a conditional request with the `ETag`, else with `Last-Modified`; 304 makes the tile fresh again.
@@ -494,16 +509,19 @@ final class GateTests: XCTestCase {
     }
 
     /// REG-7: each kind has the limit for itself.
-    func testTheWinterMapTakesNoRoomFromTheOthers() async {
+    func testNoKindTakesRoomFromTheOthers() async {
         Kept.tilesLimit.text = "0"
         defer { Kept.tilesLimit.text = nil }
-        let tiles = Services(in: folder, internet: Internet(), scheduler: MadeUpScheduler()).tiles
+        let services = Services(in: folder, internet: Internet(), scheduler: MadeUpScheduler())
+        func assertFrom(_ origin: Origin, _ source: TileSource, _ x: Int, line: UInt = #line) async {
+            self.assertFrom(origin, await ask(TileId(z: 11, x: x, y: 1), services.tiles[source]!), line: line)
+        }
         // A single tile always has room.
-        let asked: [(Server, Int, Origin)] = [
-            (.map, 1, .network), (.elevation, 1, .network), (.winter, 1, .network), (.winter, 1, .storage), (.winter, 2, .network),
-            (.winter, 1, .network), (.map, 1, .storage), (.elevation, 1, .storage),
-        ]
-        for (server, x, origin) in asked { assertFrom(origin, await ask(TileId(z: 11, x: x, y: 1), tiles[server]!)) }
+        for origin in [Origin.network, .storage] { for source in TileSource.allCases { await assertFrom(origin, source, 1) } }
+        for x in [2, 1] { await assertFrom(.network, .routes, x) }
+        for source in TileSource.allCases where source != .routes { await assertFrom(.storage, source, 1) }
+        // Both kinds of swisstopo share its limits.
+        for source in [TileSource.winter, .routes] { XCTAssertTrue(services.tiles[source]!.gate === services.swisstopo) }
     }
 
     func testAChangedTileReplacesTheKeptOne() async throws {
@@ -549,8 +567,8 @@ final class GateTests: XCTestCase {
     /// NETW-6: the heights' pictures say their length.
     func testAPictureThatWasCutOffIsNone() {
         let picture = Data("RIFF".utf8) + Data([8, 1, 0, 0]) + Data("WEBP".utf8) + Data(count: 260)
-        XCTAssertTrue(Server.elevation.isPicture(picture))
-        XCTAssertFalse(Server.elevation.isPicture(picture.dropLast()))
+        XCTAssertTrue(TileSource.elevation.isPicture(picture))
+        XCTAssertFalse(TileSource.elevation.isPicture(picture.dropLast()))
     }
 
     /// NETW-6, KEEP-2: a picture of the winter map goes to its end mark, and one that doesn't is not kept.
@@ -564,13 +582,13 @@ final class GateTests: XCTestCase {
         let first = data(await ask(tile, winter))
         let whole = try XCTUnwrap(first)
         assertFrom(.storage, await ask(tile, winter))
-        XCTAssertTrue(Server.winter.isPicture(whole))
+        XCTAssertTrue(TileSource.winter.isPicture(whole))
         for cut in [whole.dropLast(), whole.dropLast(2), whole.prefix(3), whole.dropFirst(), Data()] {
-            XCTAssertFalse(Server.winter.isPicture(cut), "\(cut.count) of \(whole.count)")
+            XCTAssertFalse(TileSource.winter.isPicture(cut), "\(cut.count) of \(whole.count)")
         }
         let png = data(await ask())
-        XCTAssertFalse(Server.winter.isPicture(try XCTUnwrap(png)))
-        XCTAssertFalse(Server.map.isPicture(whole))
+        XCTAssertFalse(TileSource.winter.isPicture(try XCTUnwrap(png)))
+        XCTAssertFalse(TileSource.map.isPicture(whole))
         let paths = try await TileServer.winterLog().map(\.path)
         XCTAssertEqual(paths, Array(repeating: "/11/1070/721.jpeg", count: 3))
     }

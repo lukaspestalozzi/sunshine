@@ -47,7 +47,7 @@ final class SettingsUITests: PhoneTestCase {
         open("Settings", .settings)
         open("Browsed tiles limit", .dialog)
         control("128 MiB").tap()
-        XCTAssertTrue(app.buttons["Browsed tiles limit 128 MiB each for map, elevation and Swiss winter map"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Browsed tiles limit 128 MiB for each kind of tile"].waitForExistence(timeout: 10))
         for name in ["Timings", "Tiles"] { control(name).tap() }
         add(picture("storage-and-debug"))
         control("Back").tap()
@@ -58,7 +58,7 @@ final class SettingsUITests: PhoneTestCase {
         app.launch()
         XCTAssertTrue(control("storage 1").waitForExistence(timeout: 60))
         open("Settings", .settings)
-        XCTAssertTrue(app.buttons["Browsed tiles limit 128 MiB each for map, elevation and Swiss winter map"].exists)
+        XCTAssertTrue(app.buttons["Browsed tiles limit 128 MiB for each kind of tile"].exists)
         control("Clear browsed tiles").tap()
         XCTAssertTrue(control("Browsed tiles cleared").waitForExistence(timeout: 10))
         add(picture("cleared"))

@@ -14,7 +14,7 @@ struct KeptTile {
     func answer(from origin: Origin) -> TileAnswer { data.map { .tile($0, origin) } ?? .notPublished }
 }
 
-/// The tiles of one server that the phone keeps (REG-1, KEEP-1, KEEP-2). Android has the same store in `TileStore.kt`.
+/// The tiles of one kind that the phone keeps (REG-1, KEEP-1, KEEP-2). Android has the same store in `TileStore.kt`.
 ///
 /// On a failure, a tile that can't be read is not kept, and one that can't be written is used without being kept.
 actor TileStore {

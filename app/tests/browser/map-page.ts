@@ -1,6 +1,7 @@
 import { expect, type Page, type Request, type Route } from '@playwright/test';
 import { elevationTile } from '../height-tile.ts';
 import { answerTo } from '../photon-answers.ts';
+import { routeTile } from '../route-tile.ts';
 import type { TileRange } from '../../src/core/region.ts';
 import type { KeptContent } from '../../src/platform/port.ts';
 import { tilePicture } from '../tile-picture.ts';
@@ -79,6 +80,7 @@ const TILE_PATH = /^\/(\d+)\/(\d+)\/(\d+)\.(?:png|jpeg|webp)$/;
 export class MapPage {
   readonly maps = new Server('image/png', tilePicture);
   readonly winter = new Server('image/jpeg', winterTile);
+  readonly routes = new Server('image/png', routeTile);
   readonly elevation = new Server('image/webp', elevationTile);
   /** Photon's part. */
   readonly searches: SearchRequest[] = [];
@@ -99,6 +101,7 @@ export class MapPage {
     const servers = [
       ['https://tile.opentopomap.org', this.maps],
       ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe-winter/default/current/3857', this.winter],
+      ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo-karto.skitouren/default/current/3857', this.routes],
       ['https://tiles.mapterhorn.com', this.elevation],
     ] as const;
     const onItsWay = new Map<Request, { end?: number }>();
@@ -195,7 +198,7 @@ export class MapPage {
       kept: state ? JSON.stringify(state) : null,
       settings: JSON.stringify({ hintDismissed: this.knowsHint, ...settings }),
     };
-    const sunshineRegions: KeptContent = { regions: [], bytes: { map: 0, elevation: 0, winter: 0 }, ...content };
+    const sunshineRegions: KeptContent = { regions: [], bytes: { map: 0, elevation: 0, winter: 0, routes: 0 }, ...content };
     await this.page.addInitScript(([sunshineStart, sunshineRegions]) => {
       const told: [string, string][] = [];
       const keep = (change: (regions: KeptContent['regions']) => KeptContent['regions']) =>
@@ -278,9 +281,15 @@ export class MapPage {
     });
   }
 
+  /** The servers of all tiles. */
+  private get servers(): Server[] {
+    return [this.maps, this.winter, this.routes, this.elevation];
+  }
+
   /** The one of a source's name in a path of the shell. */
   private serverOf(source: string): Server {
-    return { map: this.maps, winter: this.winter, elevation: this.elevation }[source] as Server;
+    const { maps: map, winter, routes, elevation } = this;
+    return { map, winter, routes, elevation }[source] as Server;
   }
 
   /** The shell of a phone app says something that it has said before: it sets `window[name]` anew and sends its event. */
@@ -377,15 +386,11 @@ export class MapPage {
   /** The browser says that it is offline, and every request fails. */
   async goOffline(): Promise<void> {
     await this.page.context().setOffline(true);
-    this.maps.answer = () => ({ hangUp: true });
-    this.winter.answer = () => ({ hangUp: true });
-    this.elevation.answer = () => ({ hangUp: true });
+    for (const server of this.servers) server.answer = () => ({ hangUp: true });
   }
 
   async goOnline(): Promise<void> {
-    this.maps.answer = () => ({});
-    this.winter.answer = () => ({});
-    this.elevation.answer = () => ({});
+    for (const server of this.servers) server.answer = () => ({});
     await this.page.context().setOffline(false);
   }
 

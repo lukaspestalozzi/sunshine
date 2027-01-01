@@ -24,11 +24,11 @@ final class PageAddress: NSObject, WKURLSchemeHandler {
         switch steps.first {
         case "tiles", "stored":
             let numbers = steps.dropFirst(2).compactMap { Int($0) }
-            guard numbers.count == 3, let server = Server(rawValue: steps[1]) else { preconditionFailure("Not a tile: \(url)") }
-            let (tiles, id) = (services.tiles[server]!, TileId(z: numbers[0], x: numbers[1], y: numbers[2]))
+            guard numbers.count == 3, let source = TileSource(rawValue: steps[1]) else { preconditionFailure("Not a tile: \(url)") }
+            let (tiles, id) = (services.tiles[source]!, TileId(z: numbers[0], x: numbers[1], y: numbers[2]))
             let give: (TileAnswer) -> Void = { [weak self] in
                 switch $0 {
-                case .tile(let data, let origin): self?.answer(task, "image/\(server.type)", data, from: origin)
+                case .tile(let data, let origin): self?.answer(task, "image/\(source.type)", data, from: origin)
                 case .notPublished: self?.answer(task, 404)
                 case .unavailable: self?.answer(task, 503)
                 }

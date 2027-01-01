@@ -1,5 +1,5 @@
 import { type ReadonlySignal, signal } from '@preact/signals';
-import type { TileAnswer, TileSource } from './port';
+import type { TileAnswer } from './port';
 
 export interface Limits {
   readonly inProgress: number;
@@ -10,8 +10,8 @@ export interface Limits {
   readonly mustBeComplete?: boolean;
 }
 
-/** NETW-4 and NETW-6, for the website */
-export const LIMITS: Record<TileSource | 'search', Limits> = {
+/** NETW-4 and NETW-6, for the website and each server */
+export const LIMITS = {
   map: {
     inProgress: 20,
     rates: [
@@ -28,8 +28,8 @@ export const LIMITS: Record<TileSource | 'search', Limits> = {
     ],
     timeoutMs: 20_000,
   },
-  // Its server allows 1200 requests a minute.
-  winter: {
+  // It allows 1200 requests a minute.
+  swisstopo: {
     inProgress: 20,
     rates: [{ count: 900, ms: 60_000 }],
     timeoutMs: 10_000,
@@ -44,7 +44,7 @@ export const LIMITS: Record<TileSource | 'search', Limits> = {
     timeoutMs: 10_000,
     mustBeComplete: true,
   },
-};
+} satisfies Record<string, Limits>;
 
 /** The website says that its rates slow it down once they have held a request back for this long (STATE-2). */
 const SLOWED_MS = 2000;

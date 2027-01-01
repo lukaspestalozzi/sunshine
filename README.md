@@ -13,6 +13,9 @@ The app shows a topographic map with a crosshair. For the point under the crossh
 shines there, until when, and in which periods of the day. A switch lays sun and shade over the whole map.
 Drag the sun to change the time, or pick any day from 2000 to 2100. Mountains up to 150 km away count.
 
+In Switzerland, the map can also be swisstopo's winter map, and the ski routes of swisstopo and the Swiss Alpine
+Club can lie over either map.
+
 You can search for a place or let the app go to where you are. The phone apps keep the tiles they have
 fetched and can download an area, so that they work there without a network. The settings offer three
 formats for the coordinates, among them the Swiss grid. Four switches under `Debug` show how smoothly the
@@ -94,6 +97,7 @@ generated from later drafts of it (commit `912b21e`). This version was built ane
 - Map: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, SRTM | Map style:
   © [OpenTopoMap](https://opentopomap.org) (CC-BY-SA).
 - Swiss winter map: © [swisstopo](https://www.swisstopo.admin.ch).
+- Ski routes: © [swisstopo](https://www.swisstopo.admin.ch), [Swiss Alpine Club SAC](https://www.sac-cas.ch).
 - Elevation: © [Mapterhorn and its sources](https://mapterhorn.com/attribution/).
 - Search: [Photon](https://photon.komoot.io/) by komoot, on © OpenStreetMap contributors' data.
 - Icons: Material Symbols (Apache License 2.0).
