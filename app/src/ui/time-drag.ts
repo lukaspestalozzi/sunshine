@@ -33,9 +33,12 @@ export function useTimeDrag(day: ReadonlySignal<Day>, picture: Picture) {
   return {
     onPointerDown(event: PointerEvent) {
       // On a Mac, a click with Ctrl opens the browser's menu.
-      if (event.button !== 0 || event.ctrlKey || finger.current) return;
+      if (event.button !== 0 || event.ctrlKey) return;
       const { clientX: x, clientY: y, pointerId: id } = event;
       const all = event.currentTarget as Element;
+      // A second finger is not for the time. But an iPhone now and then never says that a finger has lifted: that one
+      // no longer holds the picture, and must not keep the next one away.
+      if (finger.current && all.hasPointerCapture(finger.current.id)) return;
       all.setPointerCapture(id);
       const isOnSun = (event.target as Element).closest('.sun') !== null;
       const offset = isOnSun ? x - picture.sun.peek().x : all.getBoundingClientRect().left;
