@@ -212,6 +212,48 @@ test('SITE-3: a gesture that the system takes for itself, such as the way back a
   await expect(sunshine.time).toHaveText('12:03');
 });
 
+test('INFO-5: a finger whose end the phone never told does not keep the next one from the sun', async ({ sunshine }) => {
+  await sunshine.openAt(NOON);
+  const { xAt } = await scaleOf(sunshine);
+  const bottom = (await boxOf(sunshine.ridge)).bottom;
+  await sunshine.page.evaluate(
+    ([y, ten, eleven, one]) => {
+      // Only a real finger can be held.
+      Element.prototype.setPointerCapture = () => {};
+      const element = document.elementFromPoint(ten, y) as Element;
+      const send = (type: string, pointerId: number, clientX: number) =>
+        element.dispatchEvent(new PointerEvent(type, { pointerId, pointerType: 'touch', isPrimary: true, clientX, clientY: y, bubbles: true }));
+      // An iPhone leaves out the end of a drag now and then: no `pointerup`, no `pointercancel`, no `lostpointercapture`.
+      send('pointerdown', 7, ten);
+      send('pointermove', 7, eleven);
+      send('pointerdown', 9, eleven);
+      send('pointermove', 9, one);
+      send('pointerup', 9, one);
+    },
+    [bottom - 20, xAt(600), xAt(660), xAt(780)] as const,
+  );
+  await expect(sunshine.time).toHaveText('13:00');
+});
+
+test('INFO-5: a second finger beside the one that holds the sun is not for the time', async ({ sunshine, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The other browsers have no finger for a test');
+  await sunshine.openAt(NOON);
+  const { xAt } = await scaleOf(sunshine);
+  const y = (await boxOf(sunshine.ridge)).bottom - 20;
+  const session = await sunshine.page.context().newCDPSession(sunshine.page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...minutes: number[]) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: minutes.map((minute, id) => ({ x: xAt(minute), y, id })) });
+  await touch('touchStart', 600);
+  await touch('touchMove', 660);
+  await expect(sunshine.time).toHaveText('11:00');
+  await touch('touchStart', 660, 840);
+  await touch('touchMove', 660, 900);
+  // The first finger still holds the sun.
+  await touch('touchMove', 720, 900);
+  await expect(sunshine.time).toHaveText('12:00');
+  await touch('touchEnd');
+});
+
 test('E03-REQ-32: the keyboard moves the sun by one step, also into the night, never into another day', async ({ sunshine }) => {
   await sunshine.openAt('2025-12-21T12:03:00+01:00');
   const { keyboard } = sunshine.page;
