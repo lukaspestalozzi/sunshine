@@ -112,7 +112,7 @@ final class MapUITests: PhoneTestCase {
         XCTAssertGreaterThan(elevation.count, 3)
     }
 
-    /// E01-REQ-32
+    /// E01-REQ-32, E08-REQ-14
     func testTheLargestTextCanBeReadInFull() {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         launch()
@@ -120,15 +120,15 @@ final class MapUITests: PhoneTestCase {
         add(picture("largest-text"))
         let coordinates = app.staticTexts["46.8182° N, 8.2275° E"].frame
         let sources = app.buttons["Map information"].frame
-        let height = altitude.frame
-        for part in [coordinates, sources, height] { XCTAssertTrue(app.frame.contains(part), "\(part)") }
+        let (height, steepness) = (altitude.frame, slope.frame)
+        for part in [coordinates, sources, height, steepness] { XCTAssertTrue(app.frame.contains(part), "\(part)") }
         XCTAssertFalse(coordinates.intersects(sources))
-        XCTAssertFalse(sources.intersects(height))
+        for part in [height, steepness] { XCTAssertFalse(sources.intersects(part)) }
         XCTAssertGreaterThan(coordinates.height, 40)
         app.buttons["Map information"].tap()
         XCTAssertTrue(app.links["OpenStreetMap"].waitForExistence(timeout: 10))
         add(picture("largest-text-card"))
-        XCTAssertFalse(app.links["OpenStreetMap"].frame.intersects(altitude.frame))
+        for part in [altitude, slope] { XCTAssertFalse(app.links["OpenStreetMap"].frame.intersects(part.frame)) }
         // The card scrolls to its last line.
         let last = app.links["Mapterhorn"]
         for _ in 0..<4 {
@@ -143,6 +143,11 @@ final class MapUITests: PhoneTestCase {
     /// What VoiceOver hears of the height, as one piece.
     private var altitude: XCUIElement {
         app.staticTexts.matching(NSPredicate(format: "label MATCHES 'Altitude \\\\d+ m'")).firstMatch
+    }
+
+    /// The slope is a piece of its own (E08-REQ-14).
+    private var slope: XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label MATCHES 'Slope \\\\d+°.*'")).firstMatch
     }
 
     /// E01-REQ-16, E01-REQ-21

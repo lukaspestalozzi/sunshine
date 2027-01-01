@@ -2,6 +2,7 @@ import { type ReadonlySignal, signal } from '@preact/signals';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Port, TileAnswer } from '../../src/platform/port';
 import { followAltitude } from '../../src/state/altitude';
+import type { Slope } from '../../src/core/slope';
 import type { ElevationTiles } from '../../src/state/elevation';
 import { ElevationRequests } from '../../src/state/requests';
 import type { Result } from '../../src/state/result';
@@ -12,6 +13,8 @@ const INTERLAKEN = { lat: 46.6863, lon: 7.8632 };
 const NEARBY = { lat: 46.69, lon: 7.87 };
 const EAST = { lat: 46.6863, lon: 7.95 };
 const FOUR_TILES = { lat: 46.55886, lon: 7.91016 };
+/** In tile 12/2137/1445, a pixel beside the one in the east. */
+const AT_THE_EDGE = { lat: 46.6863, lon: 7.91 };
 
 interface Call {
   readonly tile: string;
@@ -20,6 +23,7 @@ interface Call {
 }
 let calls: Call[];
 let altitude: ReadonlySignal<Result<number>>;
+let slope: ReadonlySignal<Result<Slope>>;
 let tiles: Pick<ElevationTiles, 'counts' | 'usedMiB'>;
 const isOnline = signal(true);
 
@@ -52,7 +56,7 @@ beforeEach(() => {
       }),
   };
   moveTo(INTERLAKEN);
-  ({ altitude, tiles } = followAltitude(port, new ElevationRequests(port), async (data) => {
+  ({ altitude, slope, tiles } = followAltitude(port, new ElevationRequests(port), async (data) => {
     const [metres] = new Float32Array(data);
     return metres === undefined ? null : new Float32Array(512 * 512).fill(metres);
   }));
@@ -119,6 +123,40 @@ test('BUDGET-5: four tiles where they meet; one that fails is enough for unknown
   calls[3]?.answer(FAILED);
   await wait(0);
   expect(altitude.value).toEqual({ kind: 'unknown', reason: 'unavailable' });
+});
+
+test('E08-REQ-07, INFO-12: a slope needs the tile beside it, too, and the altitude does not wait for that', async () => {
+  moveTo(AT_THE_EDGE);
+  await wait(100);
+  expect(asked()).toEqual(['elevation/12/2137/1445', 'elevation/12/2138/1445']);
+  expect(slope.value).toEqual({ kind: 'loading' });
+  calls[0]?.answer(tileOf(568));
+  await wait(0);
+  expect(altitude.value).toEqual({ kind: 'known', value: 568 });
+  expect(slope.value).toEqual({ kind: 'loading' });
+  calls[1]?.answer(FAILED);
+  await wait(0);
+  expect(altitude.value).toEqual({ kind: 'known', value: 568 });
+  expect(slope.value).toEqual({ kind: 'unknown', reason: 'unavailable' });
+  // It comes back with the network.
+  isOnline.value = false;
+  isOnline.value = true;
+  await wait(0);
+  calls[2]?.answer(tileOf(578));
+  await wait(0);
+  // It rises by 10 m from one pixel to the next, and a part of that lies between the two places that are compared.
+  expect(slope.value).toEqual({ kind: 'known', value: { steepness: expect.any(Number), azimuth: 270 } });
+});
+
+test('E08-REQ-05: the slope belongs to the location in the same moment', async () => {
+  await wait(100);
+  calls[0]?.answer(tileOf(568));
+  await wait(0);
+  expect(slope.value).toEqual({ kind: 'known', value: { steepness: 0, azimuth: expect.any(Number) } });
+  moveTo(EAST);
+  expect(slope.value).toEqual({ kind: 'loading' });
+  moveTo(NEARBY);
+  expect(slope.value.kind).toBe('known');
 });
 
 test('NETW-8: a failed tile is asked for again only when the map rests at another location', async () => {

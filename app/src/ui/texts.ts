@@ -1,5 +1,6 @@
 import type { RegionState } from '../platform/port';
 import type { Cost, Region } from '../state/regions';
+import type { Result } from '../state/result';
 
 /** A part of a line that links to an address. */
 export interface LinkText {
@@ -35,6 +36,10 @@ export const texts = {
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   altitude: 'Altitude',
+  slope: 'Slope',
+  sunOnSlope: 'Sun on slope',
+  degrees: (degrees: number) => `${Math.round(degrees)}°`,
+  none: 'none',
   metres: (metres: number) => `${Math.round(metres)} m`,
   loading: '…',
   unknown: 'unknown',
@@ -203,6 +208,10 @@ export const texts = {
   /** Rounded down, so that 100 % means every one. */
   agreeing: (part: number, all: number) => `${(Math.floor((1000 * part) / all) / 10).toFixed(1)} % of ${all}`,
 };
+
+/** A value as `format` writes it, or that it is loading or unknown (PRIN-2). */
+export const textOf = <T>(result: Result<T>, format: (value: T) => string): string =>
+  result.kind === 'known' ? format(result.value) : texts[result.kind];
 
 /** CFG-3 */
 export const licence: LinkText = { text: 'Licence: Apache-2.0', to: 'https://www.apache.org/licenses/LICENSE-2.0' };

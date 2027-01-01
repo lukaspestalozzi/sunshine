@@ -4,13 +4,14 @@ The tile sets that the cases read, with the rule by which a set is built, and th
 
 ## 1 Tile sets
 
-Mapterhorn rebuilds its tiles from time to time, so a case on real terrain is reproducible only against pinned copies. All 1057 tiles of the sets below (their union, about 130 MiB) are pinned in git under `spec/testdata/`; no set is optional. A test reads the pinned copies and never the network.
+Mapterhorn rebuilds its tiles from time to time, so a case on real terrain is reproducible only against pinned copies. All 1058 tiles of the sets below (their union, about 130 MiB) are pinned in git under `spec/testdata/`; no set is optional. A test reads the pinned copies and never the network.
 
 A set holds the tiles that a correct implementation may read for the cases that name it:
 
 - **Point (horizon and sun periods):** every tile within these distances of the point, as a box of tile ranges per zoom, each distance extended by 2 px of that zoom: zoom 14 within 1.5 km; zoom 13 within 1.5 km (needed only where a zoom-14 tile answers 404); zoom 12 within 6 km; zoom 11 within 25 km; zoom 10 within 150 km. These are the distances of TERR-4.
 - **Overlay area:** the bounds of a 400 × 850 pt map view at map zoom 12 centred on the place, extended by the same distances. The bounds are the smallest and the largest latitude and longitude of the view's four corners. No zoom 13 is listed.
 - **Elevation points:** zoom 12 only.
+- **Slope maps:** one zoom-12 tile for each area.
 
 The box of a distance D at a zoom: with D′ = D + 2 px of that zoom at the point's latitude, it reaches D′ / R north and south of the point in latitude and D′ / (R × cos φ′) east and west of it in longitude, both in radians, with φ′ the latitude of its poleward edge and R of EARTH-3. At DEM zoom n and latitude φ a pixel is 2π × R × cos φ / (2^n × 512) wide. The set holds every tile that the box touches. An overlay area's box extends the area's bounds in the same way, with the pixel taken at the area's centre.
 
@@ -29,6 +30,7 @@ The whole box is pinned, so that the tests do not depend on where an implementat
 | T-VIC | point | `ref-69` |
 | T-RAT | point | `ref-70` |
 | T-RJU | point | `ref-71` |
+| T-SLO | slope maps | `ref-84`, `ref-85` |
 | T-INT-O | overlay area | `ref-58-overlay`, `ref-59-overlay`; `ref-64-z12` and `ref-64-z17` name it and read none of it |
 | T-LAU-O | overlay area | `ref-65` |
 
@@ -51,7 +53,7 @@ The tiles of each set, by the box rule. Ranges are inclusive, as x / y; the tile
 | T-RJU | Rjukan 59.8787, 8.5942 | 8581–8584 / 4767–4770 (16) | 4290–4292 / 2383–2385 (9) | 2144–2147 / 1191–1193 (12) | 1070–1075 / 593–598 (36) | 528–544 / 290–305 (272) | 345, about 35 MiB |
 | T-INT-O | Overlay, Interlaken: 46.6362–46.7363° N, 7.8289–7.8975° E | 8547–8552 / 5779–5787 (54) | – | 2136–2138 / 1444–1447 (12) | 1066–1070 / 720–725 (30) | 528–540 / 355–367 (169) | 265, about 34 MiB |
 | T-LAU-O | Overlay, Lauterbrunnen: 46.5433–46.6436° N, 7.8748–7.9434° E | 8549–8554 / 5785–5793 (54) | – | 2136–2139 / 1445–1449 (20) | 1066–1071 / 721–725 (30) | 528–540 / 355–367 (169) | 273, about 37 MiB |
-
+| T-SLO | Slope maps, Lauterbrunnen and Davos | – | – | 2137 / 1447 and 2160 / 1444 (2) | – | – | 2, about 0.3 MiB |
 
 Each tile that answered 200 lies in `mapterhorn/<z>/<x>/<y>.webp`, unchanged as served. `manifest.csv` has one row per tile of the union, with the columns `z`, `x`, `y`, `status` (200, or 404 with no file), `bytes` and `sha256` (of the file, empty for a 404) and `sets` (the sets that hold the tile, separated by spaces). A test serves tiles by the manifest. A tile with no row lies outside every set. Reading a tile outside the sets that a case names in `dem` fails the case.
 
@@ -59,7 +61,7 @@ Unions (the smaller ones say what a run of fewer cases needs):
 
 - the sets of the cases `ref-58-overlay` to `ref-65` (T-INT, T-LAU, T-VIG, T-INT-O, T-LAU-O): 397 tiles, about 53 MiB;
 - the Bernese Oberland sets (five points and two overlays): 350 tiles, about 47 MiB;
-- all sets: 1057 tiles, about 130 MiB.
+- all sets: 1058 tiles, about 130 MiB.
 
 ## 2 Plausibility horizons
 

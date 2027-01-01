@@ -575,7 +575,7 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
     await dress(sunshine, covered, percent);
     const [top, side, bottom] = covered;
     const crosshair = sunshine.page.locator('.crosshair');
-    const { altitude, coordinates, settings, information, notice, card, debug, panel, location, sunLine } = sunshine;
+    const { label, coordinates, settings, information, notice, card, debug, panel, location, sunLine } = sunshine;
     const check = async (state: string) => {
       await sunshine.frames(3);
       const box = await boxOf(overlay.switch);
@@ -594,7 +594,7 @@ for (const { width, height, covered, percent } of WINDOWS.flatMap((window) => wi
           ? [box.x - button.right, button.y - box.y]
           : [button.y - box.bottom, box.x - button.x];
       expect([button.width, button.height, ...apart].map((one) => Math.round(one) + 0), state).toEqual([48, 48, 10, 0]);
-      const others = { altitude, coordinates, settings, information, card, debug, panel, crosshair, sunLine: sunLine.locator('span') };
+      const others = { label, coordinates, settings, information, card, debug, panel, crosshair, sunLine: sunLine.locator('span') };
       const covers: string[] = [];
       for (const [name, part] of Object.entries(others)) {
         if (!(await part.isVisible())) continue;

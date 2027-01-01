@@ -1,23 +1,33 @@
-import { useComputed } from '@preact/signals';
+import { type ReadonlySignal, useComputed } from '@preact/signals';
 import { directionText, elevationText } from '../core/angles';
+import { type Slope, slopeText } from '../core/slope';
 import { durationText, timeText } from '../core/time';
+import type { Result } from '../state/result';
 import type { Sun } from '../state/sun';
 import { settings } from '../state/settings';
 import { selectedTime } from '../state/time';
-import { texts } from './texts';
+import { texts, textOf } from './texts';
 
-/** The numbers behind the answer (INFO-9). All but the first belong to a flat horizon (SKY-3). */
-export function Details({ sun: { day, events, now, periods } }: { sun: Sun }) {
+interface DetailsProps {
+  readonly sun: Sun;
+  readonly slope: ReadonlySignal<Result<Slope>>;
+  readonly sunOnSlope: ReadonlySignal<Result<number | null>>;
+}
+
+/** The numbers behind the answer (INFO-9). All but the first three belong to a flat horizon (SKY-3). */
+export function Details({ sun: { day, events, now, periods }, slope, sunOnSlope }: DetailsProps) {
   const isOpen = settings.detailsOpen.value;
-  const total = useComputed(() => {
-    const all = periods.value;
-    if (all.kind !== 'known') return texts[all.kind];
-    return durationText(all.value.reduce((sum, { start, end }) => sum + end - start, 0));
-  });
+  const steepness = useComputed(() => textOf(slope.value, slopeText));
+  const angle = useComputed(() => textOf(sunOnSlope.value, (degrees) => (degrees === null ? texts.none : texts.degrees(degrees))));
+  const total = useComputed(() =>
+    textOf(periods.value, (all) => durationText(all.reduce((sum, { start, end }) => sum + end - start, 0))),
+  );
   const { sunrise, sunset, civilDawn, civilDusk, dayLength, wholeDay } = events.value;
   const time = (instant: number | null) =>
     instant === null ? texts.noneThisDay : timeText(day.value, instant, selectedTime.value);
   const rows: [string, unknown][] = [
+    [texts.slope, steepness],
+    [texts.sunOnSlope, angle],
     [texts.sunInTotal, total],
     [texts.dayLength, durationText(dayLength)],
     [texts.sunHeight, elevationText(now.value.elevation)],
@@ -27,6 +37,11 @@ export function Details({ sun: { day, events, now, periods } }: { sun: Sun }) {
     [texts.firstLight, time(civilDawn)],
     [texts.lastLight, time(civilDusk)],
   ];
+  const timeZone = (
+    <div class="zone">
+      <dt>{texts.timeZone}</dt> <dd>{day.value.zone}</dd>
+    </div>
+  );
   return (
     <div class="details" id="details" data-open={isOpen}>
       <div>
@@ -36,13 +51,10 @@ export function Details({ sun: { day, events, now, periods } }: { sun: Sun }) {
               <dt>{name}</dt> <dd>{value as string}</dd>
             </div>
           ))}
+          {!wholeDay && timeZone}
         </dl>
         {wholeDay && <p>{texts.allDay[wholeDay]}</p>}
-        <dl>
-          <div>
-            <dt>{texts.timeZone}</dt> <dd>{day.value.zone}</dd>
-          </div>
-        </dl>
+        {wholeDay && <dl>{timeZone}</dl>}
       </div>
     </div>
   );

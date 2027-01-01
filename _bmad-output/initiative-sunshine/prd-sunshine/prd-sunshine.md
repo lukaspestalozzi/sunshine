@@ -1,10 +1,10 @@
 ---
 title: "Sunshine"
 template: prd
-version: 1.5.0
+version: 1.6.1
 status: draft
 created: "2026-12-25"
-updated: "2026-12-29"
+updated: "2027-01-01"
 sources:
   - spec/SPEC.md
   - spec/cases/README.md
@@ -60,15 +60,17 @@ At the end of each epic, Q gets the OKRs that can be read by then, on Android an
 
 **In now**
 
-- Everything in the spec, on the website, Android and iPhone.
+- Everything in the spec, on the website, Android and iPhone (E01 to E07, accepted).
 
-**Later**
+**Next: four epics that Q picked on 31 December 2026**
 
-- Nothing.
+Q approved their plans on 1 January 2027. The spec gets the rules of each one when it is built.
+
+- The slope at the crosshair (E08), a Swiss winter map with ski routes and steep slopes (E09), saved places (E10) and a dark appearance (E11).
 
 **Never**
 
-- Weather and clouds, sharing, routes, tracks, waypoints and bookmarks, accounts, other languages, a dark appearance (1.2 of the spec).
+- Weather and clouds, sharing, routes, tracks and waypoints of the user, accounts, other languages (1.2 of the spec). Bookmarks and a dark appearance stood here until Q picked E10 and E11.
 - Shade from buildings or trees (PRIN-1).
 - A judgement of the snow or of the avalanche danger. Sunshine shows the sun, and the user judges.
 - A map coloured by the time of first sun. Moving through the day answers the same question.
@@ -137,6 +139,10 @@ OKR-4 is read after every epic. The other OKRs move with the capabilities that a
 | CAP-5 | Find a place by name or coordinates | E05 | OKR-1, OKR-4 |
 | CAP-6 | See and centre on one's own position | E06 | OKR-2, OKR-4 |
 | CAP-7 | Use an area without a connection (apps) | E07 | OKR-4 |
+| CAP-8 | Read the slope at a point, and how directly the sun hits it | E08 | OKR-1, OKR-4 |
+| CAP-9 | Plan on the Swiss winter map with ski routes and steep slopes | E09 | OKR-1, OKR-4 |
+| CAP-10 | Save places and compare their sun | E10 | OKR-1, OKR-4 |
+| CAP-11 | Use Sunshine in the dark | E11 | OKR-4 |
 
 ## Epic map
 
@@ -203,6 +209,34 @@ Saved for this epic:
 - Spec: 3.8, ANDROID-3, APPLE-3, 5.3.
 - Check: in flight mode, a downloaded area shows the same map, heights, sun periods and overlay as online.
 - Needs: E04.
+
+### E08: Slope at the crosshair
+
+- Owns CAP-8. A user reads how steep the ground at the crosshair is, which way it faces, and at what angle the sun meets it.
+- Plan: [approved](../tickets/epic-slope/epic-slope.md) by Q on 1 January 2027.
+- Check: at 93 % or more of the points in two test areas, the app agrees with swisstopo on what is steeper than 30°.
+- Needs: E03.
+
+### E09: Swiss winter map
+
+- Owns CAP-9. A user switches to swisstopo's winter map and lays ski routes and slopes over 30° over either map.
+- Plan: [approved](../tickets/epic-swiss-winter-map/epic-swiss-winter-map.md) by Q on 1 January 2027.
+- Check: on Q's phone, the winter map with both layers moves without a pause over 100 ms, and a place without data says so.
+- Needs: E04, E06, E07.
+
+### E10: My places
+
+- Owns CAP-10. A user saves places under a name and sees the sun periods of all of them for the chosen day.
+- Plan: [approved](../tickets/epic-my-places/epic-my-places.md) by Q on 1 January 2027.
+- Check: in flight mode, three saved places show the same sun periods as the panel, for any day.
+- Needs: E03, E05, E09.
+
+### E11: Dark appearance
+
+- Owns CAP-11. A user looks at every screen and the map in the dark without being dazzled.
+- Plan: [approved](../tickets/epic-dark-appearance/epic-dark-appearance.md) by Q on 1 January 2027.
+- Check: every screen keeps the contrasts of LOOK-5, and sun and shade differ as clearly as in the light appearance.
+- Needs: E04, E07, and E08 to E10 so that their parts get their dark look once.
 
 ## Deferred decisions and risks
 <!-- open -->

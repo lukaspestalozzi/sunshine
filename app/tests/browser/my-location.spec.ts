@@ -184,6 +184,8 @@ test.describe('POS-1: the button', () => {
     await sunshine.locationIs('waiting');
     await sunshine.entries.first().getByRole('button').click();
     await sunshine.locationIs('idle');
+    // The search hides them until it is closed, and hidden text reads as empty.
+    await expect(sunshine.coordinates).toBeVisible();
     const place = await sunshine.coordinates.innerText();
     await device.isAt(MURREN);
     await sunshine.locationIs('ready');

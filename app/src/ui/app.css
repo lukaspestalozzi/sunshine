@@ -42,8 +42,8 @@ main {
   --left-half: calc(var(--half) - var(--spacing-6) - var(--left-edge));
   /* What ends above the panel ends so far above the lower edge of the window. */
   --floor: calc(var(--ground) + var(--spacing-2));
-  /* From the crosshair to 8 pt beyond the altitude in one line. */
-  --altitude-reach: calc(19px + 1.25rem);
+  /* From the crosshair to the far edge of the label. */
+  --label-end: calc(var(--label-gap) + var(--label-height));
   /* What the column of buttons takes at the right, with its distance to what stands beside it. */
   --column: calc(var(--spacing-touch) + 12px);
   /* The height of the switch for sun and shade, and the space between two buttons. */
@@ -151,7 +151,7 @@ main[data-card-room='false']:has(.card) {
   --taken: calc(var(--top-edge) + max(20px + 2.5rem, 8rem - 68px));
 }
 
-/* The search pill, the attribution line and the notices (DESIGN.md, Layout), the altitude and the card. */
+/* The search pill, the attribution line and the notices (DESIGN.md, Layout), the label at the crosshair and the card. */
 .top {
   position: absolute;
   inset: var(--top-edge) var(--edge) calc(var(--bottom-edge) - var(--less-high));
@@ -167,7 +167,7 @@ main[data-card-room='false']:has(.card) {
 }
 
 .head {
-  /* The altitude comes first for a screen reader. */
+  /* The label at the crosshair comes first for a screen reader. */
   order: -1;
   display: flex;
   flex-direction: column;
@@ -555,12 +555,6 @@ button.information {
     max-width: var(--left-half);
   }
 
-  @container (width < calc(240px + 17rem)) {
-    main:not(.side):has(.notice):not(:has(.card)) .altitude {
-      position: absolute;
-      top: calc(var(--crosshair-top) + 9px - var(--top-edge));
-    }
-  }
 }
 
 /* With the largest text, the line of sources is higher than the switch beside it, and what follows has the whole width. */
@@ -570,9 +564,10 @@ button.information {
   }
 }
 
-.altitude {
-  /* At the right of the crosshair, or as far to the left of that as very large text needs. */
-  margin-left: min(var(--half) + 15px - var(--left-edge), 100% - 5em);
+/* Its place comes from `label.ts`, with room for the longest text. */
+.crosshair-label {
+  display: flex;
+  min-height: var(--label-height);
   padding: 1px 8px;
   white-space: nowrap;
   font: var(--small);
@@ -580,6 +575,24 @@ button.information {
   background: var(--paper);
   border-radius: var(--rounded-md);
   box-shadow: var(--shadow);
+}
+
+.crosshair-label > span {
+  margin: 0 0.35em;
+}
+
+.crosshair-label[data-two-lines='true'] {
+  flex-direction: column;
+  justify-content: center;
+}
+
+.crosshair-label[data-two-lines='true'] > span {
+  display: none;
+}
+
+.crosshair-label[data-beside-notice='true'] {
+  position: absolute;
+  top: calc(var(--crosshair-top) + var(--label-gap) - var(--top-edge));
 }
 
 /* The edge around the scrolling lines stays empty, because the line of sources takes taps on its upper 13 pt. */
@@ -648,11 +661,11 @@ button.information {
 }
 
 /*
- * The altitude stands at the upper right of the crosshair, and the card under the line of sources. That takes
- * a window high enough for two lines of the card above the altitude, or wide enough for the card at the left
+ * The label stands at the upper right of the crosshair, and the card under the line of sources. That takes
+ * a window high enough for two lines of the card above the label, or wide enough for the card at the left
  * of the crosshair.
  *
- * Else the altitude is at the lower right of the crosshair with the card under it, and both give way downwards
+ * Else the label is at the lower right of the crosshair with the card under it, and both give way downwards
  * when very large text needs the room. On a phone on its side they have the right half.
  */
 @container not ((height >= calc(165px + 22.5rem)) or (width >= calc(240px + 17rem))) {
@@ -662,12 +675,12 @@ button.information {
   }
 
   main:not(.side) .head {
-    min-height: calc(var(--crosshair-top) + 1px - var(--top-edge));
+    min-height: calc(var(--crosshair-top) + var(--label-gap) - var(--spacing-2) - var(--top-edge));
   }
 
-  /* With room for the card above the crosshair, it stands there, and the altitude ends the column. */
+  /* With room for the card above the crosshair, it stands there, and the label ends the column. */
   main:not(.side)[data-card-room='true'] .top:has(.card) {
-    bottom: calc(100% - var(--crosshair-top) - 11px - 1.25rem);
+    bottom: calc(100% - var(--crosshair-top) - var(--label-end));
   }
 
   main:not(.side)[data-card-room='true'] .top:has(.card) .head {
@@ -676,10 +689,10 @@ button.information {
 
   main:not(.side)[data-card-room='true'] .card {
     order: -1;
-    margin-bottom: 25px;
+    margin-bottom: calc(16px + var(--label-gap));
   }
 
-  main:not(.side)[data-card-room='true'] .altitude:has(~ .card) {
+  main:not(.side)[data-card-room='true'] .crosshair-label:has(~ .card) {
     margin-top: auto;
   }
 
@@ -691,13 +704,13 @@ button.information {
     display: none;
   }
 
-  .side .altitude {
+  .side .crosshair-label {
     position: absolute;
-    top: calc(var(--crosshair-top) + 9px - var(--top-edge));
+    top: calc(var(--crosshair-top) + var(--label-gap) - var(--top-edge));
   }
 
   .side .card {
-    --card-top: calc(var(--crosshair-top) + var(--altitude-reach) - var(--top-edge));
+    --card-top: calc(var(--crosshair-top) + var(--label-end) + 8px - var(--top-edge));
     position: absolute;
     top: var(--card-top);
     left: calc(var(--half) + 15px - var(--left-edge));
@@ -708,15 +721,15 @@ button.information {
 }
 
 @container (height >= calc(165px + 22.5rem)) or (width >= calc(240px + 17rem)) {
-  .altitude {
+  .crosshair-label {
     position: absolute;
-    bottom: calc(100% - var(--crosshair-top) + 9px + var(--top-edge));
+    bottom: calc(100% - var(--crosshair-top) + var(--label-gap) + var(--top-edge));
   }
 }
 
 @container (height >= calc(165px + 22.5rem)) {
   .top:has(.card) {
-    bottom: calc(100% - var(--crosshair-top) + var(--altitude-reach));
+    bottom: calc(100% - var(--crosshair-top) + var(--label-end) + 8px);
   }
 
   .card {
@@ -734,7 +747,7 @@ button.information {
   }
 }
 
-/* In a window that is wide but low, the line and the notice end at the left of the altitude. */
+/* In a window that is wide but low, the line and the notice end at the left of the label. */
 @container (width >= calc(240px + 17rem)) and (height < calc(165px + 22.5rem)) {
   .information,
   .notices {
@@ -805,7 +818,7 @@ button.information {
 }
 
 /*
- * The debug box is the first to give way (VIEW-11): its room is what the others leave, down to the altitude or, at the
+ * The debug box is the first to give way (VIEW-11): its room is what the others leave, down to the label or, at the
  * left of the crosshair, to the lower edge. A line that finds no room there wraps into a second column, which is cut
  * away. Without room for one line, the box goes.
  */
@@ -881,7 +894,7 @@ button.information {
 
 @container (height >= calc(165px + 22.5rem)) {
   .top:has(.debug) {
-    bottom: calc(100% - var(--crosshair-top) + var(--altitude-reach));
+    bottom: calc(100% - var(--crosshair-top) + var(--label-end) + 8px);
   }
 }
 
@@ -895,10 +908,10 @@ button.information {
   }
 }
 
-/* Upright, the altitude ends the column at the lower right of the crosshair, and the box stands above both. */
+/* Upright, the label ends the column at the lower right of the crosshair, and the box stands above both. */
 @container room (height >= 8rem) and (not ((height >= calc(165px + 22.5rem)) or (width >= calc(240px + 17rem)))) {
   main:not(.side) .top:has(.debug):not(:has(.card)) {
-    bottom: calc(100% - var(--crosshair-top) - 11px - 1.25rem);
+    bottom: calc(100% - var(--crosshair-top) - var(--label-end));
   }
 
   main:not(.side) .top:has(.debug):not(:has(.card)) .head {
@@ -914,7 +927,7 @@ button.information {
   }
 
   main:not(.side) .debug {
-    --beside: 25px;
+    --beside: calc(16px + var(--label-gap));
   }
 
   @container debug (height < calc(49px + 1.0625rem)) or ((width < calc(24px + 11.5rem)) and (height < calc(49px + 2.125rem))) {
@@ -943,19 +956,19 @@ button.information {
     max-height: 100%;
   }
 
-  /* Upright, the altitude stands below, and with the card two lines of that. */
+  /* Upright, the label stands below, and with the card two lines of that. */
   main:not(.side) .head:has(.notice) {
-    max-height: calc(100% - 10px - 1.5rem);
+    max-height: calc(100% - 8px - 0.25rem - var(--label-height));
   }
 
   main:not(.side) .top:has(.card) .head:has(.notice) {
-    max-height: calc(100% - 44px - 4.5rem);
+    max-height: calc(100% - 42px - 3.25rem - var(--label-height));
   }
 
   /* The largest text leaves the card one line, and the notice one of its own. */
   @container (width < 9rem) {
     main:not(.side) .top:has(.card) .head:has(.notice) {
-      max-height: calc(100% - 44px - 3rem);
+      max-height: calc(100% - 42px - 1.75rem - var(--label-height));
     }
   }
 
@@ -2237,10 +2250,6 @@ dialog h2 {
   margin-top: 10px;
 }
 
-.details dl:last-child {
-  --columns: 1;
-}
-
 .details dl > div,
 .details p {
   min-height: var(--detail, 38px);
@@ -2262,6 +2271,15 @@ dialog h2 {
   align-items: center;
 }
 
+/* A whole row, or in four columns the rest of the last one. */
+.details .zone {
+  grid-column: span 2;
+}
+
+.details p + dl .zone {
+  grid-column: 1 / -1;
+}
+
 .details dt {
   color: var(--slate);
 }
@@ -2273,6 +2291,10 @@ dialog h2 {
 @container panel (width < 20rem) {
   .details dl {
     --columns: 1;
+  }
+
+  .details dl .zone {
+    grid-column: auto;
   }
 }
 

@@ -13,6 +13,7 @@ import { ElevationRequests } from './state/requests';
 import { Regions } from './state/regions';
 import { Search } from './state/search';
 import { keepSettings, limitKeptTiles, restoreSettings } from './state/settings';
+import { followSunOnSlope } from './state/slope';
 import { followSun } from './state/sun';
 import { lookAgain } from './state/time';
 import { followVisibleArea } from './state/view';
@@ -31,8 +32,9 @@ restore(port);
 keepState(port);
 followVisibleArea(isMapOpen(port.trail));
 const requests = new ElevationRequests(port);
-const altitude = followAltitude(port, requests, startReadingHeights());
+const groundHere = followAltitude(port, requests, startReadingHeights());
 const sun = followSun(port, requests);
+const sunOnSlope = followSunOnSlope(sun, groundHere.slope);
 const overlay = followOverlay(port, requests, sun);
 const search = new Search(port);
 const recent = { places: search.recentPlaces, read: () => search.readKept() };
@@ -45,6 +47,15 @@ document.addEventListener('visibilitychange', () => {
   lookAgain();
 });
 render(
-  <App port={port} {...altitude} sun={sun} overlay={overlay} search={search} location={location} regions={regions} />,
+  <App
+    port={port}
+    groundHere={groundHere}
+    sun={sun}
+    sunOnSlope={sunOnSlope}
+    overlay={overlay}
+    search={search}
+    location={location}
+    regions={regions}
+  />,
   document.body,
 );

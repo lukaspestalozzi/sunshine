@@ -482,6 +482,15 @@ export class MapPage {
     return this.page.locator('.altitude');
   }
 
+  get slope() {
+    return this.page.locator('.slope');
+  }
+
+  /** The label at the crosshair, with both of them. */
+  get label() {
+    return this.page.locator('.crosshair-label');
+  }
+
   /** The line of sources, which opens and closes the card. */
   get information() {
     return this.page.getByRole('button', { name: 'Map information' });
