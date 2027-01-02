@@ -286,7 +286,7 @@ jobs:
   iphone-trial:
     name: iPhone trial
     needs: page
-    strategy: { fail-fast: false, matrix: { copy: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { copy: [1, 2] } }
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -318,14 +318,23 @@ jobs:
         run: |
           until xcrun simctl list devices available | grep -F 'iPhone 17 ('; do sleep 5; done
           xcrun simctl bootstatus 'iPhone 17' -b
-      - name: Pictures three times, and what keeps the Mac busy
+      - name: Pictures, and what keeps the Mac busy
         run: |
-          (while true; do date +"== %T"; sysctl -n vm.loadavg; ps -Ao pcpu,comm -r | head -9 | sed 's#/.*/##'; sleep 4; done) > "$RUNNER_TEMP/busy" &
-          iostat -d -w 4 > "$RUNNER_TEMP/disk" &
-          "$RUNNER_TEMP/tests" pictures -scheme Sunshine -destination 'platform=iOS Simulator,name=iPhone 17' -test-iterations 3 || true
-          kill %1 %2
+          set +eo pipefail
+          (while true; do echo "== $(date +%T) $(sysctl -n vm.loadavg) $(ps -Ao pcpu,comm -r 2>/dev/null | sed -n '2,8p' | sed -E 's#^ *([0-9.]+) .*/#\1 #' | paste -sd'|' -)"; sleep 5; done) > "$RUNNER_TEMP/busy" &
+          sampler=$!
+          if [ ${{ matrix.copy }} = 2 ]; then
+            xcodebuild build-for-testing -project ios/Sunshine.xcodeproj -derivedDataPath "$RUNNER_TEMP/build" \
+              -scheme Sunshine -destination 'platform=iOS Simulator,name=iPhone 17' | tail -3
+            echo "WAIT from $(date +%T)"
+            until sysctl -n vm.loadavg | awk '{ exit !($2 < 8) }'; do sleep 5; done
+            echo "WAIT to $(date +%T)"
+          fi
+          "$RUNNER_TEMP/tests" pictures -scheme Sunshine -destination 'platform=iOS Simulator,name=iPhone 17'
+          sleep 60
+          kill $sampler
           echo BUSY; cat "$RUNNER_TEMP/busy"
-          echo DISK; cat "$RUNNER_TEMP/disk"
+          sysctl -n hw.ncpu hw.memsize
 
   iphone:
     if: false
