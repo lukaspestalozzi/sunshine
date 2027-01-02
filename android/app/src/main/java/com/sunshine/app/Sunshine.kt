@@ -86,8 +86,8 @@ class Sunshine private constructor(context: Context) {
     }
 
     companion object {
-        /** How the app introduces itself (NETW-2). */
-        private const val USER_AGENT = "Sunshine/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.APPLICATION_ID})"
+        /** How the app introduces itself, with the address where a map server reaches us (NETW-2). */
+        private const val USER_AGENT = "Sunshine/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.APPLICATION_ID}; sunshine@pestalozzi.dev)"
 
         /** The name of the limit among the settings. */
         private const val TILES_LIMIT = "tilesLimit"

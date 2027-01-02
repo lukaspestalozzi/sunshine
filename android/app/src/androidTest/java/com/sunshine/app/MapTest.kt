@@ -281,7 +281,7 @@ class MapTest : PhoneTest() {
         // 127.0.0.1:8123, backwards and in hexadecimal digits.
         assertEquals(setOf("0100007F:1FBB"), asked)
         assertEquals(
-            setOf("Sunshine/${BuildConfig.VERSION_NAME} (Android; com.sunshine.app)"),
+            setOf("Sunshine/${BuildConfig.VERSION_NAME} (Android; com.sunshine.app; sunshine@pestalozzi.dev)"),
             TileServer.everything().map { it.userAgent }.toSet(),
         )
         assertTrue(TileServer.elevationLog().isNotEmpty())

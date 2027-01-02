@@ -218,7 +218,7 @@ final class PageTests: XCTestCase {
         }
         try await eventually("an elevation tile") { try await !TileServer.elevationLog().isEmpty }
         for entry in try await TileServer.everything() {
-            XCTAssertEqual(entry.userAgent, "Sunshine/\(version) (iOS; com.sunshine.app)")
+            XCTAssertEqual(entry.userAgent, "Sunshine/\(version) (iOS; com.sunshine.app; sunshine@pestalozzi.dev)")
         }
         let text = try await coordinates(screen)
         XCTAssertEqual(text, "46.8182° N, 8.2275° E")
