@@ -17,11 +17,11 @@ struct Services {
     /// The one gate whose rate can slow the map down (STATE-2).
     var swisstopo: Gate { tileGates[.swisstopo]! }
 
-    /// How the app introduces itself (NETW-2).
+    /// How the app introduces itself, with the address where a map server reaches us (NETW-2).
     private static var userAgent: String {
         let bundle = Bundle.main
         let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as! String
-        return "Sunshine/\(version) (iOS; \(bundle.bundleIdentifier!))"
+        return "Sunshine/\(version) (iOS; \(bundle.bundleIdentifier!); sunshine@pestalozzi.dev)"
     }
 
     /// Everything that is kept lies in this folder.
