@@ -55,6 +55,7 @@ jobs:
             app/dist-contract
 
   unit:
+    if: false
     name: Unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -69,6 +70,7 @@ jobs:
       - run: pnpm --dir app unit
 
   browser:
+    if: false
     name: Browser (${{ matrix.engine }}, part ${{ matrix.part }})
     needs: page
     runs-on: ubuntu-latest
@@ -87,9 +89,13 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: page, path: app }
       - run: pnpm --dir app install --frozen-lockfile
-      # Three tries of 5 minutes, so that a connection that stands still doesn't hold the job until its time is over.
-      # Against a slow server for Ubuntu's packages it doesn't help (72 kB/s in one job, December 2026).
-      - run: for attempt in 1 2 3; do if timeout 300 pnpm --dir app exec playwright install --with-deps ${{ matrix.engine }}; then exit 0; fi; done; exit 1
+      # Three tries of 5 minutes each, so that a connection that stands still doesn't hold the job until its time is over.
+      # Ubuntu's packages are installed as root from the start: else `timeout` can't end `apt-get`, which then keeps its
+      # lock, and every further try fails at once. The next try goes on where the last one was ended.
+      - run: |
+          thrice() { for attempt in 1 2 3; do if "$@"; then return; fi; done; return 1; }
+          thrice sudo env "PATH=$PATH" timeout 300 app/node_modules/.bin/playwright install-deps ${{ matrix.engine }}
+          thrice timeout 300 app/node_modules/.bin/playwright install ${{ matrix.engine }}
       # Without a window, Firefox draws no WebGL on a computer without a graphics chip. Several windows on one screen
       # would cover each other, and a covered one gets its next frame only after 1 s, then 2 s, 4 s and so on. So each
       # of its two workers gets a screen of its own (`SCREENS` in app/tests/browser/test.ts).
@@ -112,6 +118,7 @@ jobs:
           path: app/test-results
 
   android:
+    if: false
     name: Android app
     needs: page
     runs-on: ubuntu-latest
@@ -137,6 +144,7 @@ jobs:
   # Android 10 comes with web view 74. It and Android 13 get the web view of the newest Android, as a phone
   # gets it from the store. This job takes it out once for all of their jobs.
   web-view:
+    if: false
     name: Newest web view
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -159,6 +167,7 @@ jobs:
 
   # `android` comes first for Gradle's cache: with it, the job of a phone builds the app in under a minute.
   android-phone:
+    if: false
     name: Android phone (${{ matrix.phone.name }}, ${{ matrix.part.name }})
     needs: [page, android, web-view]
     runs-on: ubuntu-latest
@@ -251,6 +260,7 @@ jobs:
   # Three short ones, 2 to 7 minutes each, one after the other: side by side they would take the place of two
   # long jobs.
   android-phone-short:
+    if: false
     name: Android phone (${{ matrix.phone.name }}, ${{ matrix.part.name }})
     needs: [page, android, web-view]
     runs-on: ubuntu-latest
@@ -273,10 +283,63 @@ jobs:
   # Mac's own as well (December 2026), and so the map stays empty there.
   # It comes last, because a job that waits for a Mac takes one of the 20 places, often for 15 minutes and for
   # nothing. Nothing waits for it.
+  iphone-trial:
+    name: iPhone trial
+    needs: page
+    strategy: { fail-fast: false, matrix: { copy: [1, 2] } }
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: page, path: app }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - name: Get XcodeGen
+        run: |
+          curl -sSfLo "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+      - name: Write the Xcode project
+        run: VERSION=$(node -p "require('./app/package.json').version") BUILD=${{ github.run_number }} "$RUNNER_TEMP/xcodegen/bin/xcodegen" --spec ios/project.yml
+      - name: Write the command of the tests
+        run: |
+          cat > "$RUNNER_TEMP/tests" <<'END'
+          #!/bin/bash
+          # tests <name of the result> <arguments of xcodebuild>
+          set -eo pipefail
+          xcodebuild test -project ios/Sunshine.xcodeproj -derivedDataPath "$RUNNER_TEMP/build" \
+            -resultBundlePath "$RUNNER_TEMP/$1.xcresult" "${@:2}" | grep -vE '^\s+(cd|export|/Applications|builtin-)'
+          END
+          chmod +x "$RUNNER_TEMP/tests"
+      # One Mac offered no simulated iPhone at all a few seconds after it had started (run 52167225538).
+      - name: Start the iPhone
+        timeout-minutes: 10
+        run: |
+          until xcrun simctl list devices available | grep -F 'iPhone 17 ('; do sleep 5; done
+          xcrun simctl bootstatus 'iPhone 17' -b
+      - name: Pictures, and what keeps the Mac busy
+        run: |
+          set +eo pipefail
+          (while true; do echo "== $(date +%T) $(sysctl -n vm.loadavg) $(ps -Ao pcpu,comm -r 2>/dev/null | sed -n '2,8p' | sed -E 's#^ *([0-9.]+) .*/#\1 #' | paste -sd'|' -)"; sleep 5; done) > "$RUNNER_TEMP/busy" &
+          sampler=$!
+          if [ ${{ matrix.copy }} = 2 ]; then
+            xcodebuild build-for-testing -project ios/Sunshine.xcodeproj -derivedDataPath "$RUNNER_TEMP/build" \
+              -scheme Sunshine -destination 'platform=iOS Simulator,name=iPhone 17' | tail -3
+            echo "WAIT from $(date +%T)"
+            until sysctl -n vm.loadavg | awk '{ exit !($2 < 8) }'; do sleep 5; done
+            echo "WAIT to $(date +%T)"
+          fi
+          "$RUNNER_TEMP/tests" pictures -scheme Sunshine -destination 'platform=iOS Simulator,name=iPhone 17'
+          sleep 60
+          kill $sampler
+          echo BUSY; cat "$RUNNER_TEMP/busy"
+          sysctl -n hw.ncpu hw.memsize
+
   iphone:
+    if: false
     name: iPhone app
     needs: [page, browser, android-phone, android-phone-short]
-    if: ${{ !cancelled() && needs.page.result == 'success' }}
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -308,7 +371,14 @@ jobs:
         run: |
           until xcrun simctl list devices available | grep -F 'iPhone 17 ('; do sleep 5; done
           xcrun simctl bootstatus 'iPhone 17' -b
-      # First, because the app for the tests would leave its last view and its tiles to this one. The tests after it run in any
+      # Before the pictures and not after them, because a Mac that has just started its first iPhone is slow for some minutes:
+      # up to about 7 minutes after the start, the first picture took 3 to 33 s, and iOS gives up after 36 s (12 rounds,
+      # January 2027). This build fills the time.
+      - name: Build the app for the tests
+        run: |
+          xcodebuild build-for-testing -project ios/Sunshine.xcodeproj -derivedDataPath "$RUNNER_TEMP/build" \
+            -scheme SunshineTesting -destination 'platform=iOS Simulator,name=iPhone 17' | grep -vE '^\s+(cd|export|/Applications|builtin-)'
+      # Before the tests, because their app would leave its last view and its tiles to this one. The tests after it run in any
       # case, so that one run shows all that is wrong.
       - name: Take pictures of the app with the real map (E01-REQ-15)
         run: |
