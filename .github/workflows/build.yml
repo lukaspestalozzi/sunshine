@@ -312,7 +312,14 @@ jobs:
         run: |
           until xcrun simctl list devices available | grep -F 'iPhone 17 ('; do sleep 5; done
           xcrun simctl bootstatus 'iPhone 17' -b
-      # First, because the app for the tests would leave its last view and its tiles to this one. The tests after it run in any
+      # Before the pictures and not after them, because a Mac that has just started its first iPhone is slow for some minutes:
+      # up to about 7 minutes after the start, the first picture took 3 to 33 s, and iOS gives up after 36 s (12 rounds,
+      # January 2027). This build fills the time.
+      - name: Build the app for the tests
+        run: |
+          xcodebuild build-for-testing -project ios/Sunshine.xcodeproj -derivedDataPath "$RUNNER_TEMP/build" \
+            -scheme SunshineTesting -destination 'platform=iOS Simulator,name=iPhone 17' | grep -vE '^\s+(cd|export|/Applications|builtin-)'
+      # Before the tests, because their app would leave its last view and its tiles to this one. The tests after it run in any
       # case, so that one run shows all that is wrong.
       - name: Take pictures of the app with the real map (E01-REQ-15)
         run: |
